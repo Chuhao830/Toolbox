@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# ============================================================================
+# 工具箱 Toolbox v1.2.1 —— Linux/macOS 交叉发布 win-x64 全部交付物
+# 用法：bash build.sh
+# 前提：已安装 .NET 8 SDK（https://dotnet.microsoft.com/download/dotnet/8.0）
+# 产物（脚本所在目录）：
+#   工具箱_v1.2.1.exe                 单文件自包含（约 64MB，免解压直接双击）
+#   工具箱_v1.2.1_免解压便携版.zip     文件夹版（零系统盘临时解压，约 60MB）
+#   工具箱_v1.2.1_源码.zip            源码 + 文档 + 打包脚本
+# ============================================================================
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJ="$ROOT/CAPToolbox"
+VER="1.2.1"
+NAME="工具箱_v${VER}"
+
+export PATH="$HOME/.dotnet:$PATH"
+export DOTNET_CLI_TELEMETRY_OPTOUT=1
+export DOTNET_NOLOGO=1
+export DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE=1
+
+command -v zip >/dev/null 2>&1 || { echo "缺少 zip 命令，请先安装（如 apt-get install zip）"; exit 1; }
+
+rm -rf "$ROOT/.build"
+mkdir -p "$ROOT/.build/single" "$ROOT/.build/folder"
+
+echo "==> [1/4] 单文件自包含发布 win-x64 ..."
+dotnet publish "$PROJ/CAPToolbox.csproj" -c Release -r win-x64 --self-contained true \
+  -p:PublishSingleFile=true \
+  -p:IncludeNativeLibrariesForSelfExtract=true \
+  -p:EnableCompressionInSingleFile=true \
+  -o "$ROOT/.build/single" -v q
+
+echo "==> [2/4] 文件夹版自包含发布 win-x64（不写 %TEMP% 解压缓存）..."
+dotnet publish "$PROJ/CAPToolbox.csproj" -c Release -r win-x64 --self-contained true \
+  -p:PublishSingleFile=false \
+  -o "$ROOT/.build/folder" -v q
+
+echo "==> [3/4] 组装便携文件夹 + 单文件 exe ..."
+STAGE="$ROOT/.build/$NAME"
+mkdir -p "$STAGE"
+cp -a "$ROOT/.build/folder/." "$STAGE/"
+# apphost 改名不影响加载同目录 Toolbox.dll（嵌入的是程序集名 Toolbox）
+mv "$STAGE/Toolbox.exe" "$STAGE/工具箱.exe"
+cp "$STAGE/工具箱.exe" "$STAGE/工具箱_诊断.exe"
+cp "$STAGE/工具箱.exe" "$STAGE/Toolbox_diag.exe"   # 英文名副本，供纯 ASCII 的 bat 调用
+cp "$ROOT/packaging/诊断-打不开请双击我.bat" "$STAGE/"
+cp "$ROOT/packaging/打不开请先看我.txt" "$STAGE/"
+cp "$ROOT/README.md" "$STAGE/README.md"
+cp "$ROOT/.build/single/Toolbox.exe" "$ROOT/${NAME}.exe"
+( cd "$ROOT/.build" && zip -qr "$ROOT/${NAME}_免解压便携版.zip" "$NAME" )
+
+echo "==> [4/4] 打包源码 zip（排除 bin/obj/.build 与二进制）..."
+SRC="$ROOT/.build/src/${NAME}_源码"
+mkdir -p "$SRC"
+if command -v rsync >/dev/null 2>&1; then
+  rsync -a --exclude='bin/' --exclude='obj/' "$ROOT/CAPToolbox/" "$SRC/CAPToolbox/"
+else
+  cp -a "$ROOT/CAPToolbox" "$SRC/CAPToolbox"
+  rm -rf "$SRC/CAPToolbox/bin" "$SRC/CAPToolbox/obj"
+fi
+cp -a "$ROOT/packaging" "$SRC/"
+cp -a "$ROOT/docs" "$SRC/"
+cp "$ROOT/README.md" "$ROOT/build.ps1" "$ROOT/build.sh" "$ROOT/.gitignore" "$SRC/"
+( cd "$ROOT/.build/src" && zip -qr "$ROOT/${NAME}_源码.zip" "${NAME}_源码" )
+
+echo ""
+echo "==> 全部完成，产物："
+ls -lh "$ROOT/${NAME}.exe" "$ROOT/${NAME}_免解压便携版.zip" "$ROOT/${NAME}_源码.zip"

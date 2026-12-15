@@ -1,0 +1,29 @@
+# ===== .NET 构建产物 =====
+CAPToolbox/bin/
+CAPToolbox/obj/
+bin/
+obj/
+.build/
+
+# ===== 大体积二进制交付物（统一走 GitHub Releases 附件，不入库）=====
+*.exe
+*.dll
+*.pdb
+*.zip
+*.7z
+*.rar
+*.tar.gz
+*.tar.xz
+
+# ===== 运行时生成的便携配置 / 数据 / 日志（每台机器各自生成，不入库）=====
+config.json
+data/
+Toolbox_日志.txt
+*.log
+
+# ===== 临时 / 系统文件 =====
+.tmp-tool-results/
+dotnet-install.sh
+.DS_Store
+Thumbs.db
+desktop.ini

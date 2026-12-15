@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .ins-wrap{flex:1;display:flex;flex-direction:column;padding:10px 20px 4px;min-height:0}
+  .ins-toolbar{display:flex;align-items:center;gap:12px;margin-bottom:10px;flex:0 0 auto;flex-wrap:wrap}
+  .ins-toolbar .h-ico{width:28px;height:28px;color:var(--teal-d)}
+  .ins-toolbar h2{font-size:21px;font-weight:800;letter-spacing:1px}
+  .ins-toolbar .sp{flex:1}
+  .ins-toolbar label{font-size:14px;color:var(--sub);white-space:nowrap}
+  .ins-toolbar select{height:35px;font-size:14px;font-weight:600;min-width:150px}
+  .ins-toolbar input{height:35px;width:200px}
+  .ins-card{flex:1;min-height:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;background:#fff;box-shadow:0 2px 10px rgba(30,60,70,.05)}
+  .ins-table-scroll{flex:1;overflow-y:auto}
+  table.ins{width:100%;border-collapse:collapse;font-size:13.5px}
+  table.ins thead th{position:sticky;top:0;background:var(--teal);color:#fff;font-weight:700;padding:11px 8px;text-align:center;white-space:nowrap;letter-spacing:.5px;z-index:2}
+  table.ins tbody td{padding:9px 8px;text-align:center;border-bottom:1px solid var(--line-2);color:#33404A;white-space:nowrap;font-family:"Segoe UI","Noto Sans CJK SC",sans-serif}
+  table.ins tbody td.type{color:var(--sub);font-size:12.5px}
+  table.ins tbody td.spec{font-weight:800;color:var(--ink);font-size:14.5px}
+  table.ins tbody tr:nth-child(even){background:#F5F9F9}
+  table.ins tbody tr:hover{background:var(--teal-ll)}
+  table.ins tbody tr.active{background:var(--teal)}
+  table.ins tbody tr.active td{color:#fff}
+  table.ins tbody tr.active td.spec{color:#fff}
+  table.ins tbody tr.active td.type{color:rgba(255,255,255,.85)}
+  .ins-note{flex:0 0 auto;padding:9px 14px;background:#FBFDFD;border-top:1px solid var(--line-2);font-size:12.5px;color:var(--sub);line-height:1.5}
+  .ins-note b{color:var(--teal-d)}
+</style>
+</head>
+<body>
+<div class="window">
+  <div class="titlebar">
+    <span class="appico">工</span><span>工具箱 v1.2.1</span>
+    <div class="tb-right">
+      <div class="tb-btn"><svg viewBox="0 0 12 12"><rect x="1.5" y="5.5" width="9" height="1.2" fill="currentColor"/></svg></div>
+      <div class="tb-btn"><svg viewBox="0 0 12 12"><rect x="1.8" y="1.8" width="8.4" height="8.4" fill="none" stroke="currentColor" stroke-width="1.1"/></svg></div>
+      <div class="tb-btn close"><svg viewBox="0 0 12 12"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></div>
+    </div>
+  </div>
+  <div class="app-header">
+    <h1>工具箱</h1>
+    <div class="sub">公差查询（GB/T 1800.1-2020 极限偏差 + 配合矩阵） · 螺纹查询（10 大类别全规格 + 攻牙表底孔 + 钢丝螺套） · 质量计算（46 材料 / 尺寸串识别 / 重量金额）</div>
+  </div>
+  <div class="tabs">
+    <div class="tab"><span class="n">1</span>公差查询</div>
+    <div class="tab active"><span class="n">2</span>螺纹查询（全标准 + 牙套）</div>
+    <div class="tab"><span class="n">3</span>质量计算</div>
+  </div>
+
+  <div class="content">
+    <div class="page active">
+      <div class="ins-wrap">
+        <div class="ins-toolbar">
+          <span class="h-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3l7 7-3 3-7-7z"/><path d="M11 6L3 14l3 3 8-8"/><path d="M3 21l4-1"/></svg></span>
+          <h2>钢丝螺套（牙套）规格与钻孔</h2>
+          <span class="sp"></span>
+          <label>螺纹类别</label>
+          <select><option>钢丝螺套（牙套/护套）</option></select>
+          <label>牙套类型</label>
+          <select><option>全部</option><option>公制粗牙 M</option><option>公制细牙 M×P</option><option>统一英制 UNC/UNF</option><option>管螺纹 G</option></select>
+          <input type="text" placeholder="搜索规格，如 M6 / 1/4">
+          <button class="btn">返回螺纹查询</button>
+        </div>
+
+        <div class="ins-card">
+          <div class="ins-table-scroll">
+            <table class="ins">
+              <thead>
+                <tr>
+                  <th>类型</th><th>规格</th><th>STI 最小</th><th>STI 最大</th><th>适用钻头</th>
+                  <th>1D 圈数</th><th>1.5D</th><th>2D</th><th>2.5D</th><th>3D</th>
+                </tr>
+              </thead>
+              <tbody id="insBody"></tbody>
+            </table>
+          </div>
+          <div class="ins-note">
+            <b>STI</b>（Screw Thread Insert）为钢丝螺套专用内螺纹底孔（GB/T 24425.5-2009）；牙套安装后形成标准内螺纹，钻孔取表中「适用钻头」。圈数为自由状态圈数（±1/4 圈），实际以牙套厂家样本与攻牙表为准。
+          </div>
+        </div>
+      </div>
+      <div class="tipbar">
+        <span class="bulb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.8.7 1 1.5 1 2.5h6c0-1 .2-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg></span>
+        <span>温馨提示：牙套数据为原版 CAP 未包含的补全资料，来源 GB/T 24425.5 与厂家样本；关键加工尺寸请以正式标准/刀具样本复核。</span>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+const rows=[
+ ['公制粗牙','M3×0.5','3.12','3.20','3.10','4','6 5/8','9 1/4','11 7/8','14 1/2'],
+ ['公制粗牙','M4×0.7','3.70','4.30','4.20','4','6 3/8','9 1/4','11 3/8','13 7/8'],
+ ['公制粗牙','M5×0.8','5.16','5.33','5.20','4 3/8','7 1/8','9 7/8','12 5/8','15 1/2'],
+ ['公制粗牙','M6×1.0','6.25','6.42','6.30','4 1/4','7 1/8','10','12 7/8','15 3/4'],
+ ['公制粗牙','M8×1.25','7.25','7.42','7.30','5 1/2','8 5/8','11 3/4','14 1/8','17 1/4'],
+ ['公制粗牙','M10×1.5','8.31','8.52','8.40','4 5/8','7 3/8','10 1/4','13 1/8','16'],
+ ['公制粗牙','M12×1.75','10.37','10.62','10.50','5','8','11 1/4','14 1/2','17'],
+ ['公制粗牙','M14×2.0','12.43','12.73','12.50','5 1/2','8 1/4','11 3/4','14 1/2','17 3/4'],
+ ['公制粗牙','M16×2.0','14.49','14.83','14.50','5 1/4','8 1/2','11 3/4','15','18 3/8'],
+ ['公制粗牙','M18×2.5','16.49','16.83','16.50','6 1/4','9 7/8','13 1/2','17 1/2','21'],
+ ['公制粗牙','M20×2.5','18.58','19.04','19.00','6 3/8','10 1/8','14','17 3/8','21 1/8'],
+ ['公制粗牙','M22×2.5','20.58','21.04','21.00','6 3/8','10 1/8','14','17 3/8','21 1/8'],
+ ['公制粗牙','M24×3.0','22.58','23.04','23.00','7 1/8','11 1/4','15 1/2','19','23 1/8'],
+ ['公制粗牙','M27×3.0','28.25','28.42','28.30','6','9 5/8','13 1/8','16 1/2','20 1/8'],
+ ['公制细牙','M10×1.25','8.52','8.72','8.60','5','8','11 1/4','14 1/2','17'],
+ ['公制细牙','M12×1.25','10.52','10.72','10.60','5 1/2','8 5/8','11 3/4','14 1/8','17 1/4'],
+ ['公制细牙','M16×1.5','14.52','14.72','14.60','5 1/4','8 1/2','11 3/4','15','18 3/8'],
+];
+const body=document.getElementById('insBody');
+rows.forEach((r,i)=>{
+  const tr=document.createElement('tr');
+  if(i===1) tr.className='active';
+  tr.innerHTML='<td class="type">'+r[0]+'</td><td class="spec">'+r[1]+'</td>'+
+    r.slice(2).map(v=>'<td>'+v+'</td>').join('');
+  body.appendChild(tr);
+});
+</script>
+</body>
+</html>

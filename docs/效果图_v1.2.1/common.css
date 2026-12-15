@@ -1,0 +1,89 @@
+/* ===== 工具箱 v1.2.1 效果图共享样式（严格参照 CAP 原版风格） ===== */
+:root{
+  --teal:#13A89A; --teal-d:#0C7C72; --teal-l:#E4F5F2; --teal-ll:#F2FAF9;
+  --blue:#3B6FE0; --blue-l:#E4ECFD;
+  --green:#2EAE6B; --green-l:#E1F4EA;
+  --ink:#22282E; --sub:#5F6A72; --weak:#98A2A9;
+  --line:#DDE3E5; --line-2:#E9EEF0; --bg:#FFFFFF; --panel:#F7FAFA;
+  --warn:#BE7814;
+  --grad-top:linear-gradient(180deg,#DDF2F0 0%,#EEF9F8 45%,#FFFFFF 100%);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1280px;height:820px;overflow:hidden}
+body{
+  font-family:"Noto Sans CJK SC","Noto Sans CJK HK","Microsoft YaHei","Segoe UI",sans-serif;
+  color:var(--ink); background:#E9EDF0; font-size:14px;
+  -webkit-font-smoothing:antialiased;
+}
+.num{font-family:"Segoe UI","Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums}
+
+/* ===== 桌面窗口外壳 ===== */
+.window{width:1280px;height:820px;background:var(--bg);display:flex;flex-direction:column;
+  border:1px solid #B9C2C7;box-shadow:0 10px 40px rgba(20,40,50,.25);overflow:hidden}
+.titlebar{height:34px;flex:0 0 34px;background:#FBFCFC;border-bottom:1px solid var(--line-2);
+  display:flex;align-items:center;padding:0 12px;gap:8px;font-size:12.5px;color:var(--sub)}
+.titlebar .appico{width:16px;height:16px;border-radius:3px;background:var(--teal);
+  display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:700}
+.titlebar .tb-right{margin-left:auto;display:flex;gap:2px}
+.titlebar .tb-btn{width:46px;height:34px;display:flex;align-items:center;justify-content:center;color:#555}
+.titlebar .tb-btn.close:hover{background:#E81123;color:#fff}
+.titlebar .tb-btn svg{width:12px;height:12px}
+
+/* ===== 应用头 ===== */
+.app-header{flex:0 0 auto;padding:14px 22px 10px;background:var(--grad-top);border-bottom:1px solid var(--line-2)}
+.app-header h1{font-size:27px;font-weight:800;color:var(--teal-d);letter-spacing:1px;line-height:1.1}
+.app-header .sub{margin-top:5px;font-size:12.5px;color:var(--sub);letter-spacing:.3px}
+
+/* ===== 主标签 ===== */
+.tabs{flex:0 0 46px;display:flex;align-items:flex-end;gap:4px;padding:0 18px;background:#fff;border-bottom:1px solid var(--line)}
+.tab{height:38px;padding:0 22px;display:flex;align-items:center;gap:8px;font-size:15px;color:var(--sub);
+  border:1px solid transparent;border-bottom:none;border-radius:7px 7px 0 0;cursor:default;white-space:nowrap}
+.tab .n{width:19px;height:19px;border-radius:50%;background:#D7DEE1;color:#fff;font-size:12px;
+  display:flex;align-items:center;justify-content:center;font-weight:700}
+.tab.active{color:var(--teal-d);font-weight:700;background:var(--teal-ll);border-color:var(--line)}
+.tab.active .n{background:var(--teal)}
+.tab:not(.active):hover{background:#F4F8F8}
+
+/* ===== 内容区 ===== */
+.content{flex:1 1 auto;position:relative;overflow:hidden;background:#fff}
+.page{position:absolute;inset:0;display:none;flex-direction:column}
+.page.active{display:flex}
+
+/* ===== 通用控件 ===== */
+select,input[type=text],input[type=number]{
+  height:32px;border:1px solid #C6CFD3;border-radius:4px;background:#fff;padding:0 10px;
+  font-size:14px;color:var(--ink);font-family:inherit;outline:none}
+select{appearance:none;-webkit-appearance:none;padding-right:28px;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><path d='M2 4l4 4 4-4' stroke='%235F6A72' stroke-width='1.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+  background-repeat:no-repeat;background-position:right 9px center;cursor:pointer}
+select:focus,input:focus{border-color:var(--teal);box-shadow:0 0 0 2px rgba(19,168,154,.12)}
+.btn{height:34px;padding:0 18px;border-radius:4px;border:1px solid var(--teal);background:#fff;color:var(--teal-d);
+  font-size:14px;font-family:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.btn.primary{background:var(--teal);color:#fff;font-weight:600}
+.btn.primary:hover{background:var(--teal-d)}
+.btn.ghost{border-color:#C6CFD3;color:var(--sub)}
+.ico{width:20px;height:20px;flex:0 0 20px;color:#4A555C}
+.ico svg{width:100%;height:100%;display:block}
+.lbl{color:var(--ink);font-size:15px;letter-spacing:2px;white-space:nowrap}
+.lbl .en{letter-spacing:0;color:var(--sub);font-style:italic;margin-left:2px}
+
+/* 底部提示条 */
+.tipbar{flex:0 0 auto;display:flex;align-items:flex-start;gap:9px;padding:9px 20px;background:#FBFDFD;
+  border-top:1px solid var(--line-2);font-size:13px;color:var(--sub);line-height:1.5}
+.tipbar .bulb{width:19px;height:19px;flex:0 0 19px;color:#5A666D;margin-top:1px}
+.tipbar a{color:var(--teal);text-decoration:none;font-weight:600}
+.tipbar .warn-ico{width:18px;height:18px;flex:0 0 18px;color:var(--warn);margin-top:1px}
+
+/* 复制小图标按钮 */
+.copy-ico{width:30px;height:30px;border:1px solid var(--line);border-radius:5px;background:#fff;
+  display:flex;align-items:center;justify-content:center;color:#5A666D;cursor:pointer}
+.copy-ico svg{width:17px;height:17px}
+
+/* 滚动条 */
+::-webkit-scrollbar{width:11px;height:11px}
+::-webkit-scrollbar-thumb{background:#C9D2D6;border-radius:6px;border:3px solid #fff}
+::-webkit-scrollbar-thumb:hover{background:#A9B5BA}
+::-webkit-scrollbar-track{background:transparent}
+
+/* 通用小标签 */
+.tag{display:inline-block;padding:1px 8px;border-radius:3px;font-size:12px;line-height:18px}

@@ -1,0 +1,290 @@
+using System;
+using System.IO;
+using System.Reflection;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+namespace Toolbox
+{
+    internal static class Program
+    {
+        [STAThread]
+        static void Main(string[] args)
+        {
+            DiagLog.Init();
+            try
+            {
+                AppConfig.Load();
+                AppConfig.EnsureDataDir();
+                Theme.ApplyTheme(AppConfig.Current.Theme);
+                DiagLog.Write("配置已加载: " + AppConfig.ConfigPath + "  圆角=" + AppConfig.Current.EffectiveRadius + "  主题=" + AppConfig.Current.Theme + "  托盘=" + AppConfig.Current.MinimizeToTray);
+            }
+            catch (Exception ex) { DiagLog.Write("配置/主题初始化失败(继续默认): " + ex.Message); }
+            DiagLog.Write("================ 工具箱 启动 ================");
+            DiagLog.Write("进程路径 ProcessPath : " + Safe(() => Environment.ProcessPath));
+            DiagLog.Write("程序目录 BaseDirectory: " + AppContext.BaseDirectory);
+            DiagLog.Write("当前目录 CurrentDir  : " + Safe(() => Environment.CurrentDirectory));
+            DiagLog.Write("操作系统 OSVersion   : " + Environment.OSVersion);
+            DiagLog.Write("64位系统/进程        : " + Environment.Is64BitOperatingSystem + " / " + Environment.Is64BitProcess);
+            DiagLog.Write("CLR 版本             : " + Environment.Version);
+            DiagLog.Write("命令行参数           : " + (args == null || args.Length == 0 ? "(无)" : string.Join(" ", args)));
+            TryLogWindowsVersion();
+
+            // 全局异常钩子：任何未捕获异常都写日志并弹窗，避免“双击无任何提示”
+            Application.ThreadException += (s, e) =>
+            {
+                ShowFatal(e.Exception, "UI 线程异常");
+                try { Application.Exit(); } catch { }
+            };
+            AppDomain.CurrentDomain.UnhandledException += (s, e) =>
+                ShowFatal(e.ExceptionObject as Exception, "未处理异常(致命)");
+            TaskScheduler.UnobservedTaskException += (s, e) =>
+            {
+                DiagLog.Write("后台任务异常: " + e.Exception);
+                e.SetObserved();
+            };
+
+            bool diag =
+                (args != null && Array.Exists(args, a => a != null && a.IndexOf("--diag", StringComparison.OrdinalIgnoreCase) >= 0)) ||
+                (Safe(() => Environment.ProcessPath) ?? "").IndexOf("诊断", StringComparison.Ordinal) >= 0 ||
+                (Safe(() => Environment.ProcessPath) ?? "").ToLowerInvariant().Contains("diag");
+
+            try
+            {
+                Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
+                Application.EnableVisualStyles();
+                Application.SetCompatibleTextRenderingDefault(false);
+            }
+            catch (Exception ex)
+            {
+                DiagLog.Write("WinForms 初始化异常(继续): " + ex);
+            }
+
+            if (diag)
+            {
+                RunDiagnostic();
+                return;
+            }
+
+            try
+            {
+                DiagLog.Write("正在创建主窗口 MainForm ...");
+                using (var form = new MainForm())
+                {
+                    DiagLog.Write("MainForm 创建成功，进入消息循环。");
+                    Application.Run(form);
+                }
+                DiagLog.Write("程序正常退出。");
+            }
+            catch (Exception ex)
+            {
+                ShowFatal(ex, "启动 Main");
+            }
+        }
+
+        private static string Safe(Func<string> f)
+        {
+            try { return f(); } catch { return "(读取失败)"; }
+        }
+
+        private static void TryLogWindowsVersion()
+        {
+            try
+            {
+                using (var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion"))
+                {
+                    if (k != null)
+                    {
+                        DiagLog.Write("Windows 产品名       : " + k.GetValue("ProductName"));
+                        DiagLog.Write("内部版本 Build      : " + k.GetValue("CurrentBuild") + "  版本号 DisplayVersion: " + k.GetValue("DisplayVersion"));
+                    }
+                }
+            }
+            catch (Exception ex) { DiagLog.Write("读取系统版本失败: " + ex.Message); }
+        }
+
+        // ---------------- 诊断模式（控制台自检，窗口停留） ----------------
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+        private static extern bool SetConsoleOutputCP(uint cp);
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+        private static extern bool SetConsoleCP(uint cp);
+
+        private static void RunDiagnostic()
+        {
+            try
+            {
+                try { SetConsoleOutputCP(65001); SetConsoleCP(65001); Console.OutputEncoding = Encoding.UTF8; } catch { }
+                DiagLog.Write("---------------- 诊断模式开始 ----------------");
+
+                // 系统版本门槛检查：.NET 8 自包含需 Win10 1607 (Build 14393) 及以上
+                try
+                {
+                    using (var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion"))
+                    {
+                        if (k != null && int.TryParse(k.GetValue("CurrentBuild") as string, out int build))
+                        {
+                            if (build < 14393)
+                                DiagLog.Write("[严重] 当前 Windows Build=" + build + "，低于 14393。.NET 8 程序仅支持 Windows 10 1607(Build 14393) 及以上；Win7/8/8.1 无法运行，请升级系统或改用旧版 .NET 框架版本。");
+                            else
+                                DiagLog.Write("[OK] Windows Build=" + build + "，满足 .NET 8 最低要求(>=14393)。");
+                        }
+                    }
+                }
+                catch (Exception ex) { DiagLog.Write("系统版本检查失败: " + ex.Message); }
+
+                string baseDir = AppContext.BaseDirectory;
+                string[] must =
+                {
+                    "Toolbox.dll", "coreclr.dll", "hostfxr.dll", "hostpolicy.dll",
+                    "System.Windows.Forms.dll", "System.Drawing.Common.dll", "System.Private.CoreLib.dll"
+                };
+                DiagLog.Write("[1] 关键文件检查（目录: " + baseDir + "）");
+                foreach (var f in must)
+                {
+                    string p = Path.Combine(baseDir, f);
+                    if (File.Exists(p))
+                        DiagLog.Write("    [OK]   " + f + "  (" + new FileInfo(p).Length + " bytes)");
+                    else
+                        DiagLog.Write("    [缺失] " + f);
+                }
+
+                DiagLog.Write("[2] 加载主程序集");
+                try
+                {
+                    var asm = Assembly.LoadFrom(Path.Combine(baseDir, "Toolbox.dll"));
+                    DiagLog.Write("    [OK] Toolbox.dll 版本 " + asm.GetName().Version);
+                }
+                catch (Exception ex) { DiagLog.Write("    [失败] 加载程序集: " + ex); }
+
+                DiagLog.Write("[3] 引擎数据自检（不依赖界面）");
+                try
+                {
+                    var h6 = Tol.CalcBand(false, "h", 6, 100);
+                    DiagLog.Write("    公差 Φ100 h6 = " + h6.Upper + "/" + h6.Lower + "  (期望 0/-22)");
+                    var m = ThreadData.Build(ThreadData.Categories[0]);
+                    DiagLog.Write("    公制 M 规格数 = " + m.Count);
+                    DiagLog.Write("    牙套行数 = " + ThreadData.Inserts().Count);
+                    DiagLog.Write("    材料数 = " + MaterialData.All.Count);
+                    DiagLog.Write("    [OK] 引擎数据正常。");
+                }
+                catch (Exception ex) { DiagLog.Write("    [失败] 引擎自检: " + ex); }
+
+                DiagLog.Write("[4] 界面构造自检（创建 MainForm 并强制创建全部控件句柄，不显示窗口）");
+                try
+                {
+                    using (var form = new MainForm())
+                    {
+                        DiagLog.Write("    MainForm 构造成功，递归创建控件句柄 ...");
+                        ForceHandles(form);
+                        DiagLog.Write("    [OK] 全部控件构造与句柄创建成功，界面代码无异常。");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    DiagLog.Write("    [失败] 界面构造抛出异常:");
+                    DiagLog.Write(ex.ToString());
+                }
+
+                DiagLog.Write("---------------- 诊断结束 ----------------");
+                DiagLog.Write("日志文件: " + DiagLog.Path);
+                DiagLog.Write("若上方有 [失败] 行，请把本窗口全部内容或日志文件发给开发者。");
+            }
+            catch (Exception ex)
+            {
+                DiagLog.Write("诊断流程自身异常: " + ex);
+            }
+            finally
+            {
+                try
+                {
+                    Console.WriteLine();
+                    Console.WriteLine("==================================================");
+                    Console.WriteLine("诊断完成。请把本窗口内容截图/复制，或把日志文件发给开发者。");
+                    Console.WriteLine("按回车键关闭本窗口 ...");
+                    Console.ReadLine();
+                }
+                catch { }
+            }
+        }
+
+        private static void ForceHandles(Control c)
+        {
+            try { var _ = c.Handle; }
+            catch (Exception ex)
+            {
+                DiagLog.Write("    [句柄失败] " + c.GetType().Name + " 名称='" + c.Name + "' : " +
+                              ex.GetType().Name + ": " + ex.Message);
+            }
+            foreach (Control child in c.Controls)
+                ForceHandles(child);
+        }
+
+        // ---------------- 致命错误弹窗 + 日志 ----------------
+        private static void ShowFatal(Exception ex, string where)
+        {
+            try { DiagLog.Write("致命错误 @" + where + " : " + ex); } catch { }
+            string detail;
+            try
+            {
+                detail =
+                    "工具箱启动失败（" + where + "）\r\n\r\n" +
+                    "异常类型：" + (ex == null ? "(未知)" : ex.GetType().FullName) + "\r\n" +
+                    "异常信息：" + (ex == null ? "" : ex.Message) + "\r\n\r\n" +
+                    "堆栈：\r\n" + (ex == null ? "" : ex.StackTrace) + "\r\n\r\n" +
+                    "日志文件：\r\n" + DiagLog.Path + "\r\n\r\n" +
+                    "请把本窗口截图，或把上面的日志文件发给开发者。";
+            }
+            catch { detail = "工具箱启动失败，且无法生成详细信息。\r\n日志：" + DiagLog.Path; }
+
+            try
+            {
+                MessageBox.Show(detail, "工具箱 - 启动错误",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            catch
+            {
+                try { Console.WriteLine(detail); } catch { }
+            }
+        }
+    }
+
+    /// <summary>轻量启动日志：优先写 exe 同目录，不可写则写 %TEMP%。</summary>
+    internal static class DiagLog
+    {
+        public static string Path { get; private set; }
+        private static readonly object _lock = new object();
+
+        public static void Init()
+        {
+            string exeDir = null;
+            try { exeDir = System.IO.Path.GetDirectoryName(Environment.ProcessPath); } catch { }
+            string[] candidates =
+            {
+                exeDir != null ? System.IO.Path.Combine(exeDir, "Toolbox_日志.txt") : null,
+                System.IO.Path.Combine(AppContext.BaseDirectory, "Toolbox_日志.txt"),
+                System.IO.Path.Combine(System.IO.Path.GetTempPath(), "Toolbox_日志.txt")
+            };
+            foreach (var c in candidates)
+            {
+                if (string.IsNullOrEmpty(c)) continue;
+                try
+                {
+                    File.WriteAllText(c, "工具箱 启动日志\r\n生成时间: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "\r\n\r\n", Encoding.UTF8);
+                    Path = c;
+                    return;
+                }
+                catch { }
+            }
+            Path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "Toolbox_日志.txt");
+        }
+
+        public static void Write(string msg)
+        {
+            string line = "[" + DateTime.Now.ToString("HH:mm:ss.fff") + "] " + msg;
+            try { lock (_lock) { File.AppendAllText(Path, line + Environment.NewLine, Encoding.UTF8); } } catch { }
+            try { Console.WriteLine(line); } catch { }
+        }
+    }
+}

@@ -1,0 +1,63 @@
+工具箱 v1.2.1 —— 双击打不开 / 没有任何提示 怎么办
+============================================================
+
+请按下面顺序排查（多数情况是第 1、2、3 条）：
+
+【1】先确认系统版本（.NET 8 仅支持 Windows 10 1607 / Build 14393 及以上）
+    按 Win + R，输入 winver 回车。
+    - 显示 Windows 10 或 Windows 11：继续第 2 条。
+    - 显示 Windows 7 / 8 / 8.1：本程序无法运行，请升级到 Win10/11，
+      或联系开发者获取旧框架版本。
+
+【2】必须把整个文件夹解压后运行，不能只拖出 exe
+    本便携版是“文件夹版”，主程序 工具箱.exe 必须和同目录的
+    Toolbox.dll 及 200 多个运行时文件放在一起。
+    请先把整个 zip 解压到 D 盘或 U 盘（不要直接在压缩包窗口里双击，
+    也不要只把 exe 单独拖到桌面），再进入文件夹双击 工具箱.exe。
+
+【3】杀毒软件 / Windows Defender 静默拦截（最常见）
+    本程序未做数字签名，自包含 exe 容易被 360、火绒、电脑管家、
+    Windows Defender 拦截或隔离，表现为“双击没反应、进程一闪而过”。
+    - 打开杀毒软件的“隔离区 / 恢复区 / 信任区”，把本程序恢复并加入信任；
+    - 或临时关闭实时防护后再试；
+    - 也可右键主程序 →“以管理员身份运行”。
+
+【4】用诊断程序定位（强烈建议，能看到具体错误）
+    双击本文件夹里的 “诊断-打不开请双击我.bat”，或直接双击
+    “工具箱_诊断.exe”（也可运行英文名 Toolbox_diag.exe），
+    会弹出黑色控制台窗口并自动自检：
+      [OK] 表示该项正常；[失败] / [严重] 表示问题所在。
+    其中界面构造自检会递归创建全部窗口控件，能精确定位界面异常。
+    把黑窗口内容截图发回，或把同目录生成的 “Toolbox_日志.txt”
+    发给开发者，即可精确定位。
+
+【5】单文件版首次运行的临时解压
+    若使用单独的 “工具箱_v1.2.1.exe”（约 64MB），首次启动会
+    解压到 %TEMP%\.net\Toolbox\；若 %TEMP% 被限制或被杀软清理会失败。
+    这种情况请改用本“免解压便携版”文件夹（不写临时解压目录），
+    或设置环境变量 DOTNET_BUNDLE_EXTRACT_BASE_DIR 指向 D 盘后再运行：
+      set DOTNET_BUNDLE_EXTRACT_BASE_DIR=D:\Toolbox\.extract
+      工具箱_v1.2.1.exe
+
+【6】点右上角 X 不是关闭，而是最小化到系统托盘（v1.2.1 新增）
+    默认点窗口右上角 X 会隐藏到屏幕右下角托盘（后台继续运行），
+    双击托盘里的“工具箱”图标可恢复窗口；右键托盘图标选
+    “退出工具箱”才会真正关闭。若希望点 X 直接退出：
+    打开“设置”页 → 取消勾选“点 X 时最小化到系统托盘”，
+    设置保存在程序同目录 config.json，不写注册表。
+
+【7】核对下载是否完整
+    单文件 exe 约 64 MB；文件夹版 zip 约 60 MB（压缩后）。
+    若文件只有几百 KB 或几 MB，说明下载中断/被拦截，请重新下载。
+
+------------------------------------------------------------
+English quick guide:
+- Requires Windows 10 1607 (Build 14393) or later; Win7/8/8.1 are unsupported.
+- Extract the WHOLE zip to a folder first. Do not run inside the zip or copy only the exe.
+- Antivirus/Defender may silently block the unsigned self-contained exe:
+  restore it from Quarantine, add an exclusion, or run as administrator.
+- Run "诊断-打不开请双击我.bat" / 工具箱_诊断.exe / Toolbox_diag.exe,
+  then send a screenshot of the console window or Toolbox_日志.txt.
+- In v1.2.1, clicking X minimizes to the system tray (not exit).
+  Double-click the tray icon to restore; right-click → Exit to quit.
+  Turn this off in the Settings tab if you want X to close the app.

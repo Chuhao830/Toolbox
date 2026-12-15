@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .fit-wrap{flex:1;display:flex;flex-direction:column;padding:10px 22px 4px;min-height:0}
+  .fit-top{display:flex;justify-content:flex-end;align-items:center;margin-bottom:6px}
+  .mode-switch{font-size:16px;color:var(--weak);display:flex;gap:14px;align-items:center}
+  .mode-switch b{color:var(--ink);font-weight:800;font-size:17px;position:relative}
+  .mode-switch b::after{content:"";position:absolute;left:0;right:0;bottom:-5px;height:3px;border-radius:2px;background:var(--teal)}
+  .mode-switch .sep{color:#C4CCD0}
+  .fit-body{flex:1;display:flex;min-height:0;gap:18px}
+  /* 左矩阵 */
+  .matrix-zone{flex:1;min-width:0;display:flex;flex-direction:column}
+  .fit-table{border-collapse:separate;border-spacing:0;margin:0 auto}
+  .fit-table th,.fit-table td{border:1px solid #C9D2D6;text-align:center;padding:0}
+  .fit-table thead .axis{background:#F2F6F6;color:var(--sub);font-weight:700;font-size:13px;height:22px}
+  .fit-table thead .col{background:#F7FAFA;color:#3A444B;font-weight:600;height:24px;min-width:38px;font-size:12.5px}
+  .fit-table .rowhead{background:#F2F6F6;color:var(--ink);font-weight:800;font-size:14px;width:42px}
+  .fit-table .corner{background:#F2F6F6;color:var(--sub);font-weight:700;font-size:12px;line-height:1.2}
+  .zone-row td{height:24px;background:#FBFDFD;border-left:none;border-right:none;border-top:none}
+  .zone-row .zname{font-size:13px;color:var(--sub);font-weight:700;letter-spacing:3px;border-bottom:1.5px solid #C9D2D6}
+  .fit-table td.cell{height:42px;min-width:38px;background:#fff;color:#2B3338;cursor:default}
+  .frac{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.12;padding:2px 0}
+  .frac .hole{font-size:12.5px;font-weight:700;font-family:"Segoe UI",sans-serif}
+  .frac .bar{width:78%;height:1px;background:#9AA4AB;margin:1.5px 0}
+  .frac .shaft{font-size:12.5px;font-family:"Segoe UI",sans-serif}
+  .fit-table td.cell.pref{background:var(--green);color:#fff}
+  .fit-table td.cell.pref .frac .bar{background:rgba(255,255,255,.75)}
+  .fit-table td.cell.sel{outline:2.5px solid var(--teal-d);outline-offset:-1px;z-index:3;position:relative}
+  /* 右结果栏 */
+  .fit-result{width:372px;flex:0 0 372px;display:flex;flex-direction:column;justify-content:center;gap:20px;padding:0 6px 10px}
+  .legend{display:flex;align-items:center;gap:10px;font-size:15px;color:var(--sub)}
+  .legend i{width:22px;height:22px;border-radius:3px;background:var(--green);display:inline-block}
+  .big-result{display:flex;align-items:center;gap:14px}
+  .br-nom{font-size:46px;font-weight:800;color:#2B3338;font-family:"Segoe UI",sans-serif;line-height:1}
+  .br-frac{display:flex;flex-direction:column;align-items:center;font-family:Georgia,"Times New Roman",serif;font-style:italic;font-size:38px;color:#2B3338;line-height:1.05}
+  .br-frac .bar{width:100%;height:2.5px;background:#2B3338;margin:3px 0}
+  .br-dev{display:flex;flex-direction:column;font-size:23px;font-weight:700;color:#2B3338;font-family:"Segoe UI",sans-serif;line-height:1.25;min-width:104px}
+  .br-dev .bar{height:2px;background:#2B3338;margin:3px 0}
+  .br-clear{display:flex;flex-direction:column;font-size:25px;font-weight:700;color:#2B3338;font-family:"Segoe UI",sans-serif;line-height:1.3;min-width:96px}
+  .br-copy{margin-left:auto;align-self:flex-start}
+  .br-copy .copy-ico{width:38px;height:38px}
+  .br-copy .copy-ico svg{width:21px;height:21px}
+  .fr-opt{display:flex;align-items:center;gap:14px 18px;font-size:14.5px;color:var(--ink);flex-wrap:wrap;row-gap:12px}
+  .opt{display:flex;align-items:center;gap:7px;cursor:default;white-space:nowrap}
+  .opt .box{width:16px;height:16px;border:2px solid #8A959B;border-radius:3px;display:flex;align-items:center;justify-content:center;flex:0 0 16px}
+  .opt.on .box{border-color:var(--ink);background:var(--ink)}
+  .opt.on .box::after{content:"";width:8px;height:8px;background:#fff;border-radius:1px}
+  .opt .mini-ico{width:20px;height:20px;color:#5A666D;flex:0 0 20px}
+  .fr-size{display:flex;align-items:center;gap:8px;margin-left:auto;white-space:nowrap;flex-shrink:0}
+  .fr-size input{width:78px;height:32px;text-align:center;font-weight:700;font-size:15px}
+</style>
+</head>
+<body>
+<div class="window">
+  <div class="titlebar">
+    <span class="appico">工</span><span>工具箱 v1.2.1</span>
+    <div class="tb-right">
+      <div class="tb-btn"><svg viewBox="0 0 12 12"><rect x="1.5" y="5.5" width="9" height="1.2" fill="currentColor"/></svg></div>
+      <div class="tb-btn"><svg viewBox="0 0 12 12"><rect x="1.8" y="1.8" width="8.4" height="8.4" fill="none" stroke="currentColor" stroke-width="1.1"/></svg></div>
+      <div class="tb-btn close"><svg viewBox="0 0 12 12"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></div>
+    </div>
+  </div>
+  <div class="app-header">
+    <h1>工具箱</h1>
+    <div class="sub">公差查询（GB/T 1800.1-2020 极限偏差 + 配合矩阵） · 螺纹查询（10 大类别全规格 + 攻牙表底孔 + 钢丝螺套） · 质量计算（46 材料 / 尺寸串识别 / 重量金额）</div>
+  </div>
+  <div class="tabs">
+    <div class="tab active"><span class="n">1</span>公差查询</div>
+    <div class="tab"><span class="n">2</span>螺纹查询（全标准 + 牙套）</div>
+    <div class="tab"><span class="n">3</span>质量计算</div>
+  </div>
+
+  <div class="content">
+    <div class="page active">
+      <div class="fit-wrap">
+        <div class="fit-top">
+          <div class="mode-switch"><span>极限偏差</span><span class="sep">|</span><b>配合公差</b></div>
+        </div>
+        <div class="fit-body">
+          <div class="matrix-zone"><table class="fit-table" id="fitTable"></table></div>
+          <div class="fit-result">
+            <div class="legend"><i></i>优先选用配合</div>
+            <div class="big-result">
+              <div class="br-nom num">100</div>
+              <div class="br-frac"><span>H7</span><span class="bar"></span><span>f6</span></div>
+              <div class="br-dev num">
+                <span>+ 0.035</span><span>0</span>
+                <span class="bar"></span>
+                <span>− 0.036</span><span>− 0.058</span>
+              </div>
+              <div class="br-clear num">
+                <span>+ 0.093</span><span>+ 0.036</span>
+              </div>
+              <div class="br-copy"><div class="copy-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></div></div>
+            </div>
+            <div class="fr-opt">
+              <span class="opt on"><span class="box"></span>基孔制配合</span>
+              <span class="opt"><span class="box"></span>基轴制配合</span>
+              <span class="fr-size">
+                <svg class="mini-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 17l14-14 4 4L7 21H3z" stroke-linejoin="round"/><path d="M13 7l4 4"/></svg>
+                公称尺寸 <input type="text" value="100"> mm
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="tipbar">
+        <span class="warn-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l9.5 17H2.5z"/><path d="M12 10v4.5M12 17.4v.2" stroke-linecap="round"/></svg></span>
+        <span>温馨提示：公称尺寸 <b class="num">Φ100 H7/f6</b> 的配合公差为 <b style="color:var(--green)">间隙配合</b>，最大间隙 <b class="num">0.093 mm</b>，最小间隙 <b class="num">0.036 mm</b>。点击矩阵中的配合代号可联动结果。</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const letters=['a','b','c','d','e','f','g','h','js','k','m','n','p','r','s','t','u','v','x'];
+// 每行：孔等级、轴等级、起始列、存在的轴字母、优先集合
+const rows=[
+ {h:'H6', g:5, start:'f', cells:['f','g','h','js','k','m','n','p','r','s','t'], pref:[]},
+ {h:'H7', g:6, start:'f', cells:['f','g','h','js','k','m','n','p','r','s','t','u','v','x'], pref:['g','h','k','n','p','s','u']},
+ {h:'H8', g:7, start:'e', cells:['e','f','g','h','js','k','m','n','p','r','s','t','u'], pref:['f','h']},
+ {h:'H9', g:9, start:'c', cells:['c','d','e','f','h'], pref:['d','h']},
+ {h:'H10',g:10,start:'c', cells:['c','d','e','f','h'], pref:['d']},
+ {h:'H11',g:11,start:'a', cells:['a','b','c','d','h'], pref:['c','h']},
+ {h:'H12',g:12,start:'b', cells:['b','c','d','e','f','g','h'], pref:['c','h']},
+];
+const idx=l=>letters.indexOf(l);
+const table=document.getElementById('fitTable');
+let html='<thead><tr><th class="corner" rowspan="2">基准<br>孔</th><th class="axis" colspan="'+letters.length+'">轴</th></tr>';
+html+='<tr>';letters.forEach(l=>html+='<th class="col">'+l+'</th>');html+='</tr></thead><tbody>';
+// 分区：间隙 a-h(8) 过渡 js,k,m,n(4) 过盈 p..z(9)
+html+='<tr class="zone-row"><td class="corner"></td>';
+html+='<td class="zname" colspan="8">间隙配合</td>';
+html+='<td class="zname" colspan="4">过渡配合</td>';
+html+='<td class="zname" colspan="7">过盈配合</td></tr>';
+rows.forEach(r=>{
+  html+='<tr><td class="rowhead">'+r.h+'</td>';
+  const startIdx=idx(r.start);
+  letters.forEach((l,ci)=>{
+    if(ci<startIdx || !r.cells.includes(l)){ html+='<td class="cell" style="border-color:transparent"></td>'; return; }
+    const isPref=r.pref.includes(l);
+    const sel=(r.h==='H7'&&l==='f');
+    html+='<td class="cell'+(isPref?' pref':'')+(sel?' sel':'')+'"><div class="frac"><span class="hole">'+r.h+'</span><span class="bar"></span><span class="shaft">'+l+r.g+'</span></div></td>';
+  });
+  html+='</tr>';
+});
+html+='</tbody>';
+table.innerHTML=html;
+</script>
+</body>
+</html>

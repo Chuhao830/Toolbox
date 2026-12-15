@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .set-wrap{flex:1;min-height:0;padding:15px 28px 10px;display:flex;flex-direction:column}
+  .set-title{font-size:21px;font-weight:800;letter-spacing:1px}
+  .set-sub{font-size:12.5px;color:var(--sub);margin:2px 0 12px}
+  .set-grid{flex:1;min-height:0;display:flex;gap:14px;align-items:flex-start}
+  .set-col-l{flex:1.3;min-width:0}
+  .set-col-r{flex:1;min-width:0;display:flex;flex-direction:column;gap:12px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:13px 18px 14px;box-shadow:0 2px 10px rgba(30,60,70,.04)}
+  .card h3{font-size:15px;font-weight:800;display:flex;align-items:center;gap:9px;margin-bottom:2px}
+  .card h3 .ci{width:19px;height:19px;color:var(--teal-d)}
+  .card .desc{font-size:12px;color:var(--sub);margin-bottom:10px}
+  /* 圆角选项卡 */
+  .opt-row{display:flex;gap:12px}
+  .opt{flex:1;min-width:0;border:1.5px solid var(--line);border-radius:10px;cursor:pointer;background:#fff;position:relative;overflow:hidden;transition:border-color .15s,background .15s}
+  .opt:hover{border-color:#9FD8D2}
+  .opt.sel{border-color:var(--teal);background:var(--teal-ll);box-shadow:inset 0 0 0 1px var(--teal)}
+  .opt .badge{position:absolute;top:0;right:0;background:var(--teal);color:#fff;font-size:10.5px;font-weight:700;padding:2px 9px;border-bottom-left-radius:9px;z-index:2}
+  .pv{height:74px;background:linear-gradient(180deg,#F7FAFA,#ECF4F3);display:flex;align-items:center;justify-content:center;border-bottom:1px solid var(--line-2)}
+  .dual{display:flex;gap:8px;align-items:center}
+  .miniwin{width:104px;height:56px;background:#fff;border:1.6px solid #8A959B;overflow:hidden;display:flex;flex-direction:column;flex:0 0 auto}
+  .miniwin.sq{border-radius:0}
+  .miniwin.rd{border-radius:11px}
+  .miniwin .mw-bar{height:12px;background:#DDE7E6;border-bottom:1px solid #C9D4D3;display:flex;align-items:center;padding-left:5px;gap:3px;flex:0 0 auto}
+  .miniwin .mw-bar i{width:4.5px;height:4.5px;border-radius:50%;background:#B6C2C1;display:block}
+  .miniwin .mw-body{flex:1;display:flex;gap:5px;padding:5px}
+  .miniwin .mw-body i{flex:1;background:#E7EFEE;border-radius:2px;display:block}
+  .miniwin .mw-body i:first-child{flex:0 0 22px;background:#D7E8E5}
+  .dual .miniwin{width:76px;height:48px}
+  .dual .miniwin .mw-bar{height:10px}
+  .dual .miniwin .mw-body{padding:4px;gap:3px}
+  .opt .ot{padding:8px 11px 9px}
+  .opt .ot .t{font-size:13.5px;font-weight:800;color:var(--ink)}
+  .opt.sel .ot .t{color:var(--teal-d)}
+  .opt .ot .d{font-size:11px;color:var(--sub);margin-top:2px;line-height:1.45}
+  .sysnote{margin-top:10px;font-size:11.5px;color:var(--sub);background:#F4F8F8;border:1px dashed #C4DAD7;border-radius:7px;padding:7px 11px;line-height:1.6}
+  .sysnote b{color:var(--teal-d);font-weight:700}
+  /* 主题色 */
+  .theme-row{display:flex;align-items:center;gap:10px;margin-top:11px}
+  .theme-row .lab{font-size:12.5px;color:var(--ink);font-weight:700;margin-right:2px}
+  .swatch{width:24px;height:24px;border-radius:50%;cursor:pointer;border:2px solid #fff;box-shadow:0 0 0 1.5px var(--line);display:flex;align-items:center;justify-content:center;color:#fff}
+  .swatch.sel{box-shadow:0 0 0 2px var(--teal)}
+  .swatch svg{width:13px;height:13px;opacity:0}
+  .swatch.sel svg{opacity:1}
+  .theme-row .cur{margin-left:5px;font-size:12px;color:var(--sub)}
+  /* 数据行（纵向紧凑） */
+  .data-row{padding:7px 0;border-bottom:1px solid var(--line-2)}
+  .data-row:last-child{border-bottom:0;padding-bottom:0}
+  .dr-line{display:flex;align-items:center;gap:10px}
+  .data-row .di{width:20px;height:20px;color:var(--teal-d);flex:0 0 20px}
+  .data-row .dt{font-size:13px;color:var(--ink);font-weight:700;width:64px;flex:0 0 64px}
+  .pathbox{font-family:Consolas,"Courier New",monospace;font-size:12px;background:#F4F7F7;border:1px solid var(--line);border-radius:6px;padding:5px 10px;color:var(--teal-d);flex:1;min-width:0}
+  .data-row .dd{margin:5px 0 0 30px;font-size:11.5px;color:var(--sub);line-height:1.45}
+  .btn{height:30px;padding:0 13px;border:1px solid var(--teal);background:#fff;color:var(--teal-d);border-radius:6px;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap;flex:0 0 auto}
+  .btn.primary{background:var(--teal);color:#fff}
+  /* 关于 */
+  .about-top{display:flex;align-items:center;gap:13px}
+  .about .logo{width:50px;height:50px;border-radius:12px;background:linear-gradient(135deg,var(--teal),var(--teal-d));color:#fff;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:800;flex:0 0 50px;box-shadow:0 4px 12px rgba(19,168,154,.3)}
+  .about .info h4{font-size:16px;font-weight:800;letter-spacing:.5px}
+  .about .info h4 span{font-size:12.5px;color:var(--teal-d);font-weight:700;margin-left:4px}
+  .about .info .v{font-size:11.5px;color:var(--sub);margin-top:3px;line-height:1.55}
+  .about .info .v code{background:#F0F5F4;padding:1px 6px;border-radius:4px;color:var(--teal-d);font-family:Consolas,monospace;font-size:11px}
+  .about .basis{font-size:11.5px;color:var(--sub);line-height:1.6;margin-top:9px;padding-top:9px;border-top:1px solid var(--line-2)}
+  .about .acts{display:flex;gap:10px;justify-content:flex-end;margin-top:11px}
+</style>
+</head>
+<body>
+<div class="window">
+  <div class="titlebar">
+    <span class="appico">工</span><span>工具箱 v1.2.1</span>
+    <div class="tb-right">
+      <div class="tb-btn"><svg viewBox="0 0 12 12"><rect x="1.5" y="5.5" width="9" height="1.2" fill="currentColor"/></svg></div>
+      <div class="tb-btn"><svg viewBox="0 0 12 12"><rect x="1.8" y="1.8" width="8.4" height="8.4" fill="none" stroke="currentColor" stroke-width="1.1"/></svg></div>
+      <div class="tb-btn close"><svg viewBox="0 0 12 12"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></div>
+    </div>
+  </div>
+  <div class="app-header">
+    <h1>工具箱</h1>
+    <div class="sub">公差查询（GB/T 1800.1-2020 极限偏差 + 配合矩阵） · 螺纹查询（10 大类别全规格 + 攻牙表底孔 + 钢丝螺套） · 质量计算（46 材料 / 尺寸串识别 / 重量金额）</div>
+  </div>
+  <div class="tabs">
+    <div class="tab"><span class="n">1</span>公差查询</div>
+    <div class="tab"><span class="n">2</span>螺纹查询（全标准 + 牙套）</div>
+    <div class="tab"><span class="n">3</span>质量计算</div>
+    <div class="tab active"><span class="n">4</span>设置</div>
+  </div>
+
+  <div class="content">
+    <div class="page active">
+      <div class="set-wrap">
+        <div class="set-title">设置</div>
+        <div class="set-sub">界面外观、便携数据存储与版本信息；偏好仅保存在程序目录，不写入系统盘或注册表。</div>
+
+        <div class="set-grid">
+          <!-- 左：界面外观 -->
+          <div class="set-col-l">
+            <div class="card">
+              <h3><span class="ci"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg></span>界面外观</h3>
+              <div class="desc">窗口与控件的圆角风格，默认「跟随系统」，也可手动强制指定。</div>
+
+              <div class="opt-row" id="radiusOpts">
+                <div class="opt sel" data-v="auto">
+                  <span class="badge">默认</span>
+                  <div class="pv">
+                    <div class="dual">
+                      <div class="miniwin sq"><div class="mw-bar"><i></i><i></i><i></i></div><div class="mw-body"><i></i><i></i><i></i></div></div>
+                      <div class="miniwin rd"><div class="mw-bar"><i></i><i></i><i></i></div><div class="mw-body"><i></i><i></i><i></i></div></div>
+                    </div>
+                  </div>
+                  <div class="ot"><div class="t">跟随系统</div><div class="d">自动识别 Windows：Win10 直角，Win11 圆角</div></div>
+                </div>
+
+                <div class="opt" data-v="square">
+                  <div class="pv">
+                    <div class="miniwin sq"><div class="mw-bar"><i></i><i></i><i></i></div><div class="mw-body"><i></i><i></i><i></i></div></div>
+                  </div>
+                  <div class="ot"><div class="t">直角界面</div><div class="d">窗口、按钮、表格、卡片统一直角</div></div>
+                </div>
+
+                <div class="opt" data-v="round">
+                  <div class="pv">
+                    <div class="miniwin rd"><div class="mw-bar"><i></i><i></i><i></i></div><div class="mw-body"><i></i><i></i><i></i></div></div>
+                  </div>
+                  <div class="ot"><div class="t">圆角界面</div><div class="d">Win11 风格圆角；Win10 下由控件自绘</div></div>
+                </div>
+              </div>
+
+              <div class="sysnote">
+                <b>跟随系统判定：</b>Windows 10（内部版本 10240–21999）→ 直角 UI；Windows 11（内部版本 ≥ 22000）→ 圆角 UI。手动选择后写入便携配置，重启保持。
+              </div>
+
+              <div class="theme-row">
+                <span class="lab">主题色</span>
+                <span class="swatch sel" style="background:#13A89A"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg></span>
+                <span class="swatch" style="background:#3B6FE0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg></span>
+                <span class="swatch" style="background:#2EAE6B"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg></span>
+                <span class="swatch" style="background:#E08A1E"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg></span>
+                <span class="swatch" style="background:#4A555C"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg></span>
+                <span class="cur">CAP 青绿（默认，参照原版）</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 右：数据 + 关于 -->
+          <div class="set-col-r">
+            <div class="card">
+              <h3><span class="ci"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span>数据与便携</h3>
+              <div class="desc">绿色便携：拷贝整个文件夹即可迁移，不写系统盘、不写注册表。</div>
+              <div class="data-row">
+                <div class="dr-line">
+                  <span class="di"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span>
+                  <span class="dt">数据目录</span>
+                  <span class="pathbox">.\data\</span>
+                  <button class="btn">打开文件夹</button>
+                </div>
+                <div class="dd">材料库、自定义密度、螺纹补充数据</div>
+              </div>
+              <div class="data-row">
+                <div class="dr-line">
+                  <span class="di"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></span>
+                  <span class="dt">配置文件</span>
+                  <span class="pathbox">.\config.json</span>
+                  <button class="btn">恢复默认</button>
+                </div>
+                <div class="dd">界面圆角、主题色、最近使用等偏好（自动保存）</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <h3><span class="ci"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.2"/></svg></span>关于</h3>
+              <div class="about" style="margin-top:9px">
+                <div class="about-top">
+                  <div class="logo">工</div>
+                  <div class="info">
+                    <h4>工具箱<span>v1.2.1</span></h4>
+                    <div class="v">内部技术名 <code>Toolbox</code>（程序集 / 命名空间）</div>
+                    <div class="v">界面参照 CAPToolbox 原版风格，补全原版缺失的螺纹底孔与材料数据</div>
+                  </div>
+                </div>
+                <div class="basis">数据依据：GB/T 1800.1-2020、GB/T 196/197、ISO 965、螺丝攻牙钻孔径对照表、GB/T 24425 等；结果仅供工程参考。</div>
+                <div class="acts">
+                  <button class="btn">检查更新</button>
+                  <button class="btn primary">GitHub 仓库 / Release</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tipbar">
+        <span class="bulb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.8.7 1 1.5 1 2.5h6c0-1 .2-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg></span>
+        <span>设置自动保存到程序目录 <b style="color:var(--teal-d)">config.json</b>；圆角风格切换后即时预览，重启程序后保持。</span>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+  document.querySelectorAll('#radiusOpts .opt').forEach(o=>{
+    o.addEventListener('click',()=>{
+      document.querySelectorAll('#radiusOpts .opt').forEach(x=>x.classList.remove('sel'));
+      o.classList.add('sel');
+    });
+  });
+  document.querySelectorAll('.swatch').forEach(s=>{
+    s.addEventListener('click',()=>{
+      document.querySelectorAll('.swatch').forEach(x=>x.classList.remove('sel'));
+      s.classList.add('sel');
+    });
+  });
+</script>
+</body>
+</html>

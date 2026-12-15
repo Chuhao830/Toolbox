@@ -1,0 +1,241 @@
+using System;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+
+namespace Toolbox
+{
+    public enum GlyphKind
+    {
+        Bolt, Wrench, Cube, Copy, Warn, Bulb, Search, Folder, Gear,
+        External, Pencil, Database, Check, Info, Close, Minus, Plus, Tag, Chart
+    }
+
+    /// <summary>统一 24×24 线性图标（GDI+ 矢量绘制，颜色/尺寸参数化，无外部资源）。</summary>
+    public static class Glyph
+    {
+        public static Bitmap Make(GlyphKind kind, Color color, int size = 24, float stroke = 1.7f)
+        {
+            var bmp = new Bitmap(size, size);
+            using (var g = Graphics.FromImage(bmp))
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.Clear(Color.Transparent);
+                float s = size / 24f;
+                g.ScaleTransform(s, s);
+                using (var pen = new Pen(color, stroke) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+                using (var brush = new SolidBrush(color))
+                {
+                    Draw(kind, g, pen, brush);
+                }
+            }
+            return bmp;
+        }
+
+        public static void Draw(GlyphKind kind, Graphics g, Pen pen, Brush brush)
+        {
+            switch (kind)
+            {
+                case GlyphKind.Bolt: DrawBolt(g, pen); break;
+                case GlyphKind.Wrench: DrawWrench(g, pen); break;
+                case GlyphKind.Cube: DrawCube(g, pen); break;
+                case GlyphKind.Copy: DrawCopy(g, pen); break;
+                case GlyphKind.Warn: DrawWarn(g, pen); break;
+                case GlyphKind.Bulb: DrawBulb(g, pen); break;
+                case GlyphKind.Search: DrawSearch(g, pen); break;
+                case GlyphKind.Folder: DrawFolder(g, pen); break;
+                case GlyphKind.Gear: DrawGear(g, pen); break;
+                case GlyphKind.External: DrawExternal(g, pen); break;
+                case GlyphKind.Pencil: DrawPencil(g, pen); break;
+                case GlyphKind.Database: DrawDatabase(g, pen); break;
+                case GlyphKind.Check: DrawCheck(g, pen); break;
+                case GlyphKind.Info: DrawInfo(g, pen); break;
+                case GlyphKind.Close: DrawClose(g, pen); break;
+                case GlyphKind.Minus: DrawMinus(g, pen); break;
+                case GlyphKind.Plus: DrawPlus(g, pen); break;
+                case GlyphKind.Tag: DrawTag(g, pen); break;
+                case GlyphKind.Chart: DrawChart(g, pen); break;
+            }
+        }
+
+        // 螺栓：整体旋转 45°，半圆头 + 杆 + 三条螺纹线（复刻定稿效果图）
+        private static void DrawBolt(Graphics g, Pen p)
+        {
+            var st = g.Save();
+            g.TranslateTransform(12, 12);
+            g.RotateTransform(45);
+            g.TranslateTransform(-12, -12);
+            // 半圆头
+            g.DrawArc(p, 7.2f, 2.9f, 9.6f, 9.6f, 180, 180);
+            // 头下沿
+            g.DrawLine(p, 6.2f, 7.8f, 17.8f, 7.8f);
+            // 杆（圆角矩形轮廓，用两条竖线 + 底弧）
+            g.DrawLine(p, 10.2f, 8f, 10.2f, 19f);
+            g.DrawLine(p, 13.8f, 8f, 13.8f, 19f);
+            g.DrawArc(p, 10.2f, 17.8f, 3.6f, 3.6f, 0, 180);
+            // 三条螺纹斜线
+            g.DrawLine(p, 9.4f, 11.2f, 14.6f, 10.4f);
+            g.DrawLine(p, 9.4f, 14.2f, 14.6f, 13.4f);
+            g.DrawLine(p, 9.4f, 17.2f, 14.6f, 16.4f);
+            g.Restore(st);
+        }
+
+        private static void DrawWrench(Graphics g, Pen p)
+        {
+            // 扳手（斜向开口扳手）
+            var st = g.Save();
+            g.TranslateTransform(12, 12); g.RotateTransform(-45); g.TranslateTransform(-12, -12);
+            g.DrawArc(p, 3.5f, 3.5f, 9, 9, 30, 250);
+            g.DrawLine(p, 9.6f, 9.6f, 19.5f, 19.5f);
+            g.DrawLine(p, 17.2f, 17.2f, 20.5f, 20.5f);
+            g.Restore(st);
+        }
+
+        private static void DrawCube(Graphics g, Pen p)
+        {
+            g.DrawPolygon(p, new[] { new PointF(12, 3), new PointF(20, 7.5f), new PointF(20, 16.5f), new PointF(12, 21), new PointF(4, 16.5f), new PointF(4, 7.5f) });
+            g.DrawLine(p, 12, 12, 20, 7.5f);
+            g.DrawLine(p, 12, 12, 12, 21);
+            g.DrawLine(p, 12, 12, 4, 7.5f);
+        }
+
+        private static void DrawCopy(Graphics g, Pen p)
+        {
+            g.DrawRectangle(p, 8, 8, 12, 12);
+            g.DrawLines(p, new[] { new PointF(16, 8), new PointF(16, 6), new PointF(6, 6), new PointF(6, 16), new PointF(8, 16) });
+        }
+
+        private static void DrawWarn(Graphics g, Pen p)
+        {
+            g.DrawLines(p, new[] { new PointF(12, 3.5f), new PointF(21.5f, 20), new PointF(2.5f, 20), new PointF(12, 3.5f) });
+            g.DrawLine(p, 12, 10, 12, 14.5f);
+            g.FillEllipse(Brushes.Black, 11.1f, 16.2f, 1.8f, 1.8f);
+        }
+
+        private static void DrawBulb(Graphics g, Pen p)
+        {
+            g.DrawArc(p, 6, 3, 12, 12, 200, 140);
+            g.DrawLine(p, 8.5f, 14.5f, 15.5f, 14.5f);
+            g.DrawLine(p, 9.5f, 17.5f, 14.5f, 17.5f);
+            g.DrawLine(p, 10.5f, 20, 13.5f, 20);
+            g.DrawLine(p, 12, 1.5f, 12, 3);
+        }
+
+        private static void DrawSearch(Graphics g, Pen p)
+        {
+            g.DrawEllipse(p, 4.5f, 4.5f, 11, 11);
+            g.DrawLine(p, 13, 13, 20, 20);
+        }
+
+        private static void DrawFolder(Graphics g, Pen p)
+        {
+            g.DrawLines(p, new[] { new PointF(3, 7), new PointF(9, 7), new PointF(11, 9), new PointF(21, 9), new PointF(21, 19), new PointF(3, 19), new PointF(3, 7) });
+        }
+
+        private static void DrawGear(Graphics g, Pen p)
+        {
+            g.DrawEllipse(p, 8, 8, 8, 8);
+            for (int i = 0; i < 8; i++)
+            {
+                double a = i * Math.PI / 4;
+                float x1 = 12 + (float)Math.Cos(a) * 6.2f, y1 = 12 + (float)Math.Sin(a) * 6.2f;
+                float x2 = 12 + (float)Math.Cos(a) * 8.6f, y2 = 12 + (float)Math.Sin(a) * 8.6f;
+                g.DrawLine(p, x1, y1, x2, y2);
+            }
+        }
+
+        private static void DrawExternal(Graphics g, Pen p)
+        {
+            g.DrawLines(p, new[] { new PointF(14, 4), new PointF(20, 4), new PointF(20, 10) });
+            g.DrawLine(p, 20, 4, 11, 13);
+            g.DrawLines(p, new[] { new PointF(18, 14), new PointF(18, 20), new PointF(4, 20), new PointF(4, 6), new PointF(10, 6) });
+        }
+
+        private static void DrawPencil(Graphics g, Pen p)
+        {
+            g.DrawLines(p, new[] { new PointF(4, 20), new PointF(5.5f, 14.5f), new PointF(16.5f, 3.5f), new PointF(20.5f, 7.5f), new PointF(9.5f, 18.5f), new PointF(4, 20) });
+            g.DrawLine(p, 14.5f, 5.5f, 18.5f, 9.5f);
+        }
+
+        private static void DrawDatabase(Graphics g, Pen p)
+        {
+            g.DrawEllipse(p, 4, 4, 16, 5);
+            g.DrawLine(p, 4, 6.5f, 4, 18);
+            g.DrawLine(p, 20, 6.5f, 20, 18);
+            g.DrawArc(p, 4, 15.5f, 16, 5, 0, 180);
+            g.DrawArc(p, 4, 10.5f, 16, 5, 0, 180);
+        }
+
+        private static void DrawCheck(Graphics g, Pen p)
+        {
+            g.DrawLines(p, new[] { new PointF(4, 12.5f), new PointF(10, 18), new PointF(20, 6) });
+        }
+
+        private static void DrawInfo(Graphics g, Pen p)
+        {
+            g.DrawEllipse(p, 4, 4, 16, 16);
+            g.DrawLine(p, 12, 11, 12, 17);
+            g.FillEllipse(Brushes.Black, 11.1f, 7.2f, 1.8f, 1.8f);
+        }
+
+        private static void DrawClose(Graphics g, Pen p)
+        {
+            g.DrawLine(p, 6, 6, 18, 18);
+            g.DrawLine(p, 18, 6, 6, 18);
+        }
+
+        private static void DrawMinus(Graphics g, Pen p) => g.DrawLine(p, 5, 12, 19, 12);
+        private static void DrawPlus(Graphics g, Pen p)
+        {
+            g.DrawLine(p, 12, 5, 12, 19);
+            g.DrawLine(p, 5, 12, 19, 12);
+        }
+
+        private static void DrawTag(Graphics g, Pen p)
+        {
+            g.DrawLines(p, new[] { new PointF(3, 12), new PointF(12, 3), new PointF(21, 3), new PointF(21, 12), new PointF(12, 21), new PointF(3, 12) });
+            g.FillEllipse(Brushes.Black, 16.2f, 6.2f, 2.2f, 2.2f);
+        }
+
+        private static void DrawChart(Graphics g, Pen p)
+        {
+            g.DrawLine(p, 4, 20, 20, 20);
+            g.DrawLine(p, 4, 20, 4, 4);
+            g.DrawLines(p, new[] { new PointF(7, 16), new PointF(11, 11), new PointF(14, 14), new PointF(19, 7) });
+        }
+
+        /// <summary>生成应用/托盘图标：青绿圆角方块 + 白色「工」字。</summary>
+        public static Icon MakeAppIcon(Color bg)
+        {
+            using (var bmp = new Bitmap(64, 64))
+            using (var g = Graphics.FromImage(bmp))
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.Clear(Color.Transparent);
+                using (var path = RoundedRect(new Rectangle(2, 2, 60, 60), 13))
+                using (var br = new SolidBrush(bg))
+                    g.FillPath(br, path);
+                using (var f = new Font("Microsoft YaHei UI", 30f, FontStyle.Bold, GraphicsUnit.Pixel))
+                using (var fb = new SolidBrush(Color.White))
+                {
+                    var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+                    g.DrawString("工", f, fb, new RectangleF(0, 2, 64, 60), sf);
+                }
+                IntPtr h = bmp.GetHicon();
+                return Icon.FromHandle(h);
+            }
+        }
+
+        public static GraphicsPath RoundedRect(Rectangle r, int radius)
+        {
+            int d = radius * 2;
+            var path = new GraphicsPath();
+            path.AddArc(r.X, r.Y, d, d, 180, 90);
+            path.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+            path.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+            path.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+            path.CloseFigure();
+            return path;
+        }
+    }
+}

@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .th-wrap{flex:1;display:flex;flex-direction:column;padding:10px 20px 4px;min-height:0}
+  .th-head{display:flex;align-items:center;gap:12px;margin-bottom:8px;flex:0 0 auto}
+  .th-head .h-ico{width:28px;height:28px;color:var(--teal-d)}
+  .th-head h2{font-size:21px;font-weight:800;color:var(--ink);letter-spacing:1px}
+  .th-head .right{margin-left:auto;display:flex;align-items:center;gap:10px}
+  .th-head .cat-label{font-size:14px;color:var(--sub)}
+  .th-head select{width:236px;height:35px;font-size:14.5px;font-weight:600}
+  .th-body{flex:1;display:flex;gap:16px;min-height:0}
+  .th-card{flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;background:#fff;
+    display:flex;flex-direction:column;padding:10px 16px 8px;box-shadow:0 2px 10px rgba(30,60,70,.05)}
+  .profile-box{flex:0 0 228px;border:1px solid var(--line-2);border-radius:8px;background:linear-gradient(180deg,#fcfefe,#f4faf9);
+    display:flex;align-items:center;justify-content:center;padding:4px}
+  .profile-box svg{width:100%;height:100%}
+  .dim-table{margin-top:9px;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex:0 0 auto}
+  .dim-table table{width:100%;border-collapse:collapse;font-size:14px}
+  .dim-table th{background:#F2F6F6;color:var(--sub);font-weight:700;padding:5px 6px;border:1px solid var(--line);font-size:13px}
+  .dim-table td{padding:6px 6px;border:1px solid var(--line);text-align:center;font-family:"Segoe UI","Noto Sans CJK SC",sans-serif;font-size:14.5px}
+  .dim-table td.name{font-weight:700;color:var(--ink);background:#FAFCFC}
+  .dim-table .sub-h{background:#F7FAFA;color:var(--sub);font-weight:700;font-size:12.5px;line-height:1.3}
+  .dim-table .bite{color:var(--sub);font-size:12px}
+  .dim-table .big{font-size:18px;font-weight:800;color:var(--teal-d)}
+  .dim-table .dash{color:var(--weak)}
+  .dim-row{margin-top:9px;display:flex;gap:10px;align-items:stretch;flex:0 0 auto}
+  .dim-row .dim-table{margin-top:0;flex:1;min-width:0}
+  .tap-panel{flex:0 0 214px;border:1px solid var(--line);border-radius:8px;overflow:hidden;display:flex;flex-direction:column;background:#fff}
+  .tap-panel .tp-head{background:var(--teal);color:#fff;font-weight:800;font-size:13.5px;padding:7px 8px;text-align:center;letter-spacing:.5px}
+  .tap-panel .tp-body{padding:9px 11px 8px;display:flex;flex-direction:column;gap:8px;flex:1}
+  .tp-std{text-align:center;background:var(--teal-l);border:1px solid #BFE6E1;border-radius:6px;padding:6px 4px 7px}
+  .tp-std .lab{font-size:11.5px;color:var(--teal-d);font-weight:700;letter-spacing:.5px}
+  .tp-std .val{font-size:27px;font-weight:800;color:var(--teal-d);line-height:1.12;font-family:"Segoe UI",sans-serif}
+  .tp-std .val small{font-size:12.5px;font-weight:600;color:var(--sub);margin-left:2px}
+  .tp-range{display:flex;flex-direction:column;gap:0;border:1px solid var(--line-2);border-radius:6px;overflow:hidden}
+  .tp-range .r{display:flex;justify-content:space-between;align-items:baseline;font-size:12.5px;color:var(--sub);padding:5px 9px;background:#fff}
+  .tp-range .r+.r{border-top:1px solid var(--line-2)}
+  .tp-range .r b{font-family:"Segoe UI",sans-serif;color:var(--ink);font-size:15px;font-weight:800}
+  .tp-range .r b small{font-size:11px;color:var(--weak);font-weight:600}
+  .tp-foot{margin-top:auto;font-size:10.5px;color:var(--weak);line-height:1.45;padding:0 2px}
+  .th-note{margin-top:7px;font-size:12px;color:var(--weak);line-height:1.45;flex:0 0 auto}
+  .th-list{width:300px;flex:0 0 300px;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+  .list-search{padding:10px;border-bottom:1px solid var(--line-2);display:flex;gap:8px;flex:0 0 auto}
+  .list-search input{flex:1;height:34px}
+  .spec-list{flex:1;overflow-y:auto}
+  .spec-item{display:flex;align-items:center;gap:11px;padding:0 14px;height:45px;border-bottom:1px solid var(--line-2);
+    font-size:15.5px;color:#3A444B;cursor:default}
+  .spec-item .bolt{width:22px;height:22px;flex:0 0 22px;color:#8A959B}
+  .spec-item.active{background:var(--teal);color:#fff;font-weight:700}
+  .spec-item.active .bolt{color:#fff}
+  .spec-item:not(.active):hover{background:var(--teal-ll)}
+  .list-foot{padding:8px 12px;border-top:1px solid var(--line-2);font-size:12px;color:var(--weak);display:flex;justify-content:space-between;align-items:center;flex:0 0 auto}
+  .ext-ico{width:24px;height:24px;color:#5A666D}
+</style>
+</head>
+<body>
+<div class="window">
+  <div class="titlebar">
+    <span class="appico">工</span><span>工具箱 v1.2.1</span>
+    <div class="tb-right">
+      <div class="tb-btn"><svg viewBox="0 0 12 12"><rect x="1.5" y="5.5" width="9" height="1.2" fill="currentColor"/></svg></div>
+      <div class="tb-btn"><svg viewBox="0 0 12 12"><rect x="1.8" y="1.8" width="8.4" height="8.4" fill="none" stroke="currentColor" stroke-width="1.1"/></svg></div>
+      <div class="tb-btn close"><svg viewBox="0 0 12 12"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></div>
+    </div>
+  </div>
+  <div class="app-header">
+    <h1>工具箱</h1>
+    <div class="sub">公差查询（GB/T 1800.1-2020 极限偏差 + 配合矩阵） · 螺纹查询（10 大类别全规格 + 攻牙表底孔 + 钢丝螺套） · 质量计算（46 材料 / 尺寸串识别 / 重量金额）</div>
+  </div>
+  <div class="tabs">
+    <div class="tab"><span class="n">1</span>公差查询</div>
+    <div class="tab active"><span class="n">2</span>螺纹查询（全标准 + 牙套）</div>
+    <div class="tab"><span class="n">3</span>质量计算</div>
+  </div>
+
+  <div class="content">
+    <div class="page active">
+      <div class="th-wrap">
+        <div class="th-head">
+          <span class="h-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3l7 7-3 3-7-7z"/><path d="M11 6L3 14l3 3 8-8"/><path d="M3 21l4-1"/></svg></span>
+          <h2>螺纹底孔查询</h2>
+          <div class="right">
+            <span class="cat-label">螺纹类别</span>
+            <select>
+              <option>公制标准螺纹 M（粗/细牙）</option>
+              <option>统一英制 UNC/UNF/UNEF</option>
+              <option>惠氏螺纹 BSW/BSF</option>
+              <option>管螺纹 G/R/NPT/PT</option>
+              <option>梯形/ACME/锯齿螺纹</option>
+              <option>钢丝螺套（牙套/护套）</option>
+              <option>瓶口/光学/灯头/专用</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="th-body">
+          <div class="th-card">
+            <div class="profile-box">
+              <svg viewBox="0 0 760 232" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <marker id="a" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#5A666D"/></marker>
+                  <marker id="as" markerWidth="7" markerHeight="7" refX="3.5" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 z" fill="#5A666D"/></marker>
+                </defs>
+                <!-- 三条参考线 D / D2 / D1 -->
+                <g stroke="#B9C2C7" stroke-width="1" stroke-dasharray="6 4">
+                  <line x1="180" y1="52" x2="612" y2="52"/>
+                  <line x1="180" y1="96" x2="612" y2="96"/>
+                  <line x1="180" y1="140" x2="612" y2="140"/>
+                </g>
+                <!-- 外螺纹牙型（实线） -->
+                <path d="M180 140 L212 140 L252 52 L292 52 L332 140 L372 140 L412 52 L452 52 L492 140 L532 140 L572 52 L612 52"
+                      fill="none" stroke="#2B3338" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round"/>
+                <!-- 内螺纹（虚线，互补） -->
+                <path d="M180 140 L212 140 L252 200 L292 200 L332 140 L372 140 L412 200 L452 200 L492 140 L532 140 L572 200 L612 200"
+                      fill="none" stroke="#9AA4AB" stroke-width="1.4" stroke-dasharray="5 4" stroke-linejoin="round"/>
+                <!-- 左侧 H 系列标注 -->
+                <g stroke="#5A666D" stroke-width="1.2" fill="#3A444B" font-family="Segoe UI" font-size="14">
+                  <line x1="58" y1="52" x2="58" y2="140" marker-start="url(#as)" marker-end="url(#as)"/>
+                  <text x="42" y="100" transform="rotate(-90 42 100)" text-anchor="middle">H</text>
+                  <line x1="92" y1="52" x2="92" y2="96" marker-start="url(#as)" marker-end="url(#as)"/>
+                  <text x="78" y="78" transform="rotate(-90 78 78)" text-anchor="middle">H/2</text>
+                  <line x1="124" y1="52" x2="124" y2="64" marker-start="url(#as)" marker-end="url(#as)"/>
+                  <text x="132" y="62">H/8</text>
+                  <line x1="124" y1="64" x2="124" y2="140" marker-start="url(#as)" marker-end="url(#as)"/>
+                  <text x="132" y="106">H1</text>
+                  <line x1="156" y1="118" x2="156" y2="140" marker-start="url(#as)" marker-end="url(#as)"/>
+                  <text x="164" y="133">H/4</text>
+                </g>
+                <!-- 右侧 d=D / d2=D2 / d1=D1 -->
+                <g font-family="Segoe UI" font-size="15" fill="#3A444B">
+                  <line x1="612" y1="52" x2="640" y2="52" stroke="#5A666D" marker-start="url(#as)" marker-end="url(#as)"/>
+                  <text x="648" y="57">d = D</text>
+                  <line x1="612" y1="96" x2="640" y2="96" stroke="#5A666D" marker-start="url(#as)" marker-end="url(#as)"/>
+                  <text x="648" y="101">d2 = D2</text>
+                  <line x1="612" y1="140" x2="640" y2="140" stroke="#5A666D" marker-start="url(#as)" marker-end="url(#as)"/>
+                  <text x="648" y="145">d1 = D1</text>
+                </g>
+                <!-- P 螺距 -->
+                <g stroke="#5A666D" stroke-width="1.2" fill="#3A444B" font-family="Segoe UI" font-size="15">
+                  <line x1="252" y1="216" x2="412" y2="216" marker-start="url(#as)" marker-end="url(#as)"/>
+                  <text x="326" y="212" text-anchor="middle" font-weight="700">P</text>
+                </g>
+                <!-- 角度 -->
+                <g fill="none" stroke="#5A666D" stroke-width="1.2">
+                  <path d="M276 74 A26 26 0 0 1 296 96"/>
+                </g>
+                <g font-family="Segoe UI" font-size="13.5" fill="#3A444B">
+                  <text x="286" y="92">60°</text>
+                  <text x="232" y="86">30°</text>
+                  <text x="300" y="86">30°</text>
+                </g>
+                <g font-family="Noto Sans CJK SC" font-size="14" fill="#5A666D">
+                  <text x="430" y="90">内螺纹</text>
+                  <text x="300" y="176">外螺纹</text>
+                </g>
+                <!-- 公式 -->
+                <g font-family="Segoe UI" font-size="14" fill="#3A444B">
+                  <text x="30" y="200">H = 0.86660 P</text>
+                  <text x="30" y="220">H1 = 0.5412 P</text>
+                </g>
+              </svg>
+            </div>
+
+            <div class="dim-row">
+              <div class="dim-table">
+                <table>
+                  <tr>
+                    <th style="width:26%">公称尺寸 M×螺距 P</th><th>大径 D = d</th><th>中径 D2 = d2</th><th>小径 D1 = d1</th>
+                  </tr>
+                  <tr>
+                    <td class="name">M1 × 0.25</td><td class="num">1</td><td class="num">0.84</td><td class="num">0.73</td>
+                  </tr>
+                  <tr>
+                    <th class="sub-h">最小底孔径<br><span class="bite">（咬合率）</span></th>
+                    <th class="sub-h" colspan="3">最大底孔径 ISO（咬合率）</th>
+                  </tr>
+                  <tr>
+                    <td class="big num">0.73 <span class="bite" style="font-size:12px">（100%）</span></td>
+                    <td class="big num">0.77 <span class="bite" style="font-size:12px">（85%）</span></td>
+                    <td class="big num">0.78 <span class="bite" style="font-size:12px">（85%）</span></td>
+                    <td class="big dash">– <span class="bite" style="font-size:12px">（–）</span></td>
+                  </tr>
+                  <tr>
+                    <th class="sub-h"></th><th class="sub-h">4H</th><th class="sub-h">5H</th><th class="sub-h">6H</th>
+                  </tr>
+                </table>
+              </div>
+
+              <div class="tap-panel">
+                <div class="tp-head">推荐底孔（攻牙钻孔）</div>
+                <div class="tp-body">
+                  <div class="tp-std">
+                    <div class="lab">标准径 · 推荐钻头</div>
+                    <div class="val">0.75<small>mm</small></div>
+                  </div>
+                  <div class="tp-range">
+                    <div class="r"><span>最小钻孔径</span><b>0.729<small> mm</small></b></div>
+                    <div class="r"><span>最大钻孔径</span><b>0.785<small> mm</small></b></div>
+                  </div>
+                  <div class="tp-foot">2 级牙钻孔径范围；标准径即推荐麻花钻直径，数据来自螺丝攻牙钻孔径对照表。</div>
+                </div>
+              </div>
+            </div>
+            <div class="th-note">标准/说明：GB/T 196 / 197 普通螺纹；底孔为攻丝前钻孔直径，咬合率按 ISO 965 计算；数据仅供工程参考，关键尺寸以正式标准为准。</div>
+          </div>
+
+          <div class="th-list">
+            <div class="list-search">
+              <input type="text" placeholder="搜索规格，如 M3 / G1/2 / E5">
+            </div>
+            <div class="spec-list" id="specList"></div>
+            <div class="list-foot">
+              <span>共 99 条 · 公制粗牙</span>
+              <svg class="ext-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M14 4h6v6M20 4l-9 9"/><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/></svg>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="tipbar">
+        <span class="bulb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.8.7 1 1.5 1 2.5h6c0-1 .2-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg></span>
+        <span>温馨提示：螺纹数据资料来自公开标准（GB/T、ISO、ASME、IEC）与攻牙对照表，查询结果仅供参考；攻丝前请按实际材料与刀具复核底孔。</span>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+const specs=['M1 × 0.25','M1.1 × 0.25','M1.2 × 0.25','M1.4 × 0.3','M1.6 × 0.35','M1.8 × 0.35','M2 × 0.4','M2.2 × 0.45','M2.5 × 0.45','M3 × 0.5','M3.5 × 0.6','M4 × 0.7','M4.5 × 0.75','M5 × 0.8','M6 × 1','M7 × 1','M8 × 1.25','M10 × 1.5'];
+const bolt='<svg class="bolt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(45 12 12)"><path d="M7.2 7.7 A4.8 4.8 0 0 1 16.8 7.7"/><path d="M6.2 7.8 L17.8 7.8"/><path d="M10.2 8 L10.2 19 Q10.2 20.2 11.4 20.2 L12.6 20.2 Q13.8 20.2 13.8 19 L13.8 8"/><path d="M9.4 11.2 L14.6 10.4 M9.4 14.2 L14.6 13.4 M9.4 17.2 L14.6 16.4"/></g></svg>';
+const box=document.getElementById('specList');
+specs.forEach((s,i)=>{
+  const d=document.createElement('div');
+  d.className='spec-item'+(i===0?' active':'');
+  d.innerHTML=bolt+'<span>'+s+'</span>';
+  box.appendChild(d);
+});
+</script>
+</body>
+</html>

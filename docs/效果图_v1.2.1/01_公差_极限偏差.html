@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  .tol-lim{flex:1;display:flex;gap:16px;padding:14px 20px 8px;min-height:0}
+  /* 左参数栏 */
+  .tol-params{width:246px;flex:0 0 246px;border:1px solid var(--line);border-radius:8px;
+    background:linear-gradient(180deg,#FBFEFE,#F5FAF9);padding:14px 14px 12px;display:flex;flex-direction:column;gap:13px}
+  .qtype{display:flex;align-items:center;gap:9px;height:38px;border:1px solid var(--line);border-radius:6px;
+    background:#fff;padding:0 11px;font-size:15px;font-weight:700;color:var(--teal-d);cursor:pointer}
+  .qtype .ico{width:21px;height:21px;color:var(--teal)}
+  .qtype .arr{margin-left:auto;color:var(--weak)}
+  .prow{display:flex;align-items:center;gap:9px}
+  .prow .ico{width:19px;height:19px;color:#5A666D}
+  .prow .lbl{font-size:14.5px;letter-spacing:1px;width:74px;flex:0 0 74px}
+  .prow select,.prow input{flex:1;min-width:0;height:33px}
+  .prow .unit{font-size:13px;color:var(--sub);width:20px}
+  .prow select{font-weight:600}
+  /* 右主区 */
+  .tol-main{flex:1;min-width:0;display:flex;flex-direction:column;position:relative}
+  .top-right{display:flex;flex-direction:column;align-items:flex-end;gap:9px}
+  .mode-switch{font-size:16px;color:var(--weak);display:flex;gap:14px;align-items:center}
+  .mode-switch b{color:var(--ink);font-weight:800;font-size:17px;position:relative}
+  .mode-switch b::after{content:"";position:absolute;left:0;right:0;bottom:-5px;height:3px;border-radius:2px;background:var(--teal)}
+  .mode-switch .sep{color:#C4CCD0}
+  .legend{display:flex;gap:18px;font-size:13px;color:var(--sub)}
+  .legend i{display:inline-block;width:15px;height:15px;border-radius:3px;margin-right:6px;vertical-align:-2px}
+  .lg-blue{background:var(--blue)} .lg-green{background:var(--green)}
+  /* 分布图 */
+  .band-map{flex:1;position:relative;margin-top:4px;min-height:0;margin-right:300px}
+  .band{position:absolute;width:33px;height:27px;border:1px solid #C7D0D4;background:#fff;color:#3A444B;
+    border-radius:2px;font-size:12px;display:flex;align-items:center;justify-content:center;cursor:default;
+    font-family:"Segoe UI","Noto Sans CJK SC",sans-serif;letter-spacing:-.2px}
+  .band.blue{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+  .band.green{background:var(--green);border-color:var(--green);color:#fff;font-weight:600}
+  .band.sel{outline:2.5px solid var(--teal-d);outline-offset:1px;z-index:5;box-shadow:0 2px 7px rgba(12,124,114,.35)}
+  /* 右下结果 */
+  .result-float{position:absolute;right:6px;bottom:2px;display:flex;align-items:center;gap:16px;
+    background:rgba(255,255,255,.94);border:1px solid var(--line);border-radius:10px;padding:12px 18px;
+    box-shadow:0 6px 22px rgba(30,60,70,.12)}
+  .r-code{font-size:42px;font-weight:800;color:#2B3338;letter-spacing:1px;line-height:1}
+  .r-code small{font-size:26px;font-weight:700;margin-left:4px}
+  .r-dev{display:flex;flex-direction:column;gap:3px;font-size:27px;font-weight:700;color:#2B3338;line-height:1.05;min-width:118px}
+  .r-dev .up{color:#1F6FB2} .r-dev .dn{color:#C0392B}
+  .result-float .copy-ico{width:34px;height:34px}
+</style>
+</head>
+<body>
+<div class="window">
+  <div class="titlebar">
+    <span class="appico">工</span><span>工具箱 v1.2.1</span>
+    <div class="tb-right">
+      <div class="tb-btn"><svg viewBox="0 0 12 12"><rect x="1.5" y="5.5" width="9" height="1.2" fill="currentColor"/></svg></div>
+      <div class="tb-btn"><svg viewBox="0 0 12 12"><rect x="1.8" y="1.8" width="8.4" height="8.4" fill="none" stroke="currentColor" stroke-width="1.1"/></svg></div>
+      <div class="tb-btn close"><svg viewBox="0 0 12 12"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></div>
+    </div>
+  </div>
+  <div class="app-header">
+    <h1>工具箱</h1>
+    <div class="sub">公差查询（GB/T 1800.1-2020 极限偏差 + 配合矩阵） · 螺纹查询（10 大类别全规格 + 攻牙表底孔 + 钢丝螺套） · 质量计算（46 材料 / 尺寸串识别 / 重量金额）</div>
+  </div>
+  <div class="tabs">
+    <div class="tab active"><span class="n">1</span>公差查询</div>
+    <div class="tab"><span class="n">2</span>螺纹查询（全标准 + 牙套）</div>
+    <div class="tab"><span class="n">3</span>质量计算</div>
+  </div>
+
+  <div class="content">
+    <div class="page active">
+      <div class="tol-lim">
+        <aside class="tol-params">
+          <div class="qtype">
+            <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8.2"/><path d="M12 3.8v16.4M3.8 12h16.4" stroke-linecap="round"/></svg></span>
+            轴偏差查询
+            <span class="arr"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 4l4 4 4-4" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          </div>
+          <div class="prow">
+            <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5l-5 7 5 7M16 5l5 7-5 7"/></svg></span>
+            <span class="lbl">基本偏差</span>
+            <select><option>h</option><option>a</option><option>b</option><option>c</option><option>d</option><option>e</option><option>f</option><option>g</option><option>js</option><option>k</option><option>m</option><option>n</option><option>p</option><option>r</option><option>s</option><option>t</option><option>u</option><option>v</option><option>x</option><option>y</option><option>z</option></select>
+          </div>
+          <div class="prow">
+            <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 3l2.2 5.6L20 9.3l-4.5 3.9L17 19l-5-3.1L7 19l1.5-5.8L4 9.3l5.8-.7z"/></svg></span>
+            <span class="lbl">公差等级</span>
+            <select><option>IT6</option><option>IT5</option><option>IT7</option><option>IT8</option><option>IT9</option><option>IT10</option><option>IT11</option><option>IT12</option></select>
+          </div>
+          <div class="prow">
+            <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8.2"/><path d="M12 7.5v9M9.2 9.6c0-1.2 1.2-2 2.8-2s2.8.8 2.8 2c0 2.6-5.6 1.8-5.6 4.4 0 1.2 1.2 2 2.8 2s2.8-.8 2.8-2" stroke-linecap="round"/></svg></span>
+            <span class="lbl">公称尺寸</span>
+            <input type="text" value="100"><span class="unit">mm</span>
+          </div>
+        </aside>
+
+        <section class="tol-main">
+          <div class="top-right">
+            <div class="mode-switch"><b>极限偏差</b><span class="sep">|</span><span>配合公差</span></div>
+            <div class="legend"><span><i class="lg-blue"></i>常用公差带</span><span><i class="lg-green"></i>优先选用公差带</span></div>
+          </div>
+          <div class="band-map" id="bandMap"></div>
+          <div class="result-float">
+            <div class="r-code num">100<small>h6</small></div>
+            <div class="r-dev num"><span class="up">+ 0</span><span class="dn">− 0.022</span></div>
+            <div class="copy-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></div>
+          </div>
+        </section>
+      </div>
+      <div class="tipbar">
+        <span class="warn-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l9.5 17H2.5z"/><path d="M12 10v4.5M12 17.4v.2" stroke-linecap="round"/></svg></span>
+        <span>通过计算 Φ100 h6 得到 <b>轴</b> 的上极限偏差：<b class="num">+0</b>，下极限偏差：<b class="num">-0.022</b>；最大尺寸：<b class="num">100 mm</b>，最小尺寸：<b class="num">99.978 mm</b>。点击网格中的公差带可联动结果。</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// 字母列 -> [起始等级, 结束等级]（轴，GB/T 1800.1）；组间在 c 与 j 后留空
+const COLS=[
+ ['a',9,13,0],['b',9,13,0],['c',9,12,0],['__gap',0,0,18],
+ ['cd',5,10,0],['d',5,13,0],['e',5,10,0],['ef',3,10,0],['f',3,9,0],['fg',3,9,0],['g',3,9,0],['h',2,14,0],['js',2,14,0],['j',5,10,0],['__gap',0,0,18],
+ ['k',3,13,0],['m',3,12,0],['n',3,10,0],['p',3,10,0],['r',3,10,0],['s',3,10,0],['t',5,10,0],['u',5,10,0],['v',5,10,0],['x',5,10,0],['y',6,10,0],['z',6,10,0],['za',7,11,0],['zb',7,11,0],['zc',7,12,0]
+];
+const PREF=new Set(['h6','js6','k6','n6','p6','r6','s6','f7','h7','e8','d9','h9','h10','h11','a11','b11','c11','a12','b12','c12']);
+const COMMON=new Set(['h5','js5','k5','m5','n5','p5','r5','s5','t5','f6','m6','t6','u6','x6','e7','js7','k7','m7','n7','p7','r7','s7','t7','u7','d8','f8','h8','e9','d10']);
+const CW=33, CH=27, GX=4, GY=4;
+const map=document.getElementById('bandMap');
+let x=0;
+const maxGrade=14;
+COLS.forEach(([letter,g0,g1,gap])=>{
+  if(letter==='__gap'){x+=gap;return;}
+  for(let g=g0;g<=g1;g++){
+    const code=letter+g;
+    const d=document.createElement('div');
+    d.className='band'+(PREF.has(code)?' green':COMMON.has(code)?' blue':'')+(code==='h6'?' sel':'');
+    d.textContent=code;
+    d.style.left=(x)+'px';
+    d.style.top=((g-1)*(CH+GY))+'px';
+    map.appendChild(d);
+  }
+  x+=CW+GX;
+});
+// 整体居中
+const totalW=x-GX;
+map.style.width=totalW+'px';
+map.style.margin='0 auto';
+</script>
+</body>
+</html>
