@@ -43,28 +43,68 @@ jobs:
           dotnet publish CAPToolbox/CAPToolbox.csproj -c Release -r win-x64 --self-contained true
           -p:PublishSingleFile=false -o .build/folder
 
-      - name: 启动冒烟 + 桌面截图（folder 版，无解压延迟）
-        shell: pwsh
-        continue-on-error: true
+      - name: 启动冒烟 + 逐标签截图（UIA 点击，folder 版无解压延迟）
+        shell: powershell
         run: |
           $ErrorActionPreference = "Continue"
           New-Item -ItemType Directory -Force -Path .build/shots | Out-Null
           $exe = (Resolve-Path ".build/folder/Toolbox.exe").Path
           $p = Start-Process -FilePath $exe -PassThru
-          Start-Sleep -Seconds 18
+          Start-Sleep -Seconds 16
           Add-Type -AssemblyName System.Windows.Forms,System.Drawing
-          $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-          $bmp = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
-          $g = [System.Drawing.Graphics]::FromImage($bmp)
-          $g.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
-          $bmp.Save((Join-Path (Get-Location) ".build/shots/startup.png"))
-          $g.Dispose(); $bmp.Dispose()
-          # 若出现“启动错误”对话框，判定冒烟失败（截图仍会上传供排查）
+          Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+
+          function Save-Shot($name) {
+            try {
+              $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+              $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+              $g = [System.Drawing.Graphics]::FromImage($bmp)
+              $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+              $bmp.Save((Join-Path (Get-Location) ".build/shots/$name.png"))
+              $g.Dispose(); $bmp.Dispose()
+              Write-Host "shot $name ($($b.Width)x$($b.Height))"
+            } catch { Write-Host "截图失败 $name : $_" }
+          }
+
+          Save-Shot "00_launch"
+
+          try {
+            $root = [System.Windows.Automation.AutomationElement]::RootElement
+            $pidCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $p.Id)
+            $win = $root.FindFirst([System.Windows.Automation.TreeScope]::Children, $pidCond)
+            if ($win -ne $null) {
+              Write-Host "主窗口: $($win.Current.Name) rect=$($win.Current.BoundingRectangle)"
+              $btnCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
+              $btns = $win.FindAll([System.Windows.Automation.TreeScope]::Descendants, $btnCond)
+              foreach ($b in $btns) { Write-Host ("BTN name='{0}'" -f $b.Current.Name) }
+              $tabs = @(
+                @{ n = "公差查询"; f = "tab1_tolerance" },
+                @{ n = "螺纹查询"; f = "tab2_thread" },
+                @{ n = "质量计算"; f = "tab3_mass" },
+                @{ n = "设置";     f = "tab4_settings" }
+              )
+              foreach ($t in $tabs) {
+                try {
+                  $nameCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $t.n)
+                  $el = $win.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $nameCond)
+                  if ($el -ne $null) {
+                    $inv = $el.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
+                    $inv.Invoke()
+                    Start-Sleep -Seconds 2
+                    Save-Shot $t.f
+                    Write-Host "clicked $($t.n) -> $($t.f)"
+                  } else { Write-Host "WARN 未找到 Tab: $($t.n)" }
+                } catch { Write-Host "点击 $($t.n) 失败: $_" }
+              }
+            } else { Write-Host "WARN 未找到主窗口，仅保留启动截图" }
+          } catch { Write-Host "UIA 诊断异常(不阻断): $_" }
+
+          Start-Sleep -Seconds 1
           $errWin = Get-Process | Where-Object { $_.MainWindowTitle -like '*启动错误*' -or $_.MainWindowTitle -like '*未处理*' }
           if ($errWin) { Write-Host "检测到错误窗口: $($errWin.MainWindowTitle)"; Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; exit 1 }
           if ($p.HasExited) { Write-Host "进程提前退出 ExitCode=$($p.ExitCode)"; exit 1 }
           Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
-          Write-Host "冒烟通过：进程存活 18s，截图已保存"
+          Write-Host "冒烟完成：启动 + 4 个标签截图已保存"
 
       - name: 上传启动截图
         if: always()

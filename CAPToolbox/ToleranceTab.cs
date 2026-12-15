@@ -138,6 +138,8 @@ namespace Toolbox
             main.Controls.Add(_map);
             main.Controls.Add(topRight);
             main.Controls.Add(_float);
+            // _map 为 Dock=Fill 且 BackColor=White 不透明，必须把浮动结果卡提到 z-order 最前，否则被公差带图完全遮挡
+            _float.BringToFront();
             main.Resize += (s, e) => PositionFloat();
 
             body.Controls.Add(main);
@@ -177,7 +179,7 @@ namespace Toolbox
 
             AddProw(card, ref y, "公称尺寸", out var h3);
             _txtSize = new TextBox { Dock = DockStyle.Fill, Text = "100", Font = Theme.F(11f), BorderStyle = BorderStyle.FixedSingle };
-            var unit = new Label { Text = "mm", Dock = DockStyle.Right, Width = 34, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(10f), ForeColor = Theme.Sub };
+            var unit = new Label { Text = "mm", Dock = DockStyle.Right, Width = 42, AutoSize = false, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(10f), ForeColor = Theme.Sub };
             _txtSize.TextChanged += (s, e) => OnNominalChanged();
             h3.Controls.Add(_txtSize);
             h3.Controls.Add(unit);
