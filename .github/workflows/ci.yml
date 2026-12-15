@@ -119,6 +119,22 @@ jobs:
             if ($visible.Count -ge 1) { $mainWin = $visible[0] }
 
             if ($mainWin -ne $null) {
+              # Wide-screen fallback: after the window is fully stable (OnLoad/OnShown done), force it via
+              # Win32 if the app --shot-w hook did not size it; verify with a fresh UIA rect.
+              try {
+                if (-not ("W32.Win32Move" -as [type])) {
+                  Add-Type -MemberDefinition '[DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int hh, bool r); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c);' -Name Win32Move -Namespace W32
+                }
+                $hw = [IntPtr]$mainWin.Current.NativeWindowHandle
+                Write-Host "before force-resize rect=$($mainWin.Current.BoundingRectangle)"
+                [W32.Win32Move]::ShowWindow($hw, 9) | Out-Null
+                Start-Sleep -Milliseconds 700
+                $mvOk = [W32.Win32Move]::MoveWindow($hw, 0, 0, 1366, 820, $true)
+                Start-Sleep -Milliseconds 1300
+                $mainWin = $root.FindFirst([System.Windows.Automation.TreeScope]::Children, $pidCond)
+                Write-Host "MoveWindow ok=$mvOk after rect=$($mainWin.Current.BoundingRectangle)"
+              } catch { Write-Host "force resize failed (non-blocking): $_" }
+
               $btnCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
               $btns = $mainWin.FindAll([System.Windows.Automation.TreeScope]::Descendants, $btnCond)
               foreach ($b in $btns) { Write-Host ("BTN name='{0}'" -f $b.Current.Name) }
@@ -253,13 +269,17 @@ jobs:
           } catch { Write-Host "post-check error (non-blocking): $_" }
 
           # Collect the app startup log (records the exact command-line args the app received).
+          # Wildcard because the log filename contains CJK chars that PS 5.1 mis-decodes in this ASCII script.
           try {
-            $appLog = Join-Path (Resolve-Path ".build/folder").Path "Toolbox_日志.txt"
-            if (Test-Path $appLog) {
-              Write-Host "===== app startup log (first 14 lines) ====="
-              Get-Content $appLog -Encoding UTF8 | Select-Object -First 14 | ForEach-Object { Write-Host "APPLOG: $_" }
-              Copy-Item $appLog ".build/shots/app_log.txt" -Force
-            } else { Write-Host "WARN app log not found: $appLog" }
+            $folder = (Resolve-Path ".build/folder").Path
+            $appLogs = @(Get-ChildItem -Path $folder -Filter "Toolbox_*.txt" -ErrorAction SilentlyContinue)
+            if ($appLogs.Count -eq 0) { $appLogs = @(Get-ChildItem -Path $env:TEMP -Filter "Toolbox_*.txt" -ErrorAction SilentlyContinue) }
+            if ($appLogs.Count -gt 0) {
+              $lf = $appLogs[0]
+              Write-Host "===== app startup log: $($lf.Name) (first 16 lines) ====="
+              Get-Content $lf.FullName -Encoding UTF8 | Select-Object -First 16 | ForEach-Object { Write-Host "APPLOG: $_" }
+              Copy-Item $lf.FullName ".build/shots/app_log.txt" -Force
+            } else { Write-Host "WARN no Toolbox_*.txt log found in folder or TEMP" }
           } catch { Write-Host "app log collect failed (non-blocking): $_" }
 
           Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue

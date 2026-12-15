@@ -35,6 +35,7 @@ namespace Toolbox
                 Location = new Point(0, 0);
                 Width = _shotWidth;
                 Height = 820;
+                Text = "工具箱 v" + ver + " [S" + _shotWidth + "]";   // CI 诊断标记：截图标题出现即证明钩子已执行
             }
             else if (wa0.Width < 1280 || wa0.Height < 840)
                 WindowState = FormWindowState.Maximized;
@@ -112,6 +113,31 @@ namespace Toolbox
             catch { }
             try { Theme.ApplyWindowCorner(this, AppConfig.Current.EffectiveRadius); } catch { }
             try { Theme.ApplyRadius(this); } catch { }
+        }
+
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            if (_shotWidth <= 0) return;
+            // 窗口首次显示后再强制一次，覆盖显示过程中可能的最大化/尺寸重置（仅 CI 截图模式，普通用户不进入）
+            try
+            {
+                WindowState = FormWindowState.Normal;
+                StartPosition = FormStartPosition.Manual;
+                Location = new Point(0, 0);
+                Size = new Size(_shotWidth, 820);
+                BeginInvoke((Action)(() =>
+                {
+                    try
+                    {
+                        WindowState = FormWindowState.Normal;
+                        Location = new Point(0, 0);
+                        Size = new Size(_shotWidth, 820);
+                    }
+                    catch { }
+                }));
+            }
+            catch { }
         }
 
         private void SelectTab(int idx)
