@@ -123,19 +123,20 @@ namespace Toolbox
             topBar.Controls.Add(_swLim);
             topBar.Resize += (s, e) => LayoutTopBar(topBar);
 
-            // 右下轻量结果（浮动、无框，贴近原版 CAP 极限页；不占 Dock 高度，把垂直空间让给矩阵）
-            BuildFloat();
-
             // 中间公差带图（Fill，占满 topBar 以下全部区域）
             var main = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
             _map = new BandMapBox { Dock = DockStyle.Fill };
             _map.Picked += (l, g) => MapPicked(l, g);
 
-            // Dock 顺序：Fill 先加，Top 后加（后加先停靠）；_float 为浮动控件，Add 在 _map 之后故位于其上层
+            // 右下轻量结果（浮动、无框，贴近原版 CAP 极限页）：作为 _map 子控件保证显示在矩阵之上，
+            // 并由 BandMapBox.OnPaint 回调按真实尺寸定位，规避浮动 Panel 在窗体首次布局前被定位到屏外的时序问题
+            BuildFloat();
+            _map.Controls.Add(_float);
+            _map.OverlayLayout = PositionFloat;
+
+            // Dock 顺序：Fill 先加，Top 后加（后加先停靠）
             main.Controls.Add(_map);
-            main.Controls.Add(_float);
             main.Controls.Add(topBar);
-            main.Resize += (s, e) => PositionFloat();
 
             body.Controls.Add(main);
             _lim.Controls.Add(body);
@@ -211,37 +212,37 @@ namespace Toolbox
 
         private void BuildFloat()
         {
-            // 右下浮动轻量结果：白底（与矩阵背景同色，视觉无框）、无边框、无分隔线，贴近原版 CAP 极限页
+            // 右下浮动轻量结果：白底（与矩阵背景同色，视觉无框）、无边框；作为 _map 子控件，由 OnPaint 回调定位
             _float = new Panel
             {
-                Size = new Size(372, 96),
+                Size = new Size(350, 92),
                 BackColor = Color.White
             };
             _lblNom = new Label
             {
-                Font = new Font("Segoe UI", 28f, FontStyle.Bold, GraphicsUnit.Point),
-                ForeColor = Color.FromArgb(0x2B, 0x33, 0x38), AutoSize = true, Location = new Point(8, 15), Text = "100"
+                Font = new Font("Segoe UI", 24f, FontStyle.Bold, GraphicsUnit.Point),
+                ForeColor = Color.FromArgb(0x2B, 0x33, 0x38), AutoSize = true, Location = new Point(6, 10), Text = "100"
             };
             _lblLetter = new Label
             {
-                Font = new Font("Segoe UI", 15f, FontStyle.Bold, GraphicsUnit.Point),
-                ForeColor = Theme.Green, AutoSize = true, Location = new Point(92, 42), Text = "h6"
+                Font = new Font("Segoe UI", 13f, FontStyle.Bold, GraphicsUnit.Point),
+                ForeColor = Theme.Green, AutoSize = true, Location = new Point(74, 38), Text = "h6"
             };
             _lblUp = new Label
             {
-                Font = new Font("Segoe UI", 16f, FontStyle.Bold, GraphicsUnit.Point),
-                ForeColor = Theme.UpBlue, AutoSize = true, Location = new Point(172, 11), Text = "+0"
+                Font = new Font("Segoe UI", 14f, FontStyle.Bold, GraphicsUnit.Point),
+                ForeColor = Theme.UpBlue, AutoSize = true, Location = new Point(150, 9), Text = "+0"
             };
             _lblDn = new Label
             {
-                Font = new Font("Segoe UI", 16f, FontStyle.Bold, GraphicsUnit.Point),
-                ForeColor = Theme.Red, AutoSize = true, Location = new Point(172, 44), Text = "−0.022"
+                Font = new Font("Segoe UI", 14f, FontStyle.Bold, GraphicsUnit.Point),
+                ForeColor = Theme.Red, AutoSize = true, Location = new Point(150, 40), Text = "−0.022"
             };
             var copyBtn = new Button
             {
-                Size = new Size(34, 34), Location = new Point(330, 31), FlatStyle = FlatStyle.Flat,
+                Size = new Size(32, 32), Location = new Point(308, 29), FlatStyle = FlatStyle.Flat,
                 BackColor = Color.White, Cursor = Cursors.Hand, Text = "",
-                Image = Glyph.Make(GlyphKind.Copy, Theme.Sub, 19, 1.7f), ImageAlign = ContentAlignment.MiddleCenter
+                Image = Glyph.Make(GlyphKind.Copy, Theme.Sub, 18, 1.7f), ImageAlign = ContentAlignment.MiddleCenter
             };
             copyBtn.FlatAppearance.BorderColor = Theme.Line;
             copyBtn.FlatAppearance.BorderSize = 1;
@@ -253,15 +254,16 @@ namespace Toolbox
             _float.Controls.Add(copyBtn);
         }
 
-        // 浮动结果定位到主区右下角（矩阵错落布局在该区域天然留白，不遮挡格子）
+        // 浮动结果定位到矩阵右下角（错落矩阵在该区域天然留白）；幂等，避免移动子控件触发重绘循环
         private void PositionFloat()
         {
             if (_float == null || _float.Parent == null) return;
-            var main = _float.Parent;
-            if (main.ClientSize.Width <= 0 || main.ClientSize.Height <= 0) return;
-            _float.Location = new Point(
-                main.ClientSize.Width - _float.Width - 14,
-                main.ClientSize.Height - _float.Height - 10);
+            var host = _float.Parent;
+            if (host.ClientSize.Width <= 0 || host.ClientSize.Height <= 0) return;
+            var loc = new Point(
+                host.ClientSize.Width - _float.Width - 10,
+                host.ClientSize.Height - _float.Height - 8);
+            if (_float.Location != loc) _float.Location = loc;
         }
 
         // ===================== 配合公差视图 =====================
@@ -727,6 +729,8 @@ namespace Toolbox
         public int Grade = 6;
         public double Nominal = 100;
         public event Action<string, int> Picked;
+        /// <summary>每次矩阵绘制后回调：用于按当前真实尺寸定位浮动结果卡（OnPaint 时尺寸必为最终值，规避窗体首次布局前的定位时序问题）。</summary>
+        public Action OverlayLayout;
 
         private const float CW = 40, CH = 28, GX = 6, GY = 6;
         private float _totalW, _totalH;
@@ -833,6 +837,9 @@ namespace Toolbox
                     x += (int)(CW + GX);
                 }
             }
+
+            // 矩阵绘制完成后，按当前真实尺寸校正浮动结果卡位置（_float 是本子控件，层级在矩阵之上）
+            OverlayLayout?.Invoke();
         }
 
         protected override void OnMouseDown(MouseEventArgs e)

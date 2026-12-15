@@ -114,16 +114,22 @@ jobs:
                     Write-Host "clicked tab -> $($t.f)"
 
                     # Tolerance tab: switch to the fit sub-page (ModeSwitch is a real Button now) and capture it.
+                    # Two ModeSwitch instances exist (one per sub-page); pick the visible one.
                     if ($t.f -eq "tab1_tolerance") {
                       try {
                         $fitCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $tabFit)
-                        $fitEl = $mainWin.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $fitCond)
+                        $fitEls = $mainWin.FindAll([System.Windows.Automation.TreeScope]::Descendants, $fitCond)
+                        $fitEl = $null
+                        foreach ($fe in $fitEls) {
+                          $fr = $fe.Current.BoundingRectangle
+                          if ((-not $fe.Current.IsOffscreen) -and $fr.Width -gt 0 -and $fr.Height -gt 0) { $fitEl = $fe; break }
+                        }
                         if ($fitEl -ne $null) {
                           $fitEl.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
                           Start-Sleep -Seconds 2
                           Save-Shot "tab1b_fit"
-                          Write-Host "clicked fit-mode -> tab1b_fit"
-                        } else { Write-Host "WARN fit switch not found" }
+                          Write-Host "clicked fit-mode -> tab1b_fit (candidates=$($fitEls.Count))"
+                        } else { Write-Host "WARN visible fit switch not found (candidates=$($fitEls.Count))" }
                       } catch { Write-Host "fit switch failed (non-blocking): $_" }
                     }
                   } else { Write-Host "WARN tab not found -> $($t.f)" }
