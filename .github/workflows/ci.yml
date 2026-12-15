@@ -74,6 +74,7 @@ jobs:
           $tabThr  = U 0x87BA,0x7EB9,0x67E5,0x8BE2
           $tabMass = U 0x8D28,0x91CF,0x8BA1,0x7B97
           $tabSet  = U 0x8BBE,0x7F6E
+          $tabFit  = U 0x914D,0x5408,0x516C,0x5DEE   # fit sub-page inside tolerance tab (ModeSwitch)
 
           Save-Shot "00_launch"
 
@@ -111,6 +112,20 @@ jobs:
                     Start-Sleep -Seconds 2
                     Save-Shot $t.f
                     Write-Host "clicked tab -> $($t.f)"
+
+                    # Tolerance tab: switch to the fit sub-page (ModeSwitch is a real Button now) and capture it.
+                    if ($t.f -eq "tab1_tolerance") {
+                      try {
+                        $fitCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $tabFit)
+                        $fitEl = $mainWin.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $fitCond)
+                        if ($fitEl -ne $null) {
+                          $fitEl.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                          Start-Sleep -Seconds 2
+                          Save-Shot "tab1b_fit"
+                          Write-Host "clicked fit-mode -> tab1b_fit"
+                        } else { Write-Host "WARN fit switch not found" }
+                      } catch { Write-Host "fit switch failed (non-blocking): $_" }
+                    }
                   } else { Write-Host "WARN tab not found -> $($t.f)" }
                 } catch { Write-Host "click failed $($t.f) : $_" }
               }
