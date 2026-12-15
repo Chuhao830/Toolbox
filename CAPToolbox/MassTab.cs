@@ -78,18 +78,17 @@ namespace Toolbox
             var title = new Label { Text = "物体质量计算", Left = 71, Top = y + 4, AutoSize = true, Font = Theme.F(17.25f, FontStyle.Bold), ForeColor = Theme.Ink };
             left.Controls.Add(tico); left.Controls.Add(title); y += 50;
 
-            // 形状（绝对定位，与材质/密度等行同一几何：Left0 Top3 H30，统一 1px 边框；
-            // 不用 Dock=Fill——ComboBox 在 36px 宿主里 Dock 填充会丢失编辑区边框、只剩最右箭头块）
+            // 形状（WrapCombo 统一 1px 深灰边框；不用 Dock=Fill 直接放宿主——FlatStyle.Flat 的 Combo 会丢编辑区边框）
             y = AddRow(left, y, "形 状：", GlyphKind.Cube, out var shapeHost);
-            cbShape = new ComboBox { Left = 0, Top = 3, Width = 301, Height = 30, DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(11f), FlatStyle = FlatStyle.Flat };
+            cbShape = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(11f), FlatStyle = FlatStyle.Flat };
             cbShape.Items.AddRange(ShapeNames);
             cbShape.SelectedIndex = 0;
             cbShape.SelectedIndexChanged += (s, e) => { _shape = cbShape.SelectedIndex; diagram.Shape = _shape; RebuildDimRows(); Recalc(); };
-            shapeHost.Controls.Add(cbShape);
+            shapeHost.Controls.Add(WrapCombo(cbShape, 0, 3, 301, 30));
 
             // 材质 + 铅笔
             y = AddRow(left, y, "材 质：", GlyphKind.Cube, out var matHost);
-            cbMat = new ComboBox { Left = 0, Top = 3, Width = 262, Height = 30, DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(10.5f), FlatStyle = FlatStyle.Flat };
+            cbMat = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(10.5f), FlatStyle = FlatStyle.Flat };
             foreach (var m in MaterialData.All) cbMat.Items.Add(m.Group + " ｜ " + m.Name + "（" + FmtD(m.Density) + "）");
             // 显式选中碳素钢（不依赖列表排序），此时事件尚未挂载，避免在密度框创建前触发
             int carbon = -1;
@@ -110,7 +109,7 @@ namespace Toolbox
                 Image = Glyph.Make(GlyphKind.Pencil, FicoColor, 16, 1.7f),
                 ImageAlign = ContentAlignment.MiddleCenter, Text = ""
             };
-            btnCustomMat.FlatAppearance.BorderColor = Theme.Line;
+            btnCustomMat.FlatAppearance.BorderColor = Theme.Ink;
             btnCustomMat.FlatAppearance.BorderSize = 1;
             btnCustomMat.FlatAppearance.MouseOverBackColor = Theme.TealLight;
             btnCustomMat.Click += (s, e) =>
@@ -119,17 +118,17 @@ namespace Toolbox
                 cbMat.Focus();
                 Theme.CopyText("可直接在材质框输入自定义名称，密度在下方填写", this);
             };
-            matHost.Controls.Add(cbMat); matHost.Controls.Add(btnCustomMat);
+            matHost.Controls.Add(WrapCombo(cbMat, 0, 3, 262, 30)); matHost.Controls.Add(btnCustomMat);
 
             // 密度 + 单位
             y = AddRow(left, y, "密 度：", GlyphKind.Grid, out var denHost);
             txtDensity = new TextBox { Left = 0, Top = 3, Width = 193, Height = 30, Text = "7.85", Font = Theme.F(11f), BorderStyle = BorderStyle.FixedSingle };
-            cbDenUnit = new ComboBox { Left = 197, Top = 3, Width = 104, Height = 30, DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(10.5f), FlatStyle = FlatStyle.Flat };
+            cbDenUnit = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(10.5f), FlatStyle = FlatStyle.Flat };
             cbDenUnit.Items.AddRange(new object[] { "g/cm³", "kg/m³" });
             cbDenUnit.SelectedIndex = 0;
             cbDenUnit.SelectedIndexChanged += (s, e) => Recalc();
             txtDensity.TextChanged += (s, e) => Recalc();
-            denHost.Controls.Add(txtDensity); denHost.Controls.Add(cbDenUnit);
+            denHost.Controls.Add(txtDensity); denHost.Controls.Add(WrapCombo(cbDenUnit, 197, 3, 104, 30));
 
             // 数量
             y = AddRow(left, y, "数 量：", GlyphKind.Database, out var qtyHost);
@@ -141,12 +140,12 @@ namespace Toolbox
             // 单价 + 单位
             y = AddRow(left, y, "单 价：", GlyphKind.Tag, out var priceHost);
             txtPrice = new TextBox { Left = 0, Top = 3, Width = 193, Height = 30, Text = "8.50", Font = Theme.F(11f), BorderStyle = BorderStyle.FixedSingle };
-            cbPriceUnit = new ComboBox { Left = 197, Top = 3, Width = 104, Height = 30, DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(10.5f), FlatStyle = FlatStyle.Flat };
+            cbPriceUnit = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(10.5f), FlatStyle = FlatStyle.Flat };
             cbPriceUnit.Items.AddRange(new object[] { "元/kg", "元/件" });
             cbPriceUnit.SelectedIndex = 0;
             cbPriceUnit.SelectedIndexChanged += (s, e) => Recalc();
             txtPrice.TextChanged += (s, e) => Recalc();
-            priceHost.Controls.Add(txtPrice); priceHost.Controls.Add(cbPriceUnit);
+            priceHost.Controls.Add(txtPrice); priceHost.Controls.Add(WrapCombo(cbPriceUnit, 197, 3, 104, 30));
 
             // 识别（效果图无按钮，输入框占满，回车识别）
             y += 2;
@@ -260,6 +259,22 @@ namespace Toolbox
             return y + 48;
         }
 
+        // FlatStyle.Flat 的 ComboBox 不绘制编辑区外框（只剩右侧箭头块），与 TextBox.FixedSingle 的 1px 深灰框不协调。
+        // 用 1px 深灰 Panel 作边框容器、Combo 填满内部，使质量页所有下拉与输入框边框完全统一（颜色取 TextBox 实测边框 Theme.Ink）。
+        private static Panel WrapCombo(ComboBox cb, int left, int top, int width, int height)
+        {
+            var wrap = new Panel
+            {
+                Left = left, Top = top, Width = width, Height = height,
+                BackColor = Theme.Ink, Padding = new Padding(1)
+            };
+            cb.Dock = DockStyle.Fill;
+            cb.FlatStyle = FlatStyle.Flat;
+            cb.BackColor = Color.White;
+            wrap.Controls.Add(cb);
+            return wrap;
+        }
+
         // ---------------- 动态尺寸行 ----------------
         private void RebuildDimRows()
         {
@@ -279,12 +294,12 @@ namespace Toolbox
                 };
                 var lab = new Label { Left = 34, Top = top + 3, Width = 78, Height = 30, Text = names[i], Font = Theme.F(12f), ForeColor = Theme.Ink, TextAlign = ContentAlignment.MiddleLeft };
                 var tb = new TextBox { Left = 123, Top = top + 3, Width = 182, Height = 30, Text = defs[i], Font = Theme.F(11f), BorderStyle = BorderStyle.FixedSingle };
-                var cb = new ComboBox { Left = 313, Top = top + 2, Width = 111, Height = 30, DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(10.5f), FlatStyle = FlatStyle.Flat };
+                var cb = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(10.5f), FlatStyle = FlatStyle.Flat };
                 cb.Items.AddRange(UnitNames);
                 cb.SelectedIndex = 0;
                 tb.TextChanged += (s, e) => Recalc();
                 cb.SelectedIndexChanged += (s, e) => Recalc();
-                dimHost.Controls.Add(ico); dimHost.Controls.Add(lab); dimHost.Controls.Add(tb); dimHost.Controls.Add(cb);
+                dimHost.Controls.Add(ico); dimHost.Controls.Add(lab); dimHost.Controls.Add(tb); dimHost.Controls.Add(WrapCombo(cb, 313, top + 2, 111, 30));
                 _dimBoxes.Add(tb); _dimUnits.Add(cb);
             }
             dimHost.Height = names.Length * 48 + 4;
