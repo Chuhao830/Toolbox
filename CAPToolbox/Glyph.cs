@@ -7,7 +7,7 @@ namespace Toolbox
     public enum GlyphKind
     {
         Bolt, Wrench, Cube, Copy, Warn, Bulb, Search, Folder, Gear,
-        External, Pencil, Database, Check, Info, Close, Minus, Plus, Tag, Chart
+        External, Pencil, Database, Check, Info, Close, Minus, Plus, Tag, Chart, Grid
     }
 
     /// <summary>统一 24×24 线性图标（GDI+ 矢量绘制，颜色/尺寸参数化，无外部资源）。</summary>
@@ -55,6 +55,7 @@ namespace Toolbox
                 case GlyphKind.Plus: DrawPlus(g, pen); break;
                 case GlyphKind.Tag: DrawTag(g, pen); break;
                 case GlyphKind.Chart: DrawChart(g, pen); break;
+                case GlyphKind.Grid: DrawGrid(g, pen); break;
             }
         }
 
@@ -202,6 +203,22 @@ namespace Toolbox
             g.DrawLine(p, 4, 20, 20, 20);
             g.DrawLine(p, 4, 20, 4, 4);
             g.DrawLines(p, new[] { new PointF(7, 16), new PointF(11, 11), new PointF(14, 14), new PointF(19, 7) });
+        }
+
+        // 密度：圆角方块 + 3×3 点阵（复刻效果图密度行图标）
+        private static void DrawGrid(Graphics g, Pen p)
+        {
+            using (var path = RoundedRect(new Rectangle(3, 3, 18, 18), 3))
+                g.DrawPath(p, path);
+            using (var b = new SolidBrush(p.Color))
+            {
+                for (int r = 0; r < 3; r++)
+                    for (int c = 0; c < 3; c++)
+                    {
+                        float cx = 8f + c * 4f, cy = 8f + r * 4f;
+                        g.FillEllipse(b, cx - 1.15f, cy - 1.15f, 2.3f, 2.3f);
+                    }
+            }
         }
 
         /// <summary>生成应用/托盘图标：青绿圆角方块 + 白色「工」字。</summary>

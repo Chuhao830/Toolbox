@@ -1,14 +1,16 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Globalization;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 using System.Windows.Forms;
 
 namespace Toolbox
 {
-    /// <summary>螺纹查询（定稿效果图 03/04）：左牙型图+尺寸表+推荐底孔面板，右强选中规格列表；另含钢丝螺套视图。</summary>
+    /// <summary>螺纹查询（定稿效果图 03 主界面 / 04 牙套）：左牙型图+尺寸表+推荐底孔面板，右强选中规格列表；另含钢丝螺套视图。</summary>
     public class ThreadTab : UserControl
     {
         private ComboBox cbCat;
@@ -17,8 +19,9 @@ namespace Toolbox
         private ThreadProfileBox profile;
         private TableLayoutPanel dimTlp;
         private Label lblNote, lblListFoot;
-        private Panel tapStd;
-        private Label lblTapStd, lblTapInfo;
+        private Panel tapStd, tpRange, tpExtra;
+        private Label lblTapStd, lblTapInfo, lblTapFoot, lblMinVal, lblMaxVal, lblMinLab, lblMaxLab;
+        private TipBar _tip;
         private Panel pnlMain, pnlInsert;
         private ComboBox cbInsertType;
         private TextBox txtInsertSearch;
@@ -43,31 +46,18 @@ namespace Toolbox
         {
             Dock = DockStyle.Fill;
             BackColor = Color.White;
-            _boltGray = Glyph.Make(GlyphKind.Bolt, Color.FromArgb(0x8A, 0x95, 0x9B), 22, 1.6f);
-            _boltWhite = Glyph.Make(GlyphKind.Bolt, Color.White, 22, 1.6f);
+            _boltGray = Glyph.Make(GlyphKind.Bolt, Color.FromArgb(0x8A, 0x95, 0x9B), 22, 1.7f);
+            _boltWhite = Glyph.Make(GlyphKind.Bolt, Color.White, 22, 1.7f);
             BuildUi();
             LoadCategory(0);
         }
 
         private void BuildUi()
         {
-            // ===== 顶部标题行 =====
-            var head = new Panel { Dock = DockStyle.Top, Height = 54, BackColor = Color.White };
-            var ico = new PictureBox { Left = 18, Top = 13, Width = 28, Height = 28, SizeMode = PictureBoxSizeMode.StretchImage, Image = Glyph.Make(GlyphKind.Wrench, Theme.TealDark, 28, 1.7f) };
-            var title = new Label { Text = "螺纹底孔查询", Left = 54, Top = 12, AutoSize = true, Font = Theme.F(15f, FontStyle.Bold), ForeColor = Theme.Ink };
-            var lblCat = new Label { Text = "螺纹类别", Left = 858, Top = 18, AutoSize = true, Font = Theme.F(9.8f), ForeColor = Theme.Sub, Anchor = AnchorStyles.Top | AnchorStyles.Right };
-            cbCat = new ComboBox { Left = 936, Top = 13, Width = 300, DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(9.8f), FlatStyle = FlatStyle.Flat, Anchor = AnchorStyles.Top | AnchorStyles.Right };
-            cbCat.Items.AddRange(ThreadData.Categories.ToArray());
-            cbCat.SelectedIndex = 0;
-            cbCat.SelectedIndexChanged += (s, e) => { if (!_insertMode) LoadCategory(cbCat.SelectedIndex); };
-            head.Controls.Add(ico); head.Controls.Add(title); head.Controls.Add(lblCat); head.Controls.Add(cbCat);
-
             BuildMain();
             BuildInsert();
-
             Controls.Add(pnlMain);
             Controls.Add(pnlInsert);
-            Controls.Add(head);
         }
 
         // ================= 主查询视图 =================
@@ -75,63 +65,143 @@ namespace Toolbox
         {
             pnlMain = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
 
-            // ---- 右：规格列表卡 ----
-            var listCard = new Panel { Dock = DockStyle.Right, Width = 308, BackColor = Color.White, Padding = new Padding(0, 8, 14, 8) };
-            var listInner = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, BorderStyle = BorderStyle.FixedSingle };
+            // 底部温馨提示
+            _tip = new TipBar
+            {
+                Text = "温馨提示：螺纹数据资料来自公开标准（GB/T、ISO、ASME、IEC）与攻牙对照表，查询结果仅供参考；攻丝前请按实际材料与刀具复核底孔。"
+            };
 
-            var searchBar = new Panel { Dock = DockStyle.Top, Height = 46, BackColor = Color.White, Padding = new Padding(10, 8, 10, 6) };
-            txtSearch = new TextBox { Dock = DockStyle.Fill, Font = Theme.F(10f), BorderStyle = BorderStyle.FixedSingle };
+            var wrap = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(20, 10, 20, 4) };
+
+            // ---- 顶部标题行 ----
+            var head = new Panel { Dock = DockStyle.Top, Height = 40, BackColor = Color.White };
+            var ico = new PictureBox { Left = 0, Top = 6, Width = 28, Height = 28, SizeMode = PictureBoxSizeMode.StretchImage, Image = Glyph.Make(GlyphKind.Wrench, Theme.TealDark, 28, 1.7f) };
+            var title = new Label { Text = "螺纹底孔查询", Left = 38, Top = 5, AutoSize = true, Font = Theme.F(15.75f, FontStyle.Bold), ForeColor = Theme.Ink };
+
+            var headRight = new Panel { Dock = DockStyle.Right, Width = 344, BackColor = Color.White };
+            var catLabel = new Label { Text = "螺纹类别", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(10.5f), ForeColor = Theme.Sub };
+            cbCat = new ComboBox
+            {
+                Dock = DockStyle.Right, Width = 236, DropDownStyle = ComboBoxStyle.DropDownList,
+                Font = Theme.F(10.9f, FontStyle.Bold), FlatStyle = FlatStyle.Flat
+            };
+            cbCat.Items.AddRange(ThreadData.Categories.ToArray());
+            cbCat.SelectedIndex = 0;
+            cbCat.SelectedIndexChanged += (s, e) => { if (!_insertMode) LoadCategory(cbCat.SelectedIndex); };
+            headRight.Controls.Add(catLabel);
+            headRight.Controls.Add(cbCat);
+            head.Controls.Add(ico);
+            head.Controls.Add(title);
+            head.Controls.Add(headRight);
+
+            // ---- 主体：左卡片 + 右列表 ----
+            var body = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
+
+            // 右：规格列表卡（300）
+            var listCard = new RoundPanel
+            {
+                Dock = DockStyle.Right, Width = 300, Radius = 10,
+                FillColor = Color.White, BorderColor = Theme.Line,
+                Margin = new Padding(16, 0, 0, 0)
+            };
+            ClipRound(listCard, 10);
+
+            var searchBar = new Panel { Dock = DockStyle.Top, Height = 54, BackColor = Color.White, Padding = new Padding(10, 10, 10, 10) };
+            txtSearch = new TextBox { Dock = DockStyle.Fill, Font = Theme.F(10.5f), BorderStyle = BorderStyle.FixedSingle };
             SetCue(txtSearch, "搜索规格，如 M3 / G1/2 / E5");
             txtSearch.TextChanged += (s, e) => ApplyFilter();
             searchBar.Controls.Add(txtSearch);
 
-            var listFoot = new Panel { Dock = DockStyle.Bottom, Height = 30, BackColor = Color.FromArgb(0xFB, 0xFD, 0xFD) };
-            lblListFoot = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(12, 0, 0, 0), Font = Theme.F(8.6f), ForeColor = Theme.Weak, Text = "" };
-            var ext = new PictureBox { Dock = DockStyle.Right, Width = 30, Height = 30, SizeMode = PictureBoxSizeMode.CenterImage, Image = Glyph.Make(GlyphKind.External, Theme.Sub, 18, 1.6f) };
-            listFoot.Controls.Add(lblListFoot); listFoot.Controls.Add(ext);
+            var listFoot = new Panel { Dock = DockStyle.Bottom, Height = 34, BackColor = Color.FromArgb(0xFB, 0xFD, 0xFD) };
+            lblListFoot = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(12, 0, 0, 0), Font = Theme.F(9f), ForeColor = Theme.Weak, Text = "" };
+            var ext = new PictureBox { Dock = DockStyle.Right, Width = 30, Height = 34, SizeMode = PictureBoxSizeMode.CenterImage, Image = Glyph.Make(GlyphKind.External, Theme.Sub, 22, 1.7f) };
+            listFoot.Controls.Add(lblListFoot);
+            listFoot.Controls.Add(ext);
 
             specList = new ListBox
             {
                 Dock = DockStyle.Fill, BorderStyle = BorderStyle.None,
-                Font = Theme.F(10.5f), IntegralHeight = false,
-                DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = 46,
+                Font = Theme.F(11.5f), IntegralHeight = false,
+                DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = 45,
                 SelectionMode = SelectionMode.One, BackColor = Color.White
             };
             specList.DrawItem += SpecListDraw;
             specList.SelectedIndexChanged += (s, e) =>
             {
+                EnsureVisible();
                 if (specList.SelectedIndex >= 0 && specList.SelectedIndex < _view.Count)
                     ShowSpec(_view[specList.SelectedIndex]);
             };
 
-            listInner.Controls.Add(specList);
-            listInner.Controls.Add(listFoot);
-            listInner.Controls.Add(searchBar);
-            listCard.Controls.Add(listInner);
+            listCard.Controls.Add(specList);
+            listCard.Controls.Add(listFoot);
+            listCard.Controls.Add(searchBar);
 
-            // ---- 左：详情卡 ----
-            var detail = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(18, 6, 14, 8) };
-            var card = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, BorderStyle = BorderStyle.FixedSingle, Padding = new Padding(14, 10, 14, 8) };
+            // 左：详情卡
+            var card = new RoundPanel
+            {
+                Dock = DockStyle.Fill, Radius = 10, FillColor = Color.White, BorderColor = Theme.Line,
+                Padding = new Padding(16, 10, 16, 8)
+            };
+            ClipRound(card, 10);
 
-            // 底部说明
-            lblNote = new Label { Dock = DockStyle.Bottom, Height = 34, Font = Theme.F(8.6f), ForeColor = Theme.Weak, Padding = new Padding(2, 4, 2, 0), Text = "" };
+            // 底部说明（卡片内）
+            lblNote = new Label
+            {
+                Dock = DockStyle.Top, Height = 30, Font = Theme.F(9f), ForeColor = Theme.Weak,
+                Padding = new Padding(2, 7, 2, 0), Text = ""
+            };
 
-            // 尺寸表 + 推荐底孔（底部行）
-            var dimRow = new Panel { Dock = DockStyle.Bottom, Height = 202, BackColor = Color.White };
+            // 尺寸表 + 推荐底孔
+            var dimRow = new Panel { Dock = DockStyle.Top, Height = 198, BackColor = Color.White };
             BuildDimTable(dimRow);
             BuildTapPanel(dimRow);
 
-            // 牙型图（Fill 剩余）
-            profile = new ThreadProfileBox { Dock = DockStyle.Fill, BackColor = Color.FromArgb(0xFC, 0xFE, 0xFE) };
+            // 牙型图（固定 228）
+            var profileBox = new RoundPanel
+            {
+                Dock = DockStyle.Top, Height = 228, Radius = 8,
+                FillColor = Color.FromArgb(0xF6, 0xFB, 0xFA), BorderColor = Theme.Line2,
+                Padding = new Padding(4)
+            };
+            profile = new ThreadProfileBox { Dock = DockStyle.Fill, BackColor = Color.FromArgb(0xF6, 0xFB, 0xFA) };
+            profileBox.Controls.Add(profile);
 
-            // Add 顺序：Fill 先，Bottom 后（逆序停靠）
-            card.Controls.Add(profile);
-            card.Controls.Add(dimRow);
+            // Dock Top 逆序：先加的在下方
             card.Controls.Add(lblNote);
-            detail.Controls.Add(card);
+            card.Controls.Add(dimRow);
+            card.Controls.Add(profileBox);
 
-            pnlMain.Controls.Add(detail);
-            pnlMain.Controls.Add(listCard);
+            body.Controls.Add(card);
+            body.Controls.Add(listCard);
+
+            wrap.Controls.Add(body);
+            wrap.Controls.Add(head);
+            pnlMain.Controls.Add(wrap);
+            pnlMain.Controls.Add(_tip);
+        }
+
+        private static void ClipRound(Control c, int radius)
+        {
+            void Apply()
+            {
+                if (c.Width <= 0 || c.Height <= 0) return;
+                var old = c.Region;
+                c.Region = new Region(BandMapBox.RoundRect(new RectangleF(0, 0, c.Width, c.Height), radius));
+                old?.Dispose();
+            }
+            c.Resize += (s, e) => Apply();
+            c.HandleCreated += (s, e) => Apply();
+        }
+
+        private void EnsureVisible()
+        {
+            if (specList == null || specList.SelectedIndex < 0) return;
+            int idx = specList.SelectedIndex;
+            int visible = Math.Max(1, specList.ClientSize.Height / specList.ItemHeight);
+            int top = specList.TopIndex;
+            if (idx < top) specList.TopIndex = idx;
+            else if (idx >= top + visible) specList.TopIndex = idx - visible + 1;
         }
 
         // 尺寸表（5 行 × 4 列，TableLayoutPanel）
@@ -139,14 +209,15 @@ namespace Toolbox
         {
             dimTlp = new TableLayoutPanel
             {
-                Dock = DockStyle.Top, Height = 168, ColumnCount = 4, RowCount = 5,
-                BackColor = Theme.Line, CellBorderStyle = TableLayoutPanelCellBorderStyle.Single
+                Dock = DockStyle.Fill, ColumnCount = 4, RowCount = 5,
+                BackColor = Theme.Line, CellBorderStyle = TableLayoutPanelCellBorderStyle.Single,
+                Margin = new Padding(0, 0, 10, 0)
             };
-            dimTlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 27f));
-            dimTlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 24.33f));
-            dimTlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 24.33f));
-            dimTlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 24.34f));
-            float[] rh = { 32, 34, 28, 46, 28 };
+            dimTlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 26f));
+            dimTlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 24.66f));
+            dimTlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 24.67f));
+            dimTlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 24.67f));
+            float[] rh = { 30, 32, 34, 40, 26 };
             foreach (var h in rh) dimTlp.RowStyles.Add(new RowStyle(SizeType.Absolute, h));
             host.Controls.Add(dimTlp);
         }
@@ -165,33 +236,32 @@ namespace Toolbox
             dimTlp.Controls.Clear();
             var headBg = Color.FromArgb(0xF2, 0xF6, 0xF6);
             var subBg = Color.FromArgb(0xF7, 0xFA, 0xFA);
-            var fHead = Theme.F(9f, FontStyle.Bold);
-            var fVal = Theme.F(10.5f, FontStyle.Bold);
-            var fBig = Theme.F(13f, FontStyle.Bold);
-            var fSub = Theme.F(8.4f);
+            var fHead = Theme.F(9.75f, FontStyle.Bold);
+            var fVal = Theme.F(10.9f, FontStyle.Bold);
+            var fBig = Theme.F(13.5f, FontStyle.Bold);
+            var fSub = Theme.F(9.4f);
 
-            // 行0 表头
             dimTlp.Controls.Add(Cell("公称尺寸 M×螺距 P", fHead, Theme.Sub, headBg), 0, 0);
             dimTlp.Controls.Add(Cell("大径 D = d", fHead, Theme.Sub, headBg), 1, 0);
             dimTlp.Controls.Add(Cell("中径 D2 = d2", fHead, Theme.Sub, headBg), 2, 0);
             dimTlp.Controls.Add(Cell("小径 D1 = d1", fHead, Theme.Sub, headBg), 3, 0);
-            // 行1 数值
+
             dimTlp.Controls.Add(Cell(s.Designation, fVal, Theme.Ink, Color.FromArgb(0xFA, 0xFC, 0xFC)), 0, 1);
             dimTlp.Controls.Add(Cell(V(s.Major), fVal, Theme.Ink, Color.White), 1, 1);
             dimTlp.Controls.Add(Cell(V(s.PitchDia), fVal, Theme.Ink, Color.White), 2, 1);
             dimTlp.Controls.Add(Cell(V(s.Minor), fVal, Theme.Ink, Color.White), 3, 1);
-            // 行2 子表头（第0列 + 跨3列）
+
             dimTlp.Controls.Add(Cell("最小底孔径（咬合率）", fSub, Theme.Sub, subBg), 0, 2);
             var span = Cell("最大底孔径 ISO（咬合率）", fSub, Theme.Sub, subBg);
             dimTlp.Controls.Add(span, 1, 2);
             dimTlp.SetColumnSpan(span, 3);
-            // 行3 大数值
+
             string minD = s.Minor.HasValue ? Fmt(s.Minor.Value) : "–";
             dimTlp.Controls.Add(Cell(minD + "  (100%)", fBig, Theme.TealDark, Color.White), 0, 3);
             dimTlp.Controls.Add(Cell(DrillCell(s.Drill4, s.Pct4), fBig, Theme.TealDark, Color.White), 1, 3);
             dimTlp.Controls.Add(Cell(DrillCell(s.Drill5, s.Pct5), fBig, Theme.TealDark, Color.White), 2, 3);
             dimTlp.Controls.Add(Cell(DrillCell(s.Drill6, s.Pct6), fBig, Theme.TealDark, Color.White), 3, 3);
-            // 行4 等级
+
             dimTlp.Controls.Add(Cell("", fSub, Theme.Sub, subBg), 0, 4);
             dimTlp.Controls.Add(Cell("4H", fHead, Theme.Sub, subBg), 1, 4);
             dimTlp.Controls.Add(Cell("5H", fHead, Theme.Sub, subBg), 2, 4);
@@ -201,35 +271,72 @@ namespace Toolbox
         private static string DrillCell(string drill, string pct)
             => string.IsNullOrEmpty(drill) ? "–" : drill + (string.IsNullOrEmpty(pct) ? "" : "  (" + pct + ")");
 
-        // 推荐底孔面板（右 214）
+        // 推荐底孔面板（宽 214）
         private void BuildTapPanel(Panel host)
         {
-            var panel = new Panel { Dock = DockStyle.Right, Width = 218, BackColor = Color.White, Padding = new Padding(10, 0, 0, 0) };
-            var inner = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, BorderStyle = BorderStyle.FixedSingle };
-
-            var head = new Label { Dock = DockStyle.Top, Height = 30, Text = "推荐底孔（攻牙钻孔）", TextAlign = ContentAlignment.MiddleCenter, Font = Theme.F(9.6f, FontStyle.Bold), ForeColor = Color.White, BackColor = Theme.Teal };
-            var body = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(10, 9, 10, 8) };
-
-            tapStd = new Panel { Dock = DockStyle.Top, Height = 62, BackColor = Theme.TealLight, BorderStyle = BorderStyle.FixedSingle };
-            var stdLab = new Label { Dock = DockStyle.Top, Height = 18, Text = "标准径 · 推荐钻头", TextAlign = ContentAlignment.MiddleCenter, Font = Theme.F(8.2f, FontStyle.Bold), ForeColor = Theme.TealDark };
-            lblTapStd = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, Font = Theme.F(20f, FontStyle.Bold), ForeColor = Theme.TealDark, Text = "–" };
-            tapStd.Controls.Add(lblTapStd); tapStd.Controls.Add(stdLab);
-
-            lblTapInfo = new Label
+            var panel = new RoundPanel
             {
-                Dock = DockStyle.Fill, Font = Theme.F(8.1f), ForeColor = Theme.Sub,
-                Padding = new Padding(3, 8, 3, 2), Text = ""
+                Dock = DockStyle.Right, Width = 214, Radius = 8,
+                FillColor = Color.White, BorderColor = Theme.Line
+            };
+            ClipRound(panel, 8);
+
+            var head = new Label
+            {
+                Dock = DockStyle.Top, Height = 32, Text = "推荐底孔（攻牙钻孔）",
+                TextAlign = ContentAlignment.MiddleCenter, Font = Theme.F(10.1f, FontStyle.Bold),
+                ForeColor = Color.White, BackColor = Theme.Teal
+            };
+            var body = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(11, 9, 11, 8) };
+
+            // 标准径大数字
+            tapStd = new Panel { Dock = DockStyle.Top, Height = 62, BackColor = Theme.TealLight, BorderStyle = BorderStyle.FixedSingle };
+            var stdLab = new Label
+            {
+                Dock = DockStyle.Top, Height = 18, Text = "标准径 · 推荐钻头",
+                TextAlign = ContentAlignment.MiddleCenter, Font = Theme.F(8.6f, FontStyle.Bold), ForeColor = Theme.TealDark
+            };
+            lblTapStd = new Label
+            {
+                Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter,
+                Font = new Font("Segoe UI", 20f, FontStyle.Bold, GraphicsUnit.Point), ForeColor = Theme.TealDark, Text = "–"
+            };
+            tapStd.Controls.Add(lblTapStd);
+            tapStd.Controls.Add(stdLab);
+
+            // 钻孔径范围（两行）
+            tpRange = new Panel { Dock = DockStyle.Top, Height = 62, BackColor = Color.White, BorderStyle = BorderStyle.FixedSingle };
+            var r1 = new Panel { Dock = DockStyle.Top, Height = 31, BackColor = Color.White };
+            lblMinLab = new Label { Text = "最小钻孔径", Dock = DockStyle.Left, Width = 86, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(9.4f), ForeColor = Theme.Sub, Padding = new Padding(9, 0, 0, 0) };
+            lblMinVal = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleRight, Font = Theme.F(11.25f, FontStyle.Bold), ForeColor = Theme.Ink, Padding = new Padding(0, 0, 9, 0), Text = "–" };
+            r1.Controls.Add(lblMinVal); r1.Controls.Add(lblMinLab);
+            var r2 = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
+            lblMaxLab = new Label { Text = "最大钻孔径", Dock = DockStyle.Left, Width = 86, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(9.4f), ForeColor = Theme.Sub, Padding = new Padding(9, 0, 0, 0) };
+            lblMaxVal = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleRight, Font = Theme.F(11.25f, FontStyle.Bold), ForeColor = Theme.Ink, Padding = new Padding(0, 0, 9, 0), Text = "–" };
+            var sep = new Panel { Dock = DockStyle.Top, Height = 1, BackColor = Theme.Line2 };
+            r2.Controls.Add(lblMaxVal); r2.Controls.Add(lblMaxLab); r2.Controls.Add(sep);
+            tpRange.Controls.Add(r2);
+            tpRange.Controls.Add(r1);
+
+            // 补充说明（无范围时显示）
+            tpExtra = new Panel { Dock = DockStyle.Top, Height = 40, BackColor = Color.White, Visible = false };
+            lblTapInfo = new Label { Dock = DockStyle.Fill, Font = Theme.F(8.8f), ForeColor = Theme.Sub, Padding = new Padding(3, 4, 3, 2), Text = "" };
+            tpExtra.Controls.Add(lblTapInfo);
+
+            // 脚注（动态）
+            lblTapFoot = new Label
+            {
+                Dock = DockStyle.Bottom, Height = 40, Font = Theme.F(7.9f), ForeColor = Theme.Weak,
+                Padding = new Padding(2, 4, 2, 0), Text = ""
             };
 
-            var foot = new Label { Dock = DockStyle.Bottom, Height = 26, Font = Theme.F(7.6f), ForeColor = Theme.Weak, Text = "标准径即推荐麻花钻直径；锥管螺纹攻丝后须用锥度塞规检验。" };
-
-            // Add 顺序：Fill 先、Top 次、Bottom 后（逆序停靠）
-            body.Controls.Add(lblTapInfo);
+            // Dock 逆序：foot 先（底），extra/range/std 后（顶）
+            body.Controls.Add(lblTapFoot);
+            body.Controls.Add(tpExtra);
+            body.Controls.Add(tpRange);
             body.Controls.Add(tapStd);
-            body.Controls.Add(foot);
-            inner.Controls.Add(body);
-            inner.Controls.Add(head);
-            panel.Controls.Add(inner);
+            panel.Controls.Add(body);
+            panel.Controls.Add(head);
             host.Controls.Add(panel);
         }
 
@@ -237,20 +344,51 @@ namespace Toolbox
         {
             double? std = s.DrillStd ?? s.TapDrill;
             lblTapStd.Text = std.HasValue ? Fmt(std.Value) + " mm" : "–";
-            if (!string.IsNullOrWhiteSpace(s.TapExtra))
+
+            // 锥管（PT/Rc、NPT）的 TapMin/TapMax 是「铰孔预钻 / 不铰孔标准钻」两种工艺径，
+            // 并非普通攻牙表的 2 级牙孔径范围，标签必须区分，避免生产误用。
+            bool taper = (s.TapGrade ?? "").Contains("NPT") || (s.TapGrade ?? "").Contains("PT")
+                         || Regex.IsMatch(s.Designation ?? "", @"^(NPT|PT)\b", RegexOptions.IgnoreCase);
+            lblMinLab.Text = taper ? "铰孔预钻" : "最小钻孔径";
+            lblMaxLab.Text = taper ? "标准攻牙钻" : "最大钻孔径";
+
+            bool hasRange = s.TapMin.HasValue || s.TapMax.HasValue;
+            tpRange.Visible = hasRange;
+            if (hasRange)
             {
-                lblTapInfo.Text = s.TapExtra;
+                lblMinVal.Text = s.TapMin.HasValue ? Fmt(s.TapMin.Value) + " mm" : "–";
+                lblMaxVal.Text = s.TapMax.HasValue ? Fmt(s.TapMax.Value) + " mm" : "–";
             }
-            else if (s.TapMin.HasValue || s.TapMax.HasValue)
+
+            // 补充说明：只要有 TapExtra（锥管/管螺纹工艺与口径说明）就展示并按宽度自适应高度；
+            // 普通螺纹无范围时才显示通用提示；普通 M 有范围且无说明时保持效果图原样（隐藏 extra）。
+            string extra = s.TapExtra;
+            if (!string.IsNullOrWhiteSpace(extra))
             {
-                string mn = s.TapMin.HasValue ? Fmt(s.TapMin.Value) : "–";
-                string mx = s.TapMax.HasValue ? Fmt(s.TapMax.Value) : "–";
-                lblTapInfo.Text = "钻孔径范围（2 级牙）\r\n最小  " + mn + " mm\r\n最大  " + mx + " mm";
+                tpExtra.Visible = true;
+                lblTapInfo.Text = extra;
+                const int textW = 186; // 面板 214 - body 左右 padding 22 - 标签左右 padding 6
+                var sz = TextRenderer.MeasureText(extra, lblTapInfo.Font,
+                    new Size(textW, 0), TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix | TextFormatFlags.Left);
+                tpExtra.Height = Math.Max(40, sz.Height + 10);
+            }
+            else if (!hasRange)
+            {
+                tpExtra.Visible = true;
+                lblTapInfo.Text = "该规格无标准攻牙底孔数据，仅提供大 / 中 / 小径参考。";
+                tpExtra.Height = 40;
             }
             else
             {
-                lblTapInfo.Text = "该规格无标准攻牙底孔数据，仅提供大 / 中 / 小径参考。";
+                tpExtra.Visible = false;
             }
+
+            // 脚注按类别动态（修复普通 M 误显“锥管螺纹”）
+            bool pipe = (s.Category ?? "").Contains("管") ||
+                        Regex.IsMatch(s.Designation ?? "", @"^(G|R|NPT|PT|PS|PF|RP|RC)\b", RegexOptions.IgnoreCase);
+            lblTapFoot.Text = pipe
+                ? "管螺纹攻丝后须用锥度塞规检验；标准径为推荐麻花钻直径，数据来自攻牙对照表。"
+                : "2 级牙钻孔径范围；标准径即推荐麻花钻直径，数据来自螺丝攻牙钻孔径对照表。";
         }
 
         // 列表自绘：螺栓图标 + 规格，选中青绿实心白字（强对比）
@@ -264,12 +402,12 @@ namespace Toolbox
                 e.Graphics.FillRectangle(bg, e.Bounds);
             Color fg = sel ? Color.White : Color.FromArgb(0x3A, 0x44, 0x4B);
             var icon = sel ? _boltWhite : _boltGray;
-            e.Graphics.DrawImage(icon, e.Bounds.X + 12, e.Bounds.Y + 12, 22, 22);
-            using (var f = Theme.F(10.5f, sel ? FontStyle.Bold : FontStyle.Regular))
+            e.Graphics.DrawImage(icon, e.Bounds.X + 14, e.Bounds.Y + (e.Bounds.Height - 22) / 2, 22, 22);
+            using (var f = Theme.F(11.5f, sel ? FontStyle.Bold : FontStyle.Regular))
             using (var b = new SolidBrush(fg))
             {
                 var sf = new StringFormat { LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter };
-                e.Graphics.DrawString(sp.Designation, f, b, new RectangleF(e.Bounds.X + 42, e.Bounds.Y, e.Bounds.Width - 48, e.Bounds.Height), sf);
+                e.Graphics.DrawString(sp.Designation, f, b, new RectangleF(e.Bounds.X + 47, e.Bounds.Y, e.Bounds.Width - 54, e.Bounds.Height), sf);
             }
             if (!sel)
             {
@@ -396,6 +534,7 @@ namespace Toolbox
             lblListFoot.Text = "共 " + _view.Count + " 条 · " + (cbCat.SelectedItem as string ?? "");
             if (_view.Count > 0)
             {
+                specList.TopIndex = 0;
                 specList.SelectedIndex = 0;
                 ShowSpec(_view[0]);
             }

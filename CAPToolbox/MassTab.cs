@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -13,18 +14,19 @@ namespace Toolbox
     {
         private ComboBox cbShape, cbMat, cbDenUnit, cbPriceUnit;
         private TextBox txtDensity, txtQty, txtPrice, txtSpec;
-        private Button btnCustomMat, btnRecognize;
+        private Button btnCustomMat;
+        private TipBar _tip;
         private readonly List<TextBox> _dimBoxes = new List<TextBox>();
         private readonly List<ComboBox> _dimUnits = new List<ComboBox>();
-        private readonly List<Label> _dimLabels = new List<Label>();
         private Panel dimHost;
         private MassShapeBox diagram;
-        private Label lblVol, lblKg, lblAmount;
+        private Label lblVol;
+        private BigNumberBox kgBox, amtBox;
 
         private int _shape;
         private bool _sync;
 
-        private static readonly string[] ShapeNames = { "长方体", "圆柱体", "圆柱管", "球体", "圆锥体", "圆环（圆环体）" };
+        private static readonly string[] ShapeNames = { "长方体", "圆柱体", "圆柱管", "球体", "圆锥体", "圆环" };
         // 每种形状的尺寸键 / 标签 / 默认值
         private static readonly string[][] Keys =
         {
@@ -55,6 +57,7 @@ namespace Toolbox
         };
         private static readonly double[] UnitMm = { 1, 10, 1000, 25.4 }; // mm cm m inch
         private static readonly string[] UnitNames = { "mm", "cm", "m", "inch" };
+        private static readonly Color FicoColor = Color.FromArgb(0x4A, 0x55, 0x5C);
 
         public MassTab()
         {
@@ -69,34 +72,45 @@ namespace Toolbox
         {
             // ============ 左：表单（固定 472，可滚动） ============
             var left = new Panel { Dock = DockStyle.Left, Width = 472, BackColor = Color.White, AutoScroll = true };
-            int y = 16;
+            int y = 18;
 
-            var title = new Label { Text = "物体质量计算", Left = 26, Top = y, AutoSize = true, Font = Theme.F(15f, FontStyle.Bold), ForeColor = Theme.Ink };
-            var tico = new PictureBox { Left = 0, Top = y - 2, Width = 30, Height = 30, SizeMode = PictureBoxSizeMode.StretchImage, Image = Glyph.Make(GlyphKind.Cube, Theme.Ink, 30, 1.6f) };
-            left.Controls.Add(tico); left.Controls.Add(title); y += 44;
+            var tico = new PictureBox { Left = 26, Top = y, Width = 34, Height = 34, SizeMode = PictureBoxSizeMode.StretchImage, Image = Glyph.Make(GlyphKind.Cube, Theme.Ink, 34, 1.6f) };
+            var title = new Label { Text = "物体质量计算", Left = 71, Top = y + 4, AutoSize = true, Font = Theme.F(17.25f, FontStyle.Bold), ForeColor = Theme.Ink };
+            left.Controls.Add(tico); left.Controls.Add(title); y += 50;
 
             // 形状
-            y = AddRow(left, y, "形 状：", out var shapeHost, 336);
-            cbShape = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(10f), FlatStyle = FlatStyle.Flat };
+            y = AddRow(left, y, "形 状：", GlyphKind.Cube, out var shapeHost);
+            cbShape = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(11f), FlatStyle = FlatStyle.Flat };
             cbShape.Items.AddRange(ShapeNames);
             cbShape.SelectedIndex = 0;
             cbShape.SelectedIndexChanged += (s, e) => { _shape = cbShape.SelectedIndex; diagram.Shape = _shape; RebuildDimRows(); Recalc(); };
             shapeHost.Controls.Add(cbShape);
 
             // 材质 + 铅笔
-            y = AddRow(left, y, "材 质：", out var matHost, 336);
-            cbMat = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(9.4f), FlatStyle = FlatStyle.Flat };
+            y = AddRow(left, y, "材 质：", GlyphKind.Cube, out var matHost);
+            cbMat = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(10.5f), FlatStyle = FlatStyle.Flat };
             foreach (var m in MaterialData.All) cbMat.Items.Add(m.Group + " ｜ " + m.Name + "（" + FmtD(m.Density) + "）");
-            cbMat.SelectedIndex = 0;
+            // 显式选中碳素钢（不依赖列表排序），此时事件尚未挂载，避免在密度框创建前触发
+            int carbon = -1;
+            for (int i = 0; i < MaterialData.All.Count; i++)
+                if (MaterialData.All[i].Name.Contains("碳素钢")) { carbon = i; break; }
+            cbMat.SelectedIndex = carbon >= 0 ? carbon : 0;
             cbMat.SelectedIndexChanged += (s, e) =>
             {
-                if (_sync) return;
+                if (_sync || cbMat.SelectedIndex < 0) return;
                 var m = MaterialData.All[cbMat.SelectedIndex];
                 _sync = true; txtDensity.Text = FmtD(m.Density); _sync = false;
                 Recalc();
             };
-            btnCustomMat = new Button { Text = "✎", Dock = DockStyle.Right, Width = 38, FlatStyle = FlatStyle.Flat, Font = Theme.F(11f), BackColor = Color.White };
-            btnCustomMat.FlatAppearance.BorderColor = Theme.Line;
+            btnCustomMat = new Button
+            {
+                Dock = DockStyle.Right, Width = 38, FlatStyle = FlatStyle.Flat,
+                BackColor = Color.White, Cursor = Cursors.Hand,
+                Image = Glyph.Make(GlyphKind.Pencil, FicoColor, 18, 1.7f),
+                ImageAlign = ContentAlignment.MiddleCenter, Text = ""
+            };
+            btnCustomMat.FlatAppearance.BorderColor = Color.FromArgb(0xC6, 0xCF, 0xD3);
+            btnCustomMat.FlatAppearance.BorderSize = 1;
             btnCustomMat.Click += (s, e) =>
             {
                 cbMat.DropDownStyle = ComboBoxStyle.DropDown;
@@ -106,9 +120,9 @@ namespace Toolbox
             matHost.Controls.Add(cbMat); matHost.Controls.Add(btnCustomMat);
 
             // 密度 + 单位
-            y = AddRow(left, y, "密 度：", out var denHost, 336);
-            txtDensity = new TextBox { Dock = DockStyle.Fill, Text = "7.85", Font = Theme.F(10.5f), BorderStyle = BorderStyle.FixedSingle };
-            cbDenUnit = new ComboBox { Dock = DockStyle.Right, Width = 104, DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(9.4f), FlatStyle = FlatStyle.Flat };
+            y = AddRow(left, y, "密 度：", GlyphKind.Grid, out var denHost);
+            txtDensity = new TextBox { Dock = DockStyle.Fill, Text = "7.85", Font = Theme.F(11f), BorderStyle = BorderStyle.FixedSingle };
+            cbDenUnit = new ComboBox { Dock = DockStyle.Right, Width = 104, DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(10.5f), FlatStyle = FlatStyle.Flat };
             cbDenUnit.Items.AddRange(new object[] { "g/cm³", "kg/m³" });
             cbDenUnit.SelectedIndex = 0;
             cbDenUnit.SelectedIndexChanged += (s, e) => Recalc();
@@ -116,72 +130,108 @@ namespace Toolbox
             denHost.Controls.Add(txtDensity); denHost.Controls.Add(cbDenUnit);
 
             // 数量
-            y = AddRow(left, y, "数 量：", out var qtyHost, 336);
-            txtQty = new TextBox { Dock = DockStyle.Fill, Text = "1", Font = Theme.F(10.5f), BorderStyle = BorderStyle.FixedSingle };
-            var qtyUnit = new Label { Text = "件", Dock = DockStyle.Right, Width = 34, TextAlign = ContentAlignment.MiddleRight, Font = Theme.F(10f), ForeColor = Theme.Ink };
+            y = AddRow(left, y, "数 量：", GlyphKind.Database, out var qtyHost);
+            txtQty = new TextBox { Dock = DockStyle.Fill, Text = "1", Font = Theme.F(11f), BorderStyle = BorderStyle.FixedSingle };
+            var qtyUnit = new Label { Text = "件", Dock = DockStyle.Right, Width = 34, TextAlign = ContentAlignment.MiddleRight, Font = Theme.F(11f), ForeColor = Theme.Ink };
             txtQty.TextChanged += (s, e) => Recalc();
             qtyHost.Controls.Add(txtQty); qtyHost.Controls.Add(qtyUnit);
 
             // 单价 + 单位
-            y = AddRow(left, y, "单 价：", out var priceHost, 336);
-            txtPrice = new TextBox { Dock = DockStyle.Fill, Text = "8.50", Font = Theme.F(10.5f), BorderStyle = BorderStyle.FixedSingle };
-            cbPriceUnit = new ComboBox { Dock = DockStyle.Right, Width = 104, DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(9.4f), FlatStyle = FlatStyle.Flat };
+            y = AddRow(left, y, "单 价：", GlyphKind.Tag, out var priceHost);
+            txtPrice = new TextBox { Dock = DockStyle.Fill, Text = "8.50", Font = Theme.F(11f), BorderStyle = BorderStyle.FixedSingle };
+            cbPriceUnit = new ComboBox { Dock = DockStyle.Right, Width = 104, DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(10.5f), FlatStyle = FlatStyle.Flat };
             cbPriceUnit.Items.AddRange(new object[] { "元/kg", "元/件" });
             cbPriceUnit.SelectedIndex = 0;
             cbPriceUnit.SelectedIndexChanged += (s, e) => Recalc();
             txtPrice.TextChanged += (s, e) => Recalc();
             priceHost.Controls.Add(txtPrice); priceHost.Controls.Add(cbPriceUnit);
 
-            // 识别
-            y += 4;
-            y = AddRow(left, y, "识 别：", out var specHost, 336);
-            txtSpec = new TextBox { Dock = DockStyle.Fill, Font = Theme.F(9.8f), BorderStyle = BorderStyle.FixedSingle };
+            // 识别（效果图无按钮，输入框占满，回车识别）
+            y += 2;
+            y = AddRow(left, y, "识 别：", GlyphKind.Search, out var specHost);
+            txtSpec = new TextBox { Dock = DockStyle.Fill, Font = Theme.F(10.5f), BorderStyle = BorderStyle.FixedSingle };
             SetCue(txtSpec, "输入尺寸自动识别，如：200*135*20");
-            btnRecognize = new Button { Text = "识别", Dock = DockStyle.Right, Width = 56, FlatStyle = FlatStyle.Flat, Font = Theme.F(9.4f), BackColor = Theme.Teal, ForeColor = Color.White };
-            btnRecognize.FlatAppearance.BorderSize = 0;
-            btnRecognize.Click += (s, e) => ParseSpec(true);
             txtSpec.KeyDown += (s, e) => { if (e.KeyCode == System.Windows.Forms.Keys.Enter) ParseSpec(true); };
-            specHost.Controls.Add(txtSpec); specHost.Controls.Add(btnRecognize);
+            specHost.Controls.Add(txtSpec);
 
             // 动态尺寸行
-            y += 8;
-            dimHost = new Panel { Left = 26, Top = y, Width = 420, Height = 200 };
+            y += 10;
+            dimHost = new Panel { Left = 26, Top = y, Width = 424, Height = 200 };
             left.Controls.Add(dimHost);
 
             // ============ 分隔线 ============
             var vline = new Panel { Dock = DockStyle.Left, Width = 1, BackColor = Theme.Line };
 
             // ============ 右：结果 ============
-            var right = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
+            var right = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(24, 0, 26, 0) };
 
-            var resultRow = new Panel { Dock = DockStyle.Bottom, Height = 118, BackColor = Color.White };
-            var kgGroup = MakeBigNumber("质量", out lblKg);
-            var div = new Panel { Dock = DockStyle.Left, Width = 1, BackColor = Theme.Line };
-            var amtGroup = MakeBigNumber("金额", out lblAmount);
-            var copyAll = new Button { Text = "复制全部", Dock = DockStyle.Right, Width = 96, Height = 32, Anchor = AnchorStyles.Top | AnchorStyles.Right };
-            Theme.StyleButton(copyAll, false);
-            copyAll.Click += (s, e) => CopyAll();
-            resultRow.Controls.Add(copyAll);
-            resultRow.Controls.Add(amtGroup);
-            resultRow.Controls.Add(div);
-            resultRow.Controls.Add(kgGroup);
+            // 底部结果行：TableLayoutPanel 三列（kg | 竖线 | 元），彻底避免两个 Fill 组重叠
+            var resultRow = new TableLayoutPanel
+            {
+                Dock = DockStyle.Bottom, Height = 112, ColumnCount = 3, RowCount = 1,
+                BackColor = Color.White, Padding = new Padding(0, 6, 0, 2)
+            };
+            resultRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
+            resultRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 1f));
+            resultRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
+            resultRow.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
 
-            var rightTitle = new Label { Dock = DockStyle.Top, Height = 40, Text = "质量计算", TextAlign = ContentAlignment.MiddleRight, Padding = new Padding(0, 0, 26, 0), Font = Theme.F(17f, FontStyle.Bold), ForeColor = Theme.Ink };
+            kgBox = new BigNumberBox { Unit = "kg", Dock = DockStyle.Fill };
+            amtBox = new BigNumberBox { Unit = "元", Dock = DockStyle.Fill };
+            var div = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Line, Margin = new Padding(0, 22, 0, 22) };
+            resultRow.Controls.Add(kgBox, 0, 0);
+            resultRow.Controls.Add(div, 1, 0);
+            resultRow.Controls.Add(amtBox, 2, 0);
+
+            // 右下外链图标（复制全部）
+            var extLink = new Button
+            {
+                FlatStyle = FlatStyle.Flat, Size = new Size(30, 30),
+                BackColor = Color.White, Cursor = Cursors.Hand,
+                Image = Glyph.Make(GlyphKind.External, Color.FromArgb(0x5A, 0x66, 0x6D), 20, 1.7f),
+                ImageAlign = ContentAlignment.MiddleCenter, Text = ""
+            };
+            extLink.FlatAppearance.BorderSize = 0;
+            extLink.Click += (s, e) => CopyAll();
+            extLink.Anchor = AnchorStyles.None;
+            right.Resize += (s, e) => extLink.Location = new Point(right.ClientSize.Width - 24 - 30, right.ClientSize.Height - 14 - 30);
+
+            var rightTitle = new Label
+            {
+                Dock = DockStyle.Top, Height = 38, Text = "质量计算",
+                TextAlign = ContentAlignment.MiddleRight,
+                Font = Theme.F(16.5f, FontStyle.Bold), ForeColor = Theme.Ink
+            };
 
             var diagramHost = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
             diagram = new MassShapeBox { Dock = DockStyle.Fill, Shape = 0, BackColor = Color.White };
-            lblVol = new Label { AutoSize = true, Font = new Font("Georgia", 13f, FontStyle.Italic), ForeColor = Color.FromArgb(0x2B, 0x33, 0x38), Text = "V = 1008 cm³" };
+            lblVol = new Label
+            {
+                AutoSize = true, Font = new Font("Georgia", 17f, FontStyle.Italic, GraphicsUnit.Point),
+                ForeColor = Color.FromArgb(0x2B, 0x33, 0x38), Text = "V = 1008 cm³"
+            };
             diagramHost.Controls.Add(diagram);
             diagramHost.Controls.Add(lblVol);
-            diagramHost.Resize += (s, e) => { lblVol.Location = new Point(diagramHost.Width - 230, diagramHost.Height - 44); };
+            diagramHost.Resize += (s, e) =>
+                lblVol.Location = new Point(diagramHost.ClientSize.Width - 70 - lblVol.Width,
+                                            diagramHost.ClientSize.Height - 34 - lblVol.Height);
 
             right.Controls.Add(diagramHost);
             right.Controls.Add(resultRow);
             right.Controls.Add(rightTitle);
+            right.Controls.Add(extLink);
 
+            // 底部提示条（全宽）
+            _tip = new TipBar
+            {
+                Text = "温馨提示：材料密度表资料参照于公开密度表，可自行定义材料密度；体积按几何公式计算，重量 = 体积 × 密度，金额 = 总重量 × 单价，计算结果仅供参考。"
+            };
+
+            // Dock 顺序：Fill/Left 先加，Bottom 最后加（后加先布局，保证提示条占最底）
             Controls.Add(right);
             Controls.Add(vline);
             Controls.Add(left);
+            Controls.Add(_tip);
         }
 
         [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
@@ -189,57 +239,53 @@ namespace Toolbox
         private const int EM_SETCUEBANNER = 0x1501;
         private static void SetCue(TextBox tb, string cue) => SendMessage(tb.Handle, EM_SETCUEBANNER, (IntPtr)1, cue);
 
-        // 左表单行：标签 + 控件宿主（宽 250）；返回下一 y
-        private int AddRow(Control parent, int y, string label, out Panel host, int hostWidth)
+        // 左表单行：图标(26) + 标签(60,宽78) + 控件宿主(149,宽301)；返回下一 y
+        private int AddRow(Control parent, int y, string label, GlyphKind icon, out Panel host)
         {
-            var l = new Label { Left = 26, Top = y + 5, Width = 78, Height = 28, Text = label, Font = Theme.F(10.5f), ForeColor = Theme.Ink, TextAlign = ContentAlignment.MiddleLeft };
-            host = new Panel { Left = 110, Top = y, Width = hostWidth, Height = 34 };
-            parent.Controls.Add(l); parent.Controls.Add(host);
-            return y + 42;
-        }
-
-        private Panel MakeBigNumber(string caption, out Label valueLabel)
-        {
-            var p = new Panel { Dock = DockStyle.Fill, Cursor = Cursors.Hand };
-            var cap = new Label { Dock = DockStyle.Top, Height = 22, Text = caption, TextAlign = ContentAlignment.MiddleCenter, Font = Theme.F(9.5f), ForeColor = Theme.Sub };
-            var vl = new Label
+            var ico = new PictureBox
             {
-                Text = "0.00", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter,
-                Font = Theme.F(34f, FontStyle.Regular), ForeColor = Theme.Teal,
-                Padding = new Padding(0, 0, 0, 6)
+                Left = 26, Top = y + 6, Width = 23, Height = 23,
+                SizeMode = PictureBoxSizeMode.StretchImage,
+                Image = Glyph.Make(icon, FicoColor, 23, 1.6f)
             };
-            // 下划线
-            var underline = new Panel { Dock = DockStyle.Bottom, Height = 3, BackColor = Theme.Teal, Margin = new Padding(40, 0, 40, 0) };
-            var unit = new Label { Dock = DockStyle.Bottom, Height = 24, Text = caption == "质量" ? "kg" : "元", TextAlign = ContentAlignment.MiddleCenter, Font = Theme.F(13f), ForeColor = Color.FromArgb(0x4A, 0x55, 0x5C) };
-            p.Controls.Add(vl); p.Controls.Add(cap); p.Controls.Add(unit); p.Controls.Add(underline);
-            p.Click += (s, e) => Theme.CopyText(vl.Text, this);
-            vl.Click += (s, e) => Theme.CopyText(vl.Text, this);
-            valueLabel = vl;
-            return p;
+            var l = new Label
+            {
+                Left = 60, Top = y + 3, Width = 78, Height = 30, Text = label,
+                Font = Theme.F(12f), ForeColor = Theme.Ink, TextAlign = ContentAlignment.MiddleLeft
+            };
+            host = new Panel { Left = 149, Top = y, Width = 301, Height = 36 };
+            parent.Controls.Add(ico); parent.Controls.Add(l); parent.Controls.Add(host);
+            return y + 48;
         }
 
         // ---------------- 动态尺寸行 ----------------
         private void RebuildDimRows()
         {
-            _dimBoxes.Clear(); _dimUnits.Clear(); _dimLabels.Clear();
+            _dimBoxes.Clear(); _dimUnits.Clear();
             dimHost.Controls.Clear();
             string[] names = KeyNames[_shape];
             string[] keys = Keys[_shape];
             string[] defs = Defaults[_shape];
             for (int i = 0; i < names.Length; i++)
             {
-                int top = i * 42;
-                var lab = new Label { Left = 0, Top = top + 5, Width = 78, Height = 28, Text = names[i], Font = Theme.F(10.5f), ForeColor = Theme.Ink, TextAlign = ContentAlignment.MiddleLeft };
-                var tb = new TextBox { Left = 84, Top = top + 2, Width = 238, Height = 28, Text = defs[i], Font = Theme.F(10.5f), BorderStyle = BorderStyle.FixedSingle };
-                var cb = new ComboBox { Left = 330, Top = top + 2, Width = 90, DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(9.4f), FlatStyle = FlatStyle.Flat };
+                int top = i * 48;
+                var ico = new PictureBox
+                {
+                    Left = 0, Top = top + 6, Width = 23, Height = 23,
+                    SizeMode = PictureBoxSizeMode.StretchImage,
+                    Image = Glyph.Make(GlyphKind.Pencil, FicoColor, 23, 1.6f)
+                };
+                var lab = new Label { Left = 34, Top = top + 3, Width = 78, Height = 30, Text = names[i], Font = Theme.F(12f), ForeColor = Theme.Ink, TextAlign = ContentAlignment.MiddleLeft };
+                var tb = new TextBox { Left = 123, Top = top + 3, Width = 182, Height = 30, Text = defs[i], Font = Theme.F(11f), BorderStyle = BorderStyle.FixedSingle };
+                var cb = new ComboBox { Left = 313, Top = top + 2, Width = 111, DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(10.5f), FlatStyle = FlatStyle.Flat };
                 cb.Items.AddRange(UnitNames);
                 cb.SelectedIndex = 0;
                 tb.TextChanged += (s, e) => Recalc();
                 cb.SelectedIndexChanged += (s, e) => Recalc();
-                dimHost.Controls.Add(lab); dimHost.Controls.Add(tb); dimHost.Controls.Add(cb);
-                _dimLabels.Add(lab); _dimBoxes.Add(tb); _dimUnits.Add(cb);
+                dimHost.Controls.Add(ico); dimHost.Controls.Add(lab); dimHost.Controls.Add(tb); dimHost.Controls.Add(cb);
+                _dimBoxes.Add(tb); _dimUnits.Add(cb);
             }
-            dimHost.Height = names.Length * 42 + 6;
+            dimHost.Height = names.Length * 48 + 4;
         }
 
         // ---------------- 尺寸串识别 ----------------
@@ -359,8 +405,8 @@ namespace Toolbox
                 : Math.Round(totalKg * price, 2, MidpointRounding.AwayFromZero);
 
             lblVol.Text = "V = " + volCm3.ToString("0.##", CultureInfo.InvariantCulture) + " cm³";
-            lblKg.Text = totalKg.ToString("F2", CultureInfo.InvariantCulture);
-            lblAmount.Text = amount.ToString("F2", CultureInfo.InvariantCulture);
+            kgBox.Value = totalKg.ToString("F2", CultureInfo.InvariantCulture);
+            amtBox.Value = amount.ToString("F2", CultureInfo.InvariantCulture);
         }
 
         private void CopyAll()
@@ -371,8 +417,65 @@ namespace Toolbox
                 string.Join("，", Keys[_shape].Select((k, i) => k + "=" + _dimBoxes[i].Text.Trim() + _dimUnits[i].SelectedItem)),
                 lblVol.Text,
                 cbMat.SelectedItem, txtDensity.Text, cbDenUnit.SelectedItem, txtQty.Text, txtPrice.Text, cbPriceUnit.SelectedItem,
-                lblKg.Text, lblAmount.Text);
+                kgBox.Value, amtBox.Value);
             Theme.CopyText(s, this);
+        }
+    }
+
+    /// <summary>超大数字组：青绿数字（底部 3px 下划线）+ 右侧单位，横向 baseline 居中；点击复制数值。</summary>
+    internal class BigNumberBox : Control
+    {
+        public string Value = "0.00";
+        public string Unit = "kg";
+
+        public BigNumberBox()
+        {
+            DoubleBuffered = true;
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            BackColor = Color.White;
+            Cursor = Cursors.Hand;
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+            g.Clear(BackColor);
+
+            using (var fNum = new Font("Segoe UI", 45f, FontStyle.Regular, GraphicsUnit.Point))
+            using (var fUnit = new Font("Segoe UI", 20f, FontStyle.Regular, GraphicsUnit.Point))
+            using (var bNum = new SolidBrush(Theme.Teal))
+            using (var bUnit = new SolidBrush(Color.FromArgb(0x4A, 0x55, 0x5C)))
+            {
+                var szNum = g.MeasureString(Value, fNum);
+                var szUnit = g.MeasureString(Unit, fUnit);
+                float gap = 12;
+                float totalW = szNum.Width + gap + szUnit.Width;
+                float x = (Width - totalW) / 2f;
+                if (x < 4) x = 4;
+
+                // 数字垂直居中，下划线在数字下方
+                float numH = szNum.Height;
+                float lineH = 3;
+                float blockH = numH + 6 + lineH;
+                float top = (Height - blockH) / 2f;
+                float numY = top;
+                g.DrawString(Value, fNum, bNum, x, numY);
+                float lineY = numY + numH + 2;
+                g.FillRectangle(bNum, x, lineY, szNum.Width, lineH);
+
+                // 单位：底部与数字底部（不含下划线）对齐
+                float unitX = x + szNum.Width + gap;
+                float unitY = numY + numH - szUnit.Height - 2;
+                g.DrawString(Unit, fUnit, bUnit, unitX, unitY);
+            }
+        }
+
+        protected override void OnClick(EventArgs e)
+        {
+            base.OnClick(e);
+            Theme.CopyText(Value, this);
         }
     }
 }

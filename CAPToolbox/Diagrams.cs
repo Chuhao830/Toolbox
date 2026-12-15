@@ -6,15 +6,18 @@ using System.Windows.Forms;
 
 namespace Toolbox
 {
-    /// <summary>螺纹牙型工程示意图（GDI+ 自绘），复刻原版 CAP 螺纹工具标注风格。</summary>
+    /// <summary>螺纹牙型工程示意图（GDI+ 自绘）。严格按定稿效果图 03 的 760×232 设计坐标系等比缩放居中，复刻原版 CAP 标注风格。</summary>
     public class ThreadProfileBox : Control
     {
         public ThreadSpec Spec;
+        // 设计坐标系（与效果图 SVG viewBox 一致）
+        private const float DW = 760f, DH = 232f;
+
         public ThreadProfileBox()
         {
             DoubleBuffered = true;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            BackColor = Color.White;
+            BackColor = Color.FromArgb(0xFC, 0xFE, 0xFE);
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -22,138 +25,148 @@ namespace Toolbox
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
-            g.Clear(Color.White);
+            g.Clear(BackColor);
             if (Spec == null) { DrawHint(g, "选择规格后显示牙型图"); return; }
 
-            int w = Width, h = Height;
-            float left = 96, right = 168, top = 46, bottom = 52;
-            float cx = left + (w - left - right) * 0.52f;
-            float mid = top + (h - top - bottom) * 0.52f;
+            // 等比缩放居中（不拉伸）
+            float scale = Math.Min(Width / DW, Height / DH);
+            float ox = (Width - DW * scale) / 2f;
+            float oy = (Height - DH * scale) / 2f;
+            g.TranslateTransform(ox, oy);
+            g.ScaleTransform(scale, scale);
 
-            double p = Spec.Pitch ?? (Spec.Tpi.HasValue ? 25.4 / Spec.Tpi.Value : 1.0);
-            double angle = Spec.Profile == 1 ? 55 : Spec.Profile == 2 ? 30 : Spec.Profile == 3 ? 29 : 60;
-            double half = angle / 2.0;
+            var ink = Color.FromArgb(0x2B, 0x33, 0x38);
+            var sub = Color.FromArgb(0x5A, 0x66, 0x6D);
+            var refLine = Color.FromArgb(0xB9, 0xC2, 0xC7);
+            var inner = Color.FromArgb(0x9A, 0xA4, 0xAB);
 
-            int n = 5;
-            float availW = w - left - right - 40;
-            float pitchPx = Math.Min(64f, availW / n);
-            float toothH = (float)(pitchPx / (2.0 * Math.Tan(half * Math.PI / 180.0)));
-            float maxH = (h - top - bottom) * 0.42f;
-            if (toothH > maxH) { toothH = maxH; pitchPx = (float)(2 * toothH * Math.Tan(half * Math.PI / 180.0)); }
-
-            float x0 = cx - n * pitchPx / 2f;
-            float H = toothH * 2f;
-            float h4 = H / 8f;
-
-            using (var pen = new Pen(Theme.Ink, 1.7f))
-            using (var penThin = new Pen(Theme.Sub, 1.0f))
-            using (var penDim = new Pen(Theme.TealDark, 1.0f))
-            using (var brush = new SolidBrush(Theme.TealDark))
-            using (var brushSub = new SolidBrush(Theme.Sub))
-            using (var f = Theme.F(9f))
-            using (var fb = Theme.F(9.5f, FontStyle.Bold))
-            using (var fSmall = Theme.F(8f))
+            using (var penRef = new Pen(refLine, 1f) { DashStyle = DashStyle.Dash, DashPattern = new float[] { 6, 4 } })
+            using (var penOuter = new Pen(ink, 2.1f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+            using (var penInner = new Pen(inner, 1.4f) { DashStyle = DashStyle.Dash, DashPattern = new float[] { 5, 4 }, LineJoin = LineJoin.Round })
+            using (var penDim = new Pen(sub, 1.2f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+            using (var penAng = new Pen(sub, 1.2f))
+            using (var bText = new SolidBrush(Color.FromArgb(0x3A, 0x44, 0x4B)))
+            using (var bSub = new SolidBrush(sub))
+            using (var f14 = new Font("Segoe UI", 14f, FontStyle.Regular, GraphicsUnit.Pixel))
+            using (var f135 = new Font("Segoe UI", 13.5f, FontStyle.Regular, GraphicsUnit.Pixel))
+            using (var f15 = new Font("Segoe UI", 15f, FontStyle.Regular, GraphicsUnit.Pixel))
+            using (var f15b = new Font("Segoe UI", 15f, FontStyle.Bold, GraphicsUnit.Pixel))
+            using (var fCn = new Font("Microsoft YaHei UI", 14f, FontStyle.Regular, GraphicsUnit.Pixel))
             {
-                using (var dash = new Pen(Color.FromArgb(150, 160, 165), 1f) { DashStyle = DashStyle.DashDot })
-                    g.DrawLine(dash, left - 30, mid, w - right + 30, mid);
+                // 三条参考线 D / D2 / D1
+                g.DrawLine(penRef, 180, 52, 612, 52);
+                g.DrawLine(penRef, 180, 96, 612, 96);
+                g.DrawLine(penRef, 180, 140, 612, 140);
 
-                float yD = mid - toothH, yD1 = mid - toothH + h4;
-                DrawRefLine(g, left - 20, w - right + 20, yD);
-                DrawRefLine(g, left - 20, w - right + 20, yD1);
-                DrawRefLine(g, left - 20, w - right + 20, mid + toothH - h4);
-                DrawRefLine(g, left - 20, w - right + 20, mid + toothH);
-
-                var upper = new System.Collections.Generic.List<PointF>();
-                var lower = new System.Collections.Generic.List<PointF>();
-                for (int i = 0; i <= n; i++)
+                // 外螺纹牙型（实线）
+                var outer = new PointF[]
                 {
-                    float x = x0 + i * pitchPx;
-                    upper.Add(new PointF(x, yD));
-                    if (i < n)
-                    {
-                        upper.Add(new PointF(x + pitchPx / 2f, yD1));
-                        upper.Add(new PointF(x + pitchPx, yD));
-                    }
-                    lower.Add(new PointF(x, mid + toothH));
-                    if (i < n)
-                    {
-                        lower.Add(new PointF(x + pitchPx / 2f, mid + toothH - h4));
-                        lower.Add(new PointF(x + pitchPx, mid + toothH));
-                    }
-                }
-                g.DrawLines(pen, upper.ToArray());
-                g.DrawLines(pen, lower.ToArray());
+                    new PointF(180,140), new PointF(212,140), new PointF(252,52), new PointF(292,52),
+                    new PointF(332,140), new PointF(372,140), new PointF(412,52), new PointF(452,52),
+                    new PointF(492,140), new PointF(532,140), new PointF(572,52), new PointF(612,52)
+                };
+                g.DrawLines(penOuter, outer);
 
-                using (var dash2 = new Pen(Theme.Teal, 1.1f) { DashStyle = DashStyle.Dash })
-                    g.DrawLine(dash2, x0 - 14, mid, x0 + n * pitchPx + 14, mid);
+                // 内螺纹（虚线，互补）
+                var innerPts = new PointF[]
+                {
+                    new PointF(180,140), new PointF(212,140), new PointF(252,200), new PointF(292,200),
+                    new PointF(332,140), new PointF(372,140), new PointF(412,200), new PointF(452,200),
+                    new PointF(492,140), new PointF(532,140), new PointF(572,200), new PointF(612,200)
+                };
+                g.DrawLines(penInner, innerPts);
 
-                float py = top - 14;
-                DrawHdim(g, penDim, brush, fb, x0, x0 + pitchPx, py, "P");
+                // 左侧 H 系列标注（双箭头尺寸线）
+                DimV(g, penDim, 58, 52, 140);
+                RotText(g, "H", f14, bText, 42, 100, -90);
+                DimV(g, penDim, 92, 52, 96);
+                RotText(g, "H/2", f14, bText, 78, 78, -90);
+                DimV(g, penDim, 124, 52, 64);
+                TextAt(g, "H/8", f14, bText, 132, 54, 44, 16);
+                DimV(g, penDim, 124, 64, 140);
+                TextAt(g, "H1", f14, bText, 132, 98, 44, 16);
+                DimV(g, penDim, 156, 118, 140);
+                TextAt(g, "H/4", f14, bText, 164, 125, 44, 16);
 
-                float ax = x0 + pitchPx / 2f;
-                g.DrawArc(penDim, ax - 15, yD1 - 2, 30, 30, 200, 140);
-                g.DrawString(angle.ToString("0") + "°", fb, brush, ax + 12, yD1 - 16);
+                // 右侧 d=D / d2=D2 / d1=D1
+                DimH(g, penDim, 612, 640, 52);
+                TextAt(g, "d = D", f15, bText, 648, 44, 80, 18);
+                DimH(g, penDim, 612, 640, 96);
+                TextAt(g, "d2 = D2", f15, bText, 648, 88, 92, 18);
+                DimH(g, penDim, 612, 640, 140);
+                TextAt(g, "d1 = D1", f15, bText, 648, 132, 92, 18);
 
-                float lx = left - 58;
-                DrawVdim(g, penDim, brush, fb, lx, yD, mid + toothH, "H");
-                DrawVdim(g, penDim, brush, f, lx + 26, yD, yD1, "H1");
-                DrawVdim(g, penDim, brushSub, fSmall, lx + 46, yD1, mid, "H2");
-                g.DrawLine(penThin, lx + 62, yD, lx + 62, yD + H / 16f);
-                g.DrawString("H8", fSmall, brushSub, lx + 66, yD - 2);
-                g.DrawLine(penThin, lx + 62, yD1 - h4, lx + 62, yD1);
-                g.DrawString("H4", fSmall, brushSub, lx + 66, yD1 - h4 - 2);
+                // P 螺距
+                DimH(g, penDim, 252, 412, 216);
+                TextAt(g, "P", f15b, bText, 300, 196, 52, 18);
 
-                float rx = w - right + 18;
-                DrawDlabel(g, penDim, brush, f, rx, yD, "d = D  大径");
-                DrawDlabel(g, penDim, brush, f, rx, mid, "d2 = D2  中径");
-                DrawDlabel(g, penDim, brush, f, rx, yD1, "d1 = D1  小径");
+                // 角度弧（按 SVG A26 几何反推：外接矩形 244.22,73.35,52,52，起始 282.8°，扫 69.8°）
+                g.DrawArc(penAng, 244.22f, 73.35f, 52, 52, 282.8f, 69.8f);
+                TextAt(g, "60°", f135, bText, 276, 82, 34, 16);
+                TextAt(g, "30°", f135, bText, 222, 78, 34, 16);
+                TextAt(g, "30°", f135, bText, 292, 78, 34, 16);
 
-                string formula;
-                if (Spec.Profile == 1)
-                    formula = "55° 惠氏/管螺纹：H = 0.96049P；d2 = d − 0.64033P；d1 = d − 1.01604P";
-                else if (Spec.Profile == 2)
-                    formula = "30° 梯形 Tr：H = 0.5P；d2 = d − 0.5P；d3 = d − P − 2ac（ac 为间隙）";
-                else if (Spec.Profile == 3)
-                    formula = "29° ACME 爱克姆：H = 0.5P；d2 = d − 0.5P；d1 ≈ d − P（ASME B1.8）";
-                else if (Spec.Profile == 4)
-                    formula = "特殊/专用牙型（圆弧或非标），尺寸以对应标准表为准";
-                else
-                    formula = "60° 普通螺纹：H = 0.86603P；H1 = 0.54127P；d2 = D2 = d − 0.64952P；d1 = D1 = d − 1.08253P";
-                using (var f2 = Theme.F(8.6f))
-                using (var b2 = new SolidBrush(Theme.Sub))
-                    g.DrawString(formula, f2, b2, 14, h - 24);
+                // 内/外螺纹文字
+                TextAt(g, "内螺纹", fCn, bSub, 424, 82, 60, 18);
+                TextAt(g, "外螺纹", fCn, bSub, 294, 168, 60, 18);
+
+                // 公式（按牙型类型切换；60° 普通螺纹与效果图一致）
+                string formula = Formula(Spec);
+                var lines = formula.Split('\n');
+                for (int i = 0; i < lines.Length; i++)
+                    g.DrawString(lines[i], f14, bText, 30, 196 + i * 20);
             }
         }
 
-        private void DrawRefLine(Graphics g, float x1, float x2, float y)
+        private static string Formula(ThreadSpec s)
         {
-            using (var pen = new Pen(Color.FromArgb(190, 198, 202), 1f) { DashStyle = DashStyle.Dash })
-                g.DrawLine(pen, x1, y, x2, y);
+            if (s.Profile == 1)
+                return "55° 惠氏/管螺纹：H = 0.96049P\nH1 = 0.64033P";
+            if (s.Profile == 2)
+                return "30° 梯形 Tr：H = 0.5P；d2 = d − 0.5P";
+            if (s.Profile == 3)
+                return "29° ACME 爱克姆：H = 0.5P；d2 = d − 0.5P";
+            if (s.Profile == 4)
+                return "特殊/专用牙型（圆弧或非标），尺寸以对应标准表为准";
+            return "H = 0.86660 P\nH1 = 0.5412 P";
         }
 
-        private void DrawHdim(Graphics g, Pen pen, Brush b, Font f, float x1, float x2, float y, string text)
+        // 竖直双箭头尺寸线
+        private static void DimV(Graphics g, Pen p, float x, float y1, float y2)
         {
-            g.DrawLine(pen, x1, y, x2, y);
-            g.DrawLine(pen, x1, y - 4, x1, y + 4);
-            g.DrawLine(pen, x2, y - 4, x2, y + 4);
-            var sz = g.MeasureString(text, f);
-            g.DrawString(text, f, b, (x1 + x2) / 2 - sz.Width / 2, y - sz.Height - 1);
+            g.DrawLine(p, x, y1, x, y2);
+            Arrow(g, p, new PointF(x, y1), (float)-Math.PI / 2);
+            Arrow(g, p, new PointF(x, y2), (float)Math.PI / 2);
         }
-
-        private void DrawVdim(Graphics g, Pen pen, Brush b, Font f, float x, float y1, float y2, string text)
+        // 水平双箭头尺寸线
+        private static void DimH(Graphics g, Pen p, float x1, float x2, float y)
         {
-            g.DrawLine(pen, x, y1, x, y2);
-            g.DrawLine(pen, x - 4, y1, x + 4, y1);
-            g.DrawLine(pen, x - 4, y2, x + 4, y2);
-            g.DrawString(text, f, b, x - 22, (y1 + y2) / 2 - 7);
+            g.DrawLine(p, x1, y, x2, y);
+            Arrow(g, p, new PointF(x1, y), (float)Math.PI);
+            Arrow(g, p, new PointF(x2, y), 0f);
         }
-
-        private void DrawDlabel(Graphics g, Pen pen, Brush b, Font f, float x, float y, string text)
+        private static void Arrow(Graphics g, Pen p, PointF tip, float ang)
         {
-            g.DrawLine(pen, x - 12, y, x, y);
-            g.DrawString(text, f, b, x + 4, y - 8);
+            float len = 7, spread = 0.42f;
+            var p1 = new PointF(tip.X - len * (float)Math.Cos(ang - spread), tip.Y - len * (float)Math.Sin(ang - spread));
+            var p2 = new PointF(tip.X - len * (float)Math.Cos(ang + spread), tip.Y - len * (float)Math.Sin(ang + spread));
+            g.DrawLine(p, tip, p1);
+            g.DrawLine(p, tip, p2);
         }
-
+        private static void TextAt(Graphics g, string t, Font f, Brush b, float x, float y, float w, float h)
+        {
+            var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+            g.DrawString(t, f, b, new RectangleF(x, y, w, h), sf);
+        }
+        private static void RotText(Graphics g, string t, Font f, Brush b, float cx, float cy, float deg)
+        {
+            var st = g.Save();
+            g.TranslateTransform(cx, cy);
+            g.RotateTransform(deg);
+            var sz = g.MeasureString(t, f);
+            g.DrawString(t, f, b, -sz.Width / 2, -sz.Height / 2);
+            g.Restore(st);
+        }
         private void DrawHint(Graphics g, string t)
         {
             using (var f = Theme.F(10f))

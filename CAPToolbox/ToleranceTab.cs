@@ -4,637 +4,1079 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Globalization;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Windows.Forms;
+using static Toolbox.ToleranceTab;
 
 namespace Toolbox
 {
-    /// <summary>公差查询：① 极限偏差（左参数卡 + 蜂窝公差带图 + 大结果）② 配合公差（分数矩阵 + 右结果栏）。</summary>
+    /// <summary>公差查询（定稿效果图 01 极限偏差 + 02 配合公差）。
+    /// 极限：左参数卡 + 错落分组公差带图（COLS 算法）+ 右下浮动结果卡；
+    /// 配合：自绘分数矩阵（不存在格透明占位、三分区、优先绿块）+ 右侧大结果栏。</summary>
     public class ToleranceTab : UserControl
     {
-        private static readonly int[] Grades = { 5, 6, 7, 8, 9, 10, 11, 12 };
+        private Panel _lim, _fit;
+        private ModeSwitch _swLim, _swFit;
 
         // 极限偏差
-        private ComboBox cbBasis, cbLetter, cbGrade;
-        private TextBox txtSize;
+        private ComboBox _cbQType, _cbLetter, _cbGrade;
+        private TextBox _txtSize;
         private BandMapBox _map;
-        private Label lblCode, lblUp, lblDn, lblDetail;
+        private RoundPanel _float;
+        private Label _lblNom, _lblLetter, _lblUp, _lblDn;
         private TipBar _tipLim;
-        private Panel _lim;
-        private bool _hole;
 
-        // 配合
-        private RadioButton rbHole, rbShaft;
-        private TextBox txtFitSize;
-        private DataGridView fitGrid;
-        private FitZoneBar _zone;
-        private Label lblFitCode, lblFitHole, lblFitShaft, lblFitClear, lblFitKind, lblFitDetail;
+        // 配合公差
+        private OptBox _optHole, _optShaft;
+        private TextBox _txtFitSize;
+        private FitMatrixBox _matrix;
+        private FitResultBox _fitResult;
         private TipBar _tipFit;
-        private Panel _fit;
-        private int _fitRow = 1, _fitCol = 7; // 默认 H7/f6
 
-        // 配合矩阵行定义（定稿效果图：行孔等级 + 该行推荐轴等级 + 存在列 + 优先列）
-        private class FitRowDef
+        private bool _ready;
+        private bool _hole;
+        private string _letter = "h";
+        private int _grade = 6;
+        private double _nominal = 100;
+        private int _fitRow = 1, _fitCol = 5; // 默认 H7/f6（f=index5）
+        private bool _baseHole = true;
+
+        // 效果图 01：错落公差带列定义 [字母, 起始等级, 结束等级, 列前额外间距]
+        internal static readonly (string L, int G0, int G1, int Gap)[] Cols =
         {
-            public string Hole; public int HG, SG; public string Start;
-            public HashSet<string> Cells; public HashSet<string> Pref;
-            public FitRowDef(string h, int hg, int sg, string start, string[] cells, string[] pref)
-            { Hole = h; HG = hg; SG = sg; Start = start; Cells = new HashSet<string>(cells); Pref = new HashSet<string>(pref); }
+            ("a",9,13,0),("b",9,13,0),("c",9,12,0),
+            ("cd",5,10,18),("d",5,13,0),("e",5,10,0),("ef",3,10,0),("f",3,9,0),("fg",3,9,0),
+            ("g",3,9,0),("h",2,14,0),("js",2,14,0),("j",5,10,0),
+            ("k",3,13,18),("m",3,12,0),("n",3,10,0),("p",3,10,0),("r",3,10,0),("s",3,10,0),
+            ("t",5,10,0),("u",5,10,0),("v",5,10,0),("x",5,10,0),("y",6,10,0),("z",6,10,0),
+            ("za",7,11,0),("zb",7,11,0),("zc",7,12,0)
+        };
+        // 效果图 01 定制高亮集合（轴）
+        internal static readonly HashSet<string> PrefAxis = new HashSet<string> {
+            "h6","js6","k6","n6","p6","r6","s6","f7","h7","e8","d9","h9","h10","h11",
+            "a11","b11","c11","a12","b12","c12" };
+        internal static readonly HashSet<string> CommonAxis = new HashSet<string> {
+            "h5","js5","k5","m5","n5","p5","r5","s5","t5","f6","m6","t6","u6","x6",
+            "e7","js7","k7","m7","n7","p7","r7","s7","t7","u7","d8","f8","h8","e9","d10" };
+
+        // 效果图 02：配合矩阵 19 列
+        internal static readonly string[] FitLetters = { "a","b","c","d","e","f","g","h","js","k","m","n","p","r","s","t","u","v","x" };
+        internal class FitRowDef
+        {
+            public string H; public int G; public string Start; public string[] Cells; public string[] Pref;
         }
-        private static readonly string[] FitLetters = { "a", "b", "c", "d", "e", "f", "g", "h", "js", "k", "m", "n", "p", "r", "s", "t", "u", "v", "x" };
-        private static readonly FitRowDef[] FitRows =
+        internal static readonly FitRowDef[] FitRows =
         {
-            new FitRowDef("H6", 6, 5, "f", new[]{"f","g","h","js","k","m","n","p","r","s","t"}, new string[0]),
-            new FitRowDef("H7", 7, 6, "f", new[]{"f","g","h","js","k","m","n","p","r","s","t","u","v","x"}, new[]{"g","h","k","n","p","s","u"}),
-            new FitRowDef("H8", 8, 7, "e", new[]{"e","f","g","h","js","k","m","n","p","r","s","t","u"}, new[]{"f","h"}),
-            new FitRowDef("H9", 9, 9, "c", new[]{"c","d","e","f","h"}, new[]{"d","h"}),
-            new FitRowDef("H10",10,10,"c", new[]{"c","d","e","f","h"}, new[]{"d"}),
-            new FitRowDef("H11",11,11,"a", new[]{"a","b","c","d","h"}, new[]{"c","h"}),
-            new FitRowDef("H12",12,12,"b", new[]{"b","c","d","e","f","g","h"}, new[]{"c","h"}),
+            new FitRowDef{ H="H6", G=5, Start="f", Cells=new[]{"f","g","h","js","k","m","n","p","r","s","t"}, Pref=new string[0] },
+            new FitRowDef{ H="H7", G=6, Start="f", Cells=new[]{"f","g","h","js","k","m","n","p","r","s","t","u","v","x"}, Pref=new[]{"g","h","k","n","p","s","u"} },
+            new FitRowDef{ H="H8", G=7, Start="e", Cells=new[]{"e","f","g","h","js","k","m","n","p","r","s","t","u"}, Pref=new[]{"f","h"} },
+            new FitRowDef{ H="H9", G=9, Start="c", Cells=new[]{"c","d","e","f","h"}, Pref=new[]{"d","h"} },
+            new FitRowDef{ H="H10",G=10,Start="c", Cells=new[]{"c","d","e","f","h"}, Pref=new[]{"d"} },
+            new FitRowDef{ H="H11",G=11,Start="a", Cells=new[]{"a","b","c","d","h"}, Pref=new[]{"c","h"} },
+            new FitRowDef{ H="H12",G=12,Start="b", Cells=new[]{"b","c","d","e","f","g","h"}, Pref=new[]{"c","h"} },
         };
 
         public ToleranceTab()
         {
             Dock = DockStyle.Fill;
             BackColor = Color.White;
-            BuildUi();
-            RefreshMap();
+            BuildLim();
+            BuildFit();
+            Controls.Add(_fit);
+            Controls.Add(_lim);
+            _ready = true;
+            ShowMode(0);
             ComputeLimit();
-            RefreshFitGrid();
             ComputeFit();
         }
 
-        private void BuildUi()
+        // ===================== 视图切换 =====================
+        private void ShowMode(int mode)
         {
-            // ===== 顶部模式切换条 =====
-            var modeBar = new Panel { Dock = DockStyle.Top, Height = 44, BackColor = Color.White };
-            var btnLim = new Button { Text = "极限偏差", Left = 20, Top = 6, Width = 110, Height = 32, FlatStyle = FlatStyle.Flat, Font = Theme.F(11f, FontStyle.Bold), Cursor = Cursors.Hand };
-            var btnFit = new Button { Text = "配合公差", Left = 132, Top = 6, Width = 110, Height = 32, FlatStyle = FlatStyle.Flat, Font = Theme.F(11f), Cursor = Cursors.Hand };
-            btnLim.FlatAppearance.BorderSize = 0; btnFit.FlatAppearance.BorderSize = 0;
-            btnLim.Click += (s, e) => SetMode(false, btnLim, btnFit);
-            btnFit.Click += (s, e) => SetMode(true, btnLim, btnFit);
-            modeBar.Controls.Add(btnLim); modeBar.Controls.Add(btnFit);
-            var modeHint = new Label { Text = "依据 GB/T 1800.1-2020 / ISO 286-1，单位 μm；点击网格中的公差带可联动结果", AutoSize = true, ForeColor = Theme.Sub, Font = Theme.F(8.6f), Left = 256, Top = 14 };
-            modeBar.Controls.Add(modeHint);
-
-            BuildLimitView();
-            BuildFitView();
-
-            Controls.Add(_fit);
-            Controls.Add(_lim);
-            Controls.Add(modeBar);
-            SetMode(false, btnLim, btnFit);
+            _lim.Visible = mode == 0;
+            _fit.Visible = mode == 1;
+            _lim.BringToFront();
+            _fit.BringToFront();
+            if (mode == 0) _lim.BringToFront(); else _fit.BringToFront();
+            if (_swLim != null) _swLim.Selected = mode;
+            if (_swFit != null) _swFit.Selected = mode;
+            if (_swLim != null) _swLim.Invalidate();
+            if (_swFit != null) _swFit.Invalidate();
         }
 
-        private void SetMode(bool fit, Button bFit, Button bLim)
+        // ===================== 极限偏差视图 =====================
+        private void BuildLim()
         {
-            _lim.Visible = !fit;
-            _fit.Visible = fit;
-            if (fit)
-            {
-                bFit.ForeColor = Theme.TealDark; bFit.Font = Theme.F(11f, FontStyle.Bold);
-                bLim.ForeColor = Theme.Weak; bLim.Font = Theme.F(11f);
-                bFit.BackColor = Theme.TealLl; bLim.BackColor = Color.White;
-                RefreshFitGrid(); ComputeFit();
-            }
-            else
-            {
-                bLim.ForeColor = Theme.TealDark; bLim.Font = Theme.F(11f, FontStyle.Bold);
-                bFit.ForeColor = Theme.Weak; bFit.Font = Theme.F(11f);
-                bLim.BackColor = Theme.TealLl; bFit.BackColor = Color.White;
-                RefreshMap(); ComputeLimit();
-            }
-        }
+            _lim = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
+            _tipLim = new TipBar();
 
-        // ================= 极限偏差视图 =================
-        private void BuildLimitView()
-        {
-            _lim = new Panel { Dock = DockStyle.Fill, Visible = true, BackColor = Color.White };
+            var body = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(20, 14, 20, 8) };
 
             // 左参数卡
-            var left = new Panel { Dock = DockStyle.Left, Width = 252, BackColor = Color.White, Padding = new Padding(14, 12, 10, 12) };
-            var card = new Panel { Dock = DockStyle.Fill, BackColor = Color.FromArgb(0xFB, 0xFE, 0xFE), BorderStyle = BorderStyle.FixedSingle, Padding = new Padding(14) };
-            left.Controls.Add(card);
-
-            int y = 12;
-            // 查询类型
-            var qtype = new ComboBox { Left = 14, Top = y, Width = 200, DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(10f, FontStyle.Bold), FlatStyle = FlatStyle.Flat };
-            qtype.Items.AddRange(new object[] { "轴偏差查询（小写）", "孔偏差查询（大写）" });
-            qtype.SelectedIndex = 0;
-            qtype.SelectedIndexChanged += (s, e) => { _hole = qtype.SelectedIndex == 1; FillLetters(); RefreshMap(); ComputeLimit(); };
-            card.Controls.Add(qtype); y += 44;
-
-            cbLetter = MakeParamCombo(card, ref y, "基本偏差", new[] { "h" }, 0);
-            cbGrade = MakeParamCombo(card, ref y, "公差等级", Grades.Select(g => "IT" + g).ToArray(), 1);
-            cbGrade.SelectedIndexChanged += (s, e) => { RefreshMap(); ComputeLimit(); };
-            FillLetters(); // 填充全部 28 个轴/孔基本偏差字母并选中 h/H（须在 cbGrade 创建后，避免空引用）
-            cbLetter.SelectedIndexChanged += (s, e) => { RefreshMap(); ComputeLimit(); };
-
-            // 公称尺寸
-            var lblSize = new Label { Text = "公称尺寸", Left = 14, Top = y + 6, Width = 74, Font = Theme.F(9.6f), ForeColor = Theme.Ink };
-            txtSize = new TextBox { Left = 92, Top = y + 2, Width = 96, Text = "100", Font = Theme.F(10.5f), BorderStyle = BorderStyle.FixedSingle };
-            var lblMm = new Label { Text = "mm", Left = 194, Top = y + 6, AutoSize = true, Font = Theme.F(9.5f), ForeColor = Theme.Sub };
-            card.Controls.Add(lblSize); card.Controls.Add(txtSize); card.Controls.Add(lblMm);
-            txtSize.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { RefreshMap(); ComputeLimit(); } };
-            y += 44;
-
-            // 图例
-            var lg1 = new Panel { Left = 14, Top = y, Width = 14, Height = 14, BackColor = Theme.Blue };
-            var lt1 = new Label { Text = "常用公差带", Left = 32, Top = y - 1, AutoSize = true, Font = Theme.F(8.8f), ForeColor = Theme.Sub };
-            var lg2 = new Panel { Left = 118, Top = y, Width = 14, Height = 14, BackColor = Theme.Green };
-            var lt2 = new Label { Text = "优先选用", Left = 136, Top = y - 1, AutoSize = true, Font = Theme.F(8.8f), ForeColor = Theme.Sub };
-            card.Controls.Add(lg1); card.Controls.Add(lt1); card.Controls.Add(lg2); card.Controls.Add(lt2);
+            var card = new RoundPanel
+            {
+                Dock = DockStyle.Left, Width = 246, Radius = 8,
+                FillColor = Color.FromArgb(0xF7, 0xFB, 0xFA), BorderColor = Theme.Line,
+                Margin = new Padding(0, 0, 16, 0)
+            };
+            card.Padding = new Padding(14);
+            BuildParams(card);
 
             // 右主区
-            var right = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
+            var main = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
+            var topRight = new Panel { Dock = DockStyle.Top, Height = 66, BackColor = Color.White };
+            _swLim = new ModeSwitch { Dock = DockStyle.Top, Height = 30 };
+            _swLim.Changed += m => ShowMode(m);
+            var legend = new LegendBox { Dock = DockStyle.Top, Height = 26 };
+            topRight.Controls.Add(legend);
+            topRight.Controls.Add(_swLim);
 
-            // 底部结果卡
-            var result = new Panel { Dock = DockStyle.Bottom, Height = 118, BackColor = Theme.TealLl, Padding = new Padding(18, 10, 16, 10) };
-            lblCode = new Label { Left = 18, Top = 12, Width = 230, Height = 44, Font = Theme.F(24f, FontStyle.Bold), ForeColor = Color.FromArgb(0x2B, 0x33, 0x38), Text = "" };
-            lblUp = new Label { Left = 250, Top = 10, Width = 150, Height = 30, Font = Theme.F(15f, FontStyle.Bold), ForeColor = Theme.UpBlue, Text = "" };
-            lblDn = new Label { Left = 250, Top = 42, Width = 150, Height = 30, Font = Theme.F(15f, FontStyle.Bold), ForeColor = Theme.Red, Text = "" };
-            lblDetail = new Label { Left = 410, Top = 12, Width = 560, Height = 86, Font = Theme.F(9.2f), ForeColor = Theme.Ink, Text = "" };
-            var btnCopy = new Button { Text = "复制结果", Dock = DockStyle.Right, Width = 104, Height = 34, Anchor = AnchorStyles.Top | AnchorStyles.Right };
-            Theme.StyleButton(btnCopy, false);
-            btnCopy.Click += (s, e) => CopyLimit();
-            var copyHost = new Panel { Dock = DockStyle.Right, Width = 116, Padding = new Padding(8, 4, 0, 0) };
-            copyHost.Controls.Add(btnCopy);
-            result.Controls.Add(lblDetail);
-            result.Controls.Add(lblDn);
-            result.Controls.Add(lblUp);
-            result.Controls.Add(lblCode);
-            result.Controls.Add(copyHost);
+            _map = new BandMapBox { Dock = DockStyle.Fill };
+            _map.Picked += (l, g) => MapPicked(l, g);
 
-            // 蜂窝图
-            _map = new BandMapBox { Dock = DockStyle.Fill, BackColor = Color.White };
-            _map.CellClick += (letter, grade) =>
-            {
-                cbLetter.SelectedItem = letter;
-                int gi = Array.IndexOf(Grades, grade);
-                if (gi >= 0) cbGrade.SelectedIndex = gi;
-                ComputeLimit();
-            };
+            BuildFloat();
+            main.Controls.Add(_map);
+            main.Controls.Add(topRight);
+            main.Controls.Add(_float);
+            main.Resize += (s, e) => PositionFloat();
 
-            right.Controls.Add(_map);
-            right.Controls.Add(result);
-
-            _tipLim = new TipBar { Text = "" };
-
-            // 停靠顺序：Fill 先，Left/Bottom 后
-            _lim.Controls.Add(right);
-            _lim.Controls.Add(left);
+            body.Controls.Add(main);
+            body.Controls.Add(card);
+            _lim.Controls.Add(body);
             _lim.Controls.Add(_tipLim);
         }
 
-        private ComboBox MakeParamCombo(Control parent, ref int y, string label, string[] items, int sel)
+        private void BuildParams(Panel card)
         {
-            var l = new Label { Text = label, Left = 14, Top = y + 6, Width = 74, Font = Theme.F(9.6f), ForeColor = Theme.Ink };
-            var cb = new ComboBox { Left = 92, Top = y + 2, Width = 122, DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(9.8f), FlatStyle = FlatStyle.Flat };
-            cb.Items.AddRange(items);
-            if (sel >= 0 && sel < cb.Items.Count) cb.SelectedIndex = sel;
-            parent.Controls.Add(l); parent.Controls.Add(cb);
-            y += 40;
-            return cb;
+            int y = 14;
+            _cbQType = new ComboBox
+            {
+                Left = 14, Top = y, Width = 218, Height = 34,
+                DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat,
+                Font = Theme.F(11f, FontStyle.Bold), ForeColor = Theme.TealDark
+            };
+            _cbQType.Items.AddRange(new object[] { "轴偏差查询", "孔偏差查询" });
+            _cbQType.SelectedIndex = 0;
+            _cbQType.SelectedIndexChanged += (s, e) => QTypeChanged();
+            card.Controls.Add(_cbQType);
+            y += 38 + 13;
+
+            AddProw(card, ref y, "基本偏差", out var h1);
+            _cbLetter = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, Font = Theme.F(10.5f) };
+            foreach (var l in Tol.ShaftLetters) _cbLetter.Items.Add(l);
+            _cbLetter.SelectedItem = "h";
+            _cbLetter.SelectedIndexChanged += (s, e) => LetterChanged();
+            h1.Controls.Add(_cbLetter);
+
+            AddProw(card, ref y, "公差等级", out var h2);
+            _cbGrade = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, Font = Theme.F(10.5f) };
+            for (int g = 5; g <= 14; g++) _cbGrade.Items.Add("IT" + g);
+            _cbGrade.SelectedItem = "IT6";
+            _cbGrade.SelectedIndexChanged += (s, e) => GradeChanged();
+            h2.Controls.Add(_cbGrade);
+
+            AddProw(card, ref y, "公称尺寸", out var h3);
+            _txtSize = new TextBox { Dock = DockStyle.Fill, Text = "100", Font = Theme.F(11f), BorderStyle = BorderStyle.FixedSingle };
+            var unit = new Label { Text = "mm", Dock = DockStyle.Right, Width = 22, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(9.5f), ForeColor = Theme.Sub };
+            _txtSize.TextChanged += (s, e) => OnNominalChanged();
+            h3.Controls.Add(_txtSize);
+            h3.Controls.Add(unit);
         }
 
-        private void FillLetters()
+        private static void AddProw(Panel card, ref int y, string label, out Panel host)
         {
-            string[] letters = _hole ? Tol.HoleLetters : Tol.ShaftLetters;
-            string keep = cbLetter.SelectedItem as string;
-            cbLetter.Items.Clear();
-            cbLetter.Items.AddRange(letters);
-            int idx = Array.IndexOf(letters, keep);
-            if (idx < 0) idx = Array.IndexOf(letters, _hole ? "H" : "h");
-            cbLetter.SelectedIndex = idx >= 0 ? idx : 0;
+            var l = new Label
+            {
+                Left = 14, Top = y + 3, Width = 74, Height = 30, Text = label,
+                Font = Theme.F(10.9f), ForeColor = Theme.Ink, TextAlign = ContentAlignment.MiddleLeft
+            };
+            host = new Panel { Left = 97, Top = y, Width = 135, Height = 33 };
+            card.Controls.Add(l);
+            card.Controls.Add(host);
+            y += 33 + 13;
         }
 
-        private double Nominal()
-            => double.TryParse(txtSize.Text.Trim(), NumberStyles.Any, CultureInfo.InvariantCulture, out double v) && v > 0 ? v : 100;
-
-        private void RefreshMap()
+        private void BuildFloat()
         {
-            if (_map == null) return;
-            _map.Hole = _hole;
-            _map.Nominal = Nominal();
-            _map.SelectedLetter = cbLetter?.SelectedItem as string;
-            int gi = cbGrade?.SelectedIndex ?? 1;
-            _map.SelectedGrade = Grades[Math.Max(0, gi)];
-            _map.Invalidate();
+            _float = new RoundPanel
+            {
+                Width = 322, Height = 98, Radius = 10,
+                FillColor = Color.FromArgb(255, 255, 255), BorderColor = Theme.Line
+            };
+            _lblNom = new Label
+            {
+                Font = new Font("Segoe UI", 29f, FontStyle.Bold, GraphicsUnit.Point),
+                ForeColor = Color.FromArgb(0x2B, 0x33, 0x38), AutoSize = true, Location = new Point(18, 15), Text = "100"
+            };
+            _lblLetter = new Label
+            {
+                Font = new Font("Segoe UI", 18f, FontStyle.Bold, GraphicsUnit.Point),
+                ForeColor = Color.FromArgb(0x2B, 0x33, 0x38), AutoSize = true, Location = new Point(96, 38), Text = "h6"
+            };
+            _lblUp = new Label
+            {
+                Font = new Font("Segoe UI", 18f, FontStyle.Bold, GraphicsUnit.Point),
+                ForeColor = Theme.UpBlue, AutoSize = true, Location = new Point(150, 13), Text = "+0"
+            };
+            _lblDn = new Label
+            {
+                Font = new Font("Segoe UI", 18f, FontStyle.Bold, GraphicsUnit.Point),
+                ForeColor = Theme.Red, AutoSize = true, Location = new Point(150, 50), Text = "−0.022"
+            };
+            var copyBtn = new Button
+            {
+                Size = new Size(34, 34), Location = new Point(270, 32), FlatStyle = FlatStyle.Flat,
+                BackColor = Color.White, Cursor = Cursors.Hand, Text = "",
+                Image = Glyph.Make(GlyphKind.Copy, Theme.Sub, 20, 1.7f), ImageAlign = ContentAlignment.MiddleCenter
+            };
+            copyBtn.FlatAppearance.BorderColor = Theme.Line;
+            copyBtn.FlatAppearance.BorderSize = 1;
+            copyBtn.Click += (s, e) => CopyLimit();
+            _float.Controls.Add(_lblNom);
+            _float.Controls.Add(_lblLetter);
+            _float.Controls.Add(_lblUp);
+            _float.Controls.Add(_lblDn);
+            _float.Controls.Add(copyBtn);
+        }
+
+        private void PositionFloat()
+        {
+            if (_float == null || _map == null) return;
+            var main = _float.Parent;
+            _float.Location = new Point(main.Width - _float.Width - 6, main.Height - _float.Height - 2);
+        }
+
+        // ===================== 配合公差视图 =====================
+        private void BuildFit()
+        {
+            _fit = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
+            _tipFit = new TipBar();
+
+            var wrap = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(22, 10, 22, 4) };
+            var top = new Panel { Dock = DockStyle.Top, Height = 30, BackColor = Color.White };
+            _swFit = new ModeSwitch { Dock = DockStyle.Right, Width = 250 };
+            _swFit.Changed += m => ShowMode(m);
+            top.Controls.Add(_swFit);
+
+            var body = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
+            var zone = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
+            _matrix = new FitMatrixBox { Dock = DockStyle.Fill };
+            _matrix.Picked += (r, c) => MatrixPicked(r, c);
+            zone.Controls.Add(_matrix);
+
+            var result = new Panel { Dock = DockStyle.Right, Width = 408, BackColor = Color.White, Padding = new Padding(0, 6, 6, 10) };
+            BuildFitResult(result);
+
+            body.Controls.Add(zone);
+            body.Controls.Add(result);
+            wrap.Controls.Add(body);
+            wrap.Controls.Add(top);
+            _fit.Controls.Add(wrap);
+            _fit.Controls.Add(_tipFit);
+        }
+
+        private void BuildFitResult(Panel result)
+        {
+            var tlp = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5, BackColor = Color.White };
+            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            tlp.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            tlp.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            tlp.RowStyles.Add(new RowStyle(SizeType.Absolute, 126));
+            tlp.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            tlp.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+
+            // 图例
+            var legend = new Panel { Dock = DockStyle.Fill, Height = 28 };
+            var gb = new Panel { Location = new Point(0, 3), Size = new Size(22, 22), BackColor = Theme.Green };
+            var gl = new Label { Text = "优先选用配合", Font = Theme.F(11.25f), ForeColor = Theme.Sub, Location = new Point(30, 4), AutoSize = true };
+            legend.Controls.Add(gb); legend.Controls.Add(gl);
+
+            // 大结果
+            var big = new Panel { Dock = DockStyle.Fill };
+            _fitResult = new FitResultBox { Dock = DockStyle.Fill };
+            var copyBtn = new Button
+            {
+                Size = new Size(38, 38), FlatStyle = FlatStyle.Flat, BackColor = Color.White,
+                Cursor = Cursors.Hand, Text = "", Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                Image = Glyph.Make(GlyphKind.Copy, Theme.Sub, 21, 1.7f), ImageAlign = ContentAlignment.MiddleCenter
+            };
+            copyBtn.FlatAppearance.BorderSize = 0;
+            copyBtn.Location = new Point(big.Width - 38, 0);
+            copyBtn.Click += (s, e) => CopyFit();
+            big.Resize += (s, e) => copyBtn.Location = new Point(big.Width - 38, 0);
+            big.Controls.Add(_fitResult);
+            big.Controls.Add(copyBtn);
+
+            // 选项行
+            var opt = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill, Height = 46, WrapContents = true,
+                FlowDirection = FlowDirection.LeftToRight, BackColor = Color.White
+            };
+            _optHole = new OptBox { Checked = true, Text = "基孔制配合", Width = 100, Height = 26, Margin = new Padding(0, 0, 14, 8) };
+            _optShaft = new OptBox { Checked = false, Text = "基轴制配合", Width = 100, Height = 26, Margin = new Padding(0, 0, 14, 8) };
+            _optHole.Changed += (s, e) => { if (_optHole.Checked) { _baseHole = true; _optShaft.Checked = false; SyncBase(); } };
+            _optShaft.Changed += (s, e) => { if (_optShaft.Checked) { _baseHole = false; _optHole.Checked = false; SyncBase(); } };
+
+            var sizePanel = new Panel { Width = 196, Height = 34, Margin = new Padding(0, 0, 0, 8) };
+            var pencil = new PictureBox { Image = Glyph.Make(GlyphKind.Pencil, Theme.Sub, 20, 1.7f), Location = new Point(0, 7), Size = new Size(20, 20) };
+            var sizeLab = new Label { Text = "公称尺寸", Font = Theme.F(10.9f), ForeColor = Theme.Ink, Location = new Point(26, 8), AutoSize = true };
+            _txtFitSize = new TextBox
+            {
+                Location = new Point(96, 1), Width = 78, Height = 32, Text = "100",
+                Font = Theme.F(11.25f, FontStyle.Bold), TextAlign = HorizontalAlignment.Center,
+                BorderStyle = BorderStyle.FixedSingle
+            };
+            _txtFitSize.TextChanged += (s, e) => FitOnNominalChanged();
+            var mm = new Label { Text = "mm", Font = Theme.F(10.5f), ForeColor = Theme.Sub, Location = new Point(180, 8), AutoSize = true };
+            sizePanel.Controls.Add(pencil); sizePanel.Controls.Add(sizeLab);
+            sizePanel.Controls.Add(_txtFitSize); sizePanel.Controls.Add(mm);
+
+            opt.Controls.Add(_optHole); opt.Controls.Add(_optShaft); opt.Controls.Add(sizePanel);
+
+            tlp.Controls.Add(legend, 0, 1);
+            tlp.Controls.Add(big, 0, 2);
+            tlp.Controls.Add(opt, 0, 3);
+            result.Controls.Add(tlp);
+        }
+
+        private void SyncBase()
+        {
+            if (_matrix == null) return;
+            _matrix.BaseHole = _baseHole;
+            _matrix.Invalidate();
+            ComputeFit();
+        }
+
+        // ===================== 极限交互 =====================
+        private void QTypeChanged()
+        {
+            if (!_ready || _cbQType == null) return;
+            _hole = _cbQType.SelectedIndex == 1;
+            string keep = _letter;
+            _cbLetter.Items.Clear();
+            var letters = _hole ? Tol.HoleLetters : Tol.ShaftLetters;
+            foreach (var l in letters) _cbLetter.Items.Add(l);
+            string target = letters.FirstOrDefault(l => string.Equals(l, keep, StringComparison.OrdinalIgnoreCase));
+            if (target == null) target = _hole ? "H" : "h";
+            _cbLetter.SelectedItem = target;
+            _letter = target;
+            if (_map != null) { _map.Hole = _hole; _map.Letter = _letter; _map.Grade = _grade; _map.Nominal = _nominal; _map.Invalidate(); }
+            ComputeLimit();
+        }
+
+        private void LetterChanged()
+        {
+            if (!_ready || _cbLetter?.SelectedItem is not string l) return;
+            _letter = l;
+            if (_map != null) { _map.Letter = l; _map.Invalidate(); }
+            ComputeLimit();
+        }
+
+        private void GradeChanged()
+        {
+            if (!_ready || _cbGrade?.SelectedItem is not string g) return;
+            if (g.Length > 2 && int.TryParse(g.Substring(2), out int gr)) _grade = gr;
+            if (_map != null) { _map.Grade = _grade; _map.Invalidate(); }
+            ComputeLimit();
+        }
+
+        private void OnNominalChanged()
+        {
+            if (!_ready) return;
+            _nominal = ParseNominal(_txtSize, 100);
+            if (_map != null) { _map.Nominal = _nominal; _map.Invalidate(); }
+            ComputeLimit();
+        }
+
+        private void MapPicked(string letter, int grade)
+        {
+            _letter = letter; _grade = grade;
+            if (_cbLetter != null && _cbLetter.Items.Contains(letter)) _cbLetter.SelectedItem = letter;
+            string gi = "IT" + grade;
+            if (_cbGrade != null && _cbGrade.Items.Contains(gi)) _cbGrade.SelectedItem = gi;
+            if (_map != null) { _map.Letter = letter; _map.Grade = grade; _map.Invalidate(); }
+            ComputeLimit();
         }
 
         private void ComputeLimit()
         {
-            if (lblCode == null) return;
-            string letter = cbLetter.SelectedItem as string ?? "h";
-            int grade = Grades[cbGrade.SelectedIndex < 0 ? 1 : cbGrade.SelectedIndex];
-            double d = Nominal();
-            var b = Tol.CalcBand(_hole, letter, grade, d);
-            string kind = _hole ? "孔" : "轴";
+            if (_float == null || _map == null) return;
+            _nominal = ParseNominal(_txtSize, 100);
+            var b = Tol.CalcBand(_hole, _letter, _grade, _nominal);
+            _map.Nominal = _nominal;
+            _map.Hole = _hole;
+            _map.Letter = _letter;
+            _map.Grade = _grade;
+            _map.Invalidate();
+
+            _lblNom.Text = FmtNom(_nominal);
+            _lblLetter.Text = b.Code;
             if (!b.Available)
             {
-                lblCode.Text = string.Format(CultureInfo.InvariantCulture, "Φ{0} {1}{2}", d, letter, grade);
-                lblUp.Text = "该代号在该尺寸段"; lblDn.Text = "标准未列";
-                lblDetail.Text = "请换用其他代号或公差等级（蜂窝图中空白格表示该组合标准未规定）。";
-                _tipLim.Text = "Φ" + d + " " + letter + grade + " 在该尺寸段标准未列，请更换代号或等级。";
-                return;
+                _lblUp.Text = "—";
+                _lblDn.Text = "未列";
+                _tipLim.Text = $"Φ{FmtNom(_nominal)} {b.Code} 在当前公称尺寸段标准未列，请更换尺寸或代号。";
             }
-            lblCode.Text = string.Format(CultureInfo.InvariantCulture, "Φ{0}  {1}{2}", d, letter, grade);
-            lblUp.Text = string.Format(CultureInfo.InvariantCulture, "{0} = {1}", b.UpperName, Tol.FmtUm(b.Upper));
-            lblDn.Text = string.Format(CultureInfo.InvariantCulture, "{0} = {1}", b.LowerName, Tol.FmtUm(b.Lower));
-            lblDetail.Text = string.Format(CultureInfo.InvariantCulture,
-                "最大极限尺寸 {0:F3} mm    最小极限尺寸 {1:F3} mm    公差 IT{2} = {3} μm（{4:F3} mm）\r\n" +
-                "上偏差 {5} μm（{6:F3} mm）    下偏差 {7} μm（{8:F3} mm）    依据 GB/T 1800.1-2020 / ISO 286-1",
-                b.Dmax, b.Dmin, grade, b.IT, b.IT / 1000.0,
-                Tol.FmtUm(b.Upper), b.Upper / 1000.0, Tol.FmtUm(b.Lower), b.Lower / 1000.0);
-            _tipLim.Text = string.Format(CultureInfo.InvariantCulture,
-                "通过计算 Φ{0} {1}{2} 得到{3}的上极限偏差 {4}，下极限偏差 {5}；最大尺寸 {6:F3} mm，最小尺寸 {7:F3} mm。点击蜂窝图中的公差带可联动结果。",
-                d, letter, grade, kind, Tol.FmtUm(b.Upper), Tol.FmtUm(b.Lower), b.Dmax, b.Dmin);
+            else
+            {
+                _lblUp.Text = FmtDevMm(b.Upper);
+                _lblDn.Text = FmtDevMm(b.Lower);
+                _tipLim.Text = $"通过计算 Φ{FmtNom(_nominal)} {b.Code} 得到{(_hole ? "孔" : "轴")}的上极限偏差：{FmtDevMm(b.Upper)}，下极限偏差：{FmtDevMm(b.Lower)}；最大尺寸：{Theme.FmtMm(b.Dmax)} mm，最小尺寸：{Theme.FmtMm(b.Dmin)} mm。点击网格中的公差带可联动结果。";
+            }
+            _tipLim.Invalidate();
         }
 
         private void CopyLimit()
         {
-            string text = lblCode.Text + "\r\n" + lblUp.Text + "   " + lblDn.Text + "\r\n" + lblDetail.Text;
-            Theme.CopyText(text, this);
+            var b = Tol.CalcBand(_hole, _letter, _grade, _nominal);
+            string s = b.Available
+                ? $"Φ{FmtNom(_nominal)} {b.Code}：上偏差 {FmtDevMm(b.Upper)}，下偏差 {FmtDevMm(b.Lower)}；最大 {Theme.FmtMm(b.Dmax)} mm，最小 {Theme.FmtMm(b.Dmin)} mm（依据 GB/T 1800.1-2020 / ISO 286-1）"
+                : $"Φ{FmtNom(_nominal)} {b.Code} 在该尺寸段标准未列。";
+            Theme.CopyText(s, this);
         }
 
-        // ================= 配合公差视图 =================
-        private void BuildFitView()
+        // ===================== 配合交互 =====================
+        private void MatrixPicked(int row, int col)
         {
-            _fit = new Panel { Dock = DockStyle.Fill, Visible = false, BackColor = Color.White };
-
-            var root = new Panel { Dock = DockStyle.Fill };
-
-            // 右结果栏
-            var rightBar = new Panel { Dock = DockStyle.Right, Width = 372, BackColor = Color.White, Padding = new Padding(18, 14, 18, 10) };
-            var legend = new Panel { Left = 18, Top = 14, Width = 20, Height = 20, BackColor = Theme.Green };
-            var legendLbl = new Label { Text = "优先选用配合", Left = 44, Top = 16, AutoSize = true, Font = Theme.F(10f), ForeColor = Theme.Sub };
-            rightBar.Controls.Add(legend); rightBar.Controls.Add(legendLbl);
-
-            lblFitCode = new Label { Left = 18, Top = 46, Width = 330, Height = 52, Font = Theme.F(26f, FontStyle.Bold), ForeColor = Color.FromArgb(0x2B, 0x33, 0x38), Text = "" };
-            lblFitHole = new Label { Left = 18, Top = 104, Width = 330, Height = 26, Font = Theme.F(11f, FontStyle.Bold), ForeColor = Theme.UpBlue, Text = "" };
-            lblFitShaft = new Label { Left = 18, Top = 132, Width = 330, Height = 26, Font = Theme.F(11f, FontStyle.Bold), ForeColor = Theme.Red, Text = "" };
-            lblFitClear = new Label { Left = 18, Top = 164, Width = 330, Height = 30, Font = Theme.F(15f, FontStyle.Bold), ForeColor = Theme.TealDark, Text = "" };
-            lblFitKind = new Label { Left = 18, Top = 196, Width = 330, Height = 24, Font = Theme.F(10.5f, FontStyle.Bold), ForeColor = Theme.Ink, Text = "" };
-            lblFitDetail = new Label { Left = 18, Top = 226, Width = 330, Height = 120, Font = Theme.F(9.2f), ForeColor = Theme.Sub, Text = "" };
-            var btnFitCopy = new Button { Text = "复制结果", Left = 18, Top = 356, Width = 120, Height = 32 };
-            Theme.StyleButton(btnFitCopy, false);
-            btnFitCopy.Click += (s, e) => CopyFit();
-            rightBar.Controls.Add(lblFitCode); rightBar.Controls.Add(lblFitHole); rightBar.Controls.Add(lblFitShaft);
-            rightBar.Controls.Add(lblFitClear); rightBar.Controls.Add(lblFitKind); rightBar.Controls.Add(lblFitDetail);
-            rightBar.Controls.Add(btnFitCopy);
-
-            // 底部选项：基准制 + 公称尺寸
-            var opt = new Panel { Dock = DockStyle.Bottom, Height = 44, BackColor = Color.White };
-            rbHole = new RadioButton { Text = "基孔制配合", Left = 18, Top = 12, Width = 110, Checked = true, Font = Theme.F(9.8f) };
-            rbShaft = new RadioButton { Text = "基轴制配合", Left = 132, Top = 12, Width = 110, Font = Theme.F(9.8f) };
-            rbHole.CheckedChanged += (s, e) => { if (rbHole.Checked) { RefreshFitGrid(); ComputeFit(); } };
-            rbShaft.CheckedChanged += (s, e) => { if (rbShaft.Checked) { RefreshFitGrid(); ComputeFit(); } };
-            var lblFs = new Label { Text = "公称尺寸", Left = 258, Top = 14, AutoSize = true, Font = Theme.F(9.8f), ForeColor = Theme.Ink };
-            txtFitSize = new TextBox { Left = 330, Top = 10, Width = 70, Text = "100", Font = Theme.F(10.5f), BorderStyle = BorderStyle.FixedSingle };
-            var lblFm = new Label { Text = "mm", Left = 406, Top = 14, AutoSize = true, Font = Theme.F(9.5f), ForeColor = Theme.Sub };
-            txtFitSize.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) { RefreshFitGrid(); ComputeFit(); } };
-            opt.Controls.Add(rbHole); opt.Controls.Add(rbShaft); opt.Controls.Add(lblFs); opt.Controls.Add(txtFitSize); opt.Controls.Add(lblFm);
-            rightBar.Controls.Add(opt);
-
-            // 左矩阵
-            var fitHost = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(16, 8, 8, 8) };
-            _zone = new FitZoneBar { Dock = DockStyle.Top, Height = 26 };
-            fitGrid = new DataGridView
-            {
-                Dock = DockStyle.Fill,
-                AllowUserToAddRows = false, ReadOnly = true, RowHeadersVisible = false,
-                BackgroundColor = Color.White, BorderStyle = BorderStyle.None,
-                ColumnHeadersHeight = 30, RowTemplate = { Height = 46 },
-                EnableHeadersVisualStyles = false, Font = Theme.F(9f),
-                SelectionMode = DataGridViewSelectionMode.CellSelect, MultiSelect = false,
-                AllowUserToResizeRows = false, AllowUserToResizeColumns = false,
-                ScrollBars = ScrollBars.Both
-            };
-            fitGrid.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(0xF2, 0xF6, 0xF6);
-            fitGrid.ColumnHeadersDefaultCellStyle.ForeColor = Theme.Sub;
-            fitGrid.ColumnHeadersDefaultCellStyle.Font = Theme.F(9f, FontStyle.Bold);
-            fitGrid.DefaultCellStyle.SelectionBackColor = Color.White;
-            fitGrid.DefaultCellStyle.SelectionForeColor = Theme.Ink;
-            fitGrid.CellPainting += FitGridCellPainting;
-            fitGrid.CellClick += FitGridClick;
-            fitGrid.ColumnWidthChanged += (s, e) => _zone.Invalidate();
-            fitGrid.DataBindingComplete += (s, e) => _zone.Invalidate();
-            _zone.Grid = fitGrid;
-            fitHost.Controls.Add(fitGrid);
-            fitHost.Controls.Add(_zone);
-
-            _tipFit = new TipBar { Text = "" };
-
-            root.Controls.Add(fitHost);
-            root.Controls.Add(rightBar);
-            _fit.Controls.Add(root);
-            _fit.Controls.Add(_tipFit);
+            _fitRow = row; _fitCol = col;
+            if (_matrix != null) { _matrix.SelRow = row; _matrix.SelCol = col; _matrix.Invalidate(); }
+            ComputeFit();
         }
 
-        private double FitNominal()
-            => double.TryParse(txtFitSize.Text.Trim(), NumberStyles.Any, CultureInfo.InvariantCulture, out double v) && v > 0 ? v : 100;
-
-        private bool BasisHole => rbHole == null || rbHole.Checked;
-
-        // 计算某行某列的配合结果（基孔制/基轴制），不可用返回 null
-        private Tol.FitResult FitAt(int row, int col)
+        private void FitOnNominalChanged()
         {
-            var def = FitRows[row];
-            string L = FitLetters[col];
-            double d = FitNominal();
-            if (BasisHole)
-            {
-                if (!def.Cells.Contains(L)) return null;
-                return Tol.CalcFit(def.Hole, def.HG, L, def.SG, d);
-            }
-            else
-            {
-                if (!def.Cells.Contains(L)) return null;
-                string holeL = L.ToUpperInvariant();
-                // 基轴制：轴 h{SG}（基准轴），孔 {L大写}{HG}，与基孔制 H{HG}/{L}{SG} 等价
-                return Tol.CalcFit(holeL, def.HG, "h", def.SG, d);
-            }
-        }
-
-        private void RefreshFitGrid()
-        {
-            if (fitGrid == null) return;
-            fitGrid.Columns.Clear();
-            fitGrid.Rows.Clear();
-            var rowHead = new DataGridViewTextBoxColumn { HeaderText = BasisHole ? "基准孔" : "基准轴", Width = 52, SortMode = DataGridViewColumnSortMode.NotSortable };
-            fitGrid.Columns.Add(rowHead);
-            foreach (var L in FitLetters)
-            {
-                var col = new DataGridViewTextBoxColumn { HeaderText = L, Width = 42, SortMode = DataGridViewColumnSortMode.NotSortable };
-                fitGrid.Columns.Add(col);
-            }
-            for (int r = 0; r < FitRows.Length; r++)
-            {
-                int ri = fitGrid.Rows.Add(BasisHole ? FitRows[r].Hole : "h" + FitRows[r].SG);
-                fitGrid.Rows[ri].Cells[0].Style.Font = Theme.F(9.5f, FontStyle.Bold);
-                fitGrid.Rows[ri].Cells[0].Style.BackColor = Color.FromArgb(0xF2, 0xF6, 0xF6);
-                fitGrid.Rows[ri].Cells[0].Style.ForeColor = Theme.Ink;
-                for (int c = 0; c < FitLetters.Length; c++)
-                {
-                    var cell = fitGrid.Rows[ri].Cells[c + 1];
-                    var fr = FitAt(r, c);
-                    if (fr == null || !fr.Hole.Available || !fr.Shaft.Available)
-                    {
-                        cell.Value = "";
-                        cell.Style.BackColor = Color.White;
-                    }
-                    else
-                    {
-                        cell.Value = "1"; // 占位，实际由 CellPainting 绘制分数
-                        cell.Tag = fr;
-                    }
-                }
-            }
-            _zone?.Invalidate();
-        }
-
-        private void FitGridCellPainting(object sender, DataGridViewCellPaintingEventArgs e)
-        {
-            if (e.RowIndex < 0 || e.ColumnIndex <= 0) return; // 行头用默认
-            int r = e.RowIndex, c = e.ColumnIndex - 1;
-            var fr = fitGrid.Rows[r].Cells[e.ColumnIndex].Tag as Tol.FitResult;
-            var def = FitRows[r];
-            bool pref = BasisHole ? def.Pref.Contains(FitLetters[c]) : Tol.PrefHole.Contains((FitLetters[c].ToUpperInvariant()) + def.HG);
-            bool sel = (r == _fitRow && c == _fitCol);
-
-            var g = e.Graphics;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            Rectangle b = e.CellBounds;
-            Color bg = pref ? Theme.Green : Color.White;
-            using (var br = new SolidBrush(bg)) g.FillRectangle(br, b);
-            using (var pen = new Pen(Theme.Line, 1)) g.DrawRectangle(pen, b.X, b.Y, b.Width - 1, b.Height - 1);
-
-            if (fr == null || !fr.Hole.Available || !fr.Shaft.Available)
-            {
-                using (var f = Theme.F(9f))
-                using (var sb = new SolidBrush(Theme.Weak))
-                    g.DrawString("—", f, sb, b, new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center });
-            }
-            else
-            {
-                string top = BasisHole ? fr.Hole.Code : fr.Hole.Code;
-                string bot = BasisHole ? fr.Shaft.Code : fr.Shaft.Code;
-                Color fg = pref ? Color.White : Color.FromArgb(0x2B, 0x33, 0x38);
-                using (var f1 = Theme.F(8.6f, FontStyle.Bold))
-                using (var f2 = Theme.F(8.6f))
-                using (var tb = new SolidBrush(fg))
-                {
-                    var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-                    g.DrawString(top, f1, tb, new RectangleF(b.X, b.Y + 3, b.Width, 15), sf);
-                    using (var lp = new Pen(pref ? Color.FromArgb(220, 255, 255) : Color.FromArgb(0x9A, 0xA4, 0xAB), 1))
-                        g.DrawLine(lp, b.X + 8, b.Y + 20, b.Right - 8, b.Y + 20);
-                    g.DrawString(bot, f2, tb, new RectangleF(b.X, b.Y + 21, b.Width, 15), sf);
-                }
-            }
-            if (sel)
-            {
-                using (var pen = new Pen(Theme.TealDark, 2.5f))
-                    g.DrawRectangle(pen, b.X + 1, b.Y + 1, b.Width - 3, b.Height - 3);
-            }
-            e.Handled = true;
-        }
-
-        private void FitGridClick(object sender, DataGridViewCellEventArgs e)
-        {
-            if (e.RowIndex < 0 || e.ColumnIndex <= 0) return;
-            _fitRow = e.RowIndex;
-            _fitCol = e.ColumnIndex - 1;
-            fitGrid.Invalidate();
+            if (!_ready) return;
             ComputeFit();
         }
 
         private void ComputeFit()
         {
-            if (lblFitCode == null) return;
-            var fr = FitAt(_fitRow, _fitCol);
-            double d = FitNominal();
-            if (fr == null || !fr.Hole.Available || !fr.Shaft.Available)
+            if (_fitResult == null || _matrix == null) return;
+            double nom = ParseNominal(_txtFitSize, 100);
+            var row = FitRows[_fitRow];
+            int hGrade = int.Parse(row.H.Substring(1), CultureInfo.InvariantCulture);
+            string hLetter, sLetter, holeCode, shaftCode;
+            if (_baseHole)
             {
-                lblFitCode.Text = "该组合标准未列";
-                lblFitHole.Text = ""; lblFitShaft.Text = ""; lblFitClear.Text = ""; lblFitKind.Text = "";
-                lblFitDetail.Text = "请点击矩阵中其他配合代号（空白/—格表示该组合在该尺寸段标准未规定）。";
-                _tipFit.Text = "该配合在当前尺寸段标准未列，请更换。";
-                return;
+                hLetter = "H"; sLetter = FitLetters[_fitCol];
+                holeCode = row.H; shaftCode = sLetter + row.G;
             }
-            string fitName = fr.Hole.Code + "/" + fr.Shaft.Code;
-            lblFitCode.Text = string.Format(CultureInfo.InvariantCulture, "Φ{0}  {1}", d, fitName);
-            lblFitHole.Text = string.Format(CultureInfo.InvariantCulture, "孔 {0}：{1} / {2}（{3:F3} ~ {4:F3} mm）",
-                fr.Hole.Code, Tol.FmtUm(fr.Hole.Upper), Tol.FmtUm(fr.Hole.Lower), fr.Hole.Dmin, fr.Hole.Dmax);
-            lblFitShaft.Text = string.Format(CultureInfo.InvariantCulture, "轴 {0}：{1} / {2}（{3:F3} ~ {4:F3} mm）",
-                fr.Shaft.Code, Tol.FmtUm(fr.Shaft.Upper), Tol.FmtUm(fr.Shaft.Lower), fr.Shaft.Dmin, fr.Shaft.Dmax);
-            if (fr.Kind == "间隙配合")
-                lblFitClear.Text = string.Format(CultureInfo.InvariantCulture, "最大间隙 +{0}   最小间隙 +{1} μm", fr.MaxClear, fr.MinClear);
-            else if (fr.Kind == "过盈配合")
-                lblFitClear.Text = string.Format(CultureInfo.InvariantCulture, "最大过盈 -{0}   最小过盈 -{1} μm", fr.MaxInterf, fr.MinInterf);
             else
-                lblFitClear.Text = string.Format(CultureInfo.InvariantCulture, "最大间隙 +{0}   最大过盈 -{1} μm", fr.MaxClear, fr.MinInterf);
-            lblFitKind.Text = "配合性质：" + fr.Kind + "    配合公差 Tf = " + fr.FitTol + " μm";
-            lblFitDetail.Text = fr.Summary + "\r\n矩阵绿块=优先选用配合；点击任意格联动结果。依据 GB/T 1800.1-2020 / ISO 286-1。";
+            {
+                hLetter = FitLetters[_fitCol].ToUpperInvariant(); sLetter = "h";
+                holeCode = hLetter + hGrade; shaftCode = "h" + row.G;
+            }
+            var fr = Tol.CalcFit(hLetter, hGrade, sLetter, row.G, nom);
+
+            _matrix.Nominal = nom;
+            _matrix.BaseHole = _baseHole;
+            _matrix.SelRow = _fitRow;
+            _matrix.SelCol = _fitCol;
+            _matrix.Invalidate();
+
+            _fitResult.Nominal = nom;
+            _fitResult.HoleCode = holeCode;
+            _fitResult.ShaftCode = shaftCode;
+            _fitResult.HoleUp = fr.Hole.Upper;
+            _fitResult.HoleLo = fr.Hole.Lower;
+            _fitResult.ShaftUp = fr.Shaft.Upper;
+            _fitResult.ShaftLo = fr.Shaft.Lower;
+            if (fr.Kind == "间隙配合") { _fitResult.Clear1 = fr.MaxClear; _fitResult.Clear2 = fr.MinClear; }
+            else if (fr.Kind == "过盈配合") { _fitResult.Clear1 = -fr.MaxInterf; _fitResult.Clear2 = -fr.MinInterf; }
+            else { _fitResult.Clear1 = fr.MaxClear; _fitResult.Clear2 = -fr.MinInterf; }
+            _fitResult.Kind = fr.Kind;
+            _fitResult.Invalidate();
+
             string tip;
             if (fr.Kind == "间隙配合")
-                tip = string.Format(CultureInfo.InvariantCulture, "温馨提示：公称尺寸 Φ{0} {1} 的配合为间隙配合，最大间隙 {2:F3} mm，最小间隙 {3:F3} mm。点击矩阵中的配合代号可联动结果。", d, fitName, fr.MaxClear / 1000.0, fr.MinClear / 1000.0);
+                tip = $"温馨提示：公称尺寸 Φ{FmtNom(nom)} {holeCode}/{shaftCode} 的配合公差为间隙配合，最大间隙 {Mm(fr.MaxClear)} mm，最小间隙 {Mm(fr.MinClear)} mm。点击矩阵中的配合代号可联动结果。";
             else if (fr.Kind == "过盈配合")
-                tip = string.Format(CultureInfo.InvariantCulture, "温馨提示：公称尺寸 Φ{0} {1} 的配合为过盈配合，最大过盈 {2:F3} mm，最小过盈 {3:F3} mm。", d, fitName, fr.MaxInterf / 1000.0, fr.MinInterf / 1000.0);
+                tip = $"温馨提示：公称尺寸 Φ{FmtNom(nom)} {holeCode}/{shaftCode} 的配合公差为过盈配合，最大过盈 {Mm(fr.MaxInterf)} mm，最小过盈 {Mm(fr.MinInterf)} mm。点击矩阵中的配合代号可联动结果。";
             else
-                tip = string.Format(CultureInfo.InvariantCulture, "温馨提示：公称尺寸 Φ{0} {1} 为过渡配合，可能出现间隙或过盈。", d, fitName);
+                tip = $"温馨提示：公称尺寸 Φ{FmtNom(nom)} {holeCode}/{shaftCode} 的配合公差为过渡配合，最大间隙 {Mm(fr.MaxClear)} mm，最大过盈 {Mm(fr.MinInterf)} mm。点击矩阵中的配合代号可联动结果。";
             _tipFit.Text = tip;
+            _tipFit.Invalidate();
         }
 
         private void CopyFit()
         {
-            string text = lblFitCode.Text + "\r\n" + lblFitHole.Text + "\r\n" + lblFitShaft.Text + "\r\n" + lblFitClear.Text + "\r\n" + lblFitKind.Text + "\r\n" + lblFitDetail.Text;
-            Theme.CopyText(text, this);
+            double nom = ParseNominal(_txtFitSize, 100);
+            var row = FitRows[_fitRow];
+            int hGrade = int.Parse(row.H.Substring(1), CultureInfo.InvariantCulture);
+            string hLetter, sLetter, holeCode, shaftCode;
+            if (_baseHole) { hLetter = "H"; sLetter = FitLetters[_fitCol]; holeCode = row.H; shaftCode = sLetter + row.G; }
+            else { hLetter = FitLetters[_fitCol].ToUpperInvariant(); sLetter = "h"; holeCode = hLetter + hGrade; shaftCode = "h" + row.G; }
+            var fr = Tol.CalcFit(hLetter, hGrade, sLetter, row.G, nom);
+            string s = $"Φ{FmtNom(nom)} {holeCode}/{shaftCode}（{fr.Kind}）：" +
+                $"孔 {holeCode} {FmtDevMm(fr.Hole.Upper)}/{FmtDevMm(fr.Hole.Lower)}，" +
+                $"轴 {shaftCode} {FmtDevMm(fr.Shaft.Upper)}/{FmtDevMm(fr.Shaft.Lower)}；" +
+                (fr.Kind == "间隙配合" ? $"最大间隙 {Mm(fr.MaxClear)}，最小间隙 {Mm(fr.MinClear)} mm"
+                : fr.Kind == "过盈配合" ? $"最大过盈 {Mm(fr.MaxInterf)}，最小过盈 {Mm(fr.MinInterf)} mm"
+                : $"最大间隙 {Mm(fr.MaxClear)}，最大过盈 {Mm(fr.MinInterf)} mm") +
+                "（依据 GB/T 1800.1-2020 / ISO 286-1）";
+            Theme.CopyText(s, this);
+        }
+
+        // ===================== 工具 =====================
+        internal static double ParseNominal(TextBox tb, double fallback)
+        {
+            if (tb != null && double.TryParse(tb.Text.Trim(), NumberStyles.Any, CultureInfo.InvariantCulture, out double v) && v > 0)
+                return v;
+            return fallback;
+        }
+        internal static string FmtNom(double v) => v.ToString("0.###", CultureInfo.InvariantCulture);
+        internal static string Mm(int um) => (Math.Abs(um) / 1000.0).ToString("0.000", CultureInfo.InvariantCulture);
+        internal static string FmtDevMm(int um)
+        {
+            if (um == 0) return "0";
+            string sign = um > 0 ? "+" : "−";
+            return sign + (Math.Abs(um) / 1000.0).ToString("0.000", CultureInfo.InvariantCulture);
         }
     }
 
-    /// <summary>蜂窝公差带图：数据驱动（仅绘制该尺寸段标准可用的代号×等级），绿=优先、蓝=常用。</summary>
-    internal class BandMapBox : Panel
+    // ===================== 右上角文字切换 =====================
+    internal class ModeSwitch : Control
+    {
+        public int Selected;
+        public event Action<int> Changed;
+        private readonly string[] _items = { "极限偏差", "配合公差" };
+        private readonly List<RectangleF> _rects = new List<RectangleF>();
+
+        public ModeSwitch()
+        {
+            DoubleBuffered = true;
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            BackColor = Color.White;
+            Cursor = Cursors.Hand;
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+            g.Clear(BackColor);
+            _rects.Clear();
+            using (var fOn = Theme.F(12.75f, FontStyle.Bold))
+            using (var fOff = Theme.F(12f, FontStyle.Regular))
+            using (var bOn = new SolidBrush(Theme.Ink))
+            using (var bOff = new SolidBrush(Theme.Weak))
+            using (var bSep = new SolidBrush(Color.FromArgb(0xC4, 0xCC, 0xD0)))
+            using (var bLine = new SolidBrush(Theme.Teal))
+            {
+                var sz0 = g.MeasureString(_items[0], Selected == 0 ? fOn : fOff);
+                var sz1 = g.MeasureString(_items[1], Selected == 1 ? fOn : fOff);
+                float gap = 14, sepW = 12;
+                float totalW = sz0.Width + gap + sepW + gap + sz1.Width;
+                float x = Width - totalW;
+                float y = 5;
+
+                g.DrawString(_items[0], Selected == 0 ? fOn : fOff, Selected == 0 ? bOn : bOff, x, y);
+                if (Selected == 0) g.FillRectangle(bLine, x, Height - 5, sz0.Width, 3);
+                _rects.Add(new RectangleF(x, 0, sz0.Width, Height));
+                x += sz0.Width + gap;
+                g.DrawString("|", Theme.F(12f), bSep, x, y);
+                x += sepW + gap;
+                g.DrawString(_items[1], Selected == 1 ? fOn : fOff, Selected == 1 ? bOn : bOff, x, y);
+                if (Selected == 1) g.FillRectangle(bLine, x, Height - 5, sz1.Width, 3);
+                _rects.Add(new RectangleF(x, 0, sz1.Width, Height));
+            }
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            for (int i = 0; i < _rects.Count; i++)
+            {
+                if (_rects[i].Contains(e.Location))
+                {
+                    if (Selected != i) { Selected = i; Invalidate(); Changed?.Invoke(i); }
+                    return;
+                }
+            }
+        }
+    }
+
+    // ===================== 图例 =====================
+    internal class LegendBox : Control
+    {
+        public LegendBox()
+        {
+            DoubleBuffered = true;
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            BackColor = Color.White;
+        }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+            g.Clear(BackColor);
+            using (var f = Theme.F(9.75f))
+            using (var b = new SolidBrush(Theme.Sub))
+            using (var bb = new SolidBrush(Theme.Blue))
+            using (var bg = new SolidBrush(Theme.Green))
+            {
+                var s1 = "常用公差带"; var s2 = "优先选用公差带";
+                var w1 = g.MeasureString(s1, f).Width;
+                var w2 = g.MeasureString(s2, f).Width;
+                float gap = 18, box = 15, ib = 6;
+                float total = box + ib + w1 + gap + box + ib + w2;
+                float x = Width - total;
+                float y = (Height - box) / 2;
+                g.FillRectangle(bb, x, y, box, box);
+                g.DrawString(s1, f, b, x + box + ib, y - 1);
+                x += box + ib + w1 + gap;
+                g.FillRectangle(bg, x, y, box, box);
+                g.DrawString(s2, f, b, x + box + ib, y - 1);
+            }
+        }
+    }
+
+    // ===================== 错落公差带图 =====================
+    internal class BandMapBox : Control
     {
         public bool Hole;
+        public string Letter = "h";
+        public int Grade = 6;
         public double Nominal = 100;
-        public string SelectedLetter = "h";
-        public int SelectedGrade = 6;
-        public event Action<string, int> CellClick;
+        public event Action<string, int> Picked;
 
-        private const int CW = 30, CH = 24, GX = 3, GY = 3, PADX = 36, PADY = 10;
-        private readonly List<Rectangle> _rects = new List<Rectangle>();
-        private readonly List<string> _codes = new List<string>();
+        private const float CW = 33, CH = 27, GX = 4, GY = 4;
+        private readonly float _totalW, _totalH;
+        private readonly List<RectangleF> _hit = new List<RectangleF>();
+        private readonly List<string> _hitCode = new List<string>();
 
         public BandMapBox()
         {
             DoubleBuffered = true;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            AutoScroll = true;
+            BackColor = Color.White;
+            int x = 0, maxG = 14;
+            foreach (var c in ToleranceTab.Cols) { x += c.Gap; x += (int)(CW + GX); }
+            _totalW = x - GX;
+            _totalH = (maxG - 1) * (CH + GY) + CH;
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+            g.Clear(BackColor);
+            _hit.Clear(); _hitCode.Clear();
+
+            float scale = Math.Min((Width - 6) / _totalW, (Height - 106) / _totalH);
+            if (scale <= 0) scale = 0.5f;
+            float ox = (Width - _totalW * scale) / 2f;
+            if (ox < 4) ox = 4;
+            float oy = 2;
+
+            g.TranslateTransform(ox, oy);
+            g.ScaleTransform(scale, scale);
+
+            using (var f = new Font("Segoe UI", 12f, FontStyle.Regular, GraphicsUnit.Pixel))
+            using (var penBorder = new Pen(Color.FromArgb(0xC7, 0xD0, 0xD4), 1f))
+            using (var penSel = new Pen(Theme.TealDark, 2.5f / scale))
+            using (var bWhite = new SolidBrush(Color.White))
+            using (var bBlue = new SolidBrush(Theme.Blue))
+            using (var bGreen = new SolidBrush(Theme.Green))
+            using (var bInk = new SolidBrush(Color.FromArgb(0x3A, 0x44, 0x4B)))
+            using (var bWhiteTxt = new SolidBrush(Color.White))
+            {
+                int x = 0;
+                foreach (var c in ToleranceTab.Cols)
+                {
+                    x += c.Gap;
+                    for (int gr = c.G0; gr <= c.G1; gr++)
+                    {
+                        int top = (gr - 1) * (int)(CH + GY);
+                        string letter = Hole ? c.L.ToUpperInvariant() : c.L;
+                        string code = letter + gr.ToString(CultureInfo.InvariantCulture);
+                        var rect = new Rectangle(x, top, (int)CW, (int)CH);
+
+                        bool pref = Hole ? Tol.PrefHole.Contains(code) : ToleranceTab.PrefAxis.Contains(code);
+                        bool common = Hole ? Tol.CommonHole.Contains(code) : ToleranceTab.CommonAxis.Contains(code);
+                        Brush bg = pref ? bGreen : common ? bBlue : bWhite;
+                        Brush fg = (pref || common) ? bWhiteTxt : bInk;
+
+                        var path = RoundRect(rect, 2);
+                        g.FillPath(bg, path);
+                        g.DrawPath(penBorder, path);
+                        var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+                        g.DrawString(code, f, fg, rect, sf);
+
+                        if (code == Letter + Grade.ToString(CultureInfo.InvariantCulture))
+                        {
+                            var sel = new RectangleF(rect.X + 1.2f, rect.Y + 1.2f, rect.Width - 2.4f, rect.Height - 2.4f);
+                            g.DrawPath(penSel, RoundRect(sel, 2));
+                        }
+
+                        _hit.Add(new RectangleF(ox + rect.X * scale, oy + rect.Y * scale, rect.Width * scale, rect.Height * scale));
+                        _hitCode.Add(code);
+                    }
+                    x += (int)(CW + GX);
+                }
+            }
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            for (int i = 0; i < _hit.Count; i++)
+            {
+                if (_hit[i].Contains(e.Location))
+                {
+                    var m = Regex.Match(_hitCode[i], @"^([A-Za-z]+)(\d+)$");
+                    if (m.Success)
+                    {
+                        Picked?.Invoke(m.Groups[1].Value, int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture));
+                    }
+                    return;
+                }
+            }
+        }
+
+        internal static GraphicsPath RoundRect(RectangleF r, float radius)
+        {
+            float d = radius * 2;
+            var p = new GraphicsPath();
+            if (d > r.Width) d = r.Width;
+            if (d > r.Height) d = r.Height;
+            p.AddArc(r.X, r.Y, d, d, 180, 90);
+            p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+            p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+            p.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+            p.CloseFigure();
+            return p;
+        }
+    }
+
+    // ===================== 分数配合矩阵 =====================
+    internal class FitMatrixBox : Control
+    {
+        public bool BaseHole = true;
+        public int SelRow = 1, SelCol = 5;
+        public double Nominal = 100;
+        public event Action<int, int> Picked;
+
+        private const float RH = 42, CW = 38, AH = 22, CH = 24, ZH = 24, DH = 42;
+        private const float TW = RH + 19 * CW;   // 764
+        private const float TH = AH + CH + ZH + 7 * DH; // 364
+        private readonly List<RectangleF> _hit = new List<RectangleF>();
+        private readonly List<int> _hitRow = new List<int>();
+        private readonly List<int> _hitCol = new List<int>();
+
+        public FitMatrixBox()
+        {
+            DoubleBuffered = true;
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             BackColor = Color.White;
         }
 
         protected override void OnPaint(PaintEventArgs e)
         {
-            base.OnPaint(e);
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
-            g.Clear(Color.White);
-            _rects.Clear(); _codes.Clear();
+            g.Clear(BackColor);
+            _hit.Clear(); _hitRow.Clear(); _hitCol.Clear();
 
-            string[] letters = Hole ? Tol.HoleLetters : Tol.ShaftLetters;
-            int x = PADX;
-            int stepY = CH + GY;
-            int totalW = 0;
-            for (int li = 0; li < letters.Length; li++)
+            float scale = Math.Min((Width - 10) / TW, (Height - 10) / TH);
+            if (scale <= 0) scale = 0.5f;
+            float ox = (Width - TW * scale) / 2f;
+            float oy = (Height - TH * scale) / 2f;
+            g.TranslateTransform(ox, oy);
+            g.ScaleTransform(scale, scale);
+
+            using (var fNum = new Font("Segoe UI", 12.5f, FontStyle.Regular, GraphicsUnit.Pixel))
+            using (var fNumB = new Font("Segoe UI", 12.5f, FontStyle.Bold, GraphicsUnit.Pixel))
+            using (var fCn = new Font("Microsoft YaHei UI", 12f, FontStyle.Regular, GraphicsUnit.Pixel))
+            using (var fCnB = new Font("Microsoft YaHei UI", 13f, FontStyle.Bold, GraphicsUnit.Pixel))
+            using (var fRow = new Font("Segoe UI", 14f, FontStyle.Bold, GraphicsUnit.Pixel))
+            using (var fZone = new Font("Microsoft YaHei UI", 13f, FontStyle.Bold, GraphicsUnit.Pixel))
+            using (var bHead = new SolidBrush(Color.FromArgb(0xF2, 0xF6, 0xF6)))
+            using (var bCol = new SolidBrush(Color.FromArgb(0xF7, 0xFA, 0xFA)))
+            using (var bZone = new SolidBrush(Color.FromArgb(0xFB, 0xFD, 0xFD)))
+            using (var bWhite = new SolidBrush(Color.White))
+            using (var bGreen = new SolidBrush(Theme.Green))
+            using (var bInk = new SolidBrush(Color.FromArgb(0x2B, 0x33, 0x38)))
+            using (var bSub = new SolidBrush(Theme.Sub))
+            using (var bWhiteTxt = new SolidBrush(Color.White))
+            using (var penCell = new Pen(Color.FromArgb(0xC9, 0xD2, 0xD6), 1f))
+            using (var penZone = new Pen(Color.FromArgb(0xC9, 0xD2, 0xD6), 1.5f))
+            using (var penSel = new Pen(Theme.TealDark, 2.5f / scale))
+            using (var penBar = new Pen(Color.FromArgb(0x9A, 0xA4, 0xAB), 1f))
+            using (var penBarW = new Pen(Color.FromArgb(0xCC, 0xFF, 0xFF, 0xFF), 1f))
             {
-                string letter = letters[li];
-                // 分组留白：c 后、j 后
-                if (letter == "cd" || letter == "k") x += 14;
-                for (int grade = 5; grade <= 12; grade++)
+                var sfC = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+
+                // 角头（跨 axis+col 两行）
+                var corner = new RectangleF(0, 0, RH, AH + CH);
+                g.FillRectangle(bHead, corner);
+                g.DrawRectangle(penCell, corner.X, corner.Y, corner.Width, corner.Height);
+                string cornerTxt = BaseHole ? "基准\n孔" : "基准\n轴";
+                g.DrawString(cornerTxt, fCn, bSub, corner, sfC);
+
+                // axis 行
+                var axis = new RectangleF(RH, 0, 19 * CW, AH);
+                g.FillRectangle(bHead, axis);
+                g.DrawRectangle(penCell, axis.X, axis.Y, axis.Width, axis.Height);
+                g.DrawString(BaseHole ? "轴" : "孔", fCnB, bSub, axis, sfC);
+
+                // 列头
+                for (int ci = 0; ci < 19; ci++)
                 {
-                    var b = Tol.CalcBand(Hole, letter, grade, Nominal);
-                    if (!b.Available) continue;
-                    int y = PADY + (grade - 5) * stepY;
-                    var rect = new Rectangle(x, y, CW, CH);
-                    _rects.Add(rect);
-                    _codes.Add(letter + grade);
-
-                    bool pref = Hole ? Tol.PrefHole.Contains(letter + grade) : Tol.PrefShaft.Contains(letter + grade);
-                    bool common = Hole ? Tol.CommonHole.Contains(letter + grade) : Tol.CommonShaft.Contains(letter + grade);
-                    bool sel = letter == SelectedLetter && grade == SelectedGrade;
-
-                    Color fill = pref ? Theme.Green : common ? Theme.Blue : Color.White;
-                    Color fg = (pref || common) ? Color.White : Color.FromArgb(0x3A, 0x44, 0x4B);
-                    using (var br = new SolidBrush(fill))
-                        g.FillRectangle(br, rect);
-                    using (var pen = new Pen(pref || common ? fill : Color.FromArgb(0xC7, 0xD0, 0xD4), 1))
-                        g.DrawRectangle(pen, rect.X, rect.Y, rect.Width - 1, rect.Height - 1);
-                    using (var f = Theme.F(7.8f, sel ? FontStyle.Bold : FontStyle.Regular))
-                    using (var tb = new SolidBrush(fg))
-                    {
-                        var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-                        g.DrawString(letter + grade, f, tb, rect, sf);
-                    }
-                    if (sel)
-                    {
-                        using (var pen = new Pen(Theme.TealDark, 2.4f))
-                            g.DrawRectangle(pen, rect.X + 1, rect.Y + 1, rect.Width - 3, rect.Height - 3);
-                    }
+                    var r = new RectangleF(RH + ci * CW, AH, CW, CH);
+                    g.FillRectangle(bCol, r);
+                    g.DrawRectangle(penCell, r.X, r.Y, r.Width, r.Height);
+                    string lab = BaseHole ? FitLetters[ci] : FitLetters[ci].ToUpperInvariant();
+                    g.DrawString(lab, fNumB, bInk, r, sfC);
                 }
-                x += CW + GX;
-                totalW = x;
-            }
-            int totalH = PADY * 2 + 8 * stepY;
-            AutoScrollMinSize = new Size(Math.Max(totalW, ClientSize.Width), totalH);
 
-            // 顶部等级刻度
-            using (var f = Theme.F(8f))
-            using (var tb = new SolidBrush(Theme.Sub))
-            {
-                for (int grade = 5; grade <= 12; grade++)
+                // 分区行
+                var zoneY = AH + CH;
+                g.FillRectangle(bZone, 0, zoneY, RH, ZH);
+                var zones = new[] {
+                    new { Name = "间 隙 配 合", Start = 0, Span = 8 },
+                    new { Name = "过 渡 配 合", Start = 8, Span = 4 },
+                    new { Name = "过 盈 配 合", Start = 12, Span = 7 }
+                };
+                foreach (var z in zones)
                 {
-                    int y = PADY + (grade - 5) * stepY;
-                    g.DrawString("IT" + grade, f, tb, 2, y + 5);
+                    var r = new RectangleF(RH + z.Start * CW, zoneY, z.Span * CW, ZH);
+                    g.FillRectangle(bZone, r);
+                    g.DrawLine(penZone, r.X, r.Bottom, r.Right, r.Bottom);
+                    g.DrawString(z.Name, fZone, bSub, r, sfC);
+                }
+
+                // 数据行
+                for (int ri = 0; ri < FitRows.Length; ri++)
+                {
+                    var row = FitRows[ri];
+                    float ry = AH + CH + ZH + ri * DH;
+                    // 行头
+                    var rh = new RectangleF(0, ry, RH, DH);
+                    g.FillRectangle(bHead, rh);
+                    g.DrawRectangle(penCell, rh.X, rh.Y, rh.Width, rh.Height);
+                    string rowHead = BaseHole ? row.H : "h" + row.G.ToString(CultureInfo.InvariantCulture);
+                    g.DrawString(rowHead, fRow, bInk, rh, sfC);
+
+                    int startIdx = Array.IndexOf(FitLetters, row.Start);
+                    int hGrade = int.Parse(row.H.Substring(1), CultureInfo.InvariantCulture);
+
+                    for (int ci = 0; ci < 19; ci++)
+                    {
+                        string letter = FitLetters[ci];
+                        bool exists = ci >= startIdx && Array.IndexOf(row.Cells, letter) >= 0;
+                        if (!exists) continue;
+
+                        var cell = new RectangleF(RH + ci * CW, ry, CW, DH);
+                        bool pref = Array.IndexOf(row.Pref, letter) >= 0;
+                        g.FillRectangle(pref ? bGreen : bWhite, cell);
+                        g.DrawRectangle(pref ? penZone : penCell, cell.X, cell.Y, cell.Width, cell.Height);
+
+                        string topCode, botCode;
+                        if (BaseHole) { topCode = row.H; botCode = letter + row.G.ToString(CultureInfo.InvariantCulture); }
+                        else { topCode = letter.ToUpperInvariant() + hGrade.ToString(CultureInfo.InvariantCulture); botCode = "h" + row.G.ToString(CultureInfo.InvariantCulture); }
+
+                        var txtBrush = pref ? bWhiteTxt : bInk;
+                        // 上代号
+                        g.DrawString(topCode, fNumB, txtBrush, new RectangleF(cell.X, cell.Y + 2, cell.Width, 16), sfC);
+                        // 横线（78%）
+                        float barX1 = cell.X + cell.Width * 0.11f, barX2 = cell.Right - cell.Width * 0.11f;
+                        float barY = cell.Y + DH / 2f;
+                        g.DrawLine(pref ? penBarW : penBar, barX1, barY, barX2, barY);
+                        // 下代号
+                        g.DrawString(botCode, fNum, txtBrush, new RectangleF(cell.X, cell.Y + DH - 18, cell.Width, 16), sfC);
+
+                        if (ri == SelRow && ci == SelCol)
+                        {
+                            var sel = new RectangleF(cell.X + 1.2f, cell.Y + 1.2f, cell.Width - 2.4f, cell.Height - 2.4f);
+                            g.DrawRectangle(penSel, sel.X, sel.Y, sel.Width, sel.Height);
+                        }
+
+                        _hit.Add(new RectangleF(ox + cell.X * scale, oy + cell.Y * scale, cell.Width * scale, cell.Height * scale));
+                        _hitRow.Add(ri); _hitCol.Add(ci);
+                    }
                 }
             }
         }
 
-        protected override void OnMouseClick(MouseEventArgs e)
+        protected override void OnMouseDown(MouseEventArgs e)
         {
-            base.OnMouseClick(e);
-            Point vp = new Point(e.X - AutoScrollPosition.X, e.Y - AutoScrollPosition.Y);
-            for (int i = 0; i < _rects.Count; i++)
+            base.OnMouseDown(e);
+            for (int i = 0; i < _hit.Count; i++)
             {
-                if (_rects[i].Contains(vp))
+                if (_hit[i].Contains(e.Location))
                 {
-                    string code = _codes[i];
-                    int gi = 0;
-                    while (gi < code.Length && !char.IsDigit(code[gi])) gi++;
-                    string letter = code.Substring(0, gi);
-                    int grade = int.Parse(code.Substring(gi), CultureInfo.InvariantCulture);
-                    SelectedLetter = letter; SelectedGrade = grade;
-                    Invalidate();
-                    CellClick?.Invoke(letter, grade);
-                    break;
+                    Picked?.Invoke(_hitRow[i], _hitCol[i]);
+                    return;
                 }
             }
         }
     }
 
-    /// <summary>配合矩阵顶部分区条：间隙 / 过渡 / 过盈。</summary>
-    internal class FitZoneBar : Panel
+    // ===================== 右侧大结果（自绘，防重叠） =====================
+    internal class FitResultBox : Control
     {
-        public DataGridView Grid;
-        public FitZoneBar()
+        public double Nominal;
+        public string HoleCode = "H7", ShaftCode = "f6", Kind = "间隙配合";
+        public int HoleUp, HoleLo, ShaftUp, ShaftLo, Clear1, Clear2;
+
+        public FitResultBox()
         {
             DoubleBuffered = true;
-            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true);
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             BackColor = Color.White;
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+            g.Clear(BackColor);
+
+            using (var fNom = new Font("Segoe UI", 33f, FontStyle.Bold, GraphicsUnit.Point))
+            using (var fFrac = new Font("Georgia", 27f, FontStyle.Italic, GraphicsUnit.Point))
+            using (var fDev = new Font("Segoe UI", 16.5f, FontStyle.Bold, GraphicsUnit.Point))
+            using (var fClear = new Font("Segoe UI", 18f, FontStyle.Bold, GraphicsUnit.Point))
+            using (var bInk = new SolidBrush(Color.FromArgb(0x2B, 0x33, 0x38)))
+            using (var penBar = new Pen(Color.FromArgb(0x2B, 0x33, 0x38), 2.5f))
+            using (var penBar2 = new Pen(Color.FromArgb(0x2B, 0x33, 0x38), 2f))
+            {
+                string nom = ToleranceTab.FmtNom(Nominal);
+                string hu = ToleranceTab.FmtDevMm(HoleUp), hl = ToleranceTab.FmtDevMm(HoleLo);
+                string su = ToleranceTab.FmtDevMm(ShaftUp), sl = ToleranceTab.FmtDevMm(ShaftLo);
+                string c1 = ToleranceTab.FmtDevMm(Clear1), c2 = ToleranceTab.FmtDevMm(Clear2);
+
+                var szNom = g.MeasureString(nom, fNom);
+                var szFracT = g.MeasureString(HoleCode, fFrac);
+                var szFracB = g.MeasureString(ShaftCode, fFrac);
+                float fracW = Math.Max(szFracT.Width, szFracB.Width);
+                float fracH = szFracT.Height + 3 + 2.5f + 3 + szFracB.Height;
+                var devLines = new[] { hu, hl, su, sl };
+                float devW = 0, devH = 0;
+                foreach (var s in devLines) { var z = g.MeasureString(s, fDev); devW = Math.Max(devW, z.Width); devH += z.Height; }
+                devH += 3 + 2 + 3;
+                var szC1 = g.MeasureString(c1, fClear);
+                var szC2 = g.MeasureString(c2, fClear);
+                float clearW = Math.Max(szC1.Width, szC2.Width);
+                float clearH = szC1.Height + 4 + szC2.Height;
+
+                float gap = 12;
+                float totalW = szNom.Width + gap + fracW + gap + devW + gap + clearW;
+                float availW = Width - 46; // 右侧留给复制按钮
+                float scale = Math.Min(1f, availW / totalW);
+                if (scale <= 0) scale = 0.5f;
+
+                float contentH = Math.Max(szNom.Height, Math.Max(fracH, Math.Max(devH, clearH)));
+                float tx = 2;
+                float ty = (Height - contentH * scale) / 2f;
+                g.TranslateTransform(tx, ty);
+                g.ScaleTransform(scale, scale);
+
+                float x = 0;
+                // 公称尺寸（垂直居中）
+                g.DrawString(nom, fNom, bInk, x, (contentH - szNom.Height) / 2f);
+                x += szNom.Width + gap;
+
+                // 分数
+                float fy = (contentH - fracH) / 2f;
+                g.DrawString(HoleCode, fFrac, bInk, x + (fracW - szFracT.Width) / 2f, fy);
+                g.DrawLine(penBar, x, fy + szFracT.Height + 3, x + fracW, fy + szFracT.Height + 3);
+                g.DrawString(ShaftCode, fFrac, bInk, x + (fracW - szFracB.Width) / 2f, fy + szFracT.Height + 3 + 2.5f + 3);
+                x += fracW + gap;
+
+                // 偏差列（孔上/下 + 分隔线 + 轴上/下）
+                float dy = (contentH - devH) / 2f;
+                float lineY = dy;
+                g.DrawString(hu, fDev, bInk, x, lineY); lineY += g.MeasureString(hu, fDev).Height;
+                g.DrawString(hl, fDev, bInk, x, lineY); lineY += g.MeasureString(hl, fDev).Height + 3;
+                g.DrawLine(penBar2, x, lineY, x + devW, lineY); lineY += 2 + 3;
+                g.DrawString(su, fDev, bInk, x, lineY); lineY += g.MeasureString(su, fDev).Height;
+                g.DrawString(sl, fDev, bInk, x, lineY);
+                x += devW + gap;
+
+                // 间隙/过盈列
+                float cy = (contentH - clearH) / 2f;
+                g.DrawString(c1, fClear, bInk, x, cy);
+                g.DrawString(c2, fClear, bInk, x, cy + szC1.Height + 4);
+            }
+        }
+    }
+
+    // ===================== 基孔/基轴 方框单选 =====================
+    internal class OptBox : Control
+    {
+        public bool Checked;
+        public event EventHandler Changed;
+        public OptBox()
+        {
+            DoubleBuffered = true;
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            BackColor = Color.White;
+            Cursor = Cursors.Hand;
         }
         protected override void OnPaint(PaintEventArgs e)
         {
-            base.OnPaint(e);
-            if (Grid == null) return;
             var g = e.Graphics;
-            using (var f = Theme.F(9f, FontStyle.Bold))
-            using (var tb = new SolidBrush(Theme.Sub))
-            using (var pen = new Pen(Theme.Line, 1.4f))
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+            g.Clear(BackColor);
+            var box = new Rectangle(0, (Height - 16) / 2, 16, 16);
+            if (Checked)
             {
-                string[] zones = { "间隙配合", "过渡配合", "过盈配合" };
-                int[] spans = { 8, 4, 7 };
-                int col = 1;
-                for (int z = 0; z < 3; z++)
+                using (var b = new SolidBrush(Theme.Ink)) g.FillRectangle(b, box);
+                using (var p = new Pen(Color.White, 2f))
                 {
-                    var r0 = Grid.GetCellDisplayRectangle(col, -1, false);
-                    var r1 = Grid.GetCellDisplayRectangle(col + spans[z] - 1, -1, false);
-                    if (r0.Width <= 0 || r1.Width <= 0) continue;
-                    int x0 = r0.X, x1 = r1.Right;
-                    g.DrawLine(pen, x0, Height - 4, x1, Height - 4);
-                    var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-                    g.DrawString(zones[z], f, tb, new Rectangle(x0, 0, x1 - x0, Height - 4), sf);
-                    col += spans[z];
+                    g.DrawLine(p, box.X + 3.5f, box.Y + 8.5f, box.X + 6.5f, box.Y + 11.5f);
+                    g.DrawLine(p, box.X + 6.5f, box.Y + 11.5f, box.X + 12.5f, box.Y + 4.5f);
                 }
             }
+            else
+            {
+                using (var p = new Pen(Color.FromArgb(0x8A, 0x95, 0x9B), 2f))
+                    g.DrawRectangle(p, box.X + 1, box.Y + 1, box.Width - 2, box.Height - 2);
+            }
+            using (var f = Theme.F(10.9f))
+            using (var b = new SolidBrush(Theme.Ink))
+                g.DrawString(Text, f, b, 22, (Height - 20) / 2f);
+        }
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            Checked = true;
+            Invalidate();
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    // ===================== 圆角卡片 =====================
+    internal class RoundPanel : Panel
+    {
+        public int Radius = 8;
+        public Color FillColor = Color.White;
+        public Color BorderColor = Theme.Line;
+        public RoundPanel()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw | ControlStyles.SupportsTransparentBackColor, true);
+            BackColor = Color.Transparent;
+        }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.Clear(Parent != null ? Parent.BackColor : Color.White);
+            var rect = new RectangleF(0.5f, 0.5f, Width - 1, Height - 1);
+            using (var path = BandMapBox.RoundRect(rect, Radius))
+            using (var b = new SolidBrush(FillColor))
+            using (var p = new Pen(BorderColor, 1f))
+            {
+                g.FillPath(b, path);
+                g.DrawPath(p, path);
+            }
+            base.OnPaint(e);
         }
     }
 }
