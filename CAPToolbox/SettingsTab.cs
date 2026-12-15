@@ -58,7 +58,7 @@ namespace Toolbox
 
             _lblSysNote = new Label
             {
-                Left = 18, Top = 224, Width = 584, Height = 80, AutoSize = false,
+                Left = 18, Top = 224, Width = 584, Height = 96, AutoSize = false,
                 BackColor = Color.FromArgb(0xF4, 0xF8, 0xF8), ForeColor = Theme.Sub,
                 Font = Theme.F(8.6f), Padding = new Padding(10, 7, 10, 6),
                 BorderStyle = BorderStyle.FixedSingle
@@ -66,14 +66,14 @@ namespace Toolbox
             appearance.Controls.Add(_lblSysNote);
 
             // 主题色
-            var themeLab = new Label { Text = "主题色", Left = 18, Top = 312, AutoSize = true, Font = Theme.F(9.6f, FontStyle.Bold), ForeColor = Theme.Ink };
+            var themeLab = new Label { Text = "主题色", Left = 18, Top = 330, AutoSize = true, Font = Theme.F(9.6f, FontStyle.Bold), ForeColor = Theme.Ink };
             appearance.Controls.Add(themeLab);
             for (int i = 0; i < AppConfig.Themes.Length; i++)
             {
                 int idx = i;
                 var sw = new Panel
                 {
-                    Left = 84 + i * 38, Top = 308, Width = 26, Height = 26,
+                    Left = 84 + i * 38, Top = 326, Width = 26, Height = 26,
                     BackColor = Color.FromArgb(AppConfig.Themes[i].R, AppConfig.Themes[i].G, AppConfig.Themes[i].B),
                     Cursor = Cursors.Hand, Tag = AppConfig.Themes[i].Key
                 };
@@ -99,7 +99,7 @@ namespace Toolbox
                 _swatches[i] = sw;
                 appearance.Controls.Add(sw);
             }
-            _lblCurTheme = new Label { Left = 280, Top = 312, AutoSize = true, Font = Theme.F(8.6f), ForeColor = Theme.Sub };
+            _lblCurTheme = new Label { Left = 280, Top = 330, AutoSize = true, Font = Theme.F(8.6f), ForeColor = Theme.Sub };
             appearance.Controls.Add(_lblCurTheme);
 
             // 托盘开关卡
@@ -144,20 +144,16 @@ namespace Toolbox
             });
 
             var aboutCard = MakeCard(rightCol, 0, 226, 420, 316, "关于", "", GlyphKind.Info);
-            var logo = new Panel { Left = 18, Top = 56, Width = 52, Height = 52 };
-            logo.Paint += (s, e) =>
+            Image logoImg = null;
+            try
             {
-                e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-                using (var path = Glyph.RoundedRect(new Rectangle(0, 0, 52, 52), 12))
-                using (var br = new System.Drawing.Drawing2D.LinearGradientBrush(new Rectangle(0, 0, 52, 52), Theme.Teal, Theme.TealDark, 45f))
-                    e.Graphics.FillPath(br, path);
-                using (var f = new Font("Microsoft YaHei UI", 24f, FontStyle.Bold))
-                using (var fb = new SolidBrush(Color.White))
-                {
-                    var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-                    e.Graphics.DrawString("工", f, fb, new RectangleF(0, 2, 52, 48), sf);
-                }
-            };
+                var asmLogo = Assembly.GetExecutingAssembly();
+                using (var stLogo = asmLogo.GetManifestResourceStream("Toolbox.Assets.app.ico"))
+                using (var icLogo = new Icon(stLogo, 256, 256))
+                    logoImg = icLogo.ToBitmap();
+            }
+            catch { logoImg = Glyph.MakeAppIcon(Theme.Teal).ToBitmap(); }
+            var logo = new PictureBox { Left = 18, Top = 56, Width = 52, Height = 52, SizeMode = PictureBoxSizeMode.Zoom, Image = logoImg };
             aboutCard.Controls.Add(logo);
             string ver = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "1.2.1";
             var aboutName = new Label { Left = 82, Top = 56, AutoSize = true, Font = Theme.F(13f, FontStyle.Bold), ForeColor = Theme.Ink, Text = "工具箱  v" + ver };

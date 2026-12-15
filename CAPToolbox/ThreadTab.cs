@@ -310,7 +310,8 @@ namespace Toolbox
             // 脚注（动态）
             lblTapFoot = new Label
             {
-                Dock = DockStyle.Bottom, Height = 34, Font = Theme.F(7.8f), ForeColor = Theme.Weak,
+                Dock = DockStyle.Bottom, Height = 44, AutoSize = false,
+                TextAlign = ContentAlignment.TopLeft, Font = Theme.F(7.8f), ForeColor = Theme.Weak,
                 Padding = new Padding(2, 3, 2, 0), Text = ""
             };
 
