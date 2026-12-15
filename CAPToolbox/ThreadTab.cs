@@ -64,7 +64,7 @@ namespace Toolbox
         // ================= 主查询视图 =================
         private void BuildMain()
         {
-            pnlMain = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
+            pnlMain = new Panel { Dock = DockStyle.Fill, BackColor = Theme.PageBg };
 
             // 底部温馨提示
             _tip = new TipBar
@@ -72,14 +72,14 @@ namespace Toolbox
                 Text = "温馨提示：螺纹数据资料来自公开标准（GB/T、ISO、ASME、IEC）与攻牙对照表，查询结果仅供参考；攻丝前请按实际材料与刀具复核底孔。"
             };
 
-            var wrap = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(20, 10, 20, 4) };
+            var wrap = new Panel { Dock = DockStyle.Fill, BackColor = Theme.PageBg, Padding = new Padding(16, 12, 16, 8) };
 
             // ---- 顶部标题行 ----
-            var head = new Panel { Dock = DockStyle.Top, Height = 40, BackColor = Color.White };
+            var head = new Panel { Dock = DockStyle.Top, Height = 40, BackColor = Theme.PageBg, Margin = new Padding(0, 0, 0, 8) };
             var ico = new PictureBox { Left = 0, Top = 6, Width = 28, Height = 28, SizeMode = PictureBoxSizeMode.StretchImage, Image = Glyph.Make(GlyphKind.Bolt, Theme.TealDark, 28, 1.7f) };
             var title = new Label { Text = "螺纹底孔查询", Left = 38, Top = 5, AutoSize = true, Font = Theme.F(15.75f, FontStyle.Bold), ForeColor = Theme.Ink };
 
-            var headRight = new Panel { Dock = DockStyle.Right, Width = 344, BackColor = Color.White };
+            var headRight = new Panel { Dock = DockStyle.Right, Width = 344, BackColor = Theme.PageBg };
             var catLabel = new Label { Text = "螺纹类别", Left = 0, Top = 0, Width = 76, Height = 40, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(10.5f), ForeColor = Theme.Sub };
             cbCat = new ComboBox
             {
@@ -96,7 +96,7 @@ namespace Toolbox
             head.Controls.Add(headRight);
 
             // ---- 主体：左卡片 + 右列表 ----
-            var body = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
+            var body = new Panel { Dock = DockStyle.Fill, BackColor = Theme.PageBg };
 
             // 右：规格列表卡（300）
             var listCard = new RoundPanel
@@ -163,7 +163,7 @@ namespace Toolbox
                 Dock = DockStyle.Fill, Radius = -1,
                 FillColor = Color.FromArgb(0xF6, 0xFB, 0xFA), BorderColor = Color.Black,   // v1.5.2：统一 1px 纯黑边框
                 Padding = new Padding(10),  // 内缩到圆角内，浅青底与牙型图同色
-                Margin = new Padding(0, 0, 0, 10)   // 与下方尺寸表留 10px 白间距，避免两条黑边紧贴成 2px
+                Margin = new Padding(0, 0, 0, 16)   // v1.5.3：与下方尺寸表留 16px 白间距，板块明确分离不挤叠
             };
             profile = new ThreadProfileBox { Dock = DockStyle.Fill, BackColor = Color.FromArgb(0xF6, 0xFB, 0xFA) };
             profileBox.Controls.Add(profile);
@@ -201,7 +201,7 @@ namespace Toolbox
             var gridHost = new Panel
             {
                 Dock = DockStyle.Fill, BackColor = Color.Black,
-                Margin = new Padding(0, 0, 10, 0),  // 与右侧推荐底孔卡留 10px 白间距
+                Margin = new Padding(0, 0, 16, 0),  // v1.5.3：与右侧推荐底孔卡留 16px 白间距，板块明确分离
                 Padding = new Padding(1, 1, 0, 0)   // 左上 1px 黑外框；右下外框由末行/末列 cell 的 margin 提供
             };
             dimTlp = new TableLayoutPanel

@@ -62,7 +62,7 @@ namespace Toolbox
         public MassTab()
         {
             Dock = DockStyle.Fill;
-            BackColor = Color.White;
+            BackColor = Theme.PageBg;
             BuildUi();
             RebuildDimRows();
             Recalc();
@@ -70,8 +70,13 @@ namespace Toolbox
 
         private void BuildUi()
         {
-            // ============ 左：表单（固定 472，可滚动） ============
-            var left = new Panel { Dock = DockStyle.Left, Width = 472, BackColor = Color.White, AutoScroll = true };
+            // ============ 左：表单卡片（固定 472，可滚动） ============
+            var left = new RoundPanel
+            {
+                Dock = DockStyle.Left, Width = 472, AutoScroll = true,
+                BackColor = Color.White, FillColor = Color.White, BorderColor = Color.Black, Radius = -1,
+                Margin = new Padding(16, 14, 8, 10)
+            };
             int y = 18;
 
             var tico = new PictureBox { Left = 26, Top = y, Width = 34, Height = 34, SizeMode = PictureBoxSizeMode.StretchImage, Image = Glyph.Make(GlyphKind.Cube, Theme.Ink, 34, 1.6f) };
@@ -160,11 +165,16 @@ namespace Toolbox
             dimHost = new Panel { Left = 26, Top = y, Width = 424, Height = 200 };
             left.Controls.Add(dimHost);
 
-            // ============ 分隔线 ============
-            var vline = new Panel { Dock = DockStyle.Left, Width = 1, BackColor = Theme.Line };
+            // v1.5.3：左右改为两张独立白卡片（RoundPanel），卡片间距由 Margin 提供，不再需要竖分隔线
 
-            // ============ 右：结果 ============
-            var right = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(24, 0, 26, 0) };
+            // ============ 右：结果卡片 ============
+            var right = new RoundPanel
+            {
+                Dock = DockStyle.Fill,
+                BackColor = Color.White, FillColor = Color.White, BorderColor = Color.Black, Radius = -1,
+                Padding = new Padding(20, 12, 20, 10),
+                Margin = new Padding(8, 14, 16, 10)
+            };
 
             // 底部结果行：TableLayoutPanel 三列（kg | 竖线 | 元），彻底避免两个 Fill 组重叠
             var resultRow = new TableLayoutPanel
@@ -228,9 +238,8 @@ namespace Toolbox
                 Text = "温馨提示：材料密度表资料参照于公开密度表，可自行定义材料密度；体积按几何公式计算，重量 = 体积 × 密度，金额 = 总重量 × 单价，计算结果仅供参考。"
             };
 
-            // Dock 顺序：Fill/Left 先加，Bottom 最后加（后加先布局，保证提示条占最底）
+            // Dock 顺序：Fill 先加，Left 后加（后加先停靠），Bottom 最后加（保证提示条占最底）
             Controls.Add(right);
-            Controls.Add(vline);
             Controls.Add(left);
             Controls.Add(_tip);
         }

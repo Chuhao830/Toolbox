@@ -22,6 +22,8 @@ namespace Toolbox
         public static Color Weak = Color.FromArgb(0x98, 0xA2, 0xA9);
         public static Color Line = Color.FromArgb(0xDD, 0xE3, 0xE5);
         public static Color Line2 = Color.FromArgb(0xE9, 0xEE, 0xF0);
+        // v1.5.3：内容区浅灰底，衬托白色卡片，四页统一“卡片浮于灰底”的产品级层次
+        public static Color PageBg = Color.FromArgb(0xF1, 0xF4, 0xF5);
         public static Color Panel = Color.FromArgb(0xF7, 0xFA, 0xFA);
         public static Color White = Color.White;
         public static Color Warn = Color.FromArgb(0xBE, 0x78, 0x14);
@@ -214,31 +216,27 @@ namespace Toolbox
         {
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            using (var br = new LinearGradientBrush(ClientRectangle, Color.FromArgb(0xDD, 0xF2, 0xF0), Color.White, 90f))
-                g.FillRectangle(br, ClientRectangle);
-            using (var pen = new Pen(Theme.Teal, 3))
-                g.DrawLine(pen, 0, Height - 2, Width, Height - 2);
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+            g.Clear(Color.White);
+
+            // v1.5.3：标题区精简——白底 + 底部 1px 浅灰分隔线（替代原 3px 青绿粗线与重渐变），更克制精准
+            using (var pen = new Pen(Theme.Line, 1f))
+                g.DrawLine(pen, 0, Height - 1, Width, Height - 1);
+
             if (!string.IsNullOrEmpty(Title))
             {
-                using (var f = Theme.F(20f, FontStyle.Bold))
+                using (var f = Theme.F(15f, FontStyle.Bold))
                 using (var b = new SolidBrush(Theme.TealDark))
                 {
-                    if (string.IsNullOrEmpty(Sub))
-                    {
-                        var sf = new StringFormat { LineAlignment = StringAlignment.Center };
-                        g.DrawString(Title, f, b, new RectangleF(20, 0, Width - 40, Height), sf);
-                    }
-                    else
-                    {
-                        g.DrawString(Title, f, b, 20, 8);
-                    }
+                    var sf = new StringFormat { LineAlignment = StringAlignment.Center };
+                    g.DrawString(Title, f, b, new RectangleF(18, 0, Width - 36, Height), sf);
                 }
             }
             if (!string.IsNullOrEmpty(Sub))
             {
                 using (var f = Theme.F(8.6f))
                 using (var b = new SolidBrush(Theme.Sub))
-                    g.DrawString(Sub, f, b, 22, 40);
+                    g.DrawString(Sub, f, b, 20, 32);
             }
             base.OnPaint(e);
         }

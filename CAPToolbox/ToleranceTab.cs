@@ -79,7 +79,7 @@ namespace Toolbox
         public ToleranceTab()
         {
             Dock = DockStyle.Fill;
-            BackColor = Color.White;
+            BackColor = Theme.PageBg;
             BuildLim();
             BuildFit();
             Controls.Add(_fit);
@@ -107,10 +107,17 @@ namespace Toolbox
         // ===================== 极限偏差视图 =====================
         private void BuildLim()
         {
-            _lim = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
+            _lim = new Panel { Dock = DockStyle.Fill, BackColor = Theme.PageBg };
             _tipLim = new TipBar();
 
-            var body = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(14, 10, 10, 6) };
+            var body = new Panel { Dock = DockStyle.Fill, BackColor = Theme.PageBg, Padding = new Padding(16, 14, 16, 10) };
+
+            // v1.5.3：参数条 + 公差带图统一收进一张白卡片（黑框圆角）；卡片内顶部参数条、下方矩阵，中间浅灰分隔线
+            var card = new RoundPanel
+            {
+                Dock = DockStyle.Fill, BackColor = Color.White, FillColor = Color.White,
+                BorderColor = Color.Black, Radius = -1, Padding = new Padding(14, 10, 14, 10)
+            };
 
             // 顶部参数工具条（横向紧凑，替代原左侧 258 固定卡片，把横向空间让给公差带图）
             var topBar = new Panel { Dock = DockStyle.Top, Height = 64, BackColor = Color.White };
@@ -122,6 +129,7 @@ namespace Toolbox
             topBar.Controls.Add(legend);
             topBar.Controls.Add(_swLim);
             topBar.Resize += (s, e) => LayoutTopBar(topBar);
+            topBar.Controls.Add(new Panel { Dock = DockStyle.Bottom, Height = 1, BackColor = Theme.Line });
 
             // 中间公差带图（Fill，占满 topBar 以下全部区域）
             var main = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
@@ -136,9 +144,10 @@ namespace Toolbox
 
             // Dock 顺序：Fill 先加，Top 后加（后加先停靠）
             main.Controls.Add(_map);
-            main.Controls.Add(topBar);
+            card.Controls.Add(main);
+            card.Controls.Add(topBar);
 
-            body.Controls.Add(main);
+            body.Controls.Add(card);
             _lim.Controls.Add(body);
             _lim.Controls.Add(_tipLim);
         }
@@ -264,6 +273,9 @@ namespace Toolbox
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
             g.Clear(Color.White);
+            // v1.5.3：浮动结果加 1px 黑框，成为清晰的小结果卡（与全局卡片语言统一）
+            using (var pen = new Pen(Color.Black, 1f))
+                g.DrawRectangle(pen, 0.5f, 0.5f, _float.Width - 1, _float.Height - 1);
             using (var b = new SolidBrush(Theme.Ink))
             {
                 var fNom = _lblNom.Font;
@@ -315,10 +327,17 @@ namespace Toolbox
         // ===================== 配合公差视图 =====================
         private void BuildFit()
         {
-            _fit = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
+            _fit = new Panel { Dock = DockStyle.Fill, BackColor = Theme.PageBg };
             _tipFit = new TipBar();
 
-            var wrap = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(18, 10, 12, 4) };
+            var wrap = new Panel { Dock = DockStyle.Fill, BackColor = Theme.PageBg, Padding = new Padding(16, 14, 16, 10) };
+
+            // v1.5.3：参数条 + 配合矩阵/结果统一收进一张白卡片（黑框圆角）
+            var card = new RoundPanel
+            {
+                Dock = DockStyle.Fill, BackColor = Color.White, FillColor = Color.White,
+                BorderColor = Color.Black, Radius = -1, Padding = new Padding(14, 10, 14, 10)
+            };
 
             // 顶部条：左侧「基孔/基轴 + 公称尺寸」选项行（v1.5.2 第三轮：从右侧结果卡底部移到左上角，与极限偏差参数行同构），
             // 右侧为「极限偏差/配合公差」视图切换开关（固定 30 高、随宽度右对齐，复刻极限页 LayoutTopBar）。
@@ -331,6 +350,7 @@ namespace Toolbox
             {
                 _swFit.Location = new Point(top.ClientSize.Width - _swFit.Width - 2, 5);
             };
+            top.Controls.Add(new Panel { Dock = DockStyle.Bottom, Height = 1, BackColor = Theme.Line });
 
             var body = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
             var zone = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
@@ -338,13 +358,20 @@ namespace Toolbox
             _matrix.Picked += (r, c) => MatrixPicked(r, c);
             zone.Controls.Add(_matrix);
 
-            var result = new Panel { Dock = DockStyle.Right, Width = 380, BackColor = Color.White, Padding = new Padding(0, 6, 2, 10) };
+            // 右侧结果卡（独立白卡片，与矩阵间距 12）
+            var result = new RoundPanel
+            {
+                Dock = DockStyle.Right, Width = 380, BackColor = Color.White, FillColor = Color.White,
+                BorderColor = Color.Black, Radius = -1, Padding = new Padding(12, 10, 12, 10),
+                Margin = new Padding(12, 0, 0, 0)
+            };
             BuildFitResult(result);
 
             body.Controls.Add(zone);
             body.Controls.Add(result);
-            wrap.Controls.Add(body);
-            wrap.Controls.Add(top);
+            card.Controls.Add(body);
+            card.Controls.Add(top);
+            wrap.Controls.Add(card);
             _fit.Controls.Add(wrap);
             _fit.Controls.Add(_tipFit);
         }

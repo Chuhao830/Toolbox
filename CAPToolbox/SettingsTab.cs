@@ -21,21 +21,21 @@ namespace Toolbox
         public SettingsTab()
         {
             Dock = DockStyle.Fill;
-            BackColor = Color.White;
+            BackColor = Theme.PageBg;
             BuildUi();
             LoadState();
         }
 
         private void BuildUi()
         {
-            var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Color.White };
+            var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Theme.PageBg, AutoScrollMinSize = new Size(1090, 660) };
 
             var title = new Label { Text = "设置", Left = 28, Top = 18, AutoSize = true, Font = Theme.F(16f, FontStyle.Bold), ForeColor = Theme.Ink };
             var sub = new Label { Text = "界面外观、便携数据存储与版本信息；偏好仅保存在程序目录，不写入系统盘或注册表。", Left = 28, Top = 50, AutoSize = true, Font = Theme.F(8.8f), ForeColor = Theme.Sub };
             scroll.Controls.Add(title); scroll.Controls.Add(sub);
 
             // 左列：界面外观卡
-            var leftCol = new Panel { Left = 28, Top = 82, Width = 620, Height = 560 };
+            var leftCol = new Panel { Left = 28, Top = 82, Width = 620, Height = 560, BackColor = Theme.PageBg };
             var appearance = MakeCard(leftCol, 0, 0, 620, 300, "界面外观", "窗口与控件的圆角风格，默认「跟随系统」，也可手动强制指定。", GlyphKind.Gear);
 
             // 三个圆角选项
@@ -124,7 +124,7 @@ namespace Toolbox
             trayCard.Controls.Add(_chkTray); trayCard.Controls.Add(trayNote);
 
             // 右列：数据便携 + 关于
-            var rightCol = new Panel { Left = 664, Top = 82, Width = 420, Height = 560 };
+            var rightCol = new Panel { Left = 664, Top = 82, Width = 420, Height = 560, BackColor = Theme.PageBg };
             var dataCard = MakeCard(rightCol, 0, 0, 420, 210, "数据与便携", "绿色便携：拷贝整个文件夹即可迁移，不写系统盘、不写注册表。", GlyphKind.Folder);
 
             AddDataRow(dataCard, 18, 62, "数据目录", ".\\data\\", "材料库、自定义密度、螺纹补充数据", "打开文件夹", () =>
@@ -173,7 +173,7 @@ namespace Toolbox
             };
             var btnUpdate = new Button { Text = "检查更新", Left = 18, Top = 250, Width = 110, Height = 32 };
             Theme.StyleButton(btnUpdate, false);
-            btnUpdate.Click += (s, e) => MessageBox.Show("当前版本 v" + ver + " 已是最新。\r\n版本链：v1.0.1 → v1.1.1 → v1.2.1 → v1.3.1 → v1.4.1 → v1.5.1 → v1.5.2（按发布递增）。", "检查更新", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            btnUpdate.Click += (s, e) => MessageBox.Show("当前版本 v" + ver + " 已是最新。\r\n版本链：v1.0.1 → v1.1.1 → v1.2.1 → v1.3.1 → v1.4.1 → v1.5.1 → v1.5.2 → v1.5.3（按发布递增）。", "检查更新", MessageBoxButtons.OK, MessageBoxIcon.Information);
             var btnRepo = new Button { Text = "GitHub 仓库 / Release", Left = 138, Top = 250, Width = 170, Height = 32 };
             Theme.StyleButton(btnRepo, true);
             btnRepo.Click += (s, e) => TryOpen(AppConfig.Current.RepoUrl);
@@ -187,7 +187,8 @@ namespace Toolbox
 
         private Panel MakeCard(Control parent, int x, int y, int w, int h, string title, string desc, GlyphKind icon)
         {
-            var card = new Panel { Left = x, Top = y, Width = w, Height = h, BackColor = Color.White, BorderStyle = BorderStyle.FixedSingle };
+            // v1.5.3：统一为 RoundPanel 圆角黑框白卡片（与螺纹/质量页一致），替代原直角系统边框
+            var card = new RoundPanel { Left = x, Top = y, Width = w, Height = h, BackColor = Color.White, FillColor = Color.White, BorderColor = Color.Black, Radius = -1 };
             var ico = new PictureBox { Left = 14, Top = 12, Width = 20, Height = 20, SizeMode = PictureBoxSizeMode.StretchImage, Image = Glyph.Make(icon, Theme.TealDark, 20, 1.7f) };
             var t = new Label { Left = 40, Top = 10, AutoSize = true, Font = Theme.F(10.5f, FontStyle.Bold), ForeColor = Theme.Ink, Text = title };
             card.Controls.Add(ico); card.Controls.Add(t);

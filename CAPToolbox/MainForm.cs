@@ -27,14 +27,14 @@ namespace Toolbox
             if (wa0.Width < 1280 || wa0.Height < 840)
                 WindowState = FormWindowState.Maximized;
             Font = Theme.F(9.5f);
-            BackColor = Color.White;
+            BackColor = Theme.PageBg;
             try { Icon = Glyph.MakeAppIcon(Theme.Teal); } catch { }
 
             // 顶部渐变头
             var header = new HeaderPanel
             {
                 Dock = DockStyle.Top,
-                Height = 52,
+                Height = 46,
                 Title = "工具箱",
                 Sub = ""
             };
@@ -54,7 +54,7 @@ namespace Toolbox
             _tabStrip.TabChanged += SelectTab;
 
             // 内容区（Fill）
-            var content = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
+            var content = new Panel { Dock = DockStyle.Fill, BackColor = Theme.PageBg };
             foreach (var p in _pages)
             {
                 p.Dock = DockStyle.Fill;
@@ -171,7 +171,7 @@ namespace Toolbox
 
         public TabBar(string[] names)
         {
-            Height = 46;
+            Height = 42;
             BackColor = Color.White;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
 
@@ -183,7 +183,7 @@ namespace Toolbox
                 {
                     Left = x,
                     Top = 0,
-                    Height = 43   // 不覆盖 y=43..45 的指示条/底线
+                    Height = 39   // 不覆盖 y=39..41 的指示条/底线
                 };
                 b.Width = b.PreferredWidth;
                 int idx = i;
@@ -212,8 +212,8 @@ namespace Toolbox
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
             g.Clear(BackColor);
 
-            // 贯穿分隔线（v1.5.2：统一 1px 纯黑，位于按钮覆盖区之外，整栏一条不被打断）
-            using (var penLine = new Pen(Color.Black, 1f))
+            // 贯穿分隔线（v1.5.3：统一 1px 浅灰，弱化导航栏、与卡片黑框区分层级）
+            using (var penLine = new Pen(Theme.Line, 1f))
                 g.DrawLine(penLine, 0, Height - 1, Width, Height - 1);
 
             // 选中段青绿指示条（实心 3px，覆盖灰线；整体重绘，切换无残留）
