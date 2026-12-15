@@ -58,7 +58,7 @@ namespace Toolbox
 
             _lblSysNote = new Label
             {
-                Left = 18, Top = 224, Width = 584, Height = 46,
+                Left = 18, Top = 224, Width = 584, Height = 80, AutoSize = false,
                 BackColor = Color.FromArgb(0xF4, 0xF8, 0xF8), ForeColor = Theme.Sub,
                 Font = Theme.F(8.6f), Padding = new Padding(10, 7, 10, 6),
                 BorderStyle = BorderStyle.FixedSingle
@@ -66,14 +66,14 @@ namespace Toolbox
             appearance.Controls.Add(_lblSysNote);
 
             // 主题色
-            var themeLab = new Label { Text = "主题色", Left = 18, Top = 284, AutoSize = true, Font = Theme.F(9.6f, FontStyle.Bold), ForeColor = Theme.Ink };
+            var themeLab = new Label { Text = "主题色", Left = 18, Top = 312, AutoSize = true, Font = Theme.F(9.6f, FontStyle.Bold), ForeColor = Theme.Ink };
             appearance.Controls.Add(themeLab);
             for (int i = 0; i < AppConfig.Themes.Length; i++)
             {
                 int idx = i;
                 var sw = new Panel
                 {
-                    Left = 84 + i * 38, Top = 280, Width = 26, Height = 26,
+                    Left = 84 + i * 38, Top = 308, Width = 26, Height = 26,
                     BackColor = Color.FromArgb(AppConfig.Themes[i].R, AppConfig.Themes[i].G, AppConfig.Themes[i].B),
                     Cursor = Cursors.Hand, Tag = AppConfig.Themes[i].Key
                 };
@@ -99,7 +99,7 @@ namespace Toolbox
                 _swatches[i] = sw;
                 appearance.Controls.Add(sw);
             }
-            _lblCurTheme = new Label { Left = 280, Top = 284, AutoSize = true, Font = Theme.F(8.6f), ForeColor = Theme.Sub };
+            _lblCurTheme = new Label { Left = 280, Top = 312, AutoSize = true, Font = Theme.F(8.6f), ForeColor = Theme.Sub };
             appearance.Controls.Add(_lblCurTheme);
 
             // 托盘开关卡
@@ -117,7 +117,7 @@ namespace Toolbox
             };
             var trayNote = new Label
             {
-                Left = 20, Top = 90, Width = 560, Height = 24,
+                Left = 20, Top = 90, Width = 560, Height = 24, AutoSize = false,
                 Text = "「—」最小化按钮仍只最小化到任务栏；首次点 X 会弹出气泡提示，可在提示中不再显示。",
                 Font = Theme.F(8.4f), ForeColor = Theme.Sub
             };
@@ -143,7 +143,7 @@ namespace Toolbox
                 }
             });
 
-            var aboutCard = MakeCard(rightCol, 0, 226, 420, 300, "关于", "", GlyphKind.Info);
+            var aboutCard = MakeCard(rightCol, 0, 226, 420, 316, "关于", "", GlyphKind.Info);
             var logo = new Panel { Left = 18, Top = 56, Width = 52, Height = 52 };
             logo.Paint += (s, e) =>
             {
@@ -162,17 +162,17 @@ namespace Toolbox
             string ver = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "1.2.1";
             var aboutName = new Label { Left = 82, Top = 56, AutoSize = true, Font = Theme.F(13f, FontStyle.Bold), ForeColor = Theme.Ink, Text = "工具箱  v" + ver };
             var aboutTech = new Label { Left = 82, Top = 84, AutoSize = true, Font = Theme.F(8.8f), ForeColor = Theme.TealDark, Text = "内部技术名 Toolbox（程序集 / 命名空间）" };
-            var aboutDesc = new Label { Left = 18, Top = 118, Width = 384, Height = 34, Font = Theme.F(8.6f), ForeColor = Theme.Sub, Text = "界面参照 CAPToolbox 原版风格，补全原版缺失的螺纹底孔与材料数据。" };
+            var aboutDesc = new Label { Left = 18, Top = 118, Width = 384, Height = 34, AutoSize = false, Font = Theme.F(8.6f), ForeColor = Theme.Sub, Text = "界面参照 CAPToolbox 原版风格，补全原版缺失的螺纹底孔与材料数据。" };
             var basis = new Label
             {
-                Left = 18, Top = 156, Width = 384, Height = 60,
+                Left = 18, Top = 156, Width = 384, Height = 84, AutoSize = false,
                 Font = Theme.F(8.2f), ForeColor = Theme.Sub,
                 Text = "数据依据：GB/T 1800.1-2020、GB/T 196/197、ISO 965、螺丝攻牙钻孔径对照表、GB/T 24425、ASME B1.1/B1.20.1 等；结果仅供工程参考，关键尺寸以正式标准为准。"
             };
-            var btnUpdate = new Button { Text = "检查更新", Left = 18, Top = 240, Width = 110, Height = 32 };
+            var btnUpdate = new Button { Text = "检查更新", Left = 18, Top = 250, Width = 110, Height = 32 };
             Theme.StyleButton(btnUpdate, false);
             btnUpdate.Click += (s, e) => MessageBox.Show("当前版本 v" + ver + " 已是最新。\r\n版本规则：v1.0.1 → v1.1.1 → v1.2.1 → v1.3.1（次版本 +1，修订位固定 1）。", "检查更新", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            var btnRepo = new Button { Text = "GitHub 仓库 / Release", Left = 138, Top = 240, Width = 170, Height = 32 };
+            var btnRepo = new Button { Text = "GitHub 仓库 / Release", Left = 138, Top = 250, Width = 170, Height = 32 };
             Theme.StyleButton(btnRepo, true);
             btnRepo.Click += (s, e) => TryOpen(AppConfig.Current.RepoUrl);
             aboutCard.Controls.Add(aboutName); aboutCard.Controls.Add(aboutTech); aboutCard.Controls.Add(aboutDesc);
@@ -191,7 +191,7 @@ namespace Toolbox
             card.Controls.Add(ico); card.Controls.Add(t);
             if (!string.IsNullOrEmpty(desc))
             {
-                var d = new Label { Left = 16, Top = 36, Width = w - 32, Height = 18, Font = Theme.F(8.4f), ForeColor = Theme.Sub, Text = desc };
+                var d = new Label { Left = 16, Top = 36, Width = w - 32, Height = 18, AutoSize = false, Font = Theme.F(8.4f), ForeColor = Theme.Sub, Text = desc };
                 card.Controls.Add(d);
             }
             parent.Controls.Add(card);
@@ -213,7 +213,7 @@ namespace Toolbox
             Theme.StyleButton(btn, false);
             btn.Font = Theme.F(8.6f, FontStyle.Bold);
             btn.Click += (s, e) => onClick();
-            var dd = new Label { Left = x + 26, Top = y + 28, Width = 360, Height = 18, Font = Theme.F(8.2f), ForeColor = Theme.Sub, Text = desc };
+            var dd = new Label { Left = x + 26, Top = y + 28, Width = 360, Height = 18, AutoSize = false, Font = Theme.F(8.2f), ForeColor = Theme.Sub, Text = desc };
             card.Controls.Add(di); card.Controls.Add(nm); card.Controls.Add(pathBox); card.Controls.Add(btn); card.Controls.Add(dd);
         }
 

@@ -19,8 +19,13 @@ namespace Toolbox
             Text = "工具箱 v" + ver;
             Width = 1280;
             Height = 840;
-            MinimumSize = new Size(1120, 700);
             StartPosition = FormStartPosition.CenterScreen;
+            // 小屏/笔记本（1366×768、CI 1024×768 等）工作区放不下设计尺寸时：
+            // 同步下调最小尺寸并最大化，避免窗口底部伸入任务栏、右侧超出屏幕。
+            var wa0 = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1280, 800);
+            MinimumSize = new Size(Math.Min(1120, wa0.Width), Math.Min(700, wa0.Height));
+            if (wa0.Width < 1280 || wa0.Height < 840)
+                WindowState = FormWindowState.Maximized;
             Font = Theme.F(9.5f);
             BackColor = Color.White;
             try { Icon = Glyph.MakeAppIcon(Theme.Teal); } catch { }
@@ -100,6 +105,17 @@ namespace Toolbox
         protected override void OnLoad(EventArgs e)
         {
             base.OnLoad(e);
+            // 多显示器/窗口所在屏与主屏不同时，按实际所在屏工作区再校正一次
+            try
+            {
+                var wa = Screen.FromControl(this).WorkingArea;
+                if (WindowState != FormWindowState.Maximized && (wa.Width < 1280 || wa.Height < 840))
+                {
+                    MinimumSize = new Size(Math.Min(1120, wa.Width), Math.Min(700, wa.Height));
+                    WindowState = FormWindowState.Maximized;
+                }
+            }
+            catch { }
             try { Theme.ApplyWindowCorner(this, AppConfig.Current.EffectiveRadius); } catch { }
             try { Theme.ApplyRadius(this); } catch { }
         }
@@ -124,7 +140,12 @@ namespace Toolbox
         private void ShowWindow()
         {
             Show();
-            WindowState = FormWindowState.Normal;
+            try
+            {
+                var wa = Screen.FromControl(this).WorkingArea;
+                WindowState = (wa.Width < 1280 || wa.Height < 840) ? FormWindowState.Maximized : FormWindowState.Normal;
+            }
+            catch { WindowState = FormWindowState.Normal; }
             Activate();
         }
 

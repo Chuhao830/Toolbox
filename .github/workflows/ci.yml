@@ -114,6 +114,26 @@ jobs:
                   } else { Write-Host "WARN tab not found -> $($t.f)" }
                 } catch { Write-Host "click failed $($t.f) : $_" }
               }
+
+              # Settings AutoScroll panel: on a narrow CI screen (1024 wide) scroll fully
+              # right and capture the right column (data/about cards) for visual check.
+              try {
+                $paneCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Pane)
+                $panes = $mainWin.FindAll([System.Windows.Automation.TreeScope]::Descendants, $paneCond)
+                foreach ($pn in $panes) {
+                  if ($pn.Current.IsOffscreen) { continue }
+                  try {
+                    $sp = $pn.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
+                    if ($sp -ne $null -and $sp.Current.HorizontallyScrollable) {
+                      $sp.SetScrollPercent(100, [System.Windows.Automation.ScrollPatternIdentifiers]::NoScroll)
+                      Start-Sleep -Milliseconds 700
+                      Save-Shot "tab4b_settings_right"
+                      Write-Host "scrolled settings pane right"
+                      break
+                    }
+                  } catch { }
+                }
+              } catch { Write-Host "scroll-right failed (non-blocking): $_" }
             } else { Write-Host "WARN no main window; launch shot only" }
           } catch { Write-Host "UIA diagnostic error (non-blocking): $_" }
 
