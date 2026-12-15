@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Reflection;
 using System.Windows.Forms;
@@ -7,8 +8,7 @@ namespace Toolbox
 {
     public class MainForm : Form
     {
-        private readonly Panel _tabBar;
-        private readonly TabButton[] _tabBtns;
+        private readonly TabBar _tabStrip;
         private readonly UserControl[] _pages;
         private readonly NotifyIcon _tray;
         private bool _reallyExit;
@@ -39,11 +39,6 @@ namespace Toolbox
                 Sub = ""
             };
 
-            // 标签条
-            _tabBar = new Panel { Dock = DockStyle.Top, Height = 46, BackColor = Color.White };
-            var tabLine = new Panel { Dock = DockStyle.Bottom, Height = 1, BackColor = Theme.Line };
-            _tabBar.Controls.Add(tabLine);
-
             _pages = new UserControl[]
             {
                 new ToleranceTab { Dock = DockStyle.Fill },
@@ -53,24 +48,10 @@ namespace Toolbox
             };
             ((SettingsTab)_pages[3]).AppearanceChanged += OnAppearanceChanged;
 
+            // 标签条（单一自绘控件：底线贯穿、选中段覆盖，杜绝多按钮接缝/切换残留）
             string[] names = { "公差查询", "螺纹查询", "质量计算", "设置" };
-            _tabBtns = new TabButton[4];
-            int x = 18;
-            for (int i = 0; i < 4; i++)
-            {
-                var btn = new TabButton(i + 1, names[i])
-                {
-                    Left = x,
-                    Top = 4,
-                    Height = 42
-                };
-                btn.Width = btn.PreferredWidth;
-                int idx = i;
-                btn.Click += (s, e) => SelectTab(idx);
-                _tabBtns[i] = btn;
-                _tabBar.Controls.Add(btn);
-                x += btn.Width + 4;
-            }
+            _tabStrip = new TabBar(names) { Dock = DockStyle.Top };
+            _tabStrip.TabChanged += SelectTab;
 
             // 内容区（Fill）
             var content = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
@@ -96,7 +77,7 @@ namespace Toolbox
 
             // 停靠顺序：Fill 先加，Top 后加
             Controls.Add(content);
-            Controls.Add(_tabBar);
+            Controls.Add(_tabStrip);
             Controls.Add(header);
 
             SelectTab(0);
@@ -122,13 +103,11 @@ namespace Toolbox
 
         private void SelectTab(int idx)
         {
+            if (idx < 0 || idx >= _pages.Length) return;
             for (int i = 0; i < _pages.Length; i++)
-            {
                 _pages[i].Visible = i == idx;
-                _tabBtns[i].Active = i == idx;
-                _tabBtns[i].Invalidate();
-            }
             _pages[idx].BringToFront();
+            _tabStrip.Select(idx);
         }
 
         private void OnAppearanceChanged()
@@ -182,7 +161,72 @@ namespace Toolbox
         }
     }
 
-    /// <summary>自定义标签按钮：数字圆点 + 文字，选中浅青底青绿字 + 底部指示条。</summary>
+    /// <summary>标签条容器：白底 + 一条贯穿底线 + 选中段青绿指示条；内部为真实 Button（UIA/键盘可访问，CI 可逐页点击）。
+    /// 按钮无缝连续排列、高度不覆盖底部指示条，按钮自身不画底线，根治多按钮间隙接缝与切换残留。</summary>
+    internal class TabBar : Panel
+    {
+        private readonly TabButton[] _btns;
+        private int _selected;
+        public event Action<int> TabChanged;
+
+        public TabBar(string[] names)
+        {
+            Height = 46;
+            BackColor = Color.White;
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+
+            _btns = new TabButton[names.Length];
+            int x = 18;
+            for (int i = 0; i < names.Length; i++)
+            {
+                var b = new TabButton(i + 1, names[i])
+                {
+                    Left = x,
+                    Top = 0,
+                    Height = 43   // 不覆盖 y=43..45 的指示条/底线
+                };
+                b.Width = b.PreferredWidth;
+                int idx = i;
+                b.Click += (s, e) => Select(idx);
+                _btns[i] = b;
+                Controls.Add(b);
+                x += b.Width;    // 无缝连续（不再留 4px 间隙）
+            }
+            _btns[0].Active = true;
+        }
+
+        public int SelectedIndex => _selected;
+
+        public void Select(int idx)
+        {
+            if (idx < 0 || idx >= _btns.Length || idx == _selected) return;
+            _selected = idx;
+            for (int i = 0; i < _btns.Length; i++) _btns[i].Active = i == idx;
+            Invalidate();
+            TabChanged?.Invoke(idx);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            g.Clear(BackColor);
+
+            // 贯穿灰线（位于按钮覆盖区之外，整栏一条，不被打断）
+            using (var penLine = new Pen(Theme.Line, 1f))
+                g.DrawLine(penLine, 0, Height - 1, Width, Height - 1);
+
+            // 选中段青绿指示条（实心 3px，覆盖灰线；整体重绘，切换无残留）
+            if (_selected >= 0 && _selected < _btns.Length)
+            {
+                var b = _btns[_selected];
+                using (var br = new SolidBrush(Theme.Teal))
+                    g.FillRectangle(br, b.Left + 2, Height - 3, b.Width - 4, 3);
+            }
+        }
+    }
+
+    /// <summary>标签按钮：数字圆点 + 文字 + 选中浅底（圆角跟随全局）；不画底部指示条（由 TabBar 统一绘制）。</summary>
     internal class TabButton : Button
     {
         public int Num { get; }
@@ -195,6 +239,8 @@ namespace Toolbox
             Text = text;
             FlatStyle = FlatStyle.Flat;
             FlatAppearance.BorderSize = 0;
+            FlatAppearance.MouseOverBackColor = Color.White;
+            FlatAppearance.MouseDownBackColor = Color.White;
             BackColor = Color.White;
             ForeColor = Theme.Sub;
             Font = Theme.F(10.5f);
@@ -213,8 +259,17 @@ namespace Toolbox
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
             var rect = new Rectangle(0, 0, Width, Height);
-            using (var br = new SolidBrush(Active ? Theme.TealLl : Color.White))
+            using (var br = new SolidBrush(Color.White))
                 g.FillRectangle(br, rect);
+
+            // 选中浅底（圆角跟随全局设置；直角模式为直角）
+            if (Active)
+            {
+                int cr = Theme.CornerRadius > 0 ? Math.Min(8, Theme.CornerRadius) : 0;
+                using (var path = Glyph.RoundedRect(new Rectangle(1, 1, Width - 2, Height - 2), cr))
+                using (var br = new SolidBrush(Theme.TealLl))
+                    g.FillPath(br, path);
+            }
 
             int cy = Height / 2;
             int dot = 19;
@@ -236,12 +291,6 @@ namespace Toolbox
                 var tr = new RectangleF(dx + dot + 8, 0, Width - dx - dot - 12, Height);
                 var sf = new StringFormat { LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap };
                 g.DrawString(Text, tf, tb, tr, sf);
-            }
-
-            if (Active)
-            {
-                using (var pen = new Pen(Theme.Teal, 3))
-                    g.DrawLine(pen, 0, Height - 2, Width, Height - 2);
             }
         }
     }

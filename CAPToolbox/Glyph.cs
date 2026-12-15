@@ -80,26 +80,24 @@ namespace Toolbox
             }
         }
 
-        // 螺栓：整体旋转 45°，半圆头 + 杆 + 三条螺纹线（复刻定稿效果图）
+        // 螺栓（垂直侧视，小尺寸清晰）：平顶六角头 + 螺杆 + 三条螺纹斜纹
         private static void DrawBolt(Graphics g, Pen p)
         {
-            var st = g.Save();
-            g.TranslateTransform(12, 12);
-            g.RotateTransform(45);
-            g.TranslateTransform(-12, -12);
-            // 半圆头
-            g.DrawArc(p, 7.2f, 2.9f, 9.6f, 9.6f, 180, 180);
-            // 头下沿
-            g.DrawLine(p, 6.2f, 7.8f, 17.8f, 7.8f);
-            // 杆（圆角矩形轮廓，用两条竖线 + 底弧）
-            g.DrawLine(p, 10.2f, 8f, 10.2f, 19f);
-            g.DrawLine(p, 13.8f, 8f, 13.8f, 19f);
-            g.DrawArc(p, 10.2f, 17.8f, 3.6f, 3.6f, 0, 180);
-            // 三条螺纹斜线
-            g.DrawLine(p, 9.4f, 11.2f, 14.6f, 10.4f);
-            g.DrawLine(p, 9.4f, 14.2f, 14.6f, 13.4f);
-            g.DrawLine(p, 9.4f, 17.2f, 14.6f, 16.4f);
-            g.Restore(st);
+            // 六角头（侧视，平顶带倒角）
+            g.DrawLines(p, new[]
+            {
+                new PointF(7.2f, 3.2f), new PointF(16.8f, 3.2f), new PointF(18.4f, 5.0f),
+                new PointF(18.4f, 9.0f), new PointF(16.8f, 10.8f), new PointF(7.2f, 10.8f),
+                new PointF(5.6f, 9.0f), new PointF(5.6f, 5.0f), new PointF(7.2f, 3.2f)
+            });
+            // 螺杆
+            g.DrawLine(p, 10.2f, 10.8f, 10.2f, 21.2f);
+            g.DrawLine(p, 13.8f, 10.8f, 13.8f, 21.2f);
+            g.DrawLine(p, 10.2f, 21.2f, 13.8f, 21.2f);
+            // 螺纹斜纹
+            g.DrawLine(p, 10.2f, 14.6f, 13.8f, 13.6f);
+            g.DrawLine(p, 10.2f, 17.0f, 13.8f, 16.0f);
+            g.DrawLine(p, 10.2f, 19.4f, 13.8f, 18.4f);
         }
 
         private static void DrawWrench(Graphics g, Pen p)
@@ -283,15 +281,17 @@ namespace Toolbox
             {
                 g.SmoothingMode = SmoothingMode.AntiAlias;
                 g.Clear(Color.Transparent);
-                using (var path = RoundedRect(new Rectangle(6, 6, S - 12, S - 12), 52))
-                using (var br = new SolidBrush(bg))
-                    g.FillPath(br, path);
+                // 直角满幅青绿底（与 Assets/app.ico 同源，无 R 角）
+                Color dark = Color.FromArgb(
+                    Math.Max(0, bg.R - 18), Math.Max(0, bg.G - 22), Math.Max(0, bg.B - 20));
+                using (var br = new LinearGradientBrush(new Rectangle(0, 0, S, S), bg, dark, 45f))
+                    g.FillRectangle(br, 0, 0, S, S);
+                // 白色几何「工」字（上横短、下横长、中竖），小尺寸也清晰
                 using (var white = new SolidBrush(Color.White))
-                using (var penW = new Pen(Color.White, 16f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
                 {
-                    g.DrawLines(penW, new[] { new PointF(96, 122), new PointF(96, 86), new PointF(160, 86), new PointF(160, 122) });
-                    using (var box = RoundedRect(new Rectangle(52, 114, 152, 102), 18))
-                        g.FillPath(white, box);
+                    g.FillRectangle(white, 58, 60, 140, 28);   // 上横
+                    g.FillRectangle(white, 116, 60, 24, 138);  // 中竖
+                    g.FillRectangle(white, 42, 168, 172, 28);  // 下横
                 }
                 IntPtr h = bmp.GetHicon();
                 return Icon.FromHandle(h);

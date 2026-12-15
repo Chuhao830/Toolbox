@@ -36,7 +36,7 @@ namespace Toolbox
 
             // 左列：界面外观卡
             var leftCol = new Panel { Left = 28, Top = 82, Width = 620, Height = 560 };
-            var appearance = MakeCard(leftCol, 0, 0, 620, 372, "界面外观", "窗口与控件的圆角风格，默认「跟随系统」，也可手动强制指定。", GlyphKind.Gear);
+            var appearance = MakeCard(leftCol, 0, 0, 620, 300, "界面外观", "窗口与控件的圆角风格，默认「跟随系统」，也可手动强制指定。", GlyphKind.Gear);
 
             // 三个圆角选项
             string[] keys = { "auto", "square", "round" };
@@ -47,7 +47,7 @@ namespace Toolbox
                 int idx = i;
                 var opt = new Panel
                 {
-                    Left = 18 + i * 196, Top = 64, Width = 184, Height = 150,
+                    Left = 18 + i * 196, Top = 60, Width = 184, Height = 92,
                     BackColor = Color.White, Cursor = Cursors.Hand, Tag = keys[i]
                 };
                 opt.Paint += (s, e) => DrawRadiusOption(opt, e, idx);
@@ -58,7 +58,7 @@ namespace Toolbox
 
             _lblSysNote = new Label
             {
-                Left = 18, Top = 224, Width = 584, Height = 96, AutoSize = false,
+                Left = 18, Top = 162, Width = 584, Height = 82, AutoSize = false,
                 BackColor = Color.FromArgb(0xF4, 0xF8, 0xF8), ForeColor = Theme.Sub,
                 Font = Theme.F(8.6f), Padding = new Padding(10, 7, 10, 6),
                 BorderStyle = BorderStyle.FixedSingle
@@ -66,14 +66,14 @@ namespace Toolbox
             appearance.Controls.Add(_lblSysNote);
 
             // 主题色
-            var themeLab = new Label { Text = "主题色", Left = 18, Top = 330, AutoSize = true, Font = Theme.F(9.6f, FontStyle.Bold), ForeColor = Theme.Ink };
+            var themeLab = new Label { Text = "主题色", Left = 18, Top = 258, AutoSize = true, Font = Theme.F(9.6f, FontStyle.Bold), ForeColor = Theme.Ink };
             appearance.Controls.Add(themeLab);
             for (int i = 0; i < AppConfig.Themes.Length; i++)
             {
                 int idx = i;
                 var sw = new Panel
                 {
-                    Left = 84 + i * 38, Top = 326, Width = 26, Height = 26,
+                    Left = 84 + i * 38, Top = 254, Width = 26, Height = 26,
                     BackColor = Color.FromArgb(AppConfig.Themes[i].R, AppConfig.Themes[i].G, AppConfig.Themes[i].B),
                     Cursor = Cursors.Hand, Tag = AppConfig.Themes[i].Key
                 };
@@ -99,11 +99,11 @@ namespace Toolbox
                 _swatches[i] = sw;
                 appearance.Controls.Add(sw);
             }
-            _lblCurTheme = new Label { Left = 280, Top = 330, AutoSize = true, Font = Theme.F(8.6f), ForeColor = Theme.Sub };
+            _lblCurTheme = new Label { Left = 280, Top = 258, AutoSize = true, Font = Theme.F(8.6f), ForeColor = Theme.Sub };
             appearance.Controls.Add(_lblCurTheme);
 
             // 托盘开关卡
-            var trayCard = MakeCard(leftCol, 0, 386, 620, 120, "关闭按钮行为（系统托盘）", "方案 B：点窗口右上角 X 不退出，最小化到托盘后台运行。", GlyphKind.Info);
+            var trayCard = MakeCard(leftCol, 0, 316, 620, 120, "关闭按钮行为（系统托盘）", "方案 B：点窗口右上角 X 不退出，最小化到托盘后台运行。", GlyphKind.Info);
             _chkTray = new CheckBox
             {
                 Left = 20, Top = 62, Width = 560, Height = 26,
@@ -167,7 +167,7 @@ namespace Toolbox
             };
             var btnUpdate = new Button { Text = "检查更新", Left = 18, Top = 250, Width = 110, Height = 32 };
             Theme.StyleButton(btnUpdate, false);
-            btnUpdate.Click += (s, e) => MessageBox.Show("当前版本 v" + ver + " 已是最新。\r\n版本规则：v1.0.1 → v1.1.1 → v1.2.1 → v1.3.1（次版本 +1，修订位固定 1）。", "检查更新", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            btnUpdate.Click += (s, e) => MessageBox.Show("当前版本 v" + ver + " 已是最新。\r\n版本规则：v1.0.1 → v1.1.1 → v1.2.1 → v1.3.1 → v1.4.1 → v1.5.1（次版本 +1，修订位固定 1）。", "检查更新", MessageBoxButtons.OK, MessageBoxIcon.Information);
             var btnRepo = new Button { Text = "GitHub 仓库 / Release", Left = 138, Top = 250, Width = 170, Height = 32 };
             Theme.StyleButton(btnRepo, true);
             btnRepo.Click += (s, e) => TryOpen(AppConfig.Current.RepoUrl);
@@ -213,7 +213,7 @@ namespace Toolbox
             card.Controls.Add(di); card.Controls.Add(nm); card.Controls.Add(pathBox); card.Controls.Add(btn); card.Controls.Add(dd);
         }
 
-        // 圆角选项卡自绘（迷你窗预览 + 标题 + 描述 + 选中描边 + 默认徽标）
+        // 圆角选项卡自绘（纯文字：标题 + 描述 + 选中描边 + 默认徽标；已去掉占用版面的预览示意图）
         private void DrawRadiusOption(Panel opt, PaintEventArgs e, int idx)
         {
             var g = e.Graphics;
@@ -224,23 +224,6 @@ namespace Toolbox
                 g.FillRectangle(br, rect);
             using (var pen = new Pen(sel ? Theme.Teal : Theme.Line, sel ? 1.8f : 1.3f))
                 g.DrawRectangle(pen, rect);
-
-            // 预览区
-            var pv = new Rectangle(1, 1, opt.Width - 3, 74);
-            using (var br = new System.Drawing.Drawing2D.LinearGradientBrush(pv, Color.FromArgb(0xF7, 0xFA, 0xFA), Color.FromArgb(0xEC, 0xF4, 0xF3), 90f))
-                g.FillRectangle(br, pv);
-            using (var pen = new Pen(Theme.Line2, 1))
-                g.DrawLine(pen, 0, 74, opt.Width, 74);
-
-            if (idx == 0)
-            {
-                DrawMiniWindow(g, 28, 12, 62, 50, false);
-                DrawMiniWindow(g, 96, 12, 62, 50, true);
-            }
-            else
-            {
-                DrawMiniWindow(g, (opt.Width - 92) / 2, 12, 92, 50, idx == 2);
-            }
 
             // 默认徽标
             if (idx == 0)
@@ -258,39 +241,14 @@ namespace Toolbox
 
             string[] names = { "跟随系统", "直角界面", "圆角界面" };
             string[] descs = { "自动识别：Win10 直角，Win11 圆角", "窗口、按钮、表格统一直角", "Win11 风格圆角；Win10 控件自绘" };
-            using (var tf = Theme.F(9.6f, FontStyle.Bold))
+            using (var tf = Theme.F(10.2f, FontStyle.Bold))
             using (var tb = new SolidBrush(sel ? Theme.TealDark : Theme.Ink))
-                g.DrawString(names[idx], tf, tb, 12, 82);
-            using (var df = Theme.F(7.8f))
+                g.DrawString(names[idx], tf, tb, 12, 12);
+            using (var df = Theme.F(8.2f))
             using (var db = new SolidBrush(Theme.Sub))
             {
                 var sf = new StringFormat { Trimming = StringTrimming.EllipsisCharacter };
-                g.DrawString(descs[idx], df, db, new RectangleF(12, 104, opt.Width - 24, 40), sf);
-            }
-        }
-
-        private void DrawMiniWindow(Graphics g, int x, int y, int w, int h, bool round)
-        {
-            var rect = new Rectangle(x, y, w, h);
-            using (var path = round ? Glyph.RoundedRect(rect, 10) : new System.Drawing.Drawing2D.GraphicsPath())
-            {
-                if (!round) path.AddRectangle(rect);
-                using (var br = new SolidBrush(Color.White)) g.FillPath(br, path);
-                using (var pen = new Pen(Color.FromArgb(0x8A, 0x95, 0x9B), 1.5f)) g.DrawPath(pen, path);
-            }
-            // 标题栏
-            var bar = new Rectangle(x + 1, y + 1, w - 2, 11);
-            using (var br = new SolidBrush(Color.FromArgb(0xDD, 0xE7, 0xE6)))
-                g.FillRectangle(br, bar);
-            for (int i = 0; i < 3; i++)
-                using (var b = new SolidBrush(Color.FromArgb(0xB6, 0xC2, 0xC1)))
-                    g.FillEllipse(b, x + 5 + i * 7, y + 4, 4, 4);
-            // 内容块
-            using (var br = new SolidBrush(Color.FromArgb(0xE7, 0xEF, 0xEE)))
-            {
-                g.FillRectangle(br, x + 6, y + 17, 18, h - 23);
-                g.FillRectangle(br, x + 28, y + 17, w - 34, 8);
-                g.FillRectangle(br, x + 28, y + 29, w - 40, 8);
+                g.DrawString(descs[idx], df, db, new RectangleF(12, 38, opt.Width - 24, 48), sf);
             }
         }
 

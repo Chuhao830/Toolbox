@@ -22,7 +22,7 @@ namespace Toolbox
         private ComboBox _cbQType, _cbLetter, _cbGrade;
         private TextBox _txtSize;
         private BandMapBox _map;
-        private RoundPanel _float;
+        private Panel _float;
         private Label _lblNom, _lblLetter, _lblUp, _lblDn;
         private TipBar _tipLim;
 
@@ -110,152 +110,152 @@ namespace Toolbox
             _lim = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
             _tipLim = new TipBar();
 
-            var body = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(20, 14, 20, 8) };
+            var body = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(16, 10, 16, 6) };
 
-            // 左参数卡
-            var card = new RoundPanel
-            {
-                Dock = DockStyle.Left, Width = 258, Radius = -1,
-                FillColor = Color.FromArgb(0xF7, 0xFB, 0xFA), BorderColor = Theme.Line,
-                Margin = new Padding(0, 0, 16, 0)
-            };
-            card.Padding = new Padding(14);
-            BuildParams(card);
+            // 顶部参数工具条（横向紧凑，替代原左侧 258 固定卡片，把横向空间让给公差带图）
+            var topBar = new Panel { Dock = DockStyle.Top, Height = 64, BackColor = Color.White };
+            BuildParams(topBar);
 
-            // 右主区
-            var main = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
-            var topRight = new Panel { Dock = DockStyle.Top, Height = 66, BackColor = Color.White };
-            _swLim = new ModeSwitch { Dock = DockStyle.Top, Height = 30 };
+            _swLim = new ModeSwitch { Size = new Size(236, 30), Location = new Point(0, 4) };
             _swLim.Changed += m => ShowMode(m);
-            var legend = new LegendBox { Dock = DockStyle.Top, Height = 26 };
-            topRight.Controls.Add(legend);
-            topRight.Controls.Add(_swLim);
+            var legend = new LegendBox { Size = new Size(340, 24), Location = new Point(0, 38) };
+            topBar.Controls.Add(legend);
+            topBar.Controls.Add(_swLim);
+            topBar.Resize += (s, e) => LayoutTopBar(topBar);
 
+            // 底部轻量结果条（无边框，贴近原版 CAP 极限页右下结果）
+            BuildFloat();
+
+            // 中间公差带图（Fill）
+            var main = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
             _map = new BandMapBox { Dock = DockStyle.Fill };
             _map.Picked += (l, g) => MapPicked(l, g);
 
-            BuildFloat();
+            // Dock 顺序：Fill 先加，Bottom/Top 后加（后加先停靠）
             main.Controls.Add(_map);
-            main.Controls.Add(topRight);
             main.Controls.Add(_float);
-            // _map 为 Dock=Fill 且 BackColor=White 不透明，必须把浮动结果卡提到 z-order 最前，否则被公差带图完全遮挡
-            _float.BringToFront();
-            main.Resize += (s, e) => PositionFloat();
+            main.Controls.Add(topBar);
 
             body.Controls.Add(main);
-            body.Controls.Add(card);
             _lim.Controls.Add(body);
             _lim.Controls.Add(_tipLim);
         }
 
-        private void BuildParams(Panel card)
+        // 顶部条右侧：切换器在第一行最右、图例在第二行最右（随宽度右对齐）
+        private void LayoutTopBar(Panel topBar)
         {
-            int y = 14;
+            if (_swLim != null)
+                _swLim.Location = new Point(topBar.ClientSize.Width - _swLim.Width - 2, 4);
+            var legend = topBar.Controls.OfType<LegendBox>().FirstOrDefault();
+            if (legend != null)
+                legend.Location = new Point(topBar.ClientSize.Width - legend.Width - 2, 38);
+        }
+
+        private void BuildParams(Panel bar)
+        {
+            // 第一行（y=3, H=30）：查询类型 + 基本偏差 + 公差等级 + 公称尺寸（横向紧凑排列）
             _cbQType = new ComboBox
             {
-                Left = 14, Top = y, Width = 218, Height = 34,
+                Left = 0, Top = 3, Width = 148, Height = 30,
                 DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat,
                 Font = Theme.F(11f, FontStyle.Bold), ForeColor = Theme.TealDark
             };
             _cbQType.Items.AddRange(new object[] { "轴偏差查询", "孔偏差查询" });
             _cbQType.SelectedIndex = 0;
             _cbQType.SelectedIndexChanged += (s, e) => QTypeChanged();
-            card.Controls.Add(_cbQType);
-            y += 38 + 13;
+            bar.Controls.Add(_cbQType);
 
-            AddProw(card, ref y, "基本偏差", out var h1);
-            _cbLetter = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, Font = Theme.F(10.5f) };
+            AddBarLabel(bar, "基本偏差", 158, 9);
+            _cbLetter = new ComboBox { Left = 220, Top = 3, Width = 84, Height = 30, DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, Font = Theme.F(10.5f) };
             foreach (var l in Tol.ShaftLetters) _cbLetter.Items.Add(l);
             _cbLetter.SelectedItem = "h";
             _cbLetter.SelectedIndexChanged += (s, e) => LetterChanged();
-            h1.Controls.Add(_cbLetter);
+            bar.Controls.Add(_cbLetter);
 
-            AddProw(card, ref y, "公差等级", out var h2);
-            _cbGrade = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, Font = Theme.F(10.5f) };
+            AddBarLabel(bar, "公差等级", 314, 9);
+            _cbGrade = new ComboBox { Left = 376, Top = 3, Width = 78, Height = 30, DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, Font = Theme.F(10.5f) };
             for (int g = 5; g <= 14; g++) _cbGrade.Items.Add("IT" + g);
             _cbGrade.SelectedItem = "IT6";
             _cbGrade.SelectedIndexChanged += (s, e) => GradeChanged();
-            h2.Controls.Add(_cbGrade);
+            bar.Controls.Add(_cbGrade);
 
-            AddProw(card, ref y, "公称尺寸", out var h3);
-            _txtSize = new TextBox { Dock = DockStyle.Fill, Text = "100", Font = Theme.F(11f), BorderStyle = BorderStyle.FixedSingle };
-            var unit = new Label { Text = "mm", Dock = DockStyle.Right, Width = 42, AutoSize = false, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(10f), ForeColor = Theme.Sub };
+            AddBarLabel(bar, "公称尺寸", 464, 9);
+            _txtSize = new TextBox { Left = 526, Top = 3, Width = 82, Height = 30, Text = "100", Font = Theme.F(11f), BorderStyle = BorderStyle.FixedSingle };
             _txtSize.TextChanged += (s, e) => OnNominalChanged();
-            h3.Controls.Add(_txtSize);
-            h3.Controls.Add(unit);
+            bar.Controls.Add(_txtSize);
+            var unit = new Label { Text = "mm", Left = 612, Top = 9, Width = 34, Height = 24, AutoSize = false, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(10f), ForeColor = Theme.Sub };
+            bar.Controls.Add(unit);
 
+            // 第二行（y=37）：显示全部代号
             var chkAll = new CheckBox
             {
-                Left = 97, Top = y + 2, Width = 152, Height = 28,
+                Left = 0, Top = 37, Width = 180, Height = 24,
                 Text = "显示 y/z 等全部代号",
                 Font = Theme.F(10f), ForeColor = Theme.Sub,
                 Checked = false, Cursor = Cursors.Hand, BackColor = Color.Transparent
             };
             chkAll.CheckedChanged += (s, e) => _map.SetShowAll(chkAll.Checked);
-            card.Controls.Add(chkAll);
+            bar.Controls.Add(chkAll);
         }
 
-        private static void AddProw(Panel card, ref int y, string label, out Panel host)
+        private static void AddBarLabel(Panel bar, string text, int x, int y)
         {
             var l = new Label
             {
-                Left = 14, Top = y + 3, Width = 74, Height = 30, Text = label,
-                Font = Theme.F(10.9f), ForeColor = Theme.Ink, TextAlign = ContentAlignment.MiddleLeft
+                Left = x, Top = y, Width = 60, Height = 24, Text = text,
+                Font = Theme.F(10.5f), ForeColor = Theme.Ink, TextAlign = ContentAlignment.MiddleLeft
             };
-            host = new Panel { Left = 97, Top = y, Width = 146, Height = 33 };
-            card.Controls.Add(l);
-            card.Controls.Add(host);
-            y += 33 + 13;
+            bar.Controls.Add(l);
         }
 
         private void BuildFloat()
         {
-            _float = new RoundPanel
+            // 底部轻量结果条：白底、无边框（贴近原版 CAP 极限页右下结果），内容右对齐
+            _float = new Panel
             {
-                Width = 404, Height = 132, Radius = -1,
-                FillColor = Color.FromArgb(255, 255, 255), BorderColor = Theme.Green
+                Dock = DockStyle.Bottom, Height = 104, BackColor = Color.White
             };
+            var topLine = new Panel { Dock = DockStyle.Top, Height = 1, BackColor = Color.FromArgb(0xEE, 0xF1, 0xF2) };
+
+            var content = new Panel { Dock = DockStyle.Right, Width = 386, BackColor = Color.White };
             _lblNom = new Label
             {
-                Font = new Font("Segoe UI", 36f, FontStyle.Bold, GraphicsUnit.Point),
-                ForeColor = Color.FromArgb(0x2B, 0x33, 0x38), AutoSize = true, Location = new Point(22, 14), Text = "100"
+                Font = new Font("Segoe UI", 30f, FontStyle.Bold, GraphicsUnit.Point),
+                ForeColor = Color.FromArgb(0x2B, 0x33, 0x38), AutoSize = true, Location = new Point(10, 30), Text = "100"
             };
             _lblLetter = new Label
             {
-                Font = new Font("Segoe UI", 22f, FontStyle.Bold, GraphicsUnit.Point),
-                ForeColor = Theme.Green, AutoSize = true, Location = new Point(132, 68), Text = "h6"
+                Font = new Font("Segoe UI", 17f, FontStyle.Bold, GraphicsUnit.Point),
+                ForeColor = Theme.Green, AutoSize = true, Location = new Point(96, 47), Text = "h6"
             };
             _lblUp = new Label
             {
-                Font = new Font("Segoe UI", 24f, FontStyle.Bold, GraphicsUnit.Point),
-                ForeColor = Theme.UpBlue, AutoSize = true, Location = new Point(214, 14), Text = "+0"
+                Font = new Font("Segoe UI", 18f, FontStyle.Bold, GraphicsUnit.Point),
+                ForeColor = Theme.UpBlue, AutoSize = true, Location = new Point(178, 21), Text = "+0"
             };
             _lblDn = new Label
             {
-                Font = new Font("Segoe UI", 24f, FontStyle.Bold, GraphicsUnit.Point),
-                ForeColor = Theme.Red, AutoSize = true, Location = new Point(214, 70), Text = "−0.022"
+                Font = new Font("Segoe UI", 18f, FontStyle.Bold, GraphicsUnit.Point),
+                ForeColor = Theme.Red, AutoSize = true, Location = new Point(178, 53), Text = "−0.022"
             };
             var copyBtn = new Button
             {
-                Size = new Size(42, 42), Location = new Point(350, 45), FlatStyle = FlatStyle.Flat,
+                Size = new Size(36, 36), Location = new Point(338, 34), FlatStyle = FlatStyle.Flat,
                 BackColor = Color.White, Cursor = Cursors.Hand, Text = "",
-                Image = Glyph.Make(GlyphKind.Copy, Theme.Sub, 22, 1.7f), ImageAlign = ContentAlignment.MiddleCenter
+                Image = Glyph.Make(GlyphKind.Copy, Theme.Sub, 20, 1.7f), ImageAlign = ContentAlignment.MiddleCenter
             };
             copyBtn.FlatAppearance.BorderColor = Theme.Line;
             copyBtn.FlatAppearance.BorderSize = 1;
             copyBtn.Click += (s, e) => CopyLimit();
-            _float.Controls.Add(_lblNom);
-            _float.Controls.Add(_lblLetter);
-            _float.Controls.Add(_lblUp);
-            _float.Controls.Add(_lblDn);
-            _float.Controls.Add(copyBtn);
-        }
+            content.Controls.Add(_lblNom);
+            content.Controls.Add(_lblLetter);
+            content.Controls.Add(_lblUp);
+            content.Controls.Add(_lblDn);
+            content.Controls.Add(copyBtn);
 
-        private void PositionFloat()
-        {
-            if (_float == null || _map == null) return;
-            var main = _float.Parent;
-            _float.Location = new Point(main.Width - _float.Width - 12, main.Height - _float.Height - 10);
+            // Dock 顺序：content 先加（Right，后布局），topLine 后加（Top，先布局并贯穿全宽）
+            _float.Controls.Add(content);
+            _float.Controls.Add(topLine);
         }
 
         // ===================== 配合公差视图 =====================
@@ -702,18 +702,19 @@ namespace Toolbox
             g.Clear(BackColor);
             _hit.Clear(); _hitCode.Clear();
 
-            float scale = Math.Min((Width - 20) / _totalW, (Height - 150) / _totalH);
+            // 结果条已独立 Dock 到底部，矩阵用满整个中间区；居中并保留少量边距
+            float scale = Math.Min((Width - 16) / _totalW, (Height - 16) / _totalH);
             if (scale <= 0.5f) scale = 0.5f;
-            if (scale > 1.15f) scale = 1.15f;
-            float ox = (_totalW * scale >= Width - 24) ? 10f : (Width - _totalW * scale) / 2f;
+            if (scale > 1.2f) scale = 1.2f;
+            float ox = (_totalW * scale >= Width - 20) ? 8f : (Width - _totalW * scale) / 2f;
             if (ox < 6) ox = 6;
-            float oy = 4;
+            float oy = Math.Max(4f, (Height - _totalH * scale) / 2f);
 
             g.TranslateTransform(ox, oy);
             g.ScaleTransform(scale, scale);
 
             using (var f = new Font("Segoe UI", 13f, FontStyle.Regular, GraphicsUnit.Pixel))
-            using (var penBorder = new Pen(Color.FromArgb(0xC7, 0xD0, 0xD4), 1f))
+            using (var penBorder = new Pen(Color.FromArgb(0xC7, 0xD0, 0xD4), 1f / scale))
             using (var penSel = new Pen(Theme.TealDark, 2.5f / scale))
             using (var bWhite = new SolidBrush(Color.White))
             using (var bBlue = new SolidBrush(Theme.Blue))
@@ -721,6 +722,8 @@ namespace Toolbox
             using (var bInk = new SolidBrush(Color.FromArgb(0x3A, 0x44, 0x4B)))
             using (var bWhiteTxt = new SolidBrush(Color.White))
             {
+                // 格子圆角跟随全局设置：直角模式=0，圆角模式取较小半径（不写死 R 角）
+                float cellR = Theme.CornerRadius > 0 ? Math.Min(4f, Theme.CornerRadius * 0.5f) : 0f;
                 int x = 0;
                 foreach (var c in ActiveCols())
                 {
@@ -737,7 +740,7 @@ namespace Toolbox
                         Brush bg = pref ? bGreen : common ? bBlue : bWhite;
                         Brush fg = (pref || common) ? bWhiteTxt : bInk;
 
-                        var path = RoundRect(rect, 3);
+                        var path = RoundRect(rect, cellR);
                         g.FillPath(bg, path);
                         g.DrawPath(penBorder, path);
                         var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
@@ -746,7 +749,7 @@ namespace Toolbox
                         if (code == Letter + Grade.ToString(CultureInfo.InvariantCulture))
                         {
                             var sel = new RectangleF(rect.X + 1.2f, rect.Y + 1.2f, rect.Width - 2.4f, rect.Height - 2.4f);
-                            g.DrawPath(penSel, RoundRect(sel, 3));
+                            g.DrawPath(penSel, RoundRect(sel, cellR));
                         }
 
                         _hit.Add(new RectangleF(ox + rect.X * scale, oy + rect.Y * scale, rect.Width * scale, rect.Height * scale));
@@ -848,11 +851,11 @@ namespace Toolbox
             using (var bInk = new SolidBrush(Color.FromArgb(0x2B, 0x33, 0x38)))
             using (var bSub = new SolidBrush(Theme.Sub))
             using (var bWhiteTxt = new SolidBrush(Color.White))
-            using (var penCell = new Pen(Color.FromArgb(0xC9, 0xD2, 0xD6), 1f))
-            using (var penZone = new Pen(Color.FromArgb(0xC9, 0xD2, 0xD6), 1.5f))
+            using (var penCell = new Pen(Color.FromArgb(0xC9, 0xD2, 0xD6), 1f / scale))
+            using (var penZone = new Pen(Color.FromArgb(0xC9, 0xD2, 0xD6), 1.5f / scale))
             using (var penSel = new Pen(Theme.TealDark, 2.5f / scale))
-            using (var penBar = new Pen(Color.FromArgb(0x9A, 0xA4, 0xAB), 1f))
-            using (var penBarW = new Pen(Color.FromArgb(0xCC, 0xFF, 0xFF, 0xFF), 1f))
+            using (var penBar = new Pen(Color.FromArgb(0x9A, 0xA4, 0xAB), 1f / scale))
+            using (var penBarW = new Pen(Color.FromArgb(0xCC, 0xFF, 0xFF, 0xFF), 1f / scale))
             {
                 var sfC = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
 

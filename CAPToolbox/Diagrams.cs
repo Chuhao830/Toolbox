@@ -2,6 +2,7 @@ using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Globalization;
+using System.Text.RegularExpressions;
 using System.Windows.Forms;
 
 namespace Toolbox
@@ -139,9 +140,14 @@ namespace Toolbox
                 DimH(g, penDim, 612, 640, 140);
                 TextAt(g, "d1 = D1", f15, bText, 648, 132, 92, 18);
 
-                // P 螺距
+                // P 螺距（显示当前规格实际螺距，切换规格时联动）
                 DimH(g, penDim, 252, 412, 216);
-                TextAt(g, "P", f15b, bText, 300, 196, 52, 18);
+                string pLab = Spec.Pitch.HasValue
+                    ? "P=" + Spec.Pitch.Value.ToString("0.###", CultureInfo.InvariantCulture)
+                    : "P";
+                using (var pBg = new SolidBrush(BackColor))
+                    g.FillRectangle(pBg, 292, 195, 82, 20);
+                TextAt(g, pLab, f135, bText, 292, 196, 82, 18);
 
                 // 牙型角标注（随 Profile 变化）
                 if (prof == 2 || prof == 3)
@@ -170,6 +176,31 @@ namespace Toolbox
                 // 内/外螺纹文字
                 TextAt(g, "内螺纹", fCn, bSub, 424, 82, 60, 18);
                 TextAt(g, "外螺纹", fCn, bSub, 294, 168, 60, 18);
+
+                // 锥管螺纹（R/Rc/Rp/NPT/PT）：顶部补画 1:16 锥度示意，随规格联动
+                string des = Spec.Designation ?? "";
+                bool isTaper = des.Contains("NPT") || des.Contains("PT")
+                    || Regex.IsMatch(des, @"\bRc?\s*\d", RegexOptions.IgnoreCase)
+                    || Regex.IsMatch(des, @"\bRp\s*\d", RegexOptions.IgnoreCase)
+                    || (Spec.Note ?? "").Contains("锥度") || (Spec.Category ?? "").Contains("锥管");
+                if (isTaper)
+                {
+                    float cx = 250, cy = 13, cw = 118, ch = 27;
+                    using (var penCone = new Pen(sub, 1.3f))
+                    {
+                        // 锥形轴向剖面（上下母线向右侧收敛，锥度做了夸张示意）
+                        g.DrawLines(penCone, new[]
+                        {
+                            new PointF(cx, cy), new PointF(cx + cw, cy + 6),
+                            new PointF(cx + cw, cy + ch - 6), new PointF(cx, cy + ch),
+                            new PointF(cx, cy)
+                        });
+                    }
+                    using (var penCL = new Pen(refLine, 1f) { DashStyle = DashStyle.DashDot })
+                        g.DrawLine(penCL, cx - 8, cy + ch / 2, cx + cw + 8, cy + ch / 2);
+                    using (var fTaper = new Font("Microsoft YaHei UI", 12.5f, FontStyle.Bold, GraphicsUnit.Pixel))
+                        g.DrawString("锥管螺纹 · 锥度 1:16（圆锥角约 1°47′）", fTaper, bSub, cx + cw + 14, cy + 3);
+                }
 
                 // 公式（按牙型类型切换；60° 普通螺纹与效果图一致）
                 string formula = Formula(Spec);

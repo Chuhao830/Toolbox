@@ -75,15 +75,15 @@ namespace Toolbox
 
             // ---- 顶部标题行 ----
             var head = new Panel { Dock = DockStyle.Top, Height = 40, BackColor = Color.White };
-            var ico = new PictureBox { Left = 0, Top = 6, Width = 28, Height = 28, SizeMode = PictureBoxSizeMode.StretchImage, Image = Glyph.Make(GlyphKind.Wrench, Theme.TealDark, 28, 1.7f) };
+            var ico = new PictureBox { Left = 0, Top = 6, Width = 28, Height = 28, SizeMode = PictureBoxSizeMode.StretchImage, Image = Glyph.Make(GlyphKind.Bolt, Theme.TealDark, 28, 1.7f) };
             var title = new Label { Text = "螺纹底孔查询", Left = 38, Top = 5, AutoSize = true, Font = Theme.F(15.75f, FontStyle.Bold), ForeColor = Theme.Ink };
 
             var headRight = new Panel { Dock = DockStyle.Right, Width = 344, BackColor = Color.White };
-            var catLabel = new Label { Text = "螺纹类别", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(10.5f), ForeColor = Theme.Sub };
+            var catLabel = new Label { Text = "螺纹类别", Left = 0, Top = 0, Width = 76, Height = 40, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(10.5f), ForeColor = Theme.Sub };
             cbCat = new ComboBox
             {
-                Dock = DockStyle.Right, Width = 236, DropDownStyle = ComboBoxStyle.DropDownList,
-                Font = Theme.F(10.9f, FontStyle.Bold), FlatStyle = FlatStyle.Flat
+                Left = 78, Top = 7, Width = 262, Height = 26, DropDownStyle = ComboBoxStyle.DropDownList,
+                Font = Theme.F(10.5f, FontStyle.Bold), FlatStyle = FlatStyle.Flat
             };
             cbCat.Items.AddRange(ThreadData.Categories.ToArray());
             cbCat.SelectedIndex = 0;

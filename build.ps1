@@ -1,12 +1,12 @@
 # ============================================================================
-# 工具箱 Toolbox v1.4.1 —— Windows 一键发布脚本（单文件 + 文件夹便携版 + 源码包）
+# 工具箱 Toolbox v1.5.1 —— Windows 一键发布脚本（单文件 + 文件夹便携版 + 源码包）
 # 用法：在本目录右键“使用 PowerShell 运行”，或在 PowerShell 中执行 ./build.ps1
 # 前提：已安装 .NET 8 SDK（https://dotnet.microsoft.com/download/dotnet/8.0）
 # ============================================================================
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $root
-$ver  = "1.4.1"
+$ver  = "1.5.1"
 $name = "工具箱_v$ver"
 
 Write-Host "==> [1/4] 单文件自包含发布 win-x64 ..." -ForegroundColor Cyan

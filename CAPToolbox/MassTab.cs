@@ -169,8 +169,8 @@ namespace Toolbox
             // 底部结果行：TableLayoutPanel 三列（kg | 竖线 | 元），彻底避免两个 Fill 组重叠
             var resultRow = new TableLayoutPanel
             {
-                Dock = DockStyle.Bottom, Height = 112, ColumnCount = 3, RowCount = 1,
-                BackColor = Color.White, Padding = new Padding(0, 6, 0, 2)
+                Dock = DockStyle.Bottom, Height = 92, ColumnCount = 3, RowCount = 1,
+                BackColor = Color.White, Padding = new Padding(0, 4, 0, 2)
             };
             resultRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
             resultRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 1f));
@@ -444,8 +444,8 @@ namespace Toolbox
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
             g.Clear(BackColor);
 
-            using (var fNum = new Font("Segoe UI", 45f, FontStyle.Regular, GraphicsUnit.Point))
-            using (var fUnit = new Font("Segoe UI", 20f, FontStyle.Regular, GraphicsUnit.Point))
+            using (var fNum = new Font("Segoe UI", 30f, FontStyle.Regular, GraphicsUnit.Point))
+            using (var fUnit = new Font("Segoe UI", 13.5f, FontStyle.Regular, GraphicsUnit.Point))
             using (var bNum = new SolidBrush(Theme.Teal))
             using (var bUnit = new SolidBrush(Color.FromArgb(0x4A, 0x55, 0x5C)))
             {
@@ -458,7 +458,7 @@ namespace Toolbox
 
                 // 数字垂直居中，下划线在数字下方
                 float numH = szNum.Height;
-                float lineH = 3;
+                float lineH = 2.5f;
                 float blockH = numH + 6 + lineH;
                 float top = (Height - blockH) / 2f;
                 float numY = top;
