@@ -35,7 +35,6 @@ namespace Toolbox
                 Location = new Point(0, 0);
                 Width = _shotWidth;
                 Height = 820;
-                Text = "工具箱 v" + ver + " [S" + _shotWidth + "]";   // CI 诊断标记：截图标题出现即证明钩子已执行
             }
             else if (wa0.Width < 1280 || wa0.Height < 840)
                 WindowState = FormWindowState.Maximized;
