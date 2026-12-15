@@ -1260,57 +1260,36 @@ namespace Toolbox
 
         public RoundPanel()
         {
-            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw | ControlStyles.SupportsTransparentBackColor, true);
-            BackColor = Color.Transparent;
-        }
-
-        protected override void OnHandleCreated(EventArgs e)
-        {
-            base.OnHandleCreated(e);
-            ApplyRegion();
+            // v1.5.2：不再用 Region 硬裁剪——Region 边缘是 1-bit 像素掩码、无抗锯齿，是 Win11 下 R 角锯齿根源。
+            // 改为 OnPaint 抗锯齿自绘；子控件由使用方通过 Padding 内缩到圆角弧以内，避免溢出。
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            BackColor = Color.White;
         }
 
         protected override void OnResize(EventArgs eventargs)
         {
             base.OnResize(eventargs);
-            ApplyRegion();
-        }
-
-        /// <summary>按当前半径重设 Region（裁剪子控件溢出圆角）；半径 0 时清除裁剪（直角）。</summary>
-        public void RefreshRadius()
-        {
-            ApplyRegion();
             Invalidate();
         }
 
-        private void ApplyRegion()
+        /// <summary>设置页切换圆角/直角后调用：半径在 OnPaint 实时读取，仅需重绘。</summary>
+        public void RefreshRadius()
         {
-            try
-            {
-                if (Width <= 0 || Height <= 0) return;
-                int r = EffectiveRadius;
-                if (r <= 0)
-                {
-                    if (Region != null) { Region.Dispose(); Region = null; }
-                    return;
-                }
-                using (var path = BandMapBox.RoundRect(new RectangleF(0, 0, Width, Height), r))
-                {
-                    var old = Region;
-                    Region = new Region(path);
-                    old?.Dispose();
-                }
-            }
-            catch { }
+            Invalidate();
         }
 
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
             try
             {
-                g.Clear(Parent != null ? Parent.BackColor : Color.White);
+                // 圆角外四角用父容器底色铺满（本页父容器均为不透明白底），保证弧边平滑、不露透明/黑边
+                Color corner = Parent != null && Parent.BackColor != Color.Transparent ? Parent.BackColor : FillColor;
+                using (var b0 = new SolidBrush(corner))
+                    g.FillRectangle(b0, ClientRectangle);
+
                 int r = EffectiveRadius;
                 var rect = new RectangleF(0.5f, 0.5f, Math.Max(0, Width - 1), Math.Max(0, Height - 1));
                 if (r <= 0)

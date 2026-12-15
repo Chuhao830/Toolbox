@@ -103,17 +103,18 @@ namespace Toolbox
             {
                 Dock = DockStyle.Right, Width = 300, Radius = -1,
                 FillColor = Color.White, BorderColor = Color.Black,   // v1.5.2：统一 1px 纯黑边框
-                Margin = new Padding(16, 0, 0, 0)
+                Margin = new Padding(16, 0, 0, 0),
+                Padding = new Padding(10)   // 子控件内缩到圆角弧以内（RoundPanel 已无 Region 裁剪）
             };
 
-            var searchBar = new Panel { Dock = DockStyle.Top, Height = 54, BackColor = Color.White, Padding = new Padding(10, 10, 10, 10) };
+            var searchBar = new Panel { Dock = DockStyle.Top, Height = 44, BackColor = Color.White, Padding = new Padding(0, 4, 0, 8) };
             txtSearch = new TextBox { Dock = DockStyle.Fill, Font = Theme.F(10.5f), BorderStyle = BorderStyle.FixedSingle };
             SetCue(txtSearch, "搜索规格，如 M3 / G1/2 / E5");
             txtSearch.TextChanged += (s, e) => ApplyFilter();
             searchBar.Controls.Add(txtSearch);
 
             var listFoot = new Panel { Dock = DockStyle.Bottom, Height = 34, BackColor = Color.FromArgb(0xFB, 0xFD, 0xFD) };
-            lblListFoot = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(12, 0, 0, 0), Font = Theme.F(9f), ForeColor = Theme.Weak, Text = "" };
+            lblListFoot = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(2, 0, 0, 0), Font = Theme.F(9f), ForeColor = Theme.Weak, Text = "" };
             var ext = new PictureBox { Dock = DockStyle.Right, Width = 30, Height = 34, SizeMode = PictureBoxSizeMode.CenterImage, Image = Glyph.Make(GlyphKind.External, Theme.Sub, 22, 1.7f) };
             listFoot.Controls.Add(lblListFoot);
             listFoot.Controls.Add(ext);
@@ -141,7 +142,7 @@ namespace Toolbox
             var card = new RoundPanel
             {
                 Dock = DockStyle.Fill, Radius = -1, FillColor = Color.White, BorderColor = Color.Black,   // v1.5.2：统一 1px 纯黑边框
-                Padding = new Padding(16, 10, 16, 8)
+                Padding = new Padding(12, 10, 12, 10)
             };
 
             // 底部说明（卡片内）
@@ -151,8 +152,8 @@ namespace Toolbox
                 Padding = new Padding(2, 4, 2, 0), Text = ""
             };
 
-            // 尺寸表 + 推荐底孔
-            var dimRow = new Panel { Dock = DockStyle.Bottom, Height = 224, BackColor = Color.White };
+            // 尺寸表 + 推荐底孔（v1.5.2：加高到 240，给两行标签/大字数值留足行高，避免拥挤重叠）
+            var dimRow = new Panel { Dock = DockStyle.Bottom, Height = 240, BackColor = Color.White };
             BuildDimTable(dimRow);
             BuildTapPanel(dimRow);
 
@@ -161,7 +162,7 @@ namespace Toolbox
             {
                 Dock = DockStyle.Fill, Radius = -1,
                 FillColor = Color.FromArgb(0xF6, 0xFB, 0xFA), BorderColor = Color.Black,   // v1.5.2：统一 1px 纯黑边框
-                Padding = new Padding(4)
+                Padding = new Padding(10)   // 内缩到圆角内，浅青底与牙型图同色
             };
             profile = new ThreadProfileBox { Dock = DockStyle.Fill, BackColor = Color.FromArgb(0xF6, 0xFB, 0xFA) };
             profileBox.Controls.Add(profile);
@@ -193,18 +194,26 @@ namespace Toolbox
         // 尺寸表（5 行 × 4 列，TableLayoutPanel）
         private void BuildDimTable(Panel host)
         {
-            // v1.5.2：网格线统一 1px 纯黑——BackColor=Black 作线色、单元格留 1px Margin 透出；关闭系统边框避免粗细不一
+            // v1.5.2：统一 1px 纯黑网格——gridHost 黑底 + dimTlp 黑底作线色，
+            // 单元格用不对称 Margin(1,1,0,0) 只在左上留 1px 黑缝，相邻格的缝只由一侧 Margin 贡献，
+            // 彻底替代“每格自绘矩形、相邻边框重叠”导致的半像素发灰 / 时粗时细 / 错位重叠。
+            var gridHost = new Panel
+            {
+                Dock = DockStyle.Fill, BackColor = Color.Black,
+                Margin = new Padding(0, 0, 10, 0)   // 与右侧推荐底孔卡留 10px 白间距
+            };
             dimTlp = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill, ColumnCount = 4, RowCount = 5,
                 BackColor = Color.Black, CellBorderStyle = TableLayoutPanelCellBorderStyle.None,
-                Margin = new Padding(0, 0, 10, 0)
+                Margin = new Padding(0, 0, 1, 1)    // 右下 1px 黑，与 gridHost 共同形成均匀外框
             };
-            dimTlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 26f));
-            dimTlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 24.66f));
-            dimTlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 24.67f));
-            dimTlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 24.67f));
-            float[] rp = { 16f, 20f, 16f, 30f, 18f };
+            // 第一列加宽到 30%，容纳“公称尺寸 M×螺距 P / 最小底孔径（咬合率）”，其余三列等宽
+            dimTlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 30f));
+            dimTlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 23.33f));
+            dimTlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 23.33f));
+            dimTlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 23.34f));
+            float[] rp = { 15f, 19f, 18f, 30f, 18f };
             foreach (var p in rp) dimTlp.RowStyles.Add(new RowStyle(SizeType.Percent, p));
 
             // 双缓冲，消除切换规格时整块擦除/闪烁
@@ -216,18 +225,19 @@ namespace Toolbox
             }
             catch { }
 
-            // 一次性创建 18 个固定单元格并缓存；切换规格只改 Text，不再 Controls.Clear/重建（消除整块色块遮挡）
+            // 一次性创建 20 个固定单元格并缓存；切换规格只改 Text，不再 Controls.Clear/重建（消除整块色块遮挡）
             var headBg = Color.FromArgb(0xF2, 0xF6, 0xF6);
             var subBg = Color.FromArgb(0xF7, 0xFA, 0xFA);
-            var fHead = Theme.F(9.75f, FontStyle.Bold);
-            var fVal = Theme.F(10.9f, FontStyle.Bold);
-            var fBig = Theme.F(13.5f, FontStyle.Bold);
-            var fSub = Theme.F(9.4f);
+            var fHead = Theme.F(9.4f, FontStyle.Bold);
+            var fHead0 = Theme.F(9.0f, FontStyle.Bold);
+            var fVal = Theme.F(10.6f, FontStyle.Bold);
+            var fBig = Theme.F(12.5f, FontStyle.Bold);
+            var fSub = Theme.F(9.0f);
             _dimCells = new Label[4, 5];
 
             for (int c = 0; c < 4; c++)
             {
-                _dimCells[c, 0] = Cell("", fHead, Theme.Sub, headBg);
+                _dimCells[c, 0] = Cell("", c == 0 ? fHead0 : fHead, Theme.Sub, headBg);
                 dimTlp.Controls.Add(_dimCells[c, 0], c, 0);
             }
             _dimCells[0, 1] = Cell("", fVal, Theme.Ink, Color.FromArgb(0xFA, 0xFC, 0xFC));
@@ -254,22 +264,20 @@ namespace Toolbox
             _dimCells[3, 4] = Cell("", fHead, Theme.Sub, subBg);
             for (int c = 0; c < 4; c++) dimTlp.Controls.Add(_dimCells[c, 4], c, 4);
 
-            host.Controls.Add(dimTlp);
+            gridHost.Controls.Add(dimTlp);
+            host.Controls.Add(gridHost);
         }
 
         private Label Cell(string text, Font f, Color fg, Color bg, ContentAlignment align = ContentAlignment.MiddleCenter)
         {
+            // v1.5.2：不再自绘边框（相邻矩形重叠会发灰/粗细不一）；
+            // 统一由 dimTlp 黑底 + 单元格左上 1px Margin 透出均匀、锐利的 1px 纯黑网格线。
             var lab = new Label
             {
                 Text = text, Font = f, ForeColor = fg, BackColor = bg,
                 Dock = DockStyle.Fill, TextAlign = align,
-                Margin = new Padding(0)
-            };
-            // v1.5.2：每个单元格自绘 1px 纯黑边框，相邻边框重合，形成均匀网格（外框同为 1px，避免 Margin 叠加成 2px）
-            lab.Paint += (s, e) =>
-            {
-                using (var p = new Pen(Color.Black, 1f))
-                    e.Graphics.DrawRectangle(p, 0.5f, 0.5f, lab.Width - 1, lab.Height - 1);
+                AutoSize = false,
+                Margin = new Padding(1, 1, 0, 0)
             };
             return lab;
         }
@@ -277,7 +285,7 @@ namespace Toolbox
         private void FillDimTable(ThreadSpec s)
         {
             if (_dimCells == null) return;
-            _dimCells[0, 0].Text = "公称尺寸 M×螺距 P";
+            _dimCells[0, 0].Text = "公称尺寸\nM×螺距 P";
             _dimCells[1, 0].Text = "大径 D = d";
             _dimCells[2, 0].Text = "中径 D2 = d2";
             _dimCells[3, 0].Text = "小径 D1 = d1";
@@ -287,11 +295,11 @@ namespace Toolbox
             _dimCells[2, 1].Text = V(s.PitchDia);
             _dimCells[3, 1].Text = V(s.Minor);
 
-            _dimCells[0, 2].Text = "最小底孔径（咬合率）";
+            _dimCells[0, 2].Text = "最小底孔径\n（咬合率）";
             _dimCells[1, 2].Text = "最大底孔径 ISO（咬合率）";   // 跨 3 列的同一控件
 
             string minD = s.Minor.HasValue ? Fmt(s.Minor.Value) : "–";
-            _dimCells[0, 3].Text = minD + "  (100%)";
+            _dimCells[0, 3].Text = minD + "\n(100%)";
             _dimCells[1, 3].Text = DrillCell(s.Drill4, s.Pct4);
             _dimCells[2, 3].Text = DrillCell(s.Drill5, s.Pct5);
             _dimCells[3, 3].Text = DrillCell(s.Drill6, s.Pct6);
@@ -303,7 +311,7 @@ namespace Toolbox
         }
 
         private static string DrillCell(string drill, string pct)
-            => string.IsNullOrEmpty(drill) ? "–" : drill + (string.IsNullOrEmpty(pct) ? "" : "  (" + pct + ")");
+            => string.IsNullOrEmpty(drill) ? "–" : drill + (string.IsNullOrEmpty(pct) ? "" : "\n(" + pct + ")");
 
         // 推荐底孔面板（宽 214，紧凑布局，与底部参数表同高）
         private void BuildTapPanel(Panel host)
@@ -311,7 +319,8 @@ namespace Toolbox
             var panel = new RoundPanel
             {
                 Dock = DockStyle.Right, Width = 214, Radius = -1,
-                FillColor = Color.White, BorderColor = Color.Black   // v1.5.2：统一 1px 纯黑边框
+                FillColor = Color.White, BorderColor = Color.Black,   // v1.5.2：统一 1px 纯黑边框
+                Padding = new Padding(10)   // 子控件内缩到圆角内（RoundPanel 已无 Region 裁剪）
             };
 
             var head = new Label
@@ -320,7 +329,7 @@ namespace Toolbox
                 TextAlign = ContentAlignment.MiddleCenter, Font = Theme.F(10.1f, FontStyle.Bold),
                 ForeColor = Color.White, BackColor = Theme.Teal
             };
-            var body = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(10, 6, 10, 6) };
+            var body = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(0, 6, 0, 0) };
 
             // 标准径大数字（v1.5.2：1px 纯黑边框——黑底+1px Padding，内部浅青底）
             tapStd = new Panel { Dock = DockStyle.Top, Height = 54, BackColor = Color.Black, Padding = new Padding(1) };
