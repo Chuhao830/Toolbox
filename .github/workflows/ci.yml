@@ -43,7 +43,7 @@ jobs:
           dotnet publish CAPToolbox/CAPToolbox.csproj -c Release -r win-x64 --self-contained true
           -p:PublishSingleFile=false -o .build/folder
 
-      - name: 启动冒烟 + 逐标签截图（UIA 点击，folder 版无解压延迟）
+      - name: Smoke test + per-tab screenshots (UIA, ASCII-only script)
         shell: powershell
         run: |
           $ErrorActionPreference = "Continue"
@@ -63,48 +63,95 @@ jobs:
               $bmp.Save((Join-Path (Get-Location) ".build/shots/$name.png"))
               $g.Dispose(); $bmp.Dispose()
               Write-Host "shot $name ($($b.Width)x$($b.Height))"
-            } catch { Write-Host "截图失败 $name : $_" }
+            } catch { Write-Host "shot failed $name : $_" }
           }
+
+          # Build Chinese tab names from code points so this whole script stays pure ASCII.
+          # Windows PowerShell 5.1 reads a BOM-less UTF-8 .ps1 as ANSI (GBK on zh-CN), which
+          # corrupts CJK bytes and breaks string terminators; code-point construction avoids that.
+          function U([int[]]$codes) { -join ($codes | ForEach-Object { [char]$_ }) }
+          $tabTol  = U 0x516C,0x5DEE,0x67E5,0x8BE2
+          $tabThr  = U 0x87BA,0x7EB9,0x67E5,0x8BE2
+          $tabMass = U 0x8D28,0x91CF,0x8BA1,0x7B97
+          $tabSet  = U 0x8BBE,0x7F6E
 
           Save-Shot "00_launch"
 
+          $mainWin = $null
           try {
             $root = [System.Windows.Automation.AutomationElement]::RootElement
             $pidCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $p.Id)
-            $win = $root.FindFirst([System.Windows.Automation.TreeScope]::Children, $pidCond)
-            if ($win -ne $null) {
-              Write-Host "主窗口: $($win.Current.Name) rect=$($win.Current.BoundingRectangle)"
+            $allWins = $root.FindAll([System.Windows.Automation.TreeScope]::Children, $pidCond)
+            $visible = @()
+            foreach ($w in $allWins) {
+              $r = $w.Current.BoundingRectangle
+              if ((-not $w.Current.IsOffscreen) -and $r.Width -gt 0 -and $r.Height -gt 0) { $visible += $w }
+            }
+            Write-Host "top-level windows pid=$($p.Id): total=$($allWins.Count) visible=$($visible.Count)"
+            foreach ($w in $visible) { Write-Host ("  win name='{0}' rect={1}" -f $w.Current.Name, $w.Current.BoundingRectangle) }
+            if ($visible.Count -ge 1) { $mainWin = $visible[0] }
+
+            if ($mainWin -ne $null) {
               $btnCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
-              $btns = $win.FindAll([System.Windows.Automation.TreeScope]::Descendants, $btnCond)
+              $btns = $mainWin.FindAll([System.Windows.Automation.TreeScope]::Descendants, $btnCond)
               foreach ($b in $btns) { Write-Host ("BTN name='{0}'" -f $b.Current.Name) }
               $tabs = @(
-                @{ n = "公差查询"; f = "tab1_tolerance" },
-                @{ n = "螺纹查询"; f = "tab2_thread" },
-                @{ n = "质量计算"; f = "tab3_mass" },
-                @{ n = "设置";     f = "tab4_settings" }
+                @{ n = $tabTol;  f = "tab1_tolerance" },
+                @{ n = $tabThr;  f = "tab2_thread" },
+                @{ n = $tabMass; f = "tab3_mass" },
+                @{ n = $tabSet;  f = "tab4_settings" }
               )
               foreach ($t in $tabs) {
                 try {
                   $nameCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $t.n)
-                  $el = $win.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $nameCond)
+                  $el = $mainWin.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $nameCond)
                   if ($el -ne $null) {
                     $inv = $el.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
                     $inv.Invoke()
                     Start-Sleep -Seconds 2
                     Save-Shot $t.f
-                    Write-Host "clicked $($t.n) -> $($t.f)"
-                  } else { Write-Host "WARN 未找到 Tab: $($t.n)" }
-                } catch { Write-Host "点击 $($t.n) 失败: $_" }
+                    Write-Host "clicked tab -> $($t.f)"
+                  } else { Write-Host "WARN tab not found -> $($t.f)" }
+                } catch { Write-Host "click failed $($t.f) : $_" }
               }
-            } else { Write-Host "WARN 未找到主窗口，仅保留启动截图" }
-          } catch { Write-Host "UIA 诊断异常(不阻断): $_" }
+            } else { Write-Host "WARN no main window; launch shot only" }
+          } catch { Write-Host "UIA diagnostic error (non-blocking): $_" }
 
           Start-Sleep -Seconds 1
-          $errWin = Get-Process | Where-Object { $_.MainWindowTitle -like '*启动错误*' -or $_.MainWindowTitle -like '*未处理*' }
-          if ($errWin) { Write-Host "检测到错误窗口: $($errWin.MainWindowTitle)"; Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; exit 1 }
-          if ($p.HasExited) { Write-Host "进程提前退出 ExitCode=$($p.ExitCode)"; exit 1 }
+
+          # Failure detection without any CJK literal:
+          #  - process exited early, or
+          #  - more than one visible top-level window (the unhandled-exception dialog is a 2nd one), or
+          #  - any visible window text contains an English exception marker.
+          $failed = $false
+          if ($p.HasExited) { Write-Host "FAIL process exited early code=$($p.ExitCode)"; $failed = $true }
+          try {
+            $root2 = [System.Windows.Automation.AutomationElement]::RootElement
+            $pidCond2 = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $p.Id)
+            $wins2 = $root2.FindAll([System.Windows.Automation.TreeScope]::Children, $pidCond2)
+            $vis2 = @()
+            foreach ($w in $wins2) {
+              $r = $w.Current.BoundingRectangle
+              if ((-not $w.Current.IsOffscreen) -and $r.Width -gt 0 -and $r.Height -gt 0) { $vis2 += $w }
+            }
+            if ($vis2.Count -gt 1) { Write-Host "FAIL $($vis2.Count) visible top-level windows (error dialog?)"; $failed = $true }
+            foreach ($w in $vis2) {
+              try {
+                $txtCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Text)
+                $texts = $w.FindAll([System.Windows.Automation.TreeScope]::Descendants, $txtCond)
+                foreach ($tx in $texts) {
+                  $v = $tx.Current.Name
+                  if ($v -and ($v.Contains("Exception") -or $v.Contains("Parameter is not valid"))) {
+                    Write-Host "FAIL exception text in window: $v"; $failed = $true
+                  }
+                }
+              } catch { }
+            }
+          } catch { Write-Host "post-check error (non-blocking): $_" }
+
           Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
-          Write-Host "冒烟完成：启动 + 4 个标签截图已保存"
+          if ($failed) { exit 1 }
+          Write-Host "SMOKE OK: launch + 4 tab screenshots saved"
 
       - name: 上传启动截图
         if: always()
