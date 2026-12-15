@@ -49,7 +49,7 @@ jobs:
           $ErrorActionPreference = "Continue"
           New-Item -ItemType Directory -Force -Path .build/shots | Out-Null
           $exe = (Resolve-Path ".build/folder/Toolbox.exe").Path
-          $p = Start-Process -FilePath $exe -PassThru
+          $p = Start-Process -FilePath $exe -PassThru -ArgumentList "--shot-w=1366"
           Start-Sleep -Seconds 16
           Add-Type -AssemblyName System.Windows.Forms,System.Drawing
           Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
@@ -59,16 +59,9 @@ jobs:
           # (real-PC width) and capture the whole window via PrintWindow to verify the wide layout.
           Add-Type -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int cx, int cy, uint f); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c); [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint f);' -Name Win32 -Namespace W32
 
-          try {
-            $h0 = $p.MainWindowHandle
-            if ($h0 -ne [IntPtr]::Zero) {
-              [W32.Win32]::ShowWindow($h0, 9) | Out-Null   # SW_RESTORE (exit auto-maximize)
-              Start-Sleep -Milliseconds 500
-              [W32.Win32]::SetWindowPos($h0, [IntPtr]::Zero, 0, 0, 1366, 820, 0x0004) | Out-Null  # SWP_NOZORDER
-              Start-Sleep -Milliseconds 1400
-              Write-Host "resized main window to 1366x820 hwnd=$h0"
-            } else { Write-Host "WARN MainWindowHandle zero before resize" }
-          } catch { Write-Host "early resize failed (non-blocking): $_" }
+          # Window size is forced by the app itself via the --shot-w=1366 launch arg (see Start-Process
+          # above); this is reliable on the 1024x768 CI screen where the app otherwise auto-maximizes.
+          # PrintWindow below then captures the full 1366-wide window even though it exceeds the screen.
 
           function Save-Shot($name) {
             try {

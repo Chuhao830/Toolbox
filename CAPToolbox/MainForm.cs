@@ -12,9 +12,11 @@ namespace Toolbox
         private readonly UserControl[] _pages;
         private readonly NotifyIcon _tray;
         private bool _reallyExit;
+        private readonly int _shotWidth;   // CI 截图钩子：>0 时强制窗口宽度；普通用户为 0，零影响
 
-        public MainForm()
+        public MainForm(int shotWidth = 0)
         {
+            _shotWidth = shotWidth;
             string ver = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "1.2.1";
             Text = "工具箱 v" + ver;
             Width = 1280;
@@ -99,6 +101,20 @@ namespace Toolbox
             catch { }
             try { Theme.ApplyWindowCorner(this, AppConfig.Current.EffectiveRadius); } catch { }
             try { Theme.ApplyRadius(this); } catch { }
+
+            // CI 截图钩子（--shot-w=宽）：在小屏自动最大化判定之后，强制普通窗口并设到指定宽度，
+            // 让窄屏 CI runner 也能验证宽屏并排布局；普通用户不传参（_shotWidth=0），完全不影响。
+            if (_shotWidth > 0)
+            {
+                try
+                {
+                    WindowState = FormWindowState.Normal;
+                    StartPosition = FormStartPosition.Manual;
+                    Location = new Point(0, 0);
+                    Size = new Size(_shotWidth, 820);
+                }
+                catch { }
+            }
         }
 
         private void SelectTab(int idx)
