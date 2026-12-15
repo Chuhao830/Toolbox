@@ -212,46 +212,62 @@ namespace Toolbox
 
         private void BuildFloat()
         {
-            // 右下浮动轻量结果（贴近原版 CAP u9）：白底无框、全黑字、放大字号；作为 _map 子控件由 OnPaint 回调定位
+            // 右下浮动轻量结果（贴近原版 CAP u9）：白底无框、全黑字、放大字号；
+            // 文字由 FloatPaint 自绘（精确基线对齐，规避多 Label 在高 DPI/缩放下的子像素错位与重叠伪影），作为 _map 子控件由 OnPaint 回调定位
             _float = new Panel
             {
-                Size = new Size(384, 100),
+                Size = new Size(372, 84),
                 BackColor = Color.White
             };
-            _lblNom = new Label
-            {
-                Font = new Font("Segoe UI", 30f, FontStyle.Bold, GraphicsUnit.Point),
-                ForeColor = Theme.Ink, AutoSize = true, Location = new Point(8, 16), Text = "100"
-            };
-            _lblLetter = new Label
-            {
-                Font = new Font("Segoe UI", 18f, FontStyle.Bold, GraphicsUnit.Point),
-                ForeColor = Theme.Ink, AutoSize = true, Location = new Point(88, 50), Text = "H6"
-            };
-            _lblUp = new Label
-            {
-                Font = new Font("Segoe UI", 18f, FontStyle.Bold, GraphicsUnit.Point),
-                ForeColor = Theme.Ink, AutoSize = true, Location = new Point(180, 14), Text = "+0"
-            };
-            _lblDn = new Label
-            {
-                Font = new Font("Segoe UI", 18f, FontStyle.Bold, GraphicsUnit.Point),
-                ForeColor = Theme.Ink, AutoSize = true, Location = new Point(180, 50), Text = "−0.022"
-            };
+            // 仅作数据载体（不加入控件树），Text 由 ComputeLimit 更新、FloatPaint 读取绘制
+            _lblNom = new Label { Font = new Font("Segoe UI", 30f, FontStyle.Bold, GraphicsUnit.Point), ForeColor = Theme.Ink, Text = "100" };
+            _lblLetter = new Label { Font = new Font("Segoe UI", 18f, FontStyle.Bold, GraphicsUnit.Point), ForeColor = Theme.Ink, Text = "H6" };
+            _lblUp = new Label { Font = new Font("Segoe UI", 17f, FontStyle.Bold, GraphicsUnit.Point), ForeColor = Theme.Ink, Text = "+0" };
+            _lblDn = new Label { Font = new Font("Segoe UI", 17f, FontStyle.Bold, GraphicsUnit.Point), ForeColor = Theme.Ink, Text = "−0.022" };
             var copyBtn = new Button
             {
-                Size = new Size(34, 34), Location = new Point(344, 33), FlatStyle = FlatStyle.Flat,
+                Size = new Size(32, 32), Location = new Point(332, 26), FlatStyle = FlatStyle.Flat,
                 BackColor = Color.White, Cursor = Cursors.Hand, Text = "",
-                Image = Glyph.Make(GlyphKind.Copy, Theme.Sub, 19, 1.7f), ImageAlign = ContentAlignment.MiddleCenter
+                Image = Glyph.Make(GlyphKind.Copy, Theme.Sub, 18, 1.7f), ImageAlign = ContentAlignment.MiddleCenter
             };
             copyBtn.FlatAppearance.BorderColor = Theme.Line;
             copyBtn.FlatAppearance.BorderSize = 1;
             copyBtn.Click += (s, e) => CopyLimit();
-            _float.Controls.Add(_lblNom);
-            _float.Controls.Add(_lblLetter);
-            _float.Controls.Add(_lblUp);
-            _float.Controls.Add(_lblDn);
             _float.Controls.Add(copyBtn);
+            _float.Paint += FloatPaint;
+        }
+
+        // 结果卡自绘：公称尺寸 + 代号（基线对齐）+ 上下偏差（左对齐），全黑轻量
+        private void FloatPaint(object sender, PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+            g.Clear(Color.White);
+            using (var b = new SolidBrush(Theme.Ink))
+            {
+                var fNom = _lblNom.Font;
+                var szNom = g.MeasureString(_lblNom.Text, fNom);
+                float nx = 8, ny = 10;
+                float baseY = ny + BaselineOffset(fNom);
+                g.DrawString(_lblNom.Text, fNom, b, nx, ny);
+
+                var fLet = _lblLetter.Font;
+                var szLet = g.MeasureString(_lblLetter.Text, fLet);
+                float lx = nx + szNom.Width + 10;
+                float ly = baseY - BaselineOffset(fLet);   // 与公称尺寸同一基线
+                g.DrawString(_lblLetter.Text, fLet, b, lx, ly);
+
+                float dx = lx + szLet.Width + 30;
+                g.DrawString(_lblUp.Text, _lblUp.Font, b, dx, 12);
+                g.DrawString(_lblDn.Text, _lblDn.Font, b, dx, 40);
+            }
+        }
+
+        private static float BaselineOffset(Font f)
+        {
+            var ff = f.FontFamily;
+            return f.Size * ff.GetCellAscent(f.Style) / ff.GetEmHeight(f.Style);
         }
 
         // 浮动结果定位到矩阵右下角（错落矩阵在该区域天然留白）；幂等，避免移动子控件触发重绘循环
@@ -440,6 +456,7 @@ namespace Toolbox
                 _tipLim.Text = $"通过计算 Φ{FmtNom(_nominal)} {b.Code} 得到{(_hole ? "孔" : "轴")}的上极限偏差：{FmtDevMm(b.Upper)}，下极限偏差：{FmtDevMm(b.Lower)}；最大尺寸：{Theme.FmtMm(b.Dmax)} mm，最小尺寸：{Theme.FmtMm(b.Dmin)} mm。点击网格中的公差带可联动结果。";
             }
             _tipLim.Invalidate();
+            _float?.Invalidate();   // 结果卡改为自绘，文本更新后触发重绘
         }
 
         private void CopyLimit()
@@ -885,9 +902,9 @@ namespace Toolbox
         public double Nominal = 100;
         public event Action<int, int> Picked;
 
-        private const float RH = 42, CW = 38, AH = 22, CH = 24, ZH = 24, DH = 46;
-        private const float TW = RH + 19 * CW;   // 764
-        private const float TH = AH + CH + ZH + 7 * DH; // 392（v1.5.2 行高加大，矩阵更饱满）
+        private const float RH = 42, CW = 32, AH = 22, CH = 24, ZH = 24, DH = 56;
+        private const float TW = RH + 19 * CW;   // 650
+        private const float TH = AH + CH + ZH + 7 * DH; // 462（v1.5.2 改高瘦格子，贴近 u10，矩阵更高更饱满）
         private readonly List<RectangleF> _hit = new List<RectangleF>();
         private readonly List<int> _hitRow = new List<int>();
         private readonly List<int> _hitCol = new List<int>();
