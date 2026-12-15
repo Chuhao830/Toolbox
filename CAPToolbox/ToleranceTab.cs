@@ -156,7 +156,7 @@ namespace Toolbox
         private void BuildParams(Panel bar)
         {
             // 第一行（y=3, H=30）：查询类型 + 基本偏差 + 公差等级 + 公称尺寸。
-            // v1.5.2：标签与控件同顶同高（垂直居中对齐）；组内间距 6、组间间距 20，形成清晰分组。
+            // v1.5.2：标签与控件同顶同高（垂直居中对齐）；组内间距 8、组间 26 并加 1px 竖分隔线，分组清晰。
             _cbQType = new ComboBox
             {
                 Left = 0, Top = 3, Width = 150, Height = 30,
@@ -168,25 +168,28 @@ namespace Toolbox
             _cbQType.SelectedIndexChanged += (s, e) => QTypeChanged();
             bar.Controls.Add(_cbQType);
 
-            AddBarLabel(bar, "基本偏差", 172);
-            _cbLetter = new ComboBox { Left = 242, Top = 3, Width = 72, Height = 30, DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, Font = Theme.F(10.5f) };
+            AddGroupSep(bar, 162);
+            AddBarLabel(bar, "基本偏差", 176);
+            _cbLetter = new ComboBox { Left = 264, Top = 3, Width = 72, Height = 30, DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, Font = Theme.F(10.5f) };
             foreach (var l in Tol.HoleLetters) _cbLetter.Items.Add(l);
             _cbLetter.SelectedItem = "H";
             _cbLetter.SelectedIndexChanged += (s, e) => LetterChanged();
             bar.Controls.Add(_cbLetter);
 
-            AddBarLabel(bar, "公差等级", 334);
-            _cbGrade = new ComboBox { Left = 404, Top = 3, Width = 72, Height = 30, DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, Font = Theme.F(10.5f) };
+            AddGroupSep(bar, 348);
+            AddBarLabel(bar, "公差等级", 362);
+            _cbGrade = new ComboBox { Left = 450, Top = 3, Width = 72, Height = 30, DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, Font = Theme.F(10.5f) };
             for (int g = 5; g <= 14; g++) _cbGrade.Items.Add("IT" + g);
             _cbGrade.SelectedItem = "IT6";
             _cbGrade.SelectedIndexChanged += (s, e) => GradeChanged();
             bar.Controls.Add(_cbGrade);
 
-            AddBarLabel(bar, "公称尺寸", 496);
-            _txtSize = new TextBox { Left = 566, Top = 3, Width = 72, Height = 30, Text = "100", Font = Theme.F(11f), BorderStyle = BorderStyle.FixedSingle };
+            AddGroupSep(bar, 534);
+            AddBarLabel(bar, "公称尺寸", 548);
+            _txtSize = new TextBox { Left = 636, Top = 3, Width = 72, Height = 30, Text = "100", Font = Theme.F(11f), BorderStyle = BorderStyle.FixedSingle };
             _txtSize.TextChanged += (s, e) => OnNominalChanged();
             bar.Controls.Add(_txtSize);
-            var unit = new Label { Text = "mm", Left = 642, Top = 3, Width = 28, Height = 30, AutoSize = false, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(10f), ForeColor = Theme.Sub };
+            var unit = new Label { Text = "mm", Left = 714, Top = 3, Width = 30, Height = 30, AutoSize = false, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(10f), ForeColor = Theme.Sub };
             bar.Controls.Add(unit);
 
             // 第二行（y=37）：显示全部代号
@@ -203,13 +206,27 @@ namespace Toolbox
 
         private static void AddBarLabel(Panel bar, string text, int x)
         {
-            // 与 ComboBox/TextBox 同顶(Top=3)同高(30)、垂直居中，保证文字基线对齐
+            // 与 ComboBox/TextBox 同顶(Top=3)同高(30)、垂直居中；显式 AutoSize=false + 足够宽度，避免高 DPI/宽字体裁掉末字
             var l = new Label
             {
-                Left = x, Top = 3, Width = 64, Height = 30, Text = text,
-                Font = Theme.F(10.5f), ForeColor = Theme.Ink, TextAlign = ContentAlignment.MiddleLeft
+                Font = Theme.F(10.5f),
+                AutoSize = false,
+                Left = x, Top = 3, Width = 80, Height = 30,
+                Text = text,
+                ForeColor = Theme.Ink, TextAlign = ContentAlignment.MiddleLeft
             };
             bar.Controls.Add(l);
+        }
+
+        // 组间 1px 竖向分隔线（垂直居中于 30 高参数行），让“基本偏差 / 公差等级 / 公称尺寸”分组一目了然
+        private static void AddGroupSep(Panel bar, int x)
+        {
+            var sep = new Panel
+            {
+                Left = x, Top = 7, Width = 1, Height = 22,
+                BackColor = Color.FromArgb(0xC4, 0xCE, 0xD0)
+            };
+            bar.Controls.Add(sep);
         }
 
         private void BuildFloat()
@@ -250,12 +267,22 @@ namespace Toolbox
             {
                 var fNom = _lblNom.Font;
                 var szNom = g.MeasureString(_lblNom.Text, fNom);
-                float nx = 8, ny = 10;
-                float baseY = ny + BaselineOffset(fNom);
-                g.DrawString(_lblNom.Text, fNom, b, nx, ny);
 
                 var fLet = _lblLetter.Font;
                 var szLet = g.MeasureString(_lblLetter.Text, fLet);
+
+                var szUp = g.MeasureString(_lblUp.Text, _lblUp.Font);
+                var szDn = g.MeasureString(_lblDn.Text, _lblDn.Font);
+                float devW = Math.Max(szUp.Width, szDn.Width);
+
+                // v1.5.2：结果整体右对齐到复制按钮左侧（原固定 nx=8 靠左，372 宽卡内右侧留白显偏左）
+                float contentW = szNom.Width + 10 + szLet.Width + 30 + devW;
+                float rightBound = 324f;   // 复制按钮位于 x=332，留 8px 间距
+                float nx = Math.Max(8f, rightBound - contentW);
+                float ny = 10;
+                float baseY = ny + BaselineOffset(fNom);
+                g.DrawString(_lblNom.Text, fNom, b, nx, ny);
+
                 float lx = nx + szNom.Width + 10;
                 float ly = baseY - BaselineOffset(fLet);   // 与公称尺寸同一基线
                 g.DrawString(_lblLetter.Text, fLet, b, lx, ly);
@@ -334,13 +361,14 @@ namespace Toolbox
             var copyBtn = new Button
             {
                 Size = new Size(38, 38), FlatStyle = FlatStyle.Flat, BackColor = Color.White,
-                Cursor = Cursors.Hand, Text = "", Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                Cursor = Cursors.Hand, Text = "", Anchor = AnchorStyles.None,
                 Image = Glyph.Make(GlyphKind.Copy, Theme.Sub, 21, 1.7f), ImageAlign = ContentAlignment.MiddleCenter
             };
             copyBtn.FlatAppearance.BorderSize = 0;
-            copyBtn.Location = new Point(big.Width - 38, 0);
+            copyBtn.Location = new Point(big.Width - 40, (big.Height - 38) / 2);
             copyBtn.Click += (s, e) => CopyFit();
-            big.Resize += (s, e) => copyBtn.Location = new Point(big.Width - 38, 0);
+            // 复制按钮垂直居中于结果区右侧，与结果块同一水平带（不再钉在顶部）
+            big.Resize += (s, e) => copyBtn.Location = new Point(big.Width - 40, (big.Height - 38) / 2);
             big.Controls.Add(_fitResult);
             big.Controls.Add(copyBtn);
 
@@ -351,17 +379,17 @@ namespace Toolbox
             _optHole.Changed += (s, e) => { if (_optHole.Checked) { _baseHole = true; _optShaft.Checked = false; SyncBase(); } };
             _optShaft.Changed += (s, e) => { if (_optShaft.Checked) { _baseHole = false; _optHole.Checked = false; SyncBase(); } };
 
-            var sizePanel = new Panel { Width = 164, Height = 34, Location = new Point(210, 3) };
+            var sizePanel = new Panel { Width = 170, Height = 34, Location = new Point(208, 3) };
             var pencil = new PictureBox { Image = Glyph.Make(GlyphKind.Pencil, Theme.Sub, 16, 1.7f), Location = new Point(0, 8), Size = new Size(16, 16) };
-            var sizeLab = new Label { Text = "公称尺寸", Font = Theme.F(10.5f), ForeColor = Theme.Ink, Location = new Point(18, 4), Size = new Size(62, 24), TextAlign = ContentAlignment.MiddleLeft };
+            var sizeLab = new Label { Text = "公称尺寸", Font = Theme.F(10.5f), ForeColor = Theme.Ink, AutoSize = false, Location = new Point(18, 4), Size = new Size(72, 24), TextAlign = ContentAlignment.MiddleLeft };
             _txtFitSize = new TextBox
             {
-                Location = new Point(82, 1), Width = 50, Height = 30, Text = "100",
+                Location = new Point(94, 1), Width = 42, Height = 30, Text = "100",
                 Font = Theme.F(11f, FontStyle.Bold), TextAlign = HorizontalAlignment.Center,
                 BorderStyle = BorderStyle.FixedSingle
             };
             _txtFitSize.TextChanged += (s, e) => FitOnNominalChanged();
-            var mm = new Label { Text = "mm", Font = Theme.F(10f), ForeColor = Theme.Sub, Location = new Point(136, 4), Size = new Size(28, 24), TextAlign = ContentAlignment.MiddleLeft };
+            var mm = new Label { Text = "mm", Font = Theme.F(10f), ForeColor = Theme.Sub, AutoSize = false, Location = new Point(140, 4), Size = new Size(28, 24), TextAlign = ContentAlignment.MiddleLeft };
             sizePanel.Controls.Add(pencil); sizePanel.Controls.Add(sizeLab);
             sizePanel.Controls.Add(_txtFitSize); sizePanel.Controls.Add(mm);
 
@@ -1113,14 +1141,14 @@ namespace Toolbox
 
                 float gap = 12;
                 float totalW = szNom.Width + gap + fracW + gap + devW + gap + clearW;
-                float availW = Width - 46; // 右侧留给复制按钮
-                float scale = Math.Min(1.28f, availW / totalW);   // v1.5.2：宽度富余时放大结果，消除“信息偏小”
+                float availW = Width - 48; // 右侧留给垂直居中的复制按钮（38）+ 间距
+                float scale = Math.Min(1.32f, availW / totalW);   // v1.5.2：宽度富余时放大结果，消除“信息偏小”
                 if (scale <= 0) scale = 0.5f;
 
                 float contentH = Math.Max(szNom.Height, Math.Max(fracH, Math.Max(devH, clearH)));
-                // v1.5.2：结果在复制按钮左侧可用区内水平居中（原固定 tx=2 靠左，宽度富余时显偏左）
+                // v1.5.2：结果贴右对齐到复制按钮左侧（用户要求“往右移动一些”），不再居中/靠左
                 float contentW = totalW * scale;
-                float tx = Math.Max(2f, (Width - 46 - contentW) / 2f);
+                float tx = Math.Max(2f, Width - 48 - contentW);
                 float ty = (Height - contentH * scale) / 2f;
                 g.TranslateTransform(tx, ty);
                 g.ScaleTransform(scale, scale);
