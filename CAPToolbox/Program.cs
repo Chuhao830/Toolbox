@@ -13,7 +13,13 @@ namespace Toolbox
         [STAThread]
         static void Main(string[] args)
         {
-            DiagLog.Init();
+            // 诊断模式判定提前到日志初始化之前（单文件正常运行时零写入，仅诊断模式写 %TEMP%）
+            bool diag =
+                (args != null && Array.Exists(args, a => a != null && a.IndexOf("--diag", StringComparison.OrdinalIgnoreCase) >= 0)) ||
+                (Safe(() => Environment.ProcessPath) ?? "").IndexOf("诊断", StringComparison.Ordinal) >= 0 ||
+                (Safe(() => Environment.ProcessPath) ?? "").ToLowerInvariant().Contains("diag");
+
+            DiagLog.Init(diag);
             try
             {
                 AppConfig.Load();
@@ -45,11 +51,6 @@ namespace Toolbox
                 DiagLog.Write("后台任务异常: " + e.Exception);
                 e.SetObserved();
             };
-
-            bool diag =
-                (args != null && Array.Exists(args, a => a != null && a.IndexOf("--diag", StringComparison.OrdinalIgnoreCase) >= 0)) ||
-                (Safe(() => Environment.ProcessPath) ?? "").IndexOf("诊断", StringComparison.Ordinal) >= 0 ||
-                (Safe(() => Environment.ProcessPath) ?? "").ToLowerInvariant().Contains("diag");
 
             try
             {
@@ -188,7 +189,7 @@ namespace Toolbox
                 }
 
                 DiagLog.Write("---------------- 诊断结束 ----------------");
-                DiagLog.Write("日志文件: " + DiagLog.Path);
+                DiagLog.Write("日志文件: " + (DiagLog.Path ?? "(无)"));
                 DiagLog.Write("若上方有 [失败] 行，请把本窗口全部内容或日志文件发给开发者。");
             }
             catch (Exception ex)
@@ -233,10 +234,10 @@ namespace Toolbox
                     "异常类型：" + (ex == null ? "(未知)" : ex.GetType().FullName) + "\r\n" +
                     "异常信息：" + (ex == null ? "" : ex.Message) + "\r\n\r\n" +
                     "堆栈：\r\n" + (ex == null ? "" : ex.StackTrace) + "\r\n\r\n" +
-                    "日志文件：\r\n" + DiagLog.Path + "\r\n\r\n" +
+                    "日志文件：\r\n" + (DiagLog.Path ?? "（单文件版正常运行不写日志；如需日志请用诊断版或便携版）") + "\r\n\r\n" +
                     "请把本窗口截图，或把上面的日志文件发给开发者。";
             }
-            catch { detail = "工具箱启动失败，且无法生成详细信息。\r\n日志：" + DiagLog.Path; }
+            catch { detail = "工具箱启动失败，且无法生成详细信息。\r\n日志：" + (DiagLog.Path ?? "（单文件版不写日志）"); }
 
             try
             {
@@ -250,14 +251,39 @@ namespace Toolbox
         }
     }
 
-    /// <summary>轻量启动日志：优先写 exe 同目录，不可写则写 %TEMP%。</summary>
+    /// <summary>
+    /// 轻量启动日志：便携文件夹版优先写 exe 同目录、不可写则写 %TEMP%；
+    /// 单文件 exe 正常运行时零写入（不生成日志文件），仅诊断模式写 %TEMP%。
+    /// </summary>
     internal static class DiagLog
     {
         public static string Path { get; private set; }
         private static readonly object _lock = new object();
+        private static bool _fileEnabled = true;
 
-        public static void Init()
+        public static void Init(bool diag = false)
         {
+            // 单文件 exe：正常运行不写任何日志文件（桌面/exe 目录保持干净）；诊断模式写 %TEMP%
+            if (AppConfig.IsSingleFile)
+            {
+                if (!diag)
+                {
+                    _fileEnabled = false;
+                    Path = null;
+                    return;
+                }
+                _fileEnabled = true;
+                Path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "Toolbox_日志.txt");
+                try
+                {
+                    File.WriteAllText(Path, "工具箱 启动日志（单文件诊断模式）\r\n生成时间: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "\r\n\r\n", Encoding.UTF8);
+                }
+                catch { }
+                return;
+            }
+
+            // 便携文件夹版：优先 exe 同目录，不可写则 BaseDirectory，再退 %TEMP%
+            _fileEnabled = true;
             string exeDir = null;
             try { exeDir = System.IO.Path.GetDirectoryName(Environment.ProcessPath); } catch { }
             string[] candidates =
@@ -283,7 +309,10 @@ namespace Toolbox
         public static void Write(string msg)
         {
             string line = "[" + DateTime.Now.ToString("HH:mm:ss.fff") + "] " + msg;
-            try { lock (_lock) { File.AppendAllText(Path, line + Environment.NewLine, Encoding.UTF8); } } catch { }
+            if (_fileEnabled && !string.IsNullOrEmpty(Path))
+            {
+                try { lock (_lock) { File.AppendAllText(Path, line + Environment.NewLine, Encoding.UTF8); } } catch { }
+            }
             try { Console.WriteLine(line); } catch { }
         }
     }

@@ -37,6 +37,25 @@ namespace Toolbox
             }
         }
 
+        /// <summary>
+        /// 是否为单文件自包含发布（单个 工具箱_v1.5.2.exe）：其同目录没有 Toolbox.dll。
+        /// 单文件版零写入（不建 data/config/日志，桌面不留文件，偏好仅本次运行内存生效）；
+        /// 便携文件夹版（免解压 zip，含 Toolbox.dll）保持程序同级 data/config/日志的绿色便携存储。
+        /// </summary>
+        public static bool IsSingleFile
+        {
+            get
+            {
+                try
+                {
+                    string exeDir = Path.GetDirectoryName(Environment.ProcessPath);
+                    if (string.IsNullOrEmpty(exeDir)) return false;
+                    return !File.Exists(Path.Combine(exeDir, "Toolbox.dll"));
+                }
+                catch { return false; }
+            }
+        }
+
         public static string ConfigPath => Path.Combine(ExeDir, "config.json");
         public static string DataDir => Path.Combine(ExeDir, "data");
 
@@ -64,6 +83,7 @@ namespace Toolbox
 
         public void Save()
         {
+            if (IsSingleFile) return;   // 单文件版零写入：偏好仅本次运行生效，不写 config.json
             try
             {
                 Directory.CreateDirectory(ExeDir);
@@ -74,6 +94,7 @@ namespace Toolbox
 
         public static void EnsureDataDir()
         {
+            if (IsSingleFile) return;   // 单文件版不创建 data 目录
             try { Directory.CreateDirectory(DataDir); } catch { }
         }
 

@@ -129,6 +129,12 @@ namespace Toolbox
 
             AddDataRow(dataCard, 18, 62, "数据目录", ".\\data\\", "材料库、自定义密度、螺纹补充数据", "打开文件夹", () =>
             {
+                if (AppConfig.IsSingleFile)
+                {
+                    MessageBox.Show("单文件版为零写入设计，不生成 data 目录。\r\n如需便携数据目录，请使用「免解压便携版」（解压后数据保存在程序同级 data 文件夹）。",
+                        "数据目录", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
                 AppConfig.EnsureDataDir();
                 TryOpen(AppConfig.DataDir);
             });

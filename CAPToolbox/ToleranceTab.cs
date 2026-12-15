@@ -110,7 +110,7 @@ namespace Toolbox
             _lim = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
             _tipLim = new TipBar();
 
-            var body = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(16, 10, 16, 6) };
+            var body = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(14, 10, 10, 6) };
 
             // 顶部参数工具条（横向紧凑，替代原左侧 258 固定卡片，把横向空间让给公差带图）
             var topBar = new Panel { Dock = DockStyle.Top, Height = 64, BackColor = Color.White };
@@ -155,10 +155,11 @@ namespace Toolbox
 
         private void BuildParams(Panel bar)
         {
-            // 第一行（y=3, H=30）：查询类型 + 基本偏差 + 公差等级 + 公称尺寸（横向紧凑排列；标签留足宽度，避免末字被下拉框遮挡）
+            // 第一行（y=3, H=30）：查询类型 + 基本偏差 + 公差等级 + 公称尺寸。
+            // v1.5.2：标签与控件同顶同高（垂直居中对齐）；组内间距 6、组间间距 20，形成清晰分组。
             _cbQType = new ComboBox
             {
-                Left = 0, Top = 3, Width = 140, Height = 30,
+                Left = 0, Top = 3, Width = 150, Height = 30,
                 DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat,
                 Font = Theme.F(11f, FontStyle.Bold), ForeColor = Theme.TealDark
             };
@@ -167,25 +168,25 @@ namespace Toolbox
             _cbQType.SelectedIndexChanged += (s, e) => QTypeChanged();
             bar.Controls.Add(_cbQType);
 
-            AddBarLabel(bar, "基本偏差", 150, 9);
-            _cbLetter = new ComboBox { Left = 226, Top = 3, Width = 76, Height = 30, DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, Font = Theme.F(10.5f) };
+            AddBarLabel(bar, "基本偏差", 172);
+            _cbLetter = new ComboBox { Left = 242, Top = 3, Width = 72, Height = 30, DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, Font = Theme.F(10.5f) };
             foreach (var l in Tol.HoleLetters) _cbLetter.Items.Add(l);
             _cbLetter.SelectedItem = "H";
             _cbLetter.SelectedIndexChanged += (s, e) => LetterChanged();
             bar.Controls.Add(_cbLetter);
 
-            AddBarLabel(bar, "公差等级", 312, 9);
-            _cbGrade = new ComboBox { Left = 388, Top = 3, Width = 72, Height = 30, DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, Font = Theme.F(10.5f) };
+            AddBarLabel(bar, "公差等级", 334);
+            _cbGrade = new ComboBox { Left = 404, Top = 3, Width = 72, Height = 30, DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, Font = Theme.F(10.5f) };
             for (int g = 5; g <= 14; g++) _cbGrade.Items.Add("IT" + g);
             _cbGrade.SelectedItem = "IT6";
             _cbGrade.SelectedIndexChanged += (s, e) => GradeChanged();
             bar.Controls.Add(_cbGrade);
 
-            AddBarLabel(bar, "公称尺寸", 470, 9);
-            _txtSize = new TextBox { Left = 546, Top = 3, Width = 76, Height = 30, Text = "100", Font = Theme.F(11f), BorderStyle = BorderStyle.FixedSingle };
+            AddBarLabel(bar, "公称尺寸", 496);
+            _txtSize = new TextBox { Left = 566, Top = 3, Width = 72, Height = 30, Text = "100", Font = Theme.F(11f), BorderStyle = BorderStyle.FixedSingle };
             _txtSize.TextChanged += (s, e) => OnNominalChanged();
             bar.Controls.Add(_txtSize);
-            var unit = new Label { Text = "mm", Left = 626, Top = 9, Width = 30, Height = 24, AutoSize = false, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(10f), ForeColor = Theme.Sub };
+            var unit = new Label { Text = "mm", Left = 642, Top = 3, Width = 28, Height = 30, AutoSize = false, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(10f), ForeColor = Theme.Sub };
             bar.Controls.Add(unit);
 
             // 第二行（y=37）：显示全部代号
@@ -200,11 +201,12 @@ namespace Toolbox
             bar.Controls.Add(chkAll);
         }
 
-        private static void AddBarLabel(Panel bar, string text, int x, int y)
+        private static void AddBarLabel(Panel bar, string text, int x)
         {
+            // 与 ComboBox/TextBox 同顶(Top=3)同高(30)、垂直居中，保证文字基线对齐
             var l = new Label
             {
-                Left = x, Top = y, Width = 72, Height = 24, Text = text,
+                Left = x, Top = 3, Width = 64, Height = 30, Text = text,
                 Font = Theme.F(10.5f), ForeColor = Theme.Ink, TextAlign = ContentAlignment.MiddleLeft
             };
             bar.Controls.Add(l);
@@ -277,8 +279,8 @@ namespace Toolbox
             var host = _float.Parent;
             if (host.ClientSize.Width <= 0 || host.ClientSize.Height <= 0) return;
             var loc = new Point(
-                host.ClientSize.Width - _float.Width - 10,
-                host.ClientSize.Height - _float.Height - 8);
+                host.ClientSize.Width - _float.Width - 4,
+                host.ClientSize.Height - _float.Height - 6);
             if (_float.Location != loc) _float.Location = loc;
         }
 
@@ -288,7 +290,7 @@ namespace Toolbox
             _fit = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
             _tipFit = new TipBar();
 
-            var wrap = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(22, 10, 22, 4) };
+            var wrap = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(18, 10, 12, 4) };
             var top = new Panel { Dock = DockStyle.Top, Height = 30, BackColor = Color.White };
             _swFit = new ModeSwitch { Dock = DockStyle.Right, Width = 250 };
             _swFit.Changed += m => ShowMode(m);
@@ -300,7 +302,7 @@ namespace Toolbox
             _matrix.Picked += (r, c) => MatrixPicked(r, c);
             zone.Controls.Add(_matrix);
 
-            var result = new Panel { Dock = DockStyle.Right, Width = 380, BackColor = Color.White, Padding = new Padding(0, 6, 6, 10) };
+            var result = new Panel { Dock = DockStyle.Right, Width = 380, BackColor = Color.White, Padding = new Padding(0, 6, 2, 10) };
             BuildFitResult(result);
 
             body.Controls.Add(zone);
@@ -342,24 +344,24 @@ namespace Toolbox
             big.Controls.Add(_fitResult);
             big.Controls.Add(copyBtn);
 
-            // 选项行：固定高度单行（基孔/基轴 + 公称尺寸），避免 FlowLayoutPanel 换行把输入框下半裁掉
+            // 选项行：固定高度单行（基孔/基轴 + 公称尺寸）。v1.5.2：标签定宽、输入框右移，彻底消除文字压住输入框
             var opt = new Panel { Dock = DockStyle.Fill, Height = 40, BackColor = Color.White };
-            _optHole = new OptBox { Checked = true, Text = "基孔制配合", Width = 98, Height = 28, Location = new Point(0, 6) };
-            _optShaft = new OptBox { Checked = false, Text = "基轴制配合", Width = 98, Height = 28, Location = new Point(102, 6) };
+            _optHole = new OptBox { Checked = true, Text = "基孔制配合", Width = 100, Height = 28, Location = new Point(0, 6) };
+            _optShaft = new OptBox { Checked = false, Text = "基轴制配合", Width = 100, Height = 28, Location = new Point(104, 6) };
             _optHole.Changed += (s, e) => { if (_optHole.Checked) { _baseHole = true; _optShaft.Checked = false; SyncBase(); } };
             _optShaft.Changed += (s, e) => { if (_optShaft.Checked) { _baseHole = false; _optHole.Checked = false; SyncBase(); } };
 
-            var sizePanel = new Panel { Width = 168, Height = 34, Location = new Point(206, 3) };
-            var pencil = new PictureBox { Image = Glyph.Make(GlyphKind.Pencil, Theme.Sub, 18, 1.7f), Location = new Point(0, 8), Size = new Size(18, 18) };
-            var sizeLab = new Label { Text = "公称尺寸", Font = Theme.F(10.5f), ForeColor = Theme.Ink, Location = new Point(22, 9), AutoSize = true };
+            var sizePanel = new Panel { Width = 164, Height = 34, Location = new Point(210, 3) };
+            var pencil = new PictureBox { Image = Glyph.Make(GlyphKind.Pencil, Theme.Sub, 16, 1.7f), Location = new Point(0, 8), Size = new Size(16, 16) };
+            var sizeLab = new Label { Text = "公称尺寸", Font = Theme.F(10.5f), ForeColor = Theme.Ink, Location = new Point(18, 4), Size = new Size(62, 24), TextAlign = ContentAlignment.MiddleLeft };
             _txtFitSize = new TextBox
             {
-                Location = new Point(70, 1), Width = 60, Height = 30, Text = "100",
+                Location = new Point(82, 1), Width = 50, Height = 30, Text = "100",
                 Font = Theme.F(11f, FontStyle.Bold), TextAlign = HorizontalAlignment.Center,
                 BorderStyle = BorderStyle.FixedSingle
             };
             _txtFitSize.TextChanged += (s, e) => FitOnNominalChanged();
-            var mm = new Label { Text = "mm", Font = Theme.F(10f), ForeColor = Theme.Sub, Location = new Point(134, 9), AutoSize = true };
+            var mm = new Label { Text = "mm", Font = Theme.F(10f), ForeColor = Theme.Sub, Location = new Point(136, 4), Size = new Size(28, 24), TextAlign = ContentAlignment.MiddleLeft };
             sizePanel.Controls.Add(pencil); sizePanel.Controls.Add(sizeLab);
             sizePanel.Controls.Add(_txtFitSize); sizePanel.Controls.Add(mm);
 
@@ -1116,7 +1118,9 @@ namespace Toolbox
                 if (scale <= 0) scale = 0.5f;
 
                 float contentH = Math.Max(szNom.Height, Math.Max(fracH, Math.Max(devH, clearH)));
-                float tx = 2;
+                // v1.5.2：结果在复制按钮左侧可用区内水平居中（原固定 tx=2 靠左，宽度富余时显偏左）
+                float contentW = totalW * scale;
+                float tx = Math.Max(2f, (Width - 46 - contentW) / 2f);
                 float ty = (Height - contentH * scale) / 2f;
                 g.TranslateTransform(tx, ty);
                 g.ScaleTransform(scale, scale);
@@ -1154,7 +1158,13 @@ namespace Toolbox
     // ===================== 基孔/基轴 方框单选 =====================
     internal class OptBox : Control
     {
-        public bool Checked;
+        private bool _checked;
+        // v1.5.2：改为属性，setter 自动重绘——修复互斥时把对方 Checked 置 false 后旧勾残留（两项同时选中）
+        public bool Checked
+        {
+            get => _checked;
+            set { if (_checked != value) { _checked = value; Invalidate(); } }
+        }
         public event EventHandler Changed;
         public OptBox()
         {

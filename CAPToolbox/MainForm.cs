@@ -212,8 +212,8 @@ namespace Toolbox
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
             g.Clear(BackColor);
 
-            // 贯穿灰线（位于按钮覆盖区之外，整栏一条，不被打断）
-            using (var penLine = new Pen(Theme.Line, 1f))
+            // 贯穿分隔线（v1.5.2：统一 1px 纯黑，位于按钮覆盖区之外，整栏一条不被打断）
+            using (var penLine = new Pen(Color.Black, 1f))
                 g.DrawLine(penLine, 0, Height - 1, Width, Height - 1);
 
             // 选中段青绿指示条（实心 3px，覆盖灰线；整体重绘，切换无残留）

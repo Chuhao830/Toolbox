@@ -18,6 +18,7 @@ namespace Toolbox
         private ListBox specList;
         private ThreadProfileBox profile;
         private TableLayoutPanel dimTlp;
+        private Label[,] _dimCells;   // v1.5.2：尺寸表固定单元格缓存，切换规格只改 Text，避免 Clear/重建整块闪烁
         private Label lblNote, lblListFoot;
         private Panel tapStd, tpRange, tpExtra;
         private Label lblTapStd, lblTapInfo, lblTapFoot, lblMinVal, lblMaxVal, lblMinLab, lblMaxLab;
@@ -83,7 +84,7 @@ namespace Toolbox
             cbCat = new ComboBox
             {
                 Left = 78, Top = 7, Width = 262, Height = 26, DropDownStyle = ComboBoxStyle.DropDownList,
-                Font = Theme.F(10.5f, FontStyle.Bold), FlatStyle = FlatStyle.Flat
+                Font = Theme.F(10.5f), FlatStyle = FlatStyle.Flat   // v1.5.2：类别下拉文字不加粗
             };
             cbCat.Items.AddRange(ThreadData.Categories.ToArray());
             cbCat.SelectedIndex = 0;
@@ -101,7 +102,7 @@ namespace Toolbox
             var listCard = new RoundPanel
             {
                 Dock = DockStyle.Right, Width = 300, Radius = -1,
-                FillColor = Color.White, BorderColor = Theme.Line,
+                FillColor = Color.White, BorderColor = Color.Black,   // v1.5.2：统一 1px 纯黑边框
                 Margin = new Padding(16, 0, 0, 0)
             };
 
@@ -139,7 +140,7 @@ namespace Toolbox
             // 左：详情卡
             var card = new RoundPanel
             {
-                Dock = DockStyle.Fill, Radius = -1, FillColor = Color.White, BorderColor = Theme.Line,
+                Dock = DockStyle.Fill, Radius = -1, FillColor = Color.White, BorderColor = Color.Black,   // v1.5.2：统一 1px 纯黑边框
                 Padding = new Padding(16, 10, 16, 8)
             };
 
@@ -159,7 +160,7 @@ namespace Toolbox
             var profileBox = new RoundPanel
             {
                 Dock = DockStyle.Fill, Radius = -1,
-                FillColor = Color.FromArgb(0xF6, 0xFB, 0xFA), BorderColor = Theme.Line2,
+                FillColor = Color.FromArgb(0xF6, 0xFB, 0xFA), BorderColor = Color.Black,   // v1.5.2：统一 1px 纯黑边框
                 Padding = new Padding(4)
             };
             profile = new ThreadProfileBox { Dock = DockStyle.Fill, BackColor = Color.FromArgb(0xF6, 0xFB, 0xFA) };
@@ -192,10 +193,11 @@ namespace Toolbox
         // 尺寸表（5 行 × 4 列，TableLayoutPanel）
         private void BuildDimTable(Panel host)
         {
+            // v1.5.2：网格线统一 1px 纯黑——BackColor=Black 作线色、单元格留 1px Margin 透出；关闭系统边框避免粗细不一
             dimTlp = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill, ColumnCount = 4, RowCount = 5,
-                BackColor = Theme.Line, CellBorderStyle = TableLayoutPanelCellBorderStyle.Single,
+                BackColor = Color.Black, CellBorderStyle = TableLayoutPanelCellBorderStyle.None,
                 Margin = new Padding(0, 0, 10, 0)
             };
             dimTlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 26f));
@@ -204,53 +206,100 @@ namespace Toolbox
             dimTlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 24.67f));
             float[] rp = { 16f, 20f, 16f, 30f, 18f };
             foreach (var p in rp) dimTlp.RowStyles.Add(new RowStyle(SizeType.Percent, p));
-            host.Controls.Add(dimTlp);
-        }
 
-        private Label Cell(string text, Font f, Color fg, Color bg, ContentAlignment align = ContentAlignment.MiddleCenter)
-        {
-            return new Label
+            // 双缓冲，消除切换规格时整块擦除/闪烁
+            try
             {
-                Text = text, Font = f, ForeColor = fg, BackColor = bg,
-                Dock = DockStyle.Fill, TextAlign = align, Margin = new Padding(0)
-            };
-        }
+                typeof(TableLayoutPanel).GetProperty("DoubleBuffered",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                    ?.SetValue(dimTlp, true);
+            }
+            catch { }
 
-        private void FillDimTable(ThreadSpec s)
-        {
-            dimTlp.Controls.Clear();
+            // 一次性创建 18 个固定单元格并缓存；切换规格只改 Text，不再 Controls.Clear/重建（消除整块色块遮挡）
             var headBg = Color.FromArgb(0xF2, 0xF6, 0xF6);
             var subBg = Color.FromArgb(0xF7, 0xFA, 0xFA);
             var fHead = Theme.F(9.75f, FontStyle.Bold);
             var fVal = Theme.F(10.9f, FontStyle.Bold);
             var fBig = Theme.F(13.5f, FontStyle.Bold);
             var fSub = Theme.F(9.4f);
+            _dimCells = new Label[4, 5];
 
-            dimTlp.Controls.Add(Cell("公称尺寸 M×螺距 P", fHead, Theme.Sub, headBg), 0, 0);
-            dimTlp.Controls.Add(Cell("大径 D = d", fHead, Theme.Sub, headBg), 1, 0);
-            dimTlp.Controls.Add(Cell("中径 D2 = d2", fHead, Theme.Sub, headBg), 2, 0);
-            dimTlp.Controls.Add(Cell("小径 D1 = d1", fHead, Theme.Sub, headBg), 3, 0);
+            for (int c = 0; c < 4; c++)
+            {
+                _dimCells[c, 0] = Cell("", fHead, Theme.Sub, headBg);
+                dimTlp.Controls.Add(_dimCells[c, 0], c, 0);
+            }
+            _dimCells[0, 1] = Cell("", fVal, Theme.Ink, Color.FromArgb(0xFA, 0xFC, 0xFC));
+            _dimCells[1, 1] = Cell("", fVal, Theme.Ink, Color.White);
+            _dimCells[2, 1] = Cell("", fVal, Theme.Ink, Color.White);
+            _dimCells[3, 1] = Cell("", fVal, Theme.Ink, Color.White);
+            for (int c = 0; c < 4; c++) dimTlp.Controls.Add(_dimCells[c, 1], c, 1);
 
-            dimTlp.Controls.Add(Cell(s.Designation, fVal, Theme.Ink, Color.FromArgb(0xFA, 0xFC, 0xFC)), 0, 1);
-            dimTlp.Controls.Add(Cell(V(s.Major), fVal, Theme.Ink, Color.White), 1, 1);
-            dimTlp.Controls.Add(Cell(V(s.PitchDia), fVal, Theme.Ink, Color.White), 2, 1);
-            dimTlp.Controls.Add(Cell(V(s.Minor), fVal, Theme.Ink, Color.White), 3, 1);
-
-            dimTlp.Controls.Add(Cell("最小底孔径（咬合率）", fSub, Theme.Sub, subBg), 0, 2);
-            var span = Cell("最大底孔径 ISO（咬合率）", fSub, Theme.Sub, subBg);
+            _dimCells[0, 2] = Cell("", fSub, Theme.Sub, subBg);
+            var span = Cell("", fSub, Theme.Sub, subBg);
+            _dimCells[1, 2] = _dimCells[2, 2] = _dimCells[3, 2] = span;
+            dimTlp.Controls.Add(_dimCells[0, 2], 0, 2);
             dimTlp.Controls.Add(span, 1, 2);
             dimTlp.SetColumnSpan(span, 3);
 
-            string minD = s.Minor.HasValue ? Fmt(s.Minor.Value) : "–";
-            dimTlp.Controls.Add(Cell(minD + "  (100%)", fBig, Theme.TealDark, Color.White), 0, 3);
-            dimTlp.Controls.Add(Cell(DrillCell(s.Drill4, s.Pct4), fBig, Theme.TealDark, Color.White), 1, 3);
-            dimTlp.Controls.Add(Cell(DrillCell(s.Drill5, s.Pct5), fBig, Theme.TealDark, Color.White), 2, 3);
-            dimTlp.Controls.Add(Cell(DrillCell(s.Drill6, s.Pct6), fBig, Theme.TealDark, Color.White), 3, 3);
+            for (int c = 0; c < 4; c++)
+            {
+                _dimCells[c, 3] = Cell("", fBig, Theme.TealDark, Color.White);
+                dimTlp.Controls.Add(_dimCells[c, 3], c, 3);
+            }
+            _dimCells[0, 4] = Cell("", fSub, Theme.Sub, subBg);
+            _dimCells[1, 4] = Cell("", fHead, Theme.Sub, subBg);
+            _dimCells[2, 4] = Cell("", fHead, Theme.Sub, subBg);
+            _dimCells[3, 4] = Cell("", fHead, Theme.Sub, subBg);
+            for (int c = 0; c < 4; c++) dimTlp.Controls.Add(_dimCells[c, 4], c, 4);
 
-            dimTlp.Controls.Add(Cell("", fSub, Theme.Sub, subBg), 0, 4);
-            dimTlp.Controls.Add(Cell("4H", fHead, Theme.Sub, subBg), 1, 4);
-            dimTlp.Controls.Add(Cell("5H", fHead, Theme.Sub, subBg), 2, 4);
-            dimTlp.Controls.Add(Cell("6H", fHead, Theme.Sub, subBg), 3, 4);
+            host.Controls.Add(dimTlp);
+        }
+
+        private Label Cell(string text, Font f, Color fg, Color bg, ContentAlignment align = ContentAlignment.MiddleCenter)
+        {
+            var lab = new Label
+            {
+                Text = text, Font = f, ForeColor = fg, BackColor = bg,
+                Dock = DockStyle.Fill, TextAlign = align,
+                Margin = new Padding(0)
+            };
+            // v1.5.2：每个单元格自绘 1px 纯黑边框，相邻边框重合，形成均匀网格（外框同为 1px，避免 Margin 叠加成 2px）
+            lab.Paint += (s, e) =>
+            {
+                using (var p = new Pen(Color.Black, 1f))
+                    e.Graphics.DrawRectangle(p, 0.5f, 0.5f, lab.Width - 1, lab.Height - 1);
+            };
+            return lab;
+        }
+
+        private void FillDimTable(ThreadSpec s)
+        {
+            if (_dimCells == null) return;
+            _dimCells[0, 0].Text = "公称尺寸 M×螺距 P";
+            _dimCells[1, 0].Text = "大径 D = d";
+            _dimCells[2, 0].Text = "中径 D2 = d2";
+            _dimCells[3, 0].Text = "小径 D1 = d1";
+
+            _dimCells[0, 1].Text = s.Designation;
+            _dimCells[1, 1].Text = V(s.Major);
+            _dimCells[2, 1].Text = V(s.PitchDia);
+            _dimCells[3, 1].Text = V(s.Minor);
+
+            _dimCells[0, 2].Text = "最小底孔径（咬合率）";
+            _dimCells[1, 2].Text = "最大底孔径 ISO（咬合率）";   // 跨 3 列的同一控件
+
+            string minD = s.Minor.HasValue ? Fmt(s.Minor.Value) : "–";
+            _dimCells[0, 3].Text = minD + "  (100%)";
+            _dimCells[1, 3].Text = DrillCell(s.Drill4, s.Pct4);
+            _dimCells[2, 3].Text = DrillCell(s.Drill5, s.Pct5);
+            _dimCells[3, 3].Text = DrillCell(s.Drill6, s.Pct6);
+
+            _dimCells[0, 4].Text = "";
+            _dimCells[1, 4].Text = "4H";
+            _dimCells[2, 4].Text = "5H";
+            _dimCells[3, 4].Text = "6H";
         }
 
         private static string DrillCell(string drill, string pct)
@@ -262,7 +311,7 @@ namespace Toolbox
             var panel = new RoundPanel
             {
                 Dock = DockStyle.Right, Width = 214, Radius = -1,
-                FillColor = Color.White, BorderColor = Theme.Line
+                FillColor = Color.White, BorderColor = Color.Black   // v1.5.2：统一 1px 纯黑边框
             };
 
             var head = new Label
@@ -273,23 +322,24 @@ namespace Toolbox
             };
             var body = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(10, 6, 10, 6) };
 
-            // 标准径大数字
-            tapStd = new Panel { Dock = DockStyle.Top, Height = 54, BackColor = Theme.TealLight, BorderStyle = BorderStyle.FixedSingle };
+            // 标准径大数字（v1.5.2：1px 纯黑边框——黑底+1px Padding，内部浅青底）
+            tapStd = new Panel { Dock = DockStyle.Top, Height = 54, BackColor = Color.Black, Padding = new Padding(1) };
             var stdLab = new Label
             {
                 Dock = DockStyle.Top, Height = 16, Text = "标准径 · 推荐钻头",
-                TextAlign = ContentAlignment.MiddleCenter, Font = Theme.F(8.6f, FontStyle.Bold), ForeColor = Theme.TealDark
+                TextAlign = ContentAlignment.MiddleCenter, Font = Theme.F(8.6f, FontStyle.Bold),
+                ForeColor = Theme.TealDark, BackColor = Theme.TealLight
             };
             lblTapStd = new Label
             {
-                Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter,
+                Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, BackColor = Theme.TealLight,
                 Font = new Font("Segoe UI", 18f, FontStyle.Bold, GraphicsUnit.Point), ForeColor = Theme.TealDark, Text = "–"
             };
             tapStd.Controls.Add(lblTapStd);
             tapStd.Controls.Add(stdLab);
 
-            // 钻孔径范围（两行）
-            tpRange = new Panel { Dock = DockStyle.Top, Height = 54, BackColor = Color.White, BorderStyle = BorderStyle.FixedSingle };
+            // 钻孔径范围（两行；v1.5.2：1px 纯黑边框——黑底+1px Padding，内部白底）
+            tpRange = new Panel { Dock = DockStyle.Top, Height = 54, BackColor = Color.Black, Padding = new Padding(1) };
             var r1 = new Panel { Dock = DockStyle.Top, Height = 27, BackColor = Color.White };
             lblMinLab = new Label { Text = "最小钻孔径", Dock = DockStyle.Left, Width = 82, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(9.2f), ForeColor = Theme.Sub, Padding = new Padding(8, 0, 0, 0) };
             lblMinVal = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleRight, Font = Theme.F(10.8f, FontStyle.Bold), ForeColor = Theme.Ink, Padding = new Padding(0, 0, 8, 0), Text = "–" };
@@ -297,7 +347,7 @@ namespace Toolbox
             var r2 = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
             lblMaxLab = new Label { Text = "最大钻孔径", Dock = DockStyle.Left, Width = 82, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(9.2f), ForeColor = Theme.Sub, Padding = new Padding(8, 0, 0, 0) };
             lblMaxVal = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleRight, Font = Theme.F(10.8f, FontStyle.Bold), ForeColor = Theme.Ink, Padding = new Padding(0, 0, 8, 0), Text = "–" };
-            var sep = new Panel { Dock = DockStyle.Top, Height = 1, BackColor = Theme.Line2 };
+            var sep = new Panel { Dock = DockStyle.Top, Height = 1, BackColor = Color.Black };
             r2.Controls.Add(lblMaxVal); r2.Controls.Add(lblMaxLab); r2.Controls.Add(sep);
             tpRange.Controls.Add(r2);
             tpRange.Controls.Add(r1);
@@ -396,7 +446,7 @@ namespace Toolbox
             }
             if (!sel)
             {
-                using (var pen = new Pen(Theme.Line2, 1))
+                using (var pen = new Pen(Color.Black, 1))   // v1.5.2：列表项分隔线统一 1px 纯黑
                     e.Graphics.DrawLine(pen, e.Bounds.X + 14, e.Bounds.Bottom - 1, e.Bounds.Right - 14, e.Bounds.Bottom - 1);
             }
         }
@@ -424,7 +474,8 @@ namespace Toolbox
             bar.Controls.Add(txtInsertSearch); bar.Controls.Add(_btnBack);
 
             var card = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(18, 4, 18, 8) };
-            var inner = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, BorderStyle = BorderStyle.FixedSingle };
+            // v1.5.2：牙套表外框统一 1px 纯黑（黑底+1px Padding，内部白底）
+            var inner = new Panel { Dock = DockStyle.Fill, BackColor = Color.Black, Padding = new Padding(1) };
 
             insNote = new Label { Dock = DockStyle.Bottom, Height = 52, BackColor = Color.FromArgb(0xFB, 0xFD, 0xFD), Font = Theme.F(8.6f), ForeColor = Theme.Sub, Padding = new Padding(12, 8, 12, 6), Text = ThreadData.StiNote };
 
@@ -432,6 +483,7 @@ namespace Toolbox
             {
                 Dock = DockStyle.Fill, AllowUserToAddRows = false, ReadOnly = true,
                 RowHeadersVisible = false, BackgroundColor = Color.White, BorderStyle = BorderStyle.None,
+                GridColor = Color.Black, CellBorderStyle = DataGridViewCellBorderStyle.Single,   // v1.5.2：网格线统一纯黑 1px
                 ColumnHeadersHeight = 34, RowTemplate = { Height = 30 }, EnableHeadersVisualStyles = false,
                 Font = Theme.F(9.2f), SelectionMode = DataGridViewSelectionMode.FullRowSelect, MultiSelect = false,
                 AllowUserToResizeRows = false, AllowUserToResizeColumns = false
@@ -527,7 +579,9 @@ namespace Toolbox
             {
                 _cur = null;
                 profile.Spec = null; profile.Invalidate();
-                dimTlp.Controls.Clear();
+                // v1.5.2：不再 Clear 单元格（缓存复用），仅清空文本，避免下次选中时表格空白
+                if (_dimCells != null)
+                    foreach (var l in _dimCells) if (l != null) l.Text = "";
                 lblTapStd.Text = "–"; lblTapInfo.Text = "无匹配规格。";
                 lblNote.Text = "无匹配规格。";
             }
