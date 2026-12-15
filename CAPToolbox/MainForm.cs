@@ -230,7 +230,18 @@ namespace Toolbox
     internal class TabButton : Button
     {
         public int Num { get; }
-        public bool Active { get; set; }
+        private bool _active;
+        /// <summary>选中态；赋值即重绘，避免切换 Tab 后旧按钮残留选中底色、出现多项同时选中（v1.5.2 第三轮修复）。</summary>
+        public bool Active
+        {
+            get => _active;
+            set
+            {
+                if (_active == value) return;
+                _active = value;
+                Invalidate();
+            }
+        }
         public int PreferredWidth { get; }
 
         public TabButton(int num, string text)

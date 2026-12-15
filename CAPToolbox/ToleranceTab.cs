@@ -319,10 +319,18 @@ namespace Toolbox
             _tipFit = new TipBar();
 
             var wrap = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(18, 10, 12, 4) };
-            var top = new Panel { Dock = DockStyle.Top, Height = 30, BackColor = Color.White };
-            _swFit = new ModeSwitch { Dock = DockStyle.Right, Width = 250 };
+
+            // 顶部条：左侧「基孔/基轴 + 公称尺寸」选项行（v1.5.2 第三轮：从右侧结果卡底部移到左上角，与极限偏差参数行同构），
+            // 右侧为「极限偏差/配合公差」视图切换开关（固定 30 高、随宽度右对齐，复刻极限页 LayoutTopBar）。
+            var top = new Panel { Dock = DockStyle.Top, Height = 40, BackColor = Color.White };
+            _swFit = new ModeSwitch { Size = new Size(250, 30), Location = new Point(0, 5) };
             _swFit.Changed += m => ShowMode(m);
             top.Controls.Add(_swFit);
+            BuildFitOptions(top);
+            top.Resize += (s, e) =>
+            {
+                _swFit.Location = new Point(top.ClientSize.Width - _swFit.Width - 2, 5);
+            };
 
             var body = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
             var zone = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
@@ -343,12 +351,11 @@ namespace Toolbox
 
         private void BuildFitResult(Panel result)
         {
-            // 3 行：图例(顶) / 大结果(填满中间，消除原上下两个空 Percent 行造成的大片留白) / 选项行(底)
-            var tlp = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, BackColor = Color.White };
+            // 2 行：图例(顶) / 大结果(填满)；基孔/基轴+公称尺寸选项行已移至顶部条 BuildFitOptions
+            var tlp = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, BackColor = Color.White };
             tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             tlp.RowStyles.Add(new RowStyle(SizeType.AutoSize));    // 0 图例
             tlp.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); // 1 大结果
-            tlp.RowStyles.Add(new RowStyle(SizeType.AutoSize));   // 2 选项行
 
             // 图例
             var legend = new Panel { Dock = DockStyle.Fill, Height = 28 };
@@ -374,8 +381,15 @@ namespace Toolbox
             big.Controls.Add(copyBtn);
             copyBtn.BringToFront();   // 确保复制按钮位于 Dock=Fill 的自绘结果控件之上，不被遮挡
 
-            // 选项行：固定高度单行（基孔/基轴 + 公称尺寸）。v1.5.2：标签定宽、输入框右移，彻底消除文字压住输入框
-            var opt = new Panel { Dock = DockStyle.Fill, Height = 40, BackColor = Color.White };
+            tlp.Controls.Add(legend, 0, 0);
+            tlp.Controls.Add(big, 0, 1);
+            result.Controls.Add(tlp);
+        }
+
+        // 配合页顶部选项行（v1.5.2 第三轮：从右侧结果卡底部移到顶部条左侧，与极限偏差页参数行位置对齐）。
+        // 坐标沿用原 opt 面板（高 40）内的布局，整体平移到 top（高 40），零坐标风险。
+        private void BuildFitOptions(Panel host)
+        {
             _optHole = new OptBox { Checked = true, Text = "基孔制配合", Width = 100, Height = 28, Location = new Point(0, 6) };
             _optShaft = new OptBox { Checked = false, Text = "基轴制配合", Width = 100, Height = 28, Location = new Point(104, 6) };
             _optHole.Changed += (s, e) => { if (_optHole.Checked) { _baseHole = true; _optShaft.Checked = false; SyncBase(); } };
@@ -395,12 +409,9 @@ namespace Toolbox
             sizePanel.Controls.Add(pencil); sizePanel.Controls.Add(sizeLab);
             sizePanel.Controls.Add(_txtFitSize); sizePanel.Controls.Add(mm);
 
-            opt.Controls.Add(_optHole); opt.Controls.Add(_optShaft); opt.Controls.Add(sizePanel);
-
-            tlp.Controls.Add(legend, 0, 0);
-            tlp.Controls.Add(big, 0, 1);
-            tlp.Controls.Add(opt, 0, 2);
-            result.Controls.Add(tlp);
+            host.Controls.Add(_optHole);
+            host.Controls.Add(_optShaft);
+            host.Controls.Add(sizePanel);
         }
 
         private void SyncBase()

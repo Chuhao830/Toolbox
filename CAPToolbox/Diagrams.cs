@@ -36,18 +36,15 @@ namespace Toolbox
             g.TranslateTransform(ox, oy);
             g.ScaleTransform(scale, scale);
 
-            var ink = Color.FromArgb(0x2B, 0x33, 0x38);
-            var sub = Color.FromArgb(0x5A, 0x66, 0x6D);
-            var refLine = Color.FromArgb(0xB9, 0xC2, 0xC7);
-            var inner = Color.FromArgb(0x9A, 0xA4, 0xAB);
-
-            using (var penRef = new Pen(refLine, 1f) { DashStyle = DashStyle.Dash, DashPattern = new float[] { 6, 4 } })
-            using (var penOuter = new Pen(ink, 2.1f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
-            using (var penInner = new Pen(inner, 1.4f) { DashStyle = DashStyle.Dash, DashPattern = new float[] { 5, 4 }, LineJoin = LineJoin.Round })
-            using (var penDim = new Pen(sub, 1.2f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
-            using (var penAng = new Pen(sub, 1.2f))
-            using (var bText = new SolidBrush(Color.FromArgb(0x3A, 0x44, 0x4B)))
-            using (var bSub = new SolidBrush(sub))
+            // v1.5.2 第三轮：牙型图所有线条统一为纯黑、同一粗细（设计坐标 1.2f，经等比缩放后约 1 设备像素）；
+            // 仅保留实/虚线型以区分可见轮廓、内螺纹与参考线（工程制图语义），消除原先 2.1/1.4/1.2/1px 与多色造成的粗细明暗杂乱。
+            using (var penRef = new Pen(Color.Black, 1.2f) { DashStyle = DashStyle.Dash, DashPattern = new float[] { 6, 4 } })
+            using (var penOuter = new Pen(Color.Black, 1.2f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+            using (var penInner = new Pen(Color.Black, 1.2f) { DashStyle = DashStyle.Dash, DashPattern = new float[] { 5, 4 }, LineJoin = LineJoin.Round })
+            using (var penDim = new Pen(Color.Black, 1.2f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+            using (var penAng = new Pen(Color.Black, 1.2f))
+            using (var bText = new SolidBrush(Color.Black))
+            using (var bSub = new SolidBrush(Color.Black))
             using (var f14 = new Font("Segoe UI", 14f, FontStyle.Regular, GraphicsUnit.Pixel))
             using (var f135 = new Font("Segoe UI", 13.5f, FontStyle.Regular, GraphicsUnit.Pixel))
             using (var f15 = new Font("Segoe UI", 15f, FontStyle.Regular, GraphicsUnit.Pixel))
@@ -186,7 +183,7 @@ namespace Toolbox
                 if (isTaper)
                 {
                     float cx = 250, cy = 13, cw = 118, ch = 27;
-                    using (var penCone = new Pen(sub, 1.3f))
+                    using (var penCone = new Pen(Color.Black, 1.2f))
                     {
                         // 锥形轴向剖面（上下母线向右侧收敛，锥度做了夸张示意）
                         g.DrawLines(penCone, new[]
@@ -196,7 +193,7 @@ namespace Toolbox
                             new PointF(cx, cy)
                         });
                     }
-                    using (var penCL = new Pen(refLine, 1f) { DashStyle = DashStyle.DashDot })
+                    using (var penCL = new Pen(Color.Black, 1.2f) { DashStyle = DashStyle.DashDot })
                         g.DrawLine(penCL, cx - 8, cy + ch / 2, cx + cw + 8, cy + ch / 2);
                     using (var fTaper = new Font("Microsoft YaHei UI", 12.5f, FontStyle.Bold, GraphicsUnit.Pixel))
                         g.DrawString("锥管螺纹 · 锥度 1:16（圆锥角约 1°47′）", fTaper, bSub, cx + cw + 14, cy + 3);
@@ -270,7 +267,18 @@ namespace Toolbox
     /// <summary>质量计算形状等轴测线框示意图（定稿效果图 05 风格，支持 6 种形状）。</summary>
     public class MassShapeBox : Control
     {
-        public int Shape; // 0 长方体 1 圆柱 2 圆柱管 3 球 4 圆锥 5 圆环
+        private int _shapeIdx;
+        /// <summary>形状索引：0 长方体 1 圆柱 2 圆柱管 3 球 4 圆锥 5 圆环。赋值即重绘（v1.5.2 第三轮修复：原为公共字段，切换后不重绘，画面停在初始长方体）。</summary>
+        public int Shape
+        {
+            get => _shapeIdx;
+            set
+            {
+                if (_shapeIdx == value) return;
+                _shapeIdx = value;
+                Invalidate();
+            }
+        }
         public MassShapeBox()
         {
             DoubleBuffered = true;
