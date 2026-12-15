@@ -162,7 +162,8 @@ namespace Toolbox
             {
                 Dock = DockStyle.Fill, Radius = -1,
                 FillColor = Color.FromArgb(0xF6, 0xFB, 0xFA), BorderColor = Color.Black,   // v1.5.2：统一 1px 纯黑边框
-                Padding = new Padding(10)   // 内缩到圆角内，浅青底与牙型图同色
+                Padding = new Padding(10),  // 内缩到圆角内，浅青底与牙型图同色
+                Margin = new Padding(0, 0, 0, 10)   // 与下方尺寸表留 10px 白间距，避免两条黑边紧贴成 2px
             };
             profile = new ThreadProfileBox { Dock = DockStyle.Fill, BackColor = Color.FromArgb(0xF6, 0xFB, 0xFA) };
             profileBox.Controls.Add(profile);
@@ -200,13 +201,14 @@ namespace Toolbox
             var gridHost = new Panel
             {
                 Dock = DockStyle.Fill, BackColor = Color.Black,
-                Margin = new Padding(0, 0, 10, 0)   // 与右侧推荐底孔卡留 10px 白间距
+                Margin = new Padding(0, 0, 10, 0),  // 与右侧推荐底孔卡留 10px 白间距
+                Padding = new Padding(1, 1, 0, 0)   // 左上 1px 黑外框；右下外框由末行/末列 cell 的 margin 提供
             };
             dimTlp = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill, ColumnCount = 4, RowCount = 5,
                 BackColor = Color.Black, CellBorderStyle = TableLayoutPanelCellBorderStyle.None,
-                Margin = new Padding(0, 0, 1, 1)    // 右下 1px 黑，与 gridHost 共同形成均匀外框
+                Margin = new Padding(0)
             };
             // 第一列加宽到 30%，容纳“公称尺寸 M×螺距 P / 最小底孔径（咬合率）”，其余三列等宽
             dimTlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 30f));
@@ -277,7 +279,7 @@ namespace Toolbox
                 Text = text, Font = f, ForeColor = fg, BackColor = bg,
                 Dock = DockStyle.Fill, TextAlign = align,
                 AutoSize = false,
-                Margin = new Padding(1, 1, 0, 0)
+                Margin = new Padding(0, 0, 1, 1)   // 右下 1px 黑缝：相邻格只由一侧贡献，内部 1px；末行/末列同时构成右下外框
             };
             return lab;
         }
