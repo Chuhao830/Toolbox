@@ -54,15 +54,44 @@ jobs:
           Add-Type -AssemblyName System.Windows.Forms,System.Drawing
           Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
 
+          # Win32 for window resize + PrintWindow. The CI screen is only 1024x768 and the app
+          # auto-maximizes there, so Settings stacks vertically. Restore + resize to 1366x820
+          # (real-PC width) and capture the whole window via PrintWindow to verify the wide layout.
+          Add-Type -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int cx, int cy, uint f); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c); [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint f);' -Name Win32 -Namespace W32
+
+          try {
+            $h0 = $p.MainWindowHandle
+            if ($h0 -ne [IntPtr]::Zero) {
+              [W32.Win32]::ShowWindow($h0, 9) | Out-Null   # SW_RESTORE (exit auto-maximize)
+              Start-Sleep -Milliseconds 500
+              [W32.Win32]::SetWindowPos($h0, [IntPtr]::Zero, 0, 0, 1366, 820, 0x0004) | Out-Null  # SWP_NOZORDER
+              Start-Sleep -Milliseconds 1400
+              Write-Host "resized main window to 1366x820 hwnd=$h0"
+            } else { Write-Host "WARN MainWindowHandle zero before resize" }
+          } catch { Write-Host "early resize failed (non-blocking): $_" }
+
           function Save-Shot($name) {
             try {
-              $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-              $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+              $hwnd = $p.MainWindowHandle
+              $w = 1366; $h = 820
+              $bmp = New-Object System.Drawing.Bitmap $w, $h
               $g = [System.Drawing.Graphics]::FromImage($bmp)
-              $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+              $usedPw = $false
+              if ($hwnd -ne [IntPtr]::Zero) {
+                $hdc = $g.GetHdc()
+                try { $usedPw = [W32.Win32]::PrintWindow($hwnd, $hdc, 2) } finally { $g.ReleaseHdc($hdc) }
+              }
+              if (-not $usedPw) {
+                $g.Dispose(); $bmp.Dispose()
+                $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+                $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+                $g = [System.Drawing.Graphics]::FromImage($bmp)
+                $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+                $w = $b.Width; $h = $b.Height
+              }
               $bmp.Save((Join-Path (Get-Location) ".build/shots/$name.png"))
               $g.Dispose(); $bmp.Dispose()
-              Write-Host "shot $name ($($b.Width)x$($b.Height))"
+              Write-Host "shot $name ($w x $h, printwindow=$usedPw)"
             } catch { Write-Host "shot failed $name : $_" }
           }
 

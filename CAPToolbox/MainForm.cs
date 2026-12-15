@@ -246,6 +246,35 @@ namespace Toolbox
         // v1.5.3：自绘 Tab 不使用系统焦点虚线框——其上下边被 TabBar 边缘/选中指示条遮挡，
         // 只剩左右两条灰竖线显脏；选中态已由浅青底 + 青绿圆点 + 粗体字清晰表达。
         protected override bool ShowFocusCues => false;
+
+        // v1.5.3：彻底去掉 Button 窗口的系统 3D/主题边框。相邻按钮无缝排列时，右侧按钮左缘会露出
+        // 1px 灰色 3DLIGHT 竖线（#E0E0E0，贯穿按钮全高），FlatAppearance.BorderColor 无法控制它。
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                var cp = base.CreateParams;
+                cp.Style &= ~0x00800000;          // WS_BORDER
+                cp.ExStyle &= ~0x00000200;         // WS_EX_CLIENTEDGE
+                cp.ExStyle &= ~0x00020000;         // WS_EX_STATICEDGE
+                cp.ExStyle &= ~0x00000100;         // WS_EX_WINDOWEDGE
+                return cp;
+            }
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            const int WM_NCPAINT = 0x0085;
+            const int WM_NCACTIVATE = 0x0086;
+            if (m.Msg == WM_NCPAINT) { m.Result = IntPtr.Zero; return; }    // 不绘制非客户区边框
+            if (m.Msg == WM_NCACTIVATE) { m.Result = (IntPtr)1; return; } // 激活/失活均不重绘边框
+            base.WndProc(ref m);
+        }
+
+        protected override void OnPaintBackground(PaintEventArgs pevent)
+        {
+            // 不调用 base：Button 基类背景/主题绘制可能在边缘留下灰线；OnPaint 已整体填充白色。
+        }
         public int PreferredWidth { get; }
 
         public TabButton(int num, string text)
