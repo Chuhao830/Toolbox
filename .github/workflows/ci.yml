@@ -218,8 +218,8 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          name: 工具箱 v${{ github.ref_name }}
-          body_path: docs/ReleaseNotes_v${{ github.ref_name }}.md
+          name: 工具箱 ${{ github.ref_name }}
+          body_path: docs/ReleaseNotes_${{ github.ref_name }}.md
           files: |
             .build/Toolbox_v*.exe
             .build/Toolbox_v*_portable.zip
