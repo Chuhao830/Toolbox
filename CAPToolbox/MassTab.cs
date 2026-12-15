@@ -78,9 +78,10 @@ namespace Toolbox
             var title = new Label { Text = "物体质量计算", Left = 71, Top = y + 4, AutoSize = true, Font = Theme.F(17.25f, FontStyle.Bold), ForeColor = Theme.Ink };
             left.Controls.Add(tico); left.Controls.Add(title); y += 50;
 
-            // 形状
+            // 形状（绝对定位，与材质/密度等行同一几何：Left0 Top3 H30，统一 1px 边框；
+            // 不用 Dock=Fill——ComboBox 在 36px 宿主里 Dock 填充会丢失编辑区边框、只剩最右箭头块）
             y = AddRow(left, y, "形 状：", GlyphKind.Cube, out var shapeHost);
-            cbShape = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(11f), FlatStyle = FlatStyle.Flat };
+            cbShape = new ComboBox { Left = 0, Top = 3, Width = 301, Height = 30, DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(11f), FlatStyle = FlatStyle.Flat };
             cbShape.Items.AddRange(ShapeNames);
             cbShape.SelectedIndex = 0;
             cbShape.SelectedIndexChanged += (s, e) => { _shape = cbShape.SelectedIndex; diagram.Shape = _shape; RebuildDimRows(); Recalc(); };
@@ -122,8 +123,8 @@ namespace Toolbox
 
             // 密度 + 单位
             y = AddRow(left, y, "密 度：", GlyphKind.Grid, out var denHost);
-            txtDensity = new TextBox { Dock = DockStyle.Fill, Text = "7.85", Font = Theme.F(11f), BorderStyle = BorderStyle.FixedSingle };
-            cbDenUnit = new ComboBox { Dock = DockStyle.Right, Width = 104, DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(10.5f), FlatStyle = FlatStyle.Flat };
+            txtDensity = new TextBox { Left = 0, Top = 3, Width = 193, Height = 30, Text = "7.85", Font = Theme.F(11f), BorderStyle = BorderStyle.FixedSingle };
+            cbDenUnit = new ComboBox { Left = 197, Top = 3, Width = 104, Height = 30, DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(10.5f), FlatStyle = FlatStyle.Flat };
             cbDenUnit.Items.AddRange(new object[] { "g/cm³", "kg/m³" });
             cbDenUnit.SelectedIndex = 0;
             cbDenUnit.SelectedIndexChanged += (s, e) => Recalc();
@@ -132,15 +133,15 @@ namespace Toolbox
 
             // 数量
             y = AddRow(left, y, "数 量：", GlyphKind.Database, out var qtyHost);
-            txtQty = new TextBox { Dock = DockStyle.Fill, Text = "1", Font = Theme.F(11f), BorderStyle = BorderStyle.FixedSingle };
-            var qtyUnit = new Label { Text = "件", Dock = DockStyle.Right, Width = 34, TextAlign = ContentAlignment.MiddleRight, Font = Theme.F(11f), ForeColor = Theme.Ink };
+            txtQty = new TextBox { Left = 0, Top = 3, Width = 266, Height = 30, Text = "1", Font = Theme.F(11f), BorderStyle = BorderStyle.FixedSingle };
+            var qtyUnit = new Label { Left = 272, Top = 3, Width = 29, Height = 30, Text = "件", TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(11f), ForeColor = Theme.Ink };
             txtQty.TextChanged += (s, e) => Recalc();
             qtyHost.Controls.Add(txtQty); qtyHost.Controls.Add(qtyUnit);
 
             // 单价 + 单位
             y = AddRow(left, y, "单 价：", GlyphKind.Tag, out var priceHost);
-            txtPrice = new TextBox { Dock = DockStyle.Fill, Text = "8.50", Font = Theme.F(11f), BorderStyle = BorderStyle.FixedSingle };
-            cbPriceUnit = new ComboBox { Dock = DockStyle.Right, Width = 104, DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(10.5f), FlatStyle = FlatStyle.Flat };
+            txtPrice = new TextBox { Left = 0, Top = 3, Width = 193, Height = 30, Text = "8.50", Font = Theme.F(11f), BorderStyle = BorderStyle.FixedSingle };
+            cbPriceUnit = new ComboBox { Left = 197, Top = 3, Width = 104, Height = 30, DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(10.5f), FlatStyle = FlatStyle.Flat };
             cbPriceUnit.Items.AddRange(new object[] { "元/kg", "元/件" });
             cbPriceUnit.SelectedIndex = 0;
             cbPriceUnit.SelectedIndexChanged += (s, e) => Recalc();
@@ -150,7 +151,7 @@ namespace Toolbox
             // 识别（效果图无按钮，输入框占满，回车识别）
             y += 2;
             y = AddRow(left, y, "识 别：", GlyphKind.Search, out var specHost);
-            txtSpec = new TextBox { Dock = DockStyle.Fill, Font = Theme.F(10.5f), BorderStyle = BorderStyle.FixedSingle };
+            txtSpec = new TextBox { Left = 0, Top = 3, Width = 301, Height = 30, Font = Theme.F(10.5f), BorderStyle = BorderStyle.FixedSingle };
             SetCue(txtSpec, "输入尺寸自动识别，如：200*135*20");
             txtSpec.KeyDown += (s, e) => { if (e.KeyCode == System.Windows.Forms.Keys.Enter) ParseSpec(true); };
             specHost.Controls.Add(txtSpec);
@@ -278,7 +279,7 @@ namespace Toolbox
                 };
                 var lab = new Label { Left = 34, Top = top + 3, Width = 78, Height = 30, Text = names[i], Font = Theme.F(12f), ForeColor = Theme.Ink, TextAlign = ContentAlignment.MiddleLeft };
                 var tb = new TextBox { Left = 123, Top = top + 3, Width = 182, Height = 30, Text = defs[i], Font = Theme.F(11f), BorderStyle = BorderStyle.FixedSingle };
-                var cb = new ComboBox { Left = 313, Top = top + 2, Width = 111, DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(10.5f), FlatStyle = FlatStyle.Flat };
+                var cb = new ComboBox { Left = 313, Top = top + 2, Width = 111, Height = 30, DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(10.5f), FlatStyle = FlatStyle.Flat };
                 cb.Items.AddRange(UnitNames);
                 cb.SelectedIndex = 0;
                 tb.TextChanged += (s, e) => Recalc();
@@ -426,7 +427,14 @@ namespace Toolbox
     /// <summary>超大数字组：青绿数字（底部 3px 下划线）+ 右侧单位，横向 baseline 居中；点击复制数值。</summary>
     internal class BigNumberBox : Control
     {
-        public string Value = "0.00";
+        // 必须是属性并在赋值后 Invalidate：Recalc 每次输入都更新数值，
+        // 若用公共字段则画面停在旧值（与 MassShapeBox.Shape 同类的“改了不重绘”问题）。
+        private string _value = "0.00";
+        public string Value
+        {
+            get => _value;
+            set { if (_value != value) { _value = value; Invalidate(); } }
+        }
         public string Unit = "kg";
 
         public BigNumberBox()
