@@ -242,6 +242,10 @@ namespace Toolbox
                 Invalidate();
             }
         }
+
+        // v1.5.3：自绘 Tab 不使用系统焦点虚线框——其上下边被 TabBar 边缘/选中指示条遮挡，
+        // 只剩左右两条灰竖线显脏；选中态已由浅青底 + 青绿圆点 + 粗体字清晰表达。
+        protected override bool ShowFocusCues => false;
         public int PreferredWidth { get; }
 
         public TabButton(int num, string text)
@@ -250,6 +254,7 @@ namespace Toolbox
             Text = text;
             FlatStyle = FlatStyle.Flat;
             FlatAppearance.BorderSize = 0;
+            FlatAppearance.BorderColor = Color.White;   // v1.5.3：残留边框与白底同色，杜绝按钮边缘灰线
             FlatAppearance.MouseOverBackColor = Color.White;
             FlatAppearance.MouseDownBackColor = Color.White;
             BackColor = Color.White;
