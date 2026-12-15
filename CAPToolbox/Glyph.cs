@@ -1,27 +1,47 @@
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.IO;
+using System.Reflection;
 
 namespace Toolbox
 {
     public enum GlyphKind
     {
         Bolt, Wrench, Cube, Copy, Warn, Bulb, Search, Folder, Gear,
-        External, Pencil, Database, Check, Info, Close, Minus, Plus, Tag, Chart, Grid
+        External, Pencil, Database, Check, Info, Close, Minus, Plus, Tag, Chart, Grid, Coil
     }
 
     /// <summary>统一 24×24 线性图标（GDI+ 矢量绘制，颜色/尺寸参数化，无外部资源）。</summary>
     public static class Glyph
     {
-        public static Bitmap Make(GlyphKind kind, Color color, int size = 24, float stroke = 1.7f)
+        /// <summary>当前主显示器 DPI 缩放（PerMonitorV2 下用于高清位图，避免高 DPI 拉伸锯齿）。</summary>
+        public static float CurrentDpiScale()
         {
-            var bmp = new Bitmap(size, size);
+            try
+            {
+                using (var g = Graphics.FromHwnd(IntPtr.Zero))
+                    return g.DpiX / 96f;
+            }
+            catch { return 1f; }
+        }
+
+        /// <summary>
+        /// 生成线性图标位图。按 DPI 感知创建物理像素（size*dpiScale），高 DPI 下不被拉伸模糊；
+        /// dpiScale&lt;=0 时自动取系统 DPI。
+        /// </summary>
+        public static Bitmap Make(GlyphKind kind, Color color, int size = 24, float stroke = 1.7f, float dpiScale = 0f)
+        {
+            if (dpiScale <= 0f) dpiScale = CurrentDpiScale();
+            int px = Math.Max(1, (int)Math.Round(size * dpiScale));
+            var bmp = new Bitmap(px, px);
             using (var g = Graphics.FromImage(bmp))
             {
                 g.SmoothingMode = SmoothingMode.AntiAlias;
                 g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.PixelOffsetMode = PixelOffsetMode.HighQuality;
                 g.Clear(Color.Transparent);
-                float s = size / 24f;
+                float s = dpiScale * size / 24f;
                 g.ScaleTransform(s, s);
                 using (var pen = new Pen(color, stroke) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
                 using (var brush = new SolidBrush(color))
@@ -56,6 +76,7 @@ namespace Toolbox
                 case GlyphKind.Tag: DrawTag(g, pen); break;
                 case GlyphKind.Chart: DrawChart(g, pen); break;
                 case GlyphKind.Grid: DrawGrid(g, pen); break;
+                case GlyphKind.Coil: DrawCoil(g, pen); break;
             }
         }
 
@@ -90,6 +111,15 @@ namespace Toolbox
             g.DrawLine(p, 9.6f, 9.6f, 19.5f, 19.5f);
             g.DrawLine(p, 17.2f, 17.2f, 20.5f, 20.5f);
             g.Restore(st);
+        }
+
+        // 钢丝螺套（牙套）：套筒轮廓 + 三条斜螺纹线，小尺寸下清晰可辨
+        private static void DrawCoil(Graphics g, Pen p)
+        {
+            g.DrawRectangle(p, 6.5f, 4.5f, 11f, 15f);
+            g.DrawLine(p, 6.5f, 8.6f, 17.5f, 6.3f);
+            g.DrawLine(p, 6.5f, 12.6f, 17.5f, 10.3f);
+            g.DrawLine(p, 6.5f, 16.6f, 17.5f, 14.3f);
         }
 
         private static void DrawCube(Graphics g, Pen p)
@@ -221,22 +251,47 @@ namespace Toolbox
             }
         }
 
-        /// <summary>生成应用/托盘图标：青绿圆角方块 + 白色「工」字。</summary>
+        /// <summary>
+        /// 应用/托盘图标：优先加载嵌入的多尺寸 Assets/app.ico（16–256，标题栏/任务栏/托盘均清晰）；
+        /// 资源缺失时用 256 高清矢量工具箱兜底。
+        /// </summary>
         public static Icon MakeAppIcon(Color bg)
         {
-            using (var bmp = new Bitmap(64, 64))
+            try
+            {
+                var asm = Assembly.GetExecutingAssembly();
+                using (var st = asm.GetManifestResourceStream("Toolbox.Assets.app.ico"))
+                {
+                    if (st != null)
+                    {
+                        var ms = new MemoryStream();
+                        st.CopyTo(ms);
+                        ms.Position = 0;
+                        return new Icon(ms);
+                    }
+                }
+            }
+            catch { }
+            return MakeFallbackIcon(bg);
+        }
+
+        private static Icon MakeFallbackIcon(Color bg)
+        {
+            const int S = 256;
+            using (var bmp = new Bitmap(S, S))
             using (var g = Graphics.FromImage(bmp))
             {
                 g.SmoothingMode = SmoothingMode.AntiAlias;
                 g.Clear(Color.Transparent);
-                using (var path = RoundedRect(new Rectangle(2, 2, 60, 60), 13))
+                using (var path = RoundedRect(new Rectangle(6, 6, S - 12, S - 12), 52))
                 using (var br = new SolidBrush(bg))
                     g.FillPath(br, path);
-                using (var f = new Font("Microsoft YaHei UI", 30f, FontStyle.Bold, GraphicsUnit.Pixel))
-                using (var fb = new SolidBrush(Color.White))
+                using (var white = new SolidBrush(Color.White))
+                using (var penW = new Pen(Color.White, 16f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
                 {
-                    var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-                    g.DrawString("工", f, fb, new RectangleF(0, 2, 64, 60), sf);
+                    g.DrawLines(penW, new[] { new PointF(96, 122), new PointF(96, 86), new PointF(160, 86), new PointF(160, 122) });
+                    using (var box = RoundedRect(new Rectangle(52, 114, 152, 102), 18))
+                        g.FillPath(white, box);
                 }
                 IntPtr h = bmp.GetHicon();
                 return Icon.FromHandle(h);
@@ -244,9 +299,23 @@ namespace Toolbox
         }
 
         public static GraphicsPath RoundedRect(Rectangle r, int radius)
+            => RoundedRect(new RectangleF(r.X, r.Y, r.Width, r.Height), radius);
+
+        public static GraphicsPath RoundedRect(RectangleF r, float radius)
         {
-            int d = radius * 2;
             var path = new GraphicsPath();
+            if (r.Width <= 0 || r.Height <= 0)
+            {
+                path.AddRectangle(new RectangleF(r.X, r.Y, Math.Max(0, r.Width), Math.Max(0, r.Height)));
+                return path;
+            }
+            float rad = Math.Max(0f, Math.Min(radius, Math.Min(r.Width, r.Height) / 2f));
+            if (rad <= 0.01f)
+            {
+                path.AddRectangle(r);
+                return path;
+            }
+            float d = rad * 2;
             path.AddArc(r.X, r.Y, d, d, 180, 90);
             path.AddArc(r.Right - d, r.Y, d, d, 270, 90);
             path.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);

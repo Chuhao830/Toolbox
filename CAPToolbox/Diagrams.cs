@@ -58,25 +58,67 @@ namespace Toolbox
                 g.DrawLine(penRef, 180, 96, 612, 96);
                 g.DrawLine(penRef, 180, 140, 612, 140);
 
-                // 外螺纹牙型（实线）
-                var outer = new PointF[]
+                // 牙型几何随 Profile 变化：0=60°三角 1=55°三角 2=30°梯形 3=29°ACME 4=特殊/锯齿
+                int prof = Spec.Profile;
+                PointF[] outer, innerPts;
+                if (prof == 2 || prof == 3)
                 {
-                    new PointF(180,140), new PointF(212,140), new PointF(252,52), new PointF(292,52),
-                    new PointF(332,140), new PointF(372,140), new PointF(412,52), new PointF(452,52),
-                    new PointF(492,140), new PointF(532,140), new PointF(572,52), new PointF(612,52)
-                };
+                    // 梯形（30° Tr / 29° ACME）：宽牙顶、宽牙底、斜腰
+                    outer = new[]
+                    {
+                        new PointF(180,140), new PointF(204,140), new PointF(236,52), new PointF(284,52),
+                        new PointF(316,140), new PointF(348,140), new PointF(380,52), new PointF(428,52),
+                        new PointF(460,140), new PointF(492,140), new PointF(524,52), new PointF(572,52),
+                        new PointF(604,140), new PointF(612,140)
+                    };
+                    innerPts = new[]
+                    {
+                        new PointF(180,140), new PointF(204,140), new PointF(236,200), new PointF(284,200),
+                        new PointF(316,140), new PointF(348,140), new PointF(380,200), new PointF(428,200),
+                        new PointF(460,140), new PointF(492,140), new PointF(524,200), new PointF(572,200),
+                        new PointF(604,140), new PointF(612,140)
+                    };
+                }
+                else if (prof == 4)
+                {
+                    // 特殊/锯齿：单边斜
+                    outer = new[]
+                    {
+                        new PointF(180,140), new PointF(200,140), new PointF(290,52), new PointF(300,52),
+                        new PointF(324,140), new PointF(348,140), new PointF(438,52), new PointF(448,52),
+                        new PointF(468,140), new PointF(492,140), new PointF(582,52), new PointF(592,52),
+                        new PointF(612,140)
+                    };
+                    innerPts = new[]
+                    {
+                        new PointF(180,140), new PointF(200,140), new PointF(290,200), new PointF(300,200),
+                        new PointF(324,140), new PointF(348,140), new PointF(438,200), new PointF(448,200),
+                        new PointF(468,140), new PointF(492,140), new PointF(582,200), new PointF(592,200),
+                        new PointF(612,140)
+                    };
+                }
+                else
+                {
+                    // 三角螺纹：0=60° 普通公制/美制，1=55° 惠氏/管
+                    outer = new[]
+                    {
+                        new PointF(180,140), new PointF(212,140), new PointF(252,52), new PointF(292,52),
+                        new PointF(332,140), new PointF(372,140), new PointF(412,52), new PointF(452,52),
+                        new PointF(492,140), new PointF(532,140), new PointF(572,52), new PointF(612,52)
+                    };
+                    innerPts = new[]
+                    {
+                        new PointF(180,140), new PointF(212,140), new PointF(252,200), new PointF(292,200),
+                        new PointF(332,140), new PointF(372,140), new PointF(412,200), new PointF(452,200),
+                        new PointF(492,140), new PointF(532,140), new PointF(572,200), new PointF(612,200)
+                    };
+                }
                 g.DrawLines(penOuter, outer);
-
-                // 内螺纹（虚线，互补）
-                var innerPts = new PointF[]
-                {
-                    new PointF(180,140), new PointF(212,140), new PointF(252,200), new PointF(292,200),
-                    new PointF(332,140), new PointF(372,140), new PointF(412,200), new PointF(452,200),
-                    new PointF(492,140), new PointF(532,140), new PointF(572,200), new PointF(612,200)
-                };
                 g.DrawLines(penInner, innerPts);
 
-                // 左侧 H 系列标注（双箭头尺寸线）
+                // 左侧 H 系列标注（仅三角螺纹；梯形/锯齿的高度公式见下方公式区）
+                if (Spec.Profile == 0 || Spec.Profile == 1)
+                {
                 DimV(g, penDim, 58, 52, 140);
                 RotText(g, "H", f14, bText, 42, 100, -90);
                 DimV(g, penDim, 92, 52, 96);
@@ -87,6 +129,7 @@ namespace Toolbox
                 TextAt(g, "H1", f14, bText, 132, 98, 44, 16);
                 DimV(g, penDim, 156, 118, 140);
                 TextAt(g, "H/4", f14, bText, 164, 125, 44, 16);
+                }
 
                 // 右侧 d=D / d2=D2 / d1=D1
                 DimH(g, penDim, 612, 640, 52);
@@ -100,11 +143,29 @@ namespace Toolbox
                 DimH(g, penDim, 252, 412, 216);
                 TextAt(g, "P", f15b, bText, 300, 196, 52, 18);
 
-                // 角度弧（按 SVG A26 几何反推：外接矩形 244.22,73.35,52,52，起始 282.8°，扫 69.8°）
-                g.DrawArc(penAng, 244.22f, 73.35f, 52, 52, 282.8f, 69.8f);
-                TextAt(g, "60°", f135, bText, 276, 82, 34, 16);
-                TextAt(g, "30°", f135, bText, 222, 78, 34, 16);
-                TextAt(g, "30°", f135, bText, 292, 78, 34, 16);
+                // 牙型角标注（随 Profile 变化）
+                if (prof == 2 || prof == 3)
+                {
+                    string ang = prof == 2 ? "30°" : "29°";
+                    string half = prof == 2 ? "15°" : "14.5°";
+                    g.DrawArc(penAng, 212, 76, 42, 42, 250, 72);
+                    TextAt(g, ang, f135, bText, 210, 58, 46, 16);
+                    TextAt(g, half, f135, bText, 182, 106, 42, 16);
+                    TextAt(g, "梯形牙型", fCn, bSub, 300, 58, 84, 18);
+                }
+                else if (prof == 4)
+                {
+                    TextAt(g, "锯齿/特殊牙型", fCn, bSub, 232, 66, 128, 18);
+                }
+                else
+                {
+                    string ang = prof == 1 ? "55°" : "60°";
+                    string half = prof == 1 ? "27.5°" : "30°";
+                    g.DrawArc(penAng, 244.22f, 73.35f, 52, 52, 282.8f, 69.8f);
+                    TextAt(g, ang, f135, bText, 276, 82, 34, 16);
+                    TextAt(g, half, f135, bText, 222, 78, 34, 16);
+                    TextAt(g, half, f135, bText, 292, 78, 34, 16);
+                }
 
                 // 内/外螺纹文字
                 TextAt(g, "内螺纹", fCn, bSub, 424, 82, 60, 18);

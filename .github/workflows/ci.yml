@@ -1,0 +1,122 @@
+name: CI / Release
+
+# 推送 main / PR 时：Windows 真实编译 + 84 项数据回归 + 发布校验 + 启动截图冒烟
+# 推送 v* 标签时：额外组装中文名/英文名三附件并自动发布到 GitHub Release
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: 数据回归（84 项断言：公差/配合 + 螺纹 432 条 + 牙套 47 + 材料）
+        run: dotnet run --project tests/Regression/Regression.csproj -c Release
+
+      - name: 编译主工程（WinForms / net8.0-windows）
+        run: dotnet build CAPToolbox/CAPToolbox.csproj -c Release
+
+      - name: 发布单文件自包含 win-x64
+        run: >
+          dotnet publish CAPToolbox/CAPToolbox.csproj -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:EnableCompressionInSingleFile=true -o .build/single
+
+      - name: 发布文件夹版（零 %TEMP% 解压）
+        run: >
+          dotnet publish CAPToolbox/CAPToolbox.csproj -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=false -o .build/folder
+
+      - name: 启动冒烟 + 桌面截图（folder 版，无解压延迟）
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $ErrorActionPreference = "Continue"
+          New-Item -ItemType Directory -Force -Path .build/shots | Out-Null
+          $exe = (Resolve-Path ".build/folder/Toolbox.exe").Path
+          $p = Start-Process -FilePath $exe -PassThru
+          Start-Sleep -Seconds 18
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
+          $bmp.Save((Join-Path (Get-Location) ".build/shots/startup.png"))
+          $g.Dispose(); $bmp.Dispose()
+          # 若出现“启动错误”对话框，判定冒烟失败（截图仍会上传供排查）
+          $errWin = Get-Process | Where-Object { $_.MainWindowTitle -like '*启动错误*' -or $_.MainWindowTitle -like '*未处理*' }
+          if ($errWin) { Write-Host "检测到错误窗口: $($errWin.MainWindowTitle)"; Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue; exit 1 }
+          if ($p.HasExited) { Write-Host "进程提前退出 ExitCode=$($p.ExitCode)"; exit 1 }
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+          Write-Host "冒烟通过：进程存活 18s，截图已保存"
+
+      - name: 上传启动截图
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: startup-screenshot
+          path: .build/shots/*.png
+          if-no-files-found: ignore
+
+      - name: 组装发布附件（仅 v* 标签，全 ASCII 文件名以兼容 Windows runner）
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+          $OutputEncoding = [System.Text.Encoding]::UTF8
+          $ver = $env:GITHUB_REF_NAME.TrimStart('v')
+
+          # 1) 单文件
+          Copy-Item ".build/single/Toolbox.exe" ".build/Toolbox_v$ver.exe" -Force
+
+          # 2) 文件夹便携版（ASCII 目录/zip 名；包内额外放中文名 exe 副本，失败不阻断）
+          $port = ".build/Toolbox_v$ver`_portable"
+          New-Item -ItemType Directory -Force -Path $port | Out-Null
+          Copy-Item ".build/folder/*" "$port/" -Recurse -Force
+          try { Copy-Item "$port/Toolbox.exe" "$port/工具箱.exe" -Force } catch { Write-Host "中文 exe 副本跳过: $_" }
+          Compress-Archive -Path $port -DestinationPath ".build/Toolbox_v$ver`_portable.zip" -Force
+
+          # 3) 源码包（ASCII 目录/zip 名，排除 bin/obj）
+          $src = ".build/Toolbox_v$ver`_src"
+          New-Item -ItemType Directory -Force -Path $src | Out-Null
+          Copy-Item "CAPToolbox" "$src/CAPToolbox" -Recurse -Force
+          Remove-Item "$src/CAPToolbox/bin","$src/CAPToolbox/obj" -Recurse -Force -ErrorAction SilentlyContinue
+          foreach ($d in @("packaging","docs","tests",".github")) {
+            if (Test-Path $d) { Copy-Item $d "$src/$d" -Recurse -Force }
+          }
+          Get-ChildItem "$src/tests" -Recurse -Directory -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -in 'bin','obj' } | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+          Copy-Item "README.md","build.ps1","build.sh",".gitignore" $src -Force
+          Compress-Archive -Path "$src/*" -DestinationPath ".build/Toolbox_v$ver`_src.zip" -Force
+
+          Get-ChildItem ".build/Toolbox_v$ver*" | ForEach-Object { Write-Host ("{0}  {1:N1} MB" -f $_.Name, ($_.Length/1MB)) }
+
+      - name: 发布到 GitHub Release（仅 v* 标签）
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: 工具箱 v${{ github.ref_name }}
+          body_path: docs/ReleaseNotes_v${{ github.ref_name }}.md
+          files: |
+            .build/Toolbox_v*.exe
+            .build/Toolbox_v*_portable.zip
+            .build/Toolbox_v*_src.zip
+          generate_release_notes: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

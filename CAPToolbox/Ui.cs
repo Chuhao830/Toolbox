@@ -151,12 +151,47 @@ namespace Toolbox
             catch (Exception ex) { DiagLog.Write("DWM 圆角设置失败(忽略): " + ex.Message); }
         }
 
-        /// <summary>给任意控件套圆角裁剪区域（卡片/面板）。</summary>
+        /// <summary>
+        /// 全局控件圆角半径（px），所有自绘卡片/面板统一引用。
+        /// square=0（直角）；round=8；auto 由 AppConfig.EffectiveRadius 按系统判定（Win11=8，Win10=0）。
+        /// </summary>
+        public static int CornerRadius
+        {
+            get
+            {
+                try { return AppConfig.Current != null && AppConfig.Current.EffectiveRadius == "round" ? 8 : 0; }
+                catch { return 0; }
+            }
+        }
+
+        /// <summary>设置切换后递归刷新整棵控件树：RoundPanel 重设 Region 并重绘，实现直角/圆角实时生效。</summary>
+        public static void ApplyRadius(Control root)
+        {
+            if (root == null) return;
+            ApplyRadiusOne(root);
+            foreach (Control c in root.Controls) ApplyRadius(c);
+        }
+
+        private static void ApplyRadiusOne(Control c)
+        {
+            try
+            {
+                if (c is RoundPanel rp) rp.RefreshRadius();
+            }
+            catch { }
+        }
+
+        /// <summary>给任意控件套圆角裁剪区域（卡片/面板）；radius&lt;=0 时清除裁剪（直角）。</summary>
         public static void RoundRegion(Control c, int radius)
         {
             try
             {
-                if (c.Width <= 0 || c.Height <= 0) return;
+                if (c == null || c.Width <= 0 || c.Height <= 0) return;
+                if (radius <= 0)
+                {
+                    if (c.Region != null) { c.Region.Dispose(); c.Region = null; }
+                    return;
+                }
                 using (var path = Glyph.RoundedRect(new Rectangle(0, 0, c.Width, c.Height), radius))
                     c.Region = new Region(path);
             }
@@ -187,7 +222,17 @@ namespace Toolbox
             {
                 using (var f = Theme.F(20f, FontStyle.Bold))
                 using (var b = new SolidBrush(Theme.TealDark))
-                    g.DrawString(Title, f, b, 20, 8);
+                {
+                    if (string.IsNullOrEmpty(Sub))
+                    {
+                        var sf = new StringFormat { LineAlignment = StringAlignment.Center };
+                        g.DrawString(Title, f, b, new RectangleF(20, 0, Width - 40, Height), sf);
+                    }
+                    else
+                    {
+                        g.DrawString(Title, f, b, 20, 8);
+                    }
+                }
             }
             if (!string.IsNullOrEmpty(Sub))
             {

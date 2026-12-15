@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 # ============================================================================
-# 工具箱 Toolbox v1.3.1 —— Linux/macOS 交叉发布 win-x64 全部交付物
+# 工具箱 Toolbox v1.4.1 —— Linux/macOS 交叉发布 win-x64 全部交付物
 # 用法：bash build.sh
 # 前提：已安装 .NET 8 SDK（https://dotnet.microsoft.com/download/dotnet/8.0）
 # 产物（脚本所在目录）：
-#   工具箱_v1.3.1.exe                 单文件自包含（约 64MB，免解压直接双击）
-#   工具箱_v1.3.1_免解压便携版.zip     文件夹版（零系统盘临时解压，约 60MB）
-#   工具箱_v1.3.1_源码.zip            源码 + 文档 + 打包脚本
+#   工具箱_v1.4.1.exe                 单文件自包含（约 64MB，免解压直接双击）
+#   工具箱_v1.4.1_免解压便携版.zip     文件夹版（零系统盘临时解压，约 60MB）
+#   工具箱_v1.4.1_源码.zip            源码 + 文档 + 打包脚本
 # ============================================================================
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJ="$ROOT/CAPToolbox"
-VER="1.3.1"
+VER="1.4.1"
 NAME="工具箱_v${VER}"
 
 export PATH="$HOME/.dotnet:$PATH"
@@ -61,6 +61,15 @@ else
 fi
 cp -a "$ROOT/packaging" "$SRC/"
 cp -a "$ROOT/docs" "$SRC/"
+if [ -d "$ROOT/tests" ]; then
+  if command -v rsync >/dev/null 2>&1; then
+    rsync -a --exclude='bin/' --exclude='obj/' "$ROOT/tests/" "$SRC/tests/"
+  else
+    cp -a "$ROOT/tests" "$SRC/"
+    find "$SRC/tests" -type d \( -name bin -o -name obj \) -prune -exec rm -rf {} + 2>/dev/null || true
+  fi
+fi
+[ -d "$ROOT/.github" ] && cp -a "$ROOT/.github" "$SRC/"
 cp "$ROOT/README.md" "$ROOT/build.ps1" "$ROOT/build.sh" "$ROOT/.gitignore" "$SRC/"
 ( cd "$ROOT/.build/src" && zip -qr "$ROOT/${NAME}_源码.zip" "${NAME}_源码" )
 

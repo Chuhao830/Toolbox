@@ -45,10 +45,10 @@ namespace Toolbox
         internal static readonly (string L, int G0, int G1, int Gap)[] Cols =
         {
             ("a",9,13,0),("b",9,13,0),("c",9,12,0),
-            ("cd",5,10,18),("d",5,13,0),("e",5,10,0),("ef",3,10,0),("f",3,9,0),("fg",3,9,0),
-            ("g",3,9,0),("h",2,14,0),("js",2,14,0),("j",5,10,0),
-            ("k",3,13,18),("m",3,12,0),("n",3,10,0),("p",3,10,0),("r",3,10,0),("s",3,10,0),
-            ("t",5,10,0),("u",5,10,0),("v",5,10,0),("x",5,10,0),("y",6,10,0),("z",6,10,0),
+            ("cd",5,10,26),("d",5,13,0),("e",5,10,0),("ef",3,10,0),("f",3,9,0),("fg",3,9,0),
+            ("g",3,9,0),("h",2,14,0),("js",2,14,14),("j",5,10,0),
+            ("k",3,13,26),("m",3,12,0),("n",3,10,0),("p",3,10,0),("r",3,10,0),("s",3,10,0),
+            ("t",5,10,0),("u",5,10,0),("v",5,10,0),("x",5,10,0),("y",6,10,26),("z",6,10,0),
             ("za",7,11,0),("zb",7,11,0),("zc",7,12,0)
         };
         // 效果图 01 定制高亮集合（轴）
@@ -115,7 +115,7 @@ namespace Toolbox
             // 左参数卡
             var card = new RoundPanel
             {
-                Dock = DockStyle.Left, Width = 246, Radius = 8,
+                Dock = DockStyle.Left, Width = 258, Radius = -1,
                 FillColor = Color.FromArgb(0xF7, 0xFB, 0xFA), BorderColor = Theme.Line,
                 Margin = new Padding(0, 0, 16, 0)
             };
@@ -177,10 +177,20 @@ namespace Toolbox
 
             AddProw(card, ref y, "公称尺寸", out var h3);
             _txtSize = new TextBox { Dock = DockStyle.Fill, Text = "100", Font = Theme.F(11f), BorderStyle = BorderStyle.FixedSingle };
-            var unit = new Label { Text = "mm", Dock = DockStyle.Right, Width = 22, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(9.5f), ForeColor = Theme.Sub };
+            var unit = new Label { Text = "mm", Dock = DockStyle.Right, Width = 34, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(10f), ForeColor = Theme.Sub };
             _txtSize.TextChanged += (s, e) => OnNominalChanged();
             h3.Controls.Add(_txtSize);
             h3.Controls.Add(unit);
+
+            var chkAll = new CheckBox
+            {
+                Left = 97, Top = y + 2, Width = 152, Height = 28,
+                Text = "显示 y/z 等全部代号",
+                Font = Theme.F(10f), ForeColor = Theme.Sub,
+                Checked = false, Cursor = Cursors.Hand, BackColor = Color.Transparent
+            };
+            chkAll.CheckedChanged += (s, e) => _map.SetShowAll(chkAll.Checked);
+            card.Controls.Add(chkAll);
         }
 
         private static void AddProw(Panel card, ref int y, string label, out Panel host)
@@ -190,7 +200,7 @@ namespace Toolbox
                 Left = 14, Top = y + 3, Width = 74, Height = 30, Text = label,
                 Font = Theme.F(10.9f), ForeColor = Theme.Ink, TextAlign = ContentAlignment.MiddleLeft
             };
-            host = new Panel { Left = 97, Top = y, Width = 135, Height = 33 };
+            host = new Panel { Left = 97, Top = y, Width = 146, Height = 33 };
             card.Controls.Add(l);
             card.Controls.Add(host);
             y += 33 + 13;
@@ -200,34 +210,34 @@ namespace Toolbox
         {
             _float = new RoundPanel
             {
-                Width = 322, Height = 98, Radius = 10,
-                FillColor = Color.FromArgb(255, 255, 255), BorderColor = Theme.Line
+                Width = 404, Height = 132, Radius = -1,
+                FillColor = Color.FromArgb(255, 255, 255), BorderColor = Theme.Green
             };
             _lblNom = new Label
             {
-                Font = new Font("Segoe UI", 29f, FontStyle.Bold, GraphicsUnit.Point),
-                ForeColor = Color.FromArgb(0x2B, 0x33, 0x38), AutoSize = true, Location = new Point(18, 15), Text = "100"
+                Font = new Font("Segoe UI", 36f, FontStyle.Bold, GraphicsUnit.Point),
+                ForeColor = Color.FromArgb(0x2B, 0x33, 0x38), AutoSize = true, Location = new Point(22, 14), Text = "100"
             };
             _lblLetter = new Label
             {
-                Font = new Font("Segoe UI", 18f, FontStyle.Bold, GraphicsUnit.Point),
-                ForeColor = Color.FromArgb(0x2B, 0x33, 0x38), AutoSize = true, Location = new Point(96, 38), Text = "h6"
+                Font = new Font("Segoe UI", 22f, FontStyle.Bold, GraphicsUnit.Point),
+                ForeColor = Theme.Green, AutoSize = true, Location = new Point(132, 68), Text = "h6"
             };
             _lblUp = new Label
             {
-                Font = new Font("Segoe UI", 18f, FontStyle.Bold, GraphicsUnit.Point),
-                ForeColor = Theme.UpBlue, AutoSize = true, Location = new Point(150, 13), Text = "+0"
+                Font = new Font("Segoe UI", 24f, FontStyle.Bold, GraphicsUnit.Point),
+                ForeColor = Theme.UpBlue, AutoSize = true, Location = new Point(214, 14), Text = "+0"
             };
             _lblDn = new Label
             {
-                Font = new Font("Segoe UI", 18f, FontStyle.Bold, GraphicsUnit.Point),
-                ForeColor = Theme.Red, AutoSize = true, Location = new Point(150, 50), Text = "−0.022"
+                Font = new Font("Segoe UI", 24f, FontStyle.Bold, GraphicsUnit.Point),
+                ForeColor = Theme.Red, AutoSize = true, Location = new Point(214, 70), Text = "−0.022"
             };
             var copyBtn = new Button
             {
-                Size = new Size(34, 34), Location = new Point(270, 32), FlatStyle = FlatStyle.Flat,
+                Size = new Size(42, 42), Location = new Point(350, 45), FlatStyle = FlatStyle.Flat,
                 BackColor = Color.White, Cursor = Cursors.Hand, Text = "",
-                Image = Glyph.Make(GlyphKind.Copy, Theme.Sub, 20, 1.7f), ImageAlign = ContentAlignment.MiddleCenter
+                Image = Glyph.Make(GlyphKind.Copy, Theme.Sub, 22, 1.7f), ImageAlign = ContentAlignment.MiddleCenter
             };
             copyBtn.FlatAppearance.BorderColor = Theme.Line;
             copyBtn.FlatAppearance.BorderSize = 1;
@@ -243,7 +253,7 @@ namespace Toolbox
         {
             if (_float == null || _map == null) return;
             var main = _float.Parent;
-            _float.Location = new Point(main.Width - _float.Width - 6, main.Height - _float.Height - 2);
+            _float.Location = new Point(main.Width - _float.Width - 12, main.Height - _float.Height - 10);
         }
 
         // ===================== 配合公差视图 =====================
@@ -641,8 +651,9 @@ namespace Toolbox
         public double Nominal = 100;
         public event Action<string, int> Picked;
 
-        private const float CW = 33, CH = 27, GX = 4, GY = 4;
-        private readonly float _totalW, _totalH;
+        private const float CW = 40, CH = 28, GX = 6, GY = 6;
+        private float _totalW, _totalH;
+        public bool ShowAllColumns;
         private readonly List<RectangleF> _hit = new List<RectangleF>();
         private readonly List<string> _hitCode = new List<string>();
 
@@ -651,10 +662,34 @@ namespace Toolbox
             DoubleBuffered = true;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             BackColor = Color.White;
+            RecalcSize();
+        }
+
+        private IEnumerable<(string L, int G0, int G1, int Gap)> ActiveCols()
+        {
+            if (ShowAllColumns) return ToleranceTab.Cols;
+            var list = new List<(string L, int G0, int G1, int Gap)>();
+            foreach (var c in ToleranceTab.Cols)
+            {
+                if (c.L == "y") break;
+                list.Add(c);
+            }
+            return list;
+        }
+
+        private void RecalcSize()
+        {
             int x = 0, maxG = 14;
-            foreach (var c in ToleranceTab.Cols) { x += c.Gap; x += (int)(CW + GX); }
+            foreach (var c in ActiveCols()) { x += c.Gap; x += (int)(CW + GX); }
             _totalW = x - GX;
             _totalH = (maxG - 1) * (CH + GY) + CH;
+        }
+
+        public void SetShowAll(bool v)
+        {
+            ShowAllColumns = v;
+            RecalcSize();
+            Invalidate();
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -665,16 +700,17 @@ namespace Toolbox
             g.Clear(BackColor);
             _hit.Clear(); _hitCode.Clear();
 
-            float scale = Math.Min((Width - 6) / _totalW, (Height - 106) / _totalH);
-            if (scale <= 0) scale = 0.5f;
-            float ox = (Width - _totalW * scale) / 2f;
-            if (ox < 4) ox = 4;
-            float oy = 2;
+            float scale = Math.Min((Width - 20) / _totalW, (Height - 150) / _totalH);
+            if (scale <= 0.5f) scale = 0.5f;
+            if (scale > 1.15f) scale = 1.15f;
+            float ox = (_totalW * scale >= Width - 24) ? 10f : (Width - _totalW * scale) / 2f;
+            if (ox < 6) ox = 6;
+            float oy = 4;
 
             g.TranslateTransform(ox, oy);
             g.ScaleTransform(scale, scale);
 
-            using (var f = new Font("Segoe UI", 12f, FontStyle.Regular, GraphicsUnit.Pixel))
+            using (var f = new Font("Segoe UI", 13f, FontStyle.Regular, GraphicsUnit.Pixel))
             using (var penBorder = new Pen(Color.FromArgb(0xC7, 0xD0, 0xD4), 1f))
             using (var penSel = new Pen(Theme.TealDark, 2.5f / scale))
             using (var bWhite = new SolidBrush(Color.White))
@@ -684,7 +720,7 @@ namespace Toolbox
             using (var bWhiteTxt = new SolidBrush(Color.White))
             {
                 int x = 0;
-                foreach (var c in ToleranceTab.Cols)
+                foreach (var c in ActiveCols())
                 {
                     x += c.Gap;
                     for (int gr = c.G0; gr <= c.G1; gr++)
@@ -699,7 +735,7 @@ namespace Toolbox
                         Brush bg = pref ? bGreen : common ? bBlue : bWhite;
                         Brush fg = (pref || common) ? bWhiteTxt : bInk;
 
-                        var path = RoundRect(rect, 2);
+                        var path = RoundRect(rect, 3);
                         g.FillPath(bg, path);
                         g.DrawPath(penBorder, path);
                         var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
@@ -708,7 +744,7 @@ namespace Toolbox
                         if (code == Letter + Grade.ToString(CultureInfo.InvariantCulture))
                         {
                             var sel = new RectangleF(rect.X + 1.2f, rect.Y + 1.2f, rect.Width - 2.4f, rect.Height - 2.4f);
-                            g.DrawPath(penSel, RoundRect(sel, 2));
+                            g.DrawPath(penSel, RoundRect(sel, 3));
                         }
 
                         _hit.Add(new RectangleF(ox + rect.X * scale, oy + rect.Y * scale, rect.Width * scale, rect.Height * scale));
@@ -738,10 +774,18 @@ namespace Toolbox
 
         internal static GraphicsPath RoundRect(RectangleF r, float radius)
         {
-            float d = radius * 2;
             var p = new GraphicsPath();
-            if (d > r.Width) d = r.Width;
-            if (d > r.Height) d = r.Height;
+            if (r.Width <= 0 || r.Height <= 0)
+            {
+                p.AddRectangle(new RectangleF(r.X, r.Y, Math.Max(0, r.Width), Math.Max(0, r.Height)));
+                return p;
+            }
+            float d = Math.Max(0f, Math.Min(radius * 2f, Math.Min(r.Width, r.Height)));
+            if (d <= 0.01f)
+            {
+                p.AddRectangle(r);
+                return p;
+            }
             p.AddArc(r.X, r.Y, d, d, 180, 90);
             p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
             p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
@@ -1055,27 +1099,89 @@ namespace Toolbox
     // ===================== 圆角卡片 =====================
     internal class RoundPanel : Panel
     {
-        public int Radius = 8;
+        // -1 = 跟随全局 Theme.CornerRadius（设置页直角/圆角实时生效）；>=0 = 显式半径
+        public int Radius = -1;
         public Color FillColor = Color.White;
         public Color BorderColor = Theme.Line;
+
+        public int EffectiveRadius => Radius < 0 ? Theme.CornerRadius : Radius;
+
         public RoundPanel()
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw | ControlStyles.SupportsTransparentBackColor, true);
             BackColor = Color.Transparent;
         }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            ApplyRegion();
+        }
+
+        protected override void OnResize(EventArgs eventargs)
+        {
+            base.OnResize(eventargs);
+            ApplyRegion();
+        }
+
+        /// <summary>按当前半径重设 Region（裁剪子控件溢出圆角）；半径 0 时清除裁剪（直角）。</summary>
+        public void RefreshRadius()
+        {
+            ApplyRegion();
+            Invalidate();
+        }
+
+        private void ApplyRegion()
+        {
+            try
+            {
+                if (Width <= 0 || Height <= 0) return;
+                int r = EffectiveRadius;
+                if (r <= 0)
+                {
+                    if (Region != null) { Region.Dispose(); Region = null; }
+                    return;
+                }
+                using (var path = BandMapBox.RoundRect(new RectangleF(0, 0, Width, Height), r))
+                {
+                    var old = Region;
+                    Region = new Region(path);
+                    old?.Dispose();
+                }
+            }
+            catch { }
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.Clear(Parent != null ? Parent.BackColor : Color.White);
-            var rect = new RectangleF(0.5f, 0.5f, Width - 1, Height - 1);
-            using (var path = BandMapBox.RoundRect(rect, Radius))
-            using (var b = new SolidBrush(FillColor))
-            using (var p = new Pen(BorderColor, 1f))
+            try
             {
-                g.FillPath(b, path);
-                g.DrawPath(p, path);
+                g.Clear(Parent != null ? Parent.BackColor : Color.White);
+                int r = EffectiveRadius;
+                var rect = new RectangleF(0.5f, 0.5f, Math.Max(0, Width - 1), Math.Max(0, Height - 1));
+                if (r <= 0)
+                {
+                    using (var b = new SolidBrush(FillColor))
+                    using (var p = new Pen(BorderColor, 1f))
+                    {
+                        g.FillRectangle(b, rect);
+                        g.DrawRectangle(p, rect.X, rect.Y, rect.Width, rect.Height);
+                    }
+                }
+                else
+                {
+                    using (var path = BandMapBox.RoundRect(rect, r))
+                    using (var b = new SolidBrush(FillColor))
+                    using (var p = new Pen(BorderColor, 1f))
+                    {
+                        g.FillPath(b, path);
+                        g.DrawPath(p, path);
+                    }
+                }
             }
+            catch { }
             base.OnPaint(e);
         }
     }

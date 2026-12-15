@@ -100,11 +100,10 @@ namespace Toolbox
             // 右：规格列表卡（300）
             var listCard = new RoundPanel
             {
-                Dock = DockStyle.Right, Width = 300, Radius = 10,
+                Dock = DockStyle.Right, Width = 300, Radius = -1,
                 FillColor = Color.White, BorderColor = Theme.Line,
                 Margin = new Padding(16, 0, 0, 0)
             };
-            ClipRound(listCard, 10);
 
             var searchBar = new Panel { Dock = DockStyle.Top, Height = 54, BackColor = Color.White, Padding = new Padding(10, 10, 10, 10) };
             txtSearch = new TextBox { Dock = DockStyle.Fill, Font = Theme.F(10.5f), BorderStyle = BorderStyle.FixedSingle };
@@ -140,37 +139,36 @@ namespace Toolbox
             // 左：详情卡
             var card = new RoundPanel
             {
-                Dock = DockStyle.Fill, Radius = 10, FillColor = Color.White, BorderColor = Theme.Line,
+                Dock = DockStyle.Fill, Radius = -1, FillColor = Color.White, BorderColor = Theme.Line,
                 Padding = new Padding(16, 10, 16, 8)
             };
-            ClipRound(card, 10);
 
             // 底部说明（卡片内）
             lblNote = new Label
             {
-                Dock = DockStyle.Top, Height = 30, Font = Theme.F(9f), ForeColor = Theme.Weak,
-                Padding = new Padding(2, 7, 2, 0), Text = ""
+                Dock = DockStyle.Bottom, Height = 28, Font = Theme.F(9f), ForeColor = Theme.Weak,
+                Padding = new Padding(2, 4, 2, 0), Text = ""
             };
 
             // 尺寸表 + 推荐底孔
-            var dimRow = new Panel { Dock = DockStyle.Top, Height = 198, BackColor = Color.White };
+            var dimRow = new Panel { Dock = DockStyle.Bottom, Height = 224, BackColor = Color.White };
             BuildDimTable(dimRow);
             BuildTapPanel(dimRow);
 
             // 牙型图（固定 228）
             var profileBox = new RoundPanel
             {
-                Dock = DockStyle.Top, Height = 228, Radius = 8,
+                Dock = DockStyle.Fill, Radius = -1,
                 FillColor = Color.FromArgb(0xF6, 0xFB, 0xFA), BorderColor = Theme.Line2,
                 Padding = new Padding(4)
             };
             profile = new ThreadProfileBox { Dock = DockStyle.Fill, BackColor = Color.FromArgb(0xF6, 0xFB, 0xFA) };
             profileBox.Controls.Add(profile);
 
-            // Dock Top 逆序：先加的在下方
-            card.Controls.Add(lblNote);
-            card.Controls.Add(dimRow);
+            // Dock 布局：Fill 先加（最后填充剩余），Bottom 按从下到上顺序后加
             card.Controls.Add(profileBox);
+            card.Controls.Add(dimRow);
+            card.Controls.Add(lblNote);
 
             body.Controls.Add(card);
             body.Controls.Add(listCard);
@@ -179,19 +177,6 @@ namespace Toolbox
             wrap.Controls.Add(head);
             pnlMain.Controls.Add(wrap);
             pnlMain.Controls.Add(_tip);
-        }
-
-        private static void ClipRound(Control c, int radius)
-        {
-            void Apply()
-            {
-                if (c.Width <= 0 || c.Height <= 0) return;
-                var old = c.Region;
-                c.Region = new Region(BandMapBox.RoundRect(new RectangleF(0, 0, c.Width, c.Height), radius));
-                old?.Dispose();
-            }
-            c.Resize += (s, e) => Apply();
-            c.HandleCreated += (s, e) => Apply();
         }
 
         private void EnsureVisible()
@@ -217,8 +202,8 @@ namespace Toolbox
             dimTlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 24.66f));
             dimTlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 24.67f));
             dimTlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 24.67f));
-            float[] rh = { 30, 32, 34, 40, 26 };
-            foreach (var h in rh) dimTlp.RowStyles.Add(new RowStyle(SizeType.Absolute, h));
+            float[] rp = { 16f, 20f, 16f, 30f, 18f };
+            foreach (var p in rp) dimTlp.RowStyles.Add(new RowStyle(SizeType.Percent, p));
             host.Controls.Add(dimTlp);
         }
 
@@ -271,63 +256,62 @@ namespace Toolbox
         private static string DrillCell(string drill, string pct)
             => string.IsNullOrEmpty(drill) ? "–" : drill + (string.IsNullOrEmpty(pct) ? "" : "  (" + pct + ")");
 
-        // 推荐底孔面板（宽 214）
+        // 推荐底孔面板（宽 214，紧凑布局，与底部参数表同高）
         private void BuildTapPanel(Panel host)
         {
             var panel = new RoundPanel
             {
-                Dock = DockStyle.Right, Width = 214, Radius = 8,
+                Dock = DockStyle.Right, Width = 214, Radius = -1,
                 FillColor = Color.White, BorderColor = Theme.Line
             };
-            ClipRound(panel, 8);
 
             var head = new Label
             {
-                Dock = DockStyle.Top, Height = 32, Text = "推荐底孔（攻牙钻孔）",
+                Dock = DockStyle.Top, Height = 30, Text = "推荐底孔（攻牙钻孔）",
                 TextAlign = ContentAlignment.MiddleCenter, Font = Theme.F(10.1f, FontStyle.Bold),
                 ForeColor = Color.White, BackColor = Theme.Teal
             };
-            var body = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(11, 9, 11, 8) };
+            var body = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(10, 6, 10, 6) };
 
             // 标准径大数字
-            tapStd = new Panel { Dock = DockStyle.Top, Height = 62, BackColor = Theme.TealLight, BorderStyle = BorderStyle.FixedSingle };
+            tapStd = new Panel { Dock = DockStyle.Top, Height = 54, BackColor = Theme.TealLight, BorderStyle = BorderStyle.FixedSingle };
             var stdLab = new Label
             {
-                Dock = DockStyle.Top, Height = 18, Text = "标准径 · 推荐钻头",
+                Dock = DockStyle.Top, Height = 16, Text = "标准径 · 推荐钻头",
                 TextAlign = ContentAlignment.MiddleCenter, Font = Theme.F(8.6f, FontStyle.Bold), ForeColor = Theme.TealDark
             };
             lblTapStd = new Label
             {
                 Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter,
-                Font = new Font("Segoe UI", 20f, FontStyle.Bold, GraphicsUnit.Point), ForeColor = Theme.TealDark, Text = "–"
+                Font = new Font("Segoe UI", 18f, FontStyle.Bold, GraphicsUnit.Point), ForeColor = Theme.TealDark, Text = "–"
             };
             tapStd.Controls.Add(lblTapStd);
             tapStd.Controls.Add(stdLab);
 
             // 钻孔径范围（两行）
-            tpRange = new Panel { Dock = DockStyle.Top, Height = 62, BackColor = Color.White, BorderStyle = BorderStyle.FixedSingle };
-            var r1 = new Panel { Dock = DockStyle.Top, Height = 31, BackColor = Color.White };
-            lblMinLab = new Label { Text = "最小钻孔径", Dock = DockStyle.Left, Width = 86, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(9.4f), ForeColor = Theme.Sub, Padding = new Padding(9, 0, 0, 0) };
-            lblMinVal = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleRight, Font = Theme.F(11.25f, FontStyle.Bold), ForeColor = Theme.Ink, Padding = new Padding(0, 0, 9, 0), Text = "–" };
+            tpRange = new Panel { Dock = DockStyle.Top, Height = 54, BackColor = Color.White, BorderStyle = BorderStyle.FixedSingle };
+            var r1 = new Panel { Dock = DockStyle.Top, Height = 27, BackColor = Color.White };
+            lblMinLab = new Label { Text = "最小钻孔径", Dock = DockStyle.Left, Width = 82, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(9.2f), ForeColor = Theme.Sub, Padding = new Padding(8, 0, 0, 0) };
+            lblMinVal = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleRight, Font = Theme.F(10.8f, FontStyle.Bold), ForeColor = Theme.Ink, Padding = new Padding(0, 0, 8, 0), Text = "–" };
             r1.Controls.Add(lblMinVal); r1.Controls.Add(lblMinLab);
             var r2 = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
-            lblMaxLab = new Label { Text = "最大钻孔径", Dock = DockStyle.Left, Width = 86, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(9.4f), ForeColor = Theme.Sub, Padding = new Padding(9, 0, 0, 0) };
-            lblMaxVal = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleRight, Font = Theme.F(11.25f, FontStyle.Bold), ForeColor = Theme.Ink, Padding = new Padding(0, 0, 9, 0), Text = "–" };
+            lblMaxLab = new Label { Text = "最大钻孔径", Dock = DockStyle.Left, Width = 82, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(9.2f), ForeColor = Theme.Sub, Padding = new Padding(8, 0, 0, 0) };
+            lblMaxVal = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleRight, Font = Theme.F(10.8f, FontStyle.Bold), ForeColor = Theme.Ink, Padding = new Padding(0, 0, 8, 0), Text = "–" };
             var sep = new Panel { Dock = DockStyle.Top, Height = 1, BackColor = Theme.Line2 };
             r2.Controls.Add(lblMaxVal); r2.Controls.Add(lblMaxLab); r2.Controls.Add(sep);
             tpRange.Controls.Add(r2);
             tpRange.Controls.Add(r1);
 
             // 补充说明（无范围时显示）
-            tpExtra = new Panel { Dock = DockStyle.Top, Height = 40, BackColor = Color.White, Visible = false };
-            lblTapInfo = new Label { Dock = DockStyle.Fill, Font = Theme.F(8.8f), ForeColor = Theme.Sub, Padding = new Padding(3, 4, 3, 2), Text = "" };
+            tpExtra = new Panel { Dock = DockStyle.Top, Height = 34, BackColor = Color.White, Visible = false };
+            lblTapInfo = new Label { Dock = DockStyle.Fill, Font = Theme.F(8.6f), ForeColor = Theme.Sub, Padding = new Padding(3, 3, 3, 1), Text = "" };
             tpExtra.Controls.Add(lblTapInfo);
 
             // 脚注（动态）
             lblTapFoot = new Label
             {
-                Dock = DockStyle.Bottom, Height = 40, Font = Theme.F(7.9f), ForeColor = Theme.Weak,
-                Padding = new Padding(2, 4, 2, 0), Text = ""
+                Dock = DockStyle.Bottom, Height = 34, Font = Theme.F(7.8f), ForeColor = Theme.Weak,
+                Padding = new Padding(2, 3, 2, 0), Text = ""
             };
 
             // Dock 逆序：foot 先（底），extra/range/std 后（顶）
@@ -367,10 +351,10 @@ namespace Toolbox
             {
                 tpExtra.Visible = true;
                 lblTapInfo.Text = extra;
-                const int textW = 186; // 面板 214 - body 左右 padding 22 - 标签左右 padding 6
+                const int textW = 188; // 面板 214 - body 左右 padding 20 - 标签左右 padding 6
                 var sz = TextRenderer.MeasureText(extra, lblTapInfo.Font,
                     new Size(textW, 0), TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix | TextFormatFlags.Left);
-                tpExtra.Height = Math.Max(40, sz.Height + 10);
+                tpExtra.Height = Math.Max(34, sz.Height + 8);
             }
             else if (!hasRange)
             {
@@ -422,7 +406,7 @@ namespace Toolbox
             pnlInsert = new Panel { Dock = DockStyle.Fill, Visible = false, BackColor = Color.White };
 
             var bar = new Panel { Dock = DockStyle.Top, Height = 54, BackColor = Color.White };
-            var ico = new PictureBox { Left = 18, Top = 13, Width = 28, Height = 28, SizeMode = PictureBoxSizeMode.StretchImage, Image = Glyph.Make(GlyphKind.Wrench, Theme.TealDark, 28, 1.7f) };
+            var ico = new PictureBox { Left = 18, Top = 13, Width = 28, Height = 28, SizeMode = PictureBoxSizeMode.StretchImage, Image = Glyph.Make(GlyphKind.Coil, Theme.TealDark, 28, 1.7f) };
             var t = new Label { Text = "钢丝螺套（牙套）规格与钻孔", Left = 54, Top = 13, AutoSize = true, Font = Theme.F(15f, FontStyle.Bold), ForeColor = Theme.Ink };
             var l1 = new Label { Text = "牙套类型", Left = 430, Top = 18, AutoSize = true, Font = Theme.F(9.6f), ForeColor = Theme.Sub };
             cbInsertType = new ComboBox { Left = 498, Top = 13, Width = 150, DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(9.6f), FlatStyle = FlatStyle.Flat };

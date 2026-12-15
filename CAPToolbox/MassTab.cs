@@ -88,7 +88,7 @@ namespace Toolbox
 
             // 材质 + 铅笔
             y = AddRow(left, y, "材 质：", GlyphKind.Cube, out var matHost);
-            cbMat = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(10.5f), FlatStyle = FlatStyle.Flat };
+            cbMat = new ComboBox { Left = 0, Top = 3, Width = 262, Height = 30, DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(10.5f), FlatStyle = FlatStyle.Flat };
             foreach (var m in MaterialData.All) cbMat.Items.Add(m.Group + " ｜ " + m.Name + "（" + FmtD(m.Density) + "）");
             // 显式选中碳素钢（不依赖列表排序），此时事件尚未挂载，避免在密度框创建前触发
             int carbon = -1;
@@ -104,13 +104,14 @@ namespace Toolbox
             };
             btnCustomMat = new Button
             {
-                Dock = DockStyle.Right, Width = 38, FlatStyle = FlatStyle.Flat,
+                Left = 267, Top = 3, Width = 34, Height = 30, FlatStyle = FlatStyle.Flat,
                 BackColor = Color.White, Cursor = Cursors.Hand,
-                Image = Glyph.Make(GlyphKind.Pencil, FicoColor, 18, 1.7f),
+                Image = Glyph.Make(GlyphKind.Pencil, FicoColor, 16, 1.7f),
                 ImageAlign = ContentAlignment.MiddleCenter, Text = ""
             };
-            btnCustomMat.FlatAppearance.BorderColor = Color.FromArgb(0xC6, 0xCF, 0xD3);
+            btnCustomMat.FlatAppearance.BorderColor = Theme.Line;
             btnCustomMat.FlatAppearance.BorderSize = 1;
+            btnCustomMat.FlatAppearance.MouseOverBackColor = Theme.TealLight;
             btnCustomMat.Click += (s, e) =>
             {
                 cbMat.DropDownStyle = ComboBoxStyle.DropDown;

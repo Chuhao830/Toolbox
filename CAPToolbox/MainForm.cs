@@ -29,9 +29,9 @@ namespace Toolbox
             var header = new HeaderPanel
             {
                 Dock = DockStyle.Top,
-                Height = 64,
+                Height = 52,
                 Title = "工具箱",
-                Sub = "公差查询（GB/T 1800.1-2020 极限偏差 + 配合矩阵） · 螺纹查询（10 大类别全规格 + 攻牙表底孔 + 钢丝螺套） · 质量计算（48 材料 / 尺寸串识别 / 重量金额）"
+                Sub = ""
             };
 
             // 标签条
@@ -48,7 +48,7 @@ namespace Toolbox
             };
             ((SettingsTab)_pages[3]).AppearanceChanged += OnAppearanceChanged;
 
-            string[] names = { "公差查询", "螺纹查询（全标准 + 牙套）", "质量计算", "设置" };
+            string[] names = { "公差查询", "螺纹查询", "质量计算", "设置" };
             _tabBtns = new TabButton[4];
             int x = 18;
             for (int i = 0; i < 4; i++)
@@ -101,6 +101,7 @@ namespace Toolbox
         {
             base.OnLoad(e);
             try { Theme.ApplyWindowCorner(this, AppConfig.Current.EffectiveRadius); } catch { }
+            try { Theme.ApplyRadius(this); } catch { }
         }
 
         private void SelectTab(int idx)
@@ -117,6 +118,7 @@ namespace Toolbox
         private void OnAppearanceChanged()
         {
             try { Theme.ApplyWindowCorner(this, AppConfig.Current.EffectiveRadius); } catch { }
+            try { Theme.ApplyRadius(this); } catch { }
         }
 
         private void ShowWindow()
@@ -211,7 +213,7 @@ namespace Toolbox
             using (var tb = new SolidBrush(tc))
             {
                 var tr = new RectangleF(dx + dot + 8, 0, Width - dx - dot - 12, Height);
-                var sf = new StringFormat { LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter };
+                var sf = new StringFormat { LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap };
                 g.DrawString(Text, tf, tb, tr, sf);
             }
 

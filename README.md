@@ -1,15 +1,33 @@
-# 工具箱 Toolbox v1.3.1
+# 工具箱 Toolbox v1.4.1
 
 > 一个 **Windows 单文件 / 免解压便携** 小工具，把原「CAP 工具箱 / CAPToolbox」的三个常用计算整合进**同一个窗口、四个标签页**，并按原版 CAPToolbox / CAP 螺纹工具 2.0 / CAP 计算工具 2.0 的界面与数据口径重做，同时**补全原版缺失的数据**（攻牙表底孔、钢丝螺套牙套、大规格螺纹、材料密度等）。
 
 - 对外显示名：**工具箱**；内部技术名 / 程序集名 / 命名空间：**Toolbox**。
 - 纯本地运行，**不联网、不写注册表、不收集数据**；便携版的 `config.json` 与 `data\` 只写在 **exe 同目录**。
 - 适用：Windows 10 1607（Build 14393）及以上 / Windows 11，x64；运行时已自包含，**无需安装 .NET**。
-- 下载：<https://github.com/Chuhao830/Toolbox/releases/tag/v1.3.1>
+- 下载：<https://github.com/Chuhao830/Toolbox/releases/tag/v1.4.1>
 
 ---
 
-## v1.3.1 更新要点（相对 v1.2.1）
+## v1.4.1 更新要点（相对 v1.3.1）
+
+v1.3.1 真机验收后反馈 12 类问题，本版逐项修复；**数据算法零改动**，新增 **84 项自动化回归全部通过**，并接入 **GitHub Actions（windows-latest）** 真实 Windows 编译 / 回归 / 启动截图冒烟，推送 `v*` 标签自动发 Release。
+
+1. **P0 启动崩溃根治**：公差带图 `RoundRect` 与全局圆角 `RoundedRect` 在控件未布局（宽高为负）时不再向 `GraphicsPath.AddArc` 传入非法半径；`RoundPanel` 改为自管 Region + 尺寸防护，一处根治所有圆角面板的 `Parameter is not valid` 崩溃。
+2. **全局圆角跟随系统且实时生效**：`Theme.CornerRadius`（Win10 直角 / Win11 圆角）统一驱动所有面板，设置页切换后即时刷新，消除硬编码圆角与双重 Region 冲突。
+3. **图标重做（解决锯齿 / 单 exe 无图标）**：超采样生成 16–256 共 8 尺寸 `Assets/app.ico`，同时挂到 PE 图标（exe / 任务栏 / 资源管理器）与运行时嵌入资源（窗口 / 托盘，按 DPI 物理像素高清渲染）；新增套筒+螺纹线 `Coil` 图标替换牙套页被误认成“异常箭头”的旧扳手。
+4. **公差查询页**：格子放大到 40×28、字号 13，按原版拉开分组间隙；默认只画 a–x 共 22 列（左卡复选框可展开 y/z 等全部 28 列）；右下结果卡放大到 404×132、字号 36/22/24、绿色描边、复制按钮加大；修复 mm 单位框裁切与左卡字号偏小。
+5. **螺纹查询页**：牙型示意图**随所选规格牙型（60° 三角 / 55° 梯形 / 锯齿）实时重画**、角度标注随动；布局重排为牙型图填充中间、参数表贴底、推荐底孔面板不再遮挡参数表与下方大片空白；标签名去掉冗余“（全标准 + 牙套）”，Tab 文字禁止折行、字重统一。
+6. **质量计算页**：材质行下拉框与铅笔按钮改为等高 30px 绝对定位对齐，解决“大小不协调”；高 H 单位下拉蓝底为系统焦点选中态（非缺陷）。
+7. **头部精简**：去掉顶部超长功能副标题，Header 高度 64→52，副标题为空时主标题垂直居中，字重 / 字号统一。
+8. **工程化**：新增 `tests/Regression`（纯 net8.0 链接三个数据引擎，84 项断言）与 `.github/workflows/ci.yml`；构建脚本版本同步 1.4.1，源码包纳入 tests/.github。
+9. 版本号按 `v1.0.1 → v1.1.1 → v1.2.1 → v1.3.1 → v1.4.1` 规则升级（主版本 1 不变、次版本 +1、修订位恒为 1）。
+
+> 说明：云端构建环境为 Linux（无 WinForms/wine），本版像素级视觉效果需在 Windows 真机截图验收；如个别间距 / 字号仍需微调，将出 v1.4.2 精修。详见 [`docs/ReleaseNotes_v1.4.1.md`](docs/ReleaseNotes_v1.4.1.md)。
+
+---
+
+## v1.3.1 历史要点（相对 v1.2.1）
 
 v1.2.1 真机验收反馈「与定稿效果图差距大」，本版用 **WinForms 原生逐页硬修**（非网页套壳），严格对照定稿效果图重写三页布局、自绘控件与配色；数据层沿用 v1.2.1 已多方核对的版本，本轮 **50 项自动化回归全部通过**。
 
@@ -80,7 +98,7 @@ v1.2.1 真机验收反馈「与定稿效果图差距大」，本版用 **WinForm
 - **界面外观**：圆角三选项（跟随系统 / 直角 / 圆角，带迷你窗预览与“默认”徽标）；5 套主题色（CAP 青绿默认、工程蓝、安全绿、警示橙、深灰），切换后重启生效。
 - **托盘**：开关“点 X 时最小化到系统托盘（不彻底关闭）；右键托盘图标可退出”，即时保存。
 - **数据与便携**：数据目录 `.\data\`（可打开文件夹）、配置文件 `.\config.json`（可恢复默认）。
-- **关于**：Logo、工具箱 v1.3.1、内部技术名 Toolbox、依据标准、检查更新、GitHub 仓库 / Release 按钮。
+- **关于**：Logo、工具箱 v1.4.1、内部技术名 Toolbox、依据标准、检查更新、GitHub 仓库 / Release 按钮。
 
 ---
 
@@ -105,8 +123,8 @@ v1.2.1 真机验收反馈「与定稿效果图差距大」，本版用 **WinForm
 
 ## 三、如何使用 / Usage
 
-1. **单文件版**：下载 `Toolbox_v1.3.1.exe`（约 64MB）复制到任意目录（U 盘也行），双击运行；首次运行会把原生库解压到 `%TEMP%\.net\Toolbox\`（一次性缓存）。
-2. **免解压便携版（推荐，零系统盘临时解压）**：解压 `Toolbox_v1.3.1_portable.zip` 到 D 盘 / U 盘，进入 `工具箱_v1.3.1` 文件夹，双击 `工具箱.exe`。
+1. **单文件版**：下载 `Toolbox_v1.4.1.exe`（约 64MB）复制到任意目录（U 盘也行），双击运行；首次运行会把原生库解压到 `%TEMP%\.net\Toolbox\`（一次性缓存）。
+2. **免解压便携版（推荐，零系统盘临时解压）**：解压 `Toolbox_v1.4.1_portable.zip` 到 D 盘 / U 盘，进入 `工具箱_v1.4.1` 文件夹，双击 `工具箱.exe`。
 3. 首次启动若被 SmartScreen 拦截：点「更多信息」→「仍要运行」（未做代码签名，属正常现象）。
 4. **点 X 最小化到托盘**：双击托盘图标恢复，右键「退出工具箱」退出；可在「设置」关闭。
 5. 打不开时：双击文件夹内 `诊断-打不开请双击我.bat`（或 `工具箱_诊断.exe` / `Toolbox_diag.exe`），把黑窗截图或同目录 `Toolbox_日志.txt` 发回；详见 `packaging/打不开请先看我.txt`。
@@ -122,7 +140,9 @@ v1.2.1 真机验收反馈「与定稿效果图差距大」，本版用 **WinForm
 
 - **Windows**：安装 .NET 8 SDK 后右键 `build.ps1` →“使用 PowerShell 运行”，自动产出单文件 exe、文件夹便携 zip、源码 zip。
 - **Linux/macOS（交叉编译 win-x64）**：`bash build.sh`（需 `zip`、`rsync` 与 .NET 8 SDK）。
-- 改版本号同步 `CAPToolbox/CAPToolbox.csproj` 的 `Version` / `AssemblyVersion` / `FileVersion`。
+- **数据回归**：`dotnet run --project tests/Regression/Regression.csproj -c Release`（84 项断言，纯 net8.0，不依赖 WinForms；退出码 0 即通过）。
+- **CI**：推送 main / PR 由 `.github/workflows/ci.yml` 在 `windows-latest` 上编译 + 回归 + 启动截图冒烟；推送 `v*` 标签自动组装并发布 GitHub Release。
+- 改版本号同步 `CAPToolbox/CAPToolbox.csproj` 的 `Version` / `AssemblyVersion` / `FileVersion`，以及 `build.sh` / `build.ps1` 的 `VER` / `$ver`。
 
 ---
 
@@ -151,9 +171,12 @@ Toolbox/
 │  ├─ Diagrams.cs         # 牙型图 / 质量等轴测线框
 │  ├─ ToleranceEngine.cs  # 公差引擎（GB/T 1800.1 / ISO 286-1）
 │  ├─ ThreadData.cs       # 10 大类 432 条螺纹 + 47 牙套
-│  └─ MaterialData.cs     # 48 种材料密度
+│  ├─ MaterialData.cs     # 48 种材料密度
+│  └─ Assets/app.ico      # 8 尺寸应用图标（PE 图标 + 运行时嵌入资源）
+├─ tests/Regression/      # 84 项数据回归（纯 net8.0，链接三个数据引擎）
+├─ .github/workflows/     # windows-latest CI：编译/回归/冒烟/tag 自动发 Release
 ├─ packaging/             # 诊断 bat、排错说明
-├─ docs/                  # 数据核对报告、定稿效果图、GitHub 指引、需求清单
+├─ docs/                  # 数据核对报告、ReleaseNotes、定稿效果图、GitHub 指引
 ├─ build.ps1 / build.sh   # 一键构建三种交付物
 └─ .gitignore
 ```

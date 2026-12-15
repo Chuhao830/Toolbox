@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <AssemblyName>Regression</AssemblyName>
+    <RootNamespace>Regression</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <CodePage>65001</CodePage>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 仅链接三个纯数据/算法引擎（不依赖 WinForms），保证 CI 与本地均可运行 -->
+    <Compile Include="..\..\CAPToolbox\ToleranceEngine.cs" />
+    <Compile Include="..\..\CAPToolbox\ThreadData.cs" />
+    <Compile Include="..\..\CAPToolbox\MaterialData.cs" />
+    <Compile Include="Program.cs" />
+  </ItemGroup>
+
+</Project>
