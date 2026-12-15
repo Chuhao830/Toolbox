@@ -164,10 +164,12 @@ namespace Toolbox
                 {
                     string ang = prof == 1 ? "55°" : "60°";
                     string half = prof == 1 ? "27.5°" : "30°";
+                    // 角弧保留（复刻效果图）；三个角度标签重新分散定位，彻底消除原设计中 60° 与右 30° 的重叠
+                    // （左半角在左腰外侧、牙型角居中偏下、右半角在右腰外侧；矩形加宽到 40 以容纳 27.5° 等长文本）
                     g.DrawArc(penAng, 244.22f, 73.35f, 52, 52, 282.8f, 69.8f);
-                    TextAt(g, ang, f135, bText, 276, 82, 34, 16);
-                    TextAt(g, half, f135, bText, 222, 78, 34, 16);
-                    TextAt(g, half, f135, bText, 292, 78, 34, 16);
+                    TextAt(g, half, f135, bText, 196, 64, 40, 16);
+                    TextAt(g, ang, f135, bText, 244, 80, 36, 16);
+                    TextAt(g, half, f135, bText, 312, 64, 40, 16);
                 }
 
                 // 内/外螺纹文字
