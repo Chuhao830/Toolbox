@@ -218,6 +218,8 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
+          # owner PAT (repo scope): built-in GITHUB_TOKEN is denied PATCH on a PAT-created Release.
+          token: ${{ secrets.RELEASE_PAT }}
           name: 工具箱 ${{ github.ref_name }}
           body_path: docs/ReleaseNotes_${{ github.ref_name }}.md
           files: |
@@ -225,5 +227,3 @@ jobs:
             .build/Toolbox_v*_portable.zip
             .build/Toolbox_v*_src.zip
           generate_release_notes: false
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
