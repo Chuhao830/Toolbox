@@ -189,7 +189,8 @@ namespace Toolbox
             _txtSize = new TextBox { Left = 636, Top = 3, Width = 72, Height = 30, Text = "100", Font = Theme.F(11f), BorderStyle = BorderStyle.FixedSingle };
             _txtSize.TextChanged += (s, e) => OnNominalChanged();
             bar.Controls.Add(_txtSize);
-            var unit = new Label { Text = "mm", Left = 714, Top = 3, Width = 30, Height = 30, AutoSize = false, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(10f), ForeColor = Theme.Sub };
+            // 单位用 AutoSize 自适应宽度（固定宽在部分字体/DPI 度量下会裁掉第二个 m）；Top 微调与输入框垂直居中
+            var unit = new Label { Text = "mm", Left = 716, Top = 7, AutoSize = true, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(10f), ForeColor = Theme.Sub };
             bar.Controls.Add(unit);
 
             // 第二行（y=37）：显示全部代号
@@ -371,6 +372,7 @@ namespace Toolbox
             big.Resize += (s, e) => copyBtn.Location = new Point(big.Width - 40, (big.Height - 38) / 2);
             big.Controls.Add(_fitResult);
             big.Controls.Add(copyBtn);
+            copyBtn.BringToFront();   // 确保复制按钮位于 Dock=Fill 的自绘结果控件之上，不被遮挡
 
             // 选项行：固定高度单行（基孔/基轴 + 公称尺寸）。v1.5.2：标签定宽、输入框右移，彻底消除文字压住输入框
             var opt = new Panel { Dock = DockStyle.Fill, Height = 40, BackColor = Color.White };
@@ -389,7 +391,7 @@ namespace Toolbox
                 BorderStyle = BorderStyle.FixedSingle
             };
             _txtFitSize.TextChanged += (s, e) => FitOnNominalChanged();
-            var mm = new Label { Text = "mm", Font = Theme.F(10f), ForeColor = Theme.Sub, AutoSize = false, Location = new Point(140, 4), Size = new Size(28, 24), TextAlign = ContentAlignment.MiddleLeft };
+            var mm = new Label { Text = "mm", Font = Theme.F(10f), ForeColor = Theme.Sub, AutoSize = true, Location = new Point(142, 8), TextAlign = ContentAlignment.MiddleLeft };
             sizePanel.Controls.Add(pencil); sizePanel.Controls.Add(sizeLab);
             sizePanel.Controls.Add(_txtFitSize); sizePanel.Controls.Add(mm);
 
