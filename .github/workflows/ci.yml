@@ -136,25 +136,55 @@ jobs:
                 } catch { Write-Host "click failed $($t.f) : $_" }
               }
 
-              # Settings AutoScroll panel: on a narrow CI screen (1024 wide) scroll fully
-              # right and capture the right column (data/about cards) for visual check.
+              # Settings page: capture top, then scroll the visible AutoScroll pane
+              # vertically to bottom and horizontally to right (narrow CI screen).
               try {
                 $paneCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Pane)
                 $panes = $mainWin.FindAll([System.Windows.Automation.TreeScope]::Descendants, $paneCond)
+                $scrolledV = $false; $scrolledH = $false
                 foreach ($pn in $panes) {
                   if ($pn.Current.IsOffscreen) { continue }
-                  try {
-                    $sp = $pn.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
-                    if ($sp -ne $null -and $sp.Current.HorizontallyScrollable) {
+                  $sp = $null
+                  try { $sp = $pn.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern) } catch { $sp = $null }
+                  if ($sp -eq $null) { continue }
+                  Write-Host ("settings pane scroll: H={0} V={1} Hpct={2} Vpct={3}" -f $sp.Current.HorizontallyScrollable, $sp.Current.VerticallyScrollable, $sp.Current.HorizontalScrollPercent, $sp.Current.VerticalScrollPercent)
+                  if (-not $scrolledV -and $sp.Current.VerticallyScrollable) {
+                    try {
+                      $sp.SetScrollPercent([System.Windows.Automation.ScrollPatternIdentifiers]::NoScroll, 100)
+                      Start-Sleep -Milliseconds 800
+                      Save-Shot "tab4b_settings_bottom"
+                      Write-Host "scrolled settings pane to bottom"
+                      $scrolledV = $true
+                    } catch { Write-Host "vertical scroll failed: $_" }
+                  }
+                  if (-not $scrolledH -and $sp.Current.HorizontallyScrollable) {
+                    try {
                       $sp.SetScrollPercent(100, [System.Windows.Automation.ScrollPatternIdentifiers]::NoScroll)
-                      Start-Sleep -Milliseconds 700
-                      Save-Shot "tab4b_settings_right"
-                      Write-Host "scrolled settings pane right"
-                      break
-                    }
-                  } catch { }
+                      Start-Sleep -Milliseconds 800
+                      Save-Shot "tab4c_settings_right"
+                      Write-Host "scrolled settings pane to right"
+                      $scrolledH = $true
+                    } catch { Write-Host "horizontal scroll failed: $_" }
+                  }
                 }
-              } catch { Write-Host "scroll-right failed (non-blocking): $_" }
+                if (-not $scrolledV) {
+                  # Fallback: focus a visible pane and press END to reach the bottom.
+                  try {
+                    foreach ($pn in $panes) {
+                      if ($pn.Current.IsOffscreen) { continue }
+                      try {
+                        $pn.SetFocus()
+                        Start-Sleep -Milliseconds 300
+                        [System.Windows.Forms.SendKeys]::SendWait("{END}")
+                        Start-Sleep -Milliseconds 800
+                        Save-Shot "tab4b_settings_bottom"
+                        Write-Host "keyboard END fallback shot"
+                        break
+                      } catch { }
+                    }
+                  } catch { Write-Host "keyboard fallback failed: $_" }
+                }
+              } catch { Write-Host "settings scroll block failed (non-blocking): $_" }
             } else { Write-Host "WARN no main window; launch shot only" }
           } catch { Write-Host "UIA diagnostic error (non-blocking): $_" }
 

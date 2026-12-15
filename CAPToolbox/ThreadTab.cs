@@ -138,22 +138,23 @@ namespace Toolbox
             listCard.Controls.Add(listFoot);
             listCard.Controls.Add(searchBar);
 
-            // 左：详情卡
-            var card = new RoundPanel
+            // 左：详情容器（v1.5.3：不再套外层白卡边框，避免“框中框”；改为与页面同色的透明容器，
+            // 内部牙型图/尺寸表/推荐卡各自成卡，浮于浅灰底上，层次更清晰）
+            var card = new Panel
             {
-                Dock = DockStyle.Fill, Radius = -1, FillColor = Color.White, BorderColor = Color.Black,   // v1.5.2：统一 1px 纯黑边框
-                Padding = new Padding(12, 10, 12, 10)
+                Dock = DockStyle.Fill, BackColor = Theme.PageBg, Padding = new Padding(0)
             };
 
             // 底部说明（卡片内）
             lblNote = new Label
             {
                 Dock = DockStyle.Bottom, Height = 28, Font = Theme.F(9f), ForeColor = Theme.Weak,
+                BackColor = Theme.PageBg, Margin = new Padding(0, 8, 0, 0),
                 Padding = new Padding(2, 4, 2, 0), Text = ""
             };
 
             // 尺寸表 + 推荐底孔（v1.5.2：加高到 240，给两行标签/大字数值留足行高，避免拥挤重叠）
-            var dimRow = new Panel { Dock = DockStyle.Bottom, Height = 240, BackColor = Color.White };
+            var dimRow = new Panel { Dock = DockStyle.Bottom, Height = 240, BackColor = Theme.PageBg };
             BuildDimTable(dimRow);
             BuildTapPanel(dimRow);
 
