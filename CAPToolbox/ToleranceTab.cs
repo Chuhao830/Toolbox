@@ -34,8 +34,8 @@ namespace Toolbox
         private TipBar _tipFit;
 
         private bool _ready;
-        private bool _hole;
-        private string _letter = "h";
+        private bool _hole = true;   // v1.5.2：启动默认「孔偏差查询」（大写公差带）
+        private string _letter = "H";
         private int _grade = 6;
         private double _nominal = 100;
         private int _fitRow = 1, _fitCol = 5; // 默认 H7/f6（f=index5）
@@ -163,14 +163,14 @@ namespace Toolbox
                 Font = Theme.F(11f, FontStyle.Bold), ForeColor = Theme.TealDark
             };
             _cbQType.Items.AddRange(new object[] { "轴偏差查询", "孔偏差查询" });
-            _cbQType.SelectedIndex = 0;
+            _cbQType.SelectedIndex = 1;   // v1.5.2：默认孔偏差查询
             _cbQType.SelectedIndexChanged += (s, e) => QTypeChanged();
             bar.Controls.Add(_cbQType);
 
             AddBarLabel(bar, "基本偏差", 150, 9);
             _cbLetter = new ComboBox { Left = 226, Top = 3, Width = 76, Height = 30, DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, Font = Theme.F(10.5f) };
-            foreach (var l in Tol.ShaftLetters) _cbLetter.Items.Add(l);
-            _cbLetter.SelectedItem = "h";
+            foreach (var l in Tol.HoleLetters) _cbLetter.Items.Add(l);
+            _cbLetter.SelectedItem = "H";
             _cbLetter.SelectedIndexChanged += (s, e) => LetterChanged();
             bar.Controls.Add(_cbLetter);
 
@@ -192,7 +192,7 @@ namespace Toolbox
             var chkAll = new CheckBox
             {
                 Left = 0, Top = 37, Width = 200, Height = 24,
-                Text = "显示 y/z 等全部代号",
+                Text = "显示全部代号",
                 Font = Theme.F(10f), ForeColor = Theme.Sub,
                 Checked = false, Cursor = Cursors.Hand, BackColor = Color.Transparent
             };
@@ -212,37 +212,37 @@ namespace Toolbox
 
         private void BuildFloat()
         {
-            // 右下浮动轻量结果：白底（与矩阵背景同色，视觉无框）、无边框；作为 _map 子控件，由 OnPaint 回调定位
+            // 右下浮动轻量结果（贴近原版 CAP u9）：白底无框、全黑字、放大字号；作为 _map 子控件由 OnPaint 回调定位
             _float = new Panel
             {
-                Size = new Size(350, 92),
+                Size = new Size(384, 100),
                 BackColor = Color.White
             };
             _lblNom = new Label
             {
-                Font = new Font("Segoe UI", 24f, FontStyle.Bold, GraphicsUnit.Point),
-                ForeColor = Color.FromArgb(0x2B, 0x33, 0x38), AutoSize = true, Location = new Point(6, 10), Text = "100"
+                Font = new Font("Segoe UI", 30f, FontStyle.Bold, GraphicsUnit.Point),
+                ForeColor = Theme.Ink, AutoSize = true, Location = new Point(8, 16), Text = "100"
             };
             _lblLetter = new Label
             {
-                Font = new Font("Segoe UI", 13f, FontStyle.Bold, GraphicsUnit.Point),
-                ForeColor = Theme.Green, AutoSize = true, Location = new Point(74, 38), Text = "h6"
+                Font = new Font("Segoe UI", 18f, FontStyle.Bold, GraphicsUnit.Point),
+                ForeColor = Theme.Ink, AutoSize = true, Location = new Point(88, 50), Text = "H6"
             };
             _lblUp = new Label
             {
-                Font = new Font("Segoe UI", 14f, FontStyle.Bold, GraphicsUnit.Point),
-                ForeColor = Theme.UpBlue, AutoSize = true, Location = new Point(150, 9), Text = "+0"
+                Font = new Font("Segoe UI", 18f, FontStyle.Bold, GraphicsUnit.Point),
+                ForeColor = Theme.Ink, AutoSize = true, Location = new Point(180, 14), Text = "+0"
             };
             _lblDn = new Label
             {
-                Font = new Font("Segoe UI", 14f, FontStyle.Bold, GraphicsUnit.Point),
-                ForeColor = Theme.Red, AutoSize = true, Location = new Point(150, 40), Text = "−0.022"
+                Font = new Font("Segoe UI", 18f, FontStyle.Bold, GraphicsUnit.Point),
+                ForeColor = Theme.Ink, AutoSize = true, Location = new Point(180, 50), Text = "−0.022"
             };
             var copyBtn = new Button
             {
-                Size = new Size(32, 32), Location = new Point(308, 29), FlatStyle = FlatStyle.Flat,
+                Size = new Size(34, 34), Location = new Point(344, 33), FlatStyle = FlatStyle.Flat,
                 BackColor = Color.White, Cursor = Cursors.Hand, Text = "",
-                Image = Glyph.Make(GlyphKind.Copy, Theme.Sub, 18, 1.7f), ImageAlign = ContentAlignment.MiddleCenter
+                Image = Glyph.Make(GlyphKind.Copy, Theme.Sub, 19, 1.7f), ImageAlign = ContentAlignment.MiddleCenter
             };
             copyBtn.FlatAppearance.BorderColor = Theme.Line;
             copyBtn.FlatAppearance.BorderSize = 1;
@@ -284,7 +284,7 @@ namespace Toolbox
             _matrix.Picked += (r, c) => MatrixPicked(r, c);
             zone.Controls.Add(_matrix);
 
-            var result = new Panel { Dock = DockStyle.Right, Width = 408, BackColor = Color.White, Padding = new Padding(0, 6, 6, 10) };
+            var result = new Panel { Dock = DockStyle.Right, Width = 380, BackColor = Color.White, Padding = new Padding(0, 6, 6, 10) };
             BuildFitResult(result);
 
             body.Controls.Add(zone);
@@ -297,13 +297,12 @@ namespace Toolbox
 
         private void BuildFitResult(Panel result)
         {
-            var tlp = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5, BackColor = Color.White };
+            // 3 行：图例(顶) / 大结果(填满中间，消除原上下两个空 Percent 行造成的大片留白) / 选项行(底)
+            var tlp = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, BackColor = Color.White };
             tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            tlp.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            tlp.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            tlp.RowStyles.Add(new RowStyle(SizeType.Absolute, 126));
-            tlp.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            tlp.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            tlp.RowStyles.Add(new RowStyle(SizeType.AutoSize));    // 0 图例
+            tlp.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); // 1 大结果
+            tlp.RowStyles.Add(new RowStyle(SizeType.AutoSize));   // 2 选项行
 
             // 图例
             var legend = new Panel { Dock = DockStyle.Fill, Height = 28 };
@@ -327,36 +326,32 @@ namespace Toolbox
             big.Controls.Add(_fitResult);
             big.Controls.Add(copyBtn);
 
-            // 选项行
-            var opt = new FlowLayoutPanel
-            {
-                Dock = DockStyle.Fill, Height = 46, WrapContents = true,
-                FlowDirection = FlowDirection.LeftToRight, BackColor = Color.White
-            };
-            _optHole = new OptBox { Checked = true, Text = "基孔制配合", Width = 100, Height = 26, Margin = new Padding(0, 0, 14, 8) };
-            _optShaft = new OptBox { Checked = false, Text = "基轴制配合", Width = 100, Height = 26, Margin = new Padding(0, 0, 14, 8) };
+            // 选项行：固定高度单行（基孔/基轴 + 公称尺寸），避免 FlowLayoutPanel 换行把输入框下半裁掉
+            var opt = new Panel { Dock = DockStyle.Fill, Height = 40, BackColor = Color.White };
+            _optHole = new OptBox { Checked = true, Text = "基孔制配合", Width = 98, Height = 28, Location = new Point(0, 6) };
+            _optShaft = new OptBox { Checked = false, Text = "基轴制配合", Width = 98, Height = 28, Location = new Point(102, 6) };
             _optHole.Changed += (s, e) => { if (_optHole.Checked) { _baseHole = true; _optShaft.Checked = false; SyncBase(); } };
             _optShaft.Changed += (s, e) => { if (_optShaft.Checked) { _baseHole = false; _optHole.Checked = false; SyncBase(); } };
 
-            var sizePanel = new Panel { Width = 196, Height = 34, Margin = new Padding(0, 0, 0, 8) };
-            var pencil = new PictureBox { Image = Glyph.Make(GlyphKind.Pencil, Theme.Sub, 20, 1.7f), Location = new Point(0, 7), Size = new Size(20, 20) };
-            var sizeLab = new Label { Text = "公称尺寸", Font = Theme.F(10.9f), ForeColor = Theme.Ink, Location = new Point(26, 8), AutoSize = true };
+            var sizePanel = new Panel { Width = 168, Height = 34, Location = new Point(206, 3) };
+            var pencil = new PictureBox { Image = Glyph.Make(GlyphKind.Pencil, Theme.Sub, 18, 1.7f), Location = new Point(0, 8), Size = new Size(18, 18) };
+            var sizeLab = new Label { Text = "公称尺寸", Font = Theme.F(10.5f), ForeColor = Theme.Ink, Location = new Point(22, 9), AutoSize = true };
             _txtFitSize = new TextBox
             {
-                Location = new Point(96, 1), Width = 78, Height = 32, Text = "100",
-                Font = Theme.F(11.25f, FontStyle.Bold), TextAlign = HorizontalAlignment.Center,
+                Location = new Point(70, 1), Width = 60, Height = 30, Text = "100",
+                Font = Theme.F(11f, FontStyle.Bold), TextAlign = HorizontalAlignment.Center,
                 BorderStyle = BorderStyle.FixedSingle
             };
             _txtFitSize.TextChanged += (s, e) => FitOnNominalChanged();
-            var mm = new Label { Text = "mm", Font = Theme.F(10.5f), ForeColor = Theme.Sub, Location = new Point(180, 8), AutoSize = true };
+            var mm = new Label { Text = "mm", Font = Theme.F(10f), ForeColor = Theme.Sub, Location = new Point(134, 9), AutoSize = true };
             sizePanel.Controls.Add(pencil); sizePanel.Controls.Add(sizeLab);
             sizePanel.Controls.Add(_txtFitSize); sizePanel.Controls.Add(mm);
 
             opt.Controls.Add(_optHole); opt.Controls.Add(_optShaft); opt.Controls.Add(sizePanel);
 
-            tlp.Controls.Add(legend, 0, 1);
-            tlp.Controls.Add(big, 0, 2);
-            tlp.Controls.Add(opt, 0, 3);
+            tlp.Controls.Add(legend, 0, 0);
+            tlp.Controls.Add(big, 0, 1);
+            tlp.Controls.Add(opt, 0, 2);
             result.Controls.Add(tlp);
         }
 
@@ -890,9 +885,9 @@ namespace Toolbox
         public double Nominal = 100;
         public event Action<int, int> Picked;
 
-        private const float RH = 42, CW = 38, AH = 22, CH = 24, ZH = 24, DH = 42;
+        private const float RH = 42, CW = 38, AH = 22, CH = 24, ZH = 24, DH = 46;
         private const float TW = RH + 19 * CW;   // 764
-        private const float TH = AH + CH + ZH + 7 * DH; // 364
+        private const float TH = AH + CH + ZH + 7 * DH; // 392（v1.5.2 行高加大，矩阵更饱满）
         private readonly List<RectangleF> _hit = new List<RectangleF>();
         private readonly List<int> _hitRow = new List<int>();
         private readonly List<int> _hitCol = new List<int>();
@@ -912,10 +907,12 @@ namespace Toolbox
             g.Clear(BackColor);
             _hit.Clear(); _hitRow.Clear(); _hitCol.Clear();
 
-            float scale = Math.Min((Width - 10) / TW, (Height - 10) / TH);
+            float scale = Math.Min((Width - 12) / TW, (Height - 12) / TH);
             if (scale <= 0) scale = 0.5f;
-            float ox = (Width - TW * scale) / 2f;
-            float oy = (Height - TH * scale) / 2f;
+            if (scale > 1.5f) scale = 1.5f;
+            float ox = (TW * scale >= Width - 16) ? 6f : (Width - TW * scale) / 2f;
+            if (ox < 6) ox = 6;
+            float oy = 8f;   // 顶部对齐，留白集中到底部（贴近 u10 原版）
             g.TranslateTransform(ox, oy);
             g.ScaleTransform(scale, scale);
 
@@ -1098,7 +1095,7 @@ namespace Toolbox
                 float gap = 12;
                 float totalW = szNom.Width + gap + fracW + gap + devW + gap + clearW;
                 float availW = Width - 46; // 右侧留给复制按钮
-                float scale = Math.Min(1f, availW / totalW);
+                float scale = Math.Min(1.28f, availW / totalW);   // v1.5.2：宽度富余时放大结果，消除“信息偏小”
                 if (scale <= 0) scale = 0.5f;
 
                 float contentH = Math.Max(szNom.Height, Math.Max(fracH, Math.Max(devH, clearH)));
