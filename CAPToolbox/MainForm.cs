@@ -26,7 +26,17 @@ namespace Toolbox
             // 同步下调最小尺寸并最大化，避免窗口底部伸入任务栏、右侧超出屏幕。
             var wa0 = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1280, 800);
             MinimumSize = new Size(Math.Min(1120, wa0.Width), Math.Min(700, wa0.Height));
-            if (wa0.Width < 1280 || wa0.Height < 840)
+            if (_shotWidth > 0)
+            {
+                // CI 截图钩子：句柄创建前强制普通窗口 + 指定宽度，跳过小屏自动最大化。
+                // 必须在构造函数（Handle 尚未创建）设置，避免“先 Maximized 再还原”的异步状态竞争覆盖尺寸。
+                WindowState = FormWindowState.Normal;
+                StartPosition = FormStartPosition.Manual;
+                Location = new Point(0, 0);
+                Width = _shotWidth;
+                Height = 820;
+            }
+            else if (wa0.Width < 1280 || wa0.Height < 840)
                 WindowState = FormWindowState.Maximized;
             Font = Theme.F(9.5f);
             BackColor = Theme.PageBg;
@@ -89,10 +99,11 @@ namespace Toolbox
         {
             base.OnLoad(e);
             // 多显示器/窗口所在屏与主屏不同时，按实际所在屏工作区再校正一次
+            // （CI 截图钩子 _shotWidth>0 时跳过：需固定宽窗口验证宽屏布局，不能被小屏重新最大化）
             try
             {
                 var wa = Screen.FromControl(this).WorkingArea;
-                if (WindowState != FormWindowState.Maximized && (wa.Width < 1280 || wa.Height < 840))
+                if (_shotWidth == 0 && WindowState != FormWindowState.Maximized && (wa.Width < 1280 || wa.Height < 840))
                 {
                     MinimumSize = new Size(Math.Min(1120, wa.Width), Math.Min(700, wa.Height));
                     WindowState = FormWindowState.Maximized;
@@ -101,20 +112,6 @@ namespace Toolbox
             catch { }
             try { Theme.ApplyWindowCorner(this, AppConfig.Current.EffectiveRadius); } catch { }
             try { Theme.ApplyRadius(this); } catch { }
-
-            // CI 截图钩子（--shot-w=宽）：在小屏自动最大化判定之后，强制普通窗口并设到指定宽度，
-            // 让窄屏 CI runner 也能验证宽屏并排布局；普通用户不传参（_shotWidth=0），完全不影响。
-            if (_shotWidth > 0)
-            {
-                try
-                {
-                    WindowState = FormWindowState.Normal;
-                    StartPosition = FormStartPosition.Manual;
-                    Location = new Point(0, 0);
-                    Size = new Size(_shotWidth, 820);
-                }
-                catch { }
-            }
         }
 
         private void SelectTab(int idx)

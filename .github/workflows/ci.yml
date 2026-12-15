@@ -50,6 +50,10 @@ jobs:
           New-Item -ItemType Directory -Force -Path .build/shots | Out-Null
           $exe = (Resolve-Path ".build/folder/Toolbox.exe").Path
           $p = Start-Process -FilePath $exe -PassThru -ArgumentList "--shot-w=1366"
+          try {
+            $cl = (Get-CimInstance Win32_Process -Filter "ProcessId=$($p.Id)" -ErrorAction Stop).CommandLine
+            Write-Host "LAUNCHED CMDLINE: $cl"
+          } catch { Write-Host "cmdline query failed (non-blocking): $_" }
           Start-Sleep -Seconds 16
           Add-Type -AssemblyName System.Windows.Forms,System.Drawing
           Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
@@ -248,6 +252,16 @@ jobs:
             }
           } catch { Write-Host "post-check error (non-blocking): $_" }
 
+          # Collect the app startup log (records the exact command-line args the app received).
+          try {
+            $appLog = Join-Path (Resolve-Path ".build/folder").Path "Toolbox_日志.txt"
+            if (Test-Path $appLog) {
+              Write-Host "===== app startup log (first 14 lines) ====="
+              Get-Content $appLog -Encoding UTF8 | Select-Object -First 14 | ForEach-Object { Write-Host "APPLOG: $_" }
+              Copy-Item $appLog ".build/shots/app_log.txt" -Force
+            } else { Write-Host "WARN app log not found: $appLog" }
+          } catch { Write-Host "app log collect failed (non-blocking): $_" }
+
           Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
           if ($failed) { exit 1 }
           Write-Host "SMOKE OK: launch + 4 tab screenshots saved"
@@ -257,7 +271,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: startup-screenshot
-          path: .build/shots/*.png
+          path: .build/shots/*
           if-no-files-found: ignore
 
       - name: 组装发布附件（仅 v* 标签，全 ASCII 文件名以兼容 Windows runner）
