@@ -144,8 +144,9 @@ namespace Toolbox
 
             // v1.5.5：WinForms 对 Dock 控件忽略 Margin（官方文档明确），原 Margin 14 灰缝从未生效，
             // 导致筛选卡与公差带图卡紧贴、用户反馈“底部没有区分边界”。改用显式灰色间隔条。
-            var gapTop = new Panel { Dock = DockStyle.Top, Height = 14, BackColor = Theme.PageBg };
-            var gapBottom = new Panel { Dock = DockStyle.Bottom, Height = 14, BackColor = Theme.PageBg };
+            // v1.5.6：卡间灰缝加宽到 18 并略加深（232 vs 页面底 243），让筛选卡与主卡分层清晰可辨
+            var gapTop = new Panel { Dock = DockStyle.Top, Height = 18, BackColor = Color.FromArgb(0xE8, 0xEA, 0xEE) };
+            var gapBottom = new Panel { Dock = DockStyle.Bottom, Height = 18, BackColor = Color.FromArgb(0xE8, 0xEA, 0xEE) };
 
             // Dock 顺序（后加先停靠）：tip 占底 → opt 占顶 → 上/下间隔条 → main 填中间
             wrap.Controls.Add(mainCard);
@@ -174,6 +175,7 @@ namespace Toolbox
             {
                 Left = 0, Top = 3, Width = 150, Height = 30,
                 DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat,
+                IntegralHeight = false,   // v1.5.6：禁止系统按 ItemHeight 压缩 30 高，保证与标签同中线
                 Font = Theme.F(11f, FontStyle.Bold), ForeColor = Theme.TealDark
             };
             _cbQType.Items.AddRange(new object[] { "轴偏差查询", "孔偏差查询" });
@@ -183,7 +185,7 @@ namespace Toolbox
 
             AddGroupSep(bar, 162);
             AddBarLabel(bar, "基本偏差", 176);
-            _cbLetter = new ComboBox { Left = 264, Top = 3, Width = 72, Height = 30, DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, Font = Theme.F(10.5f) };
+            _cbLetter = new ComboBox { Left = 264, Top = 3, Width = 72, Height = 30, DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, IntegralHeight = false, Font = Theme.F(10.5f) };
             foreach (var l in Tol.HoleLetters) _cbLetter.Items.Add(l);
             _cbLetter.SelectedItem = "H";
             _cbLetter.SelectedIndexChanged += (s, e) => LetterChanged();
@@ -191,7 +193,7 @@ namespace Toolbox
 
             AddGroupSep(bar, 348);
             AddBarLabel(bar, "公差等级", 362);
-            _cbGrade = new ComboBox { Left = 450, Top = 3, Width = 72, Height = 30, DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, Font = Theme.F(10.5f) };
+            _cbGrade = new ComboBox { Left = 450, Top = 3, Width = 72, Height = 30, DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, IntegralHeight = false, Font = Theme.F(10.5f) };
             for (int g = 5; g <= 14; g++) _cbGrade.Items.Add("IT" + g);
             _cbGrade.SelectedItem = "IT6";
             _cbGrade.SelectedIndexChanged += (s, e) => GradeChanged();
@@ -367,8 +369,9 @@ namespace Toolbox
             };
 
             // v1.5.5：Dock 控件 Margin 无效，用显式间隔条制造 14px 灰缝（同极限偏差视图）
-            var gapTop = new Panel { Dock = DockStyle.Top, Height = 14, BackColor = Theme.PageBg };
-            var gapBottom = new Panel { Dock = DockStyle.Bottom, Height = 14, BackColor = Theme.PageBg };
+            // v1.5.6：卡间灰缝加宽到 18 并略加深（232 vs 页面底 243），让筛选卡与主卡分层清晰可辨
+            var gapTop = new Panel { Dock = DockStyle.Top, Height = 18, BackColor = Color.FromArgb(0xE8, 0xEA, 0xEE) };
+            var gapBottom = new Panel { Dock = DockStyle.Bottom, Height = 18, BackColor = Color.FromArgb(0xE8, 0xEA, 0xEE) };
 
             // Dock 顺序（后加先停靠）：tip 占底 → opt 占顶 → 上/下间隔条 → main 填中间
             wrap.Controls.Add(mainCard);
@@ -1377,7 +1380,7 @@ namespace Toolbox
                 BorderStyle = BorderStyle.None,
                 Font = Theme.F(12f, FontStyle.Bold),
                 // 旧版 Center + Bounds 左右外扩 5px + 高 25，是进入编辑瞬间数字水平/垂直跳位的根因；
-                // 改为与自绘数值一致的左对齐、同一 30 高行盒（文本垂直居中，基线≈自绘 baseY=21）。
+                // 与自绘数值一致的左对齐、同一 30 高行盒（两者均垂直居中，进入编辑时数字不跳位）。
                 TextAlign = HorizontalAlignment.Left,
                 BackColor = Color.White,
                 ForeColor = Theme.Ink,
@@ -1433,49 +1436,53 @@ namespace Toolbox
             using (var fVal = Theme.F(12f, FontStyle.Bold))
             using (var fUnit = Theme.F(10f))
             {
-                // 共同基线：控件高 30，基线取 y=21（下方留 9px 给下划线与呼吸）。
-                // NoPadding 紧边界测量，让数字/mm/中文的墨迹底部对齐同一基线（数字与 m 均无下伸部）。
-                const float baseY = 21f;
+                // v1.5.6：全部元素在 30 高行盒内垂直居中（与 AddBarLabel 的 MiddleLeft 同一套
+                // TextRenderer 居中标志），铅笔图标与文字共用同一中线，消除“图标/文字高低不一”。
+                const int rowH = 30;
                 float x = 0;
 
-                // 铅笔图标（16×16，垂直居中于文字行）
+                // 铅笔图标（16×16，垂直居中于行盒，中心 y=15）
                 using (var icon = Glyph.Make(GlyphKind.Pencil, Theme.Ink3, 16, 1.7f))
-                    g.DrawImage(icon, x, baseY - 13f, 16, 16);
+                    g.DrawImage(icon, x, (rowH - 16) / 2f, 16, 16);
                 x += 16 + 8;
 
                 // 标签
-                float labW = DrawBaseline(g, "公称尺寸", fLab, Theme.Ink, x, baseY);
+                float labW = DrawCentered(g, "公称尺寸", fLab, Theme.Ink, x, rowH);
                 x += labW + 12;
 
-                // 数值（粗体）：测量并缓存几何，供编辑框严格重合；记录命中矩形
+                // 数值（粗体）：测量并缓存几何，供编辑框严格重合；记录命中矩形（整行高均可点）
                 string val = string.IsNullOrEmpty(_edit.Text) ? "100" : _edit.Text;
                 var szVal = TextRenderer.MeasureText(g, val, fVal, Size.Empty, NoPad);
                 _valX = x;
                 _valW = szVal.Width;
-                _valueRect = new RectangleF(x - 3, baseY - 16, _valW + 6, 19);
+                _valueRect = new RectangleF(x - 3, 0, _valW + 6, rowH);
 
                 // 非编辑态才自绘数值与下划线；编辑态由同位置 TextBox 接管（白底盖住，避免重影/穿线）。
                 if (!_editing)
                 {
-                    DrawBaseline(g, val, fVal, Theme.Ink, x, baseY);
+                    DrawCentered(g, val, fVal, Theme.Ink, x, rowH);
 
-                    // 数值下划线（1.4px 中性灰，对应预览稿 .size-input 下划线）
+                    // 数值下划线（1.4px 中性灰）：贴居中后数值墨迹底部，随字体度量自适应，保持输入框语义
+                    float valTop = (rowH - szVal.Height) / 2f;
+                    float lineY = valTop + szVal.Height - 2.5f;
                     using (var pen = new Pen(Theme.CardLineStrong, 1.4f))
-                        g.DrawLine(pen, x - 1, baseY + 3.2f, x + _valW + 1, baseY + 3.2f);
+                        g.DrawLine(pen, x - 1, lineY, x + _valW + 1, lineY);
                 }
                 x += _valW + 8;
 
                 // 单位 mm
-                DrawBaseline(g, "mm", fUnit, Theme.Ink2, x, baseY);
+                DrawCentered(g, "mm", fUnit, Theme.Ink2, x, rowH);
             }
         }
 
-        /// <summary>按墨迹底部对齐 baseY 绘制单行文字，返回紧边界宽度。</summary>
-        private static float DrawBaseline(Graphics g, string text, Font f, Color c, float x, float baseY)
+        /// <summary>在 30 高行盒内垂直居中绘制单行文字（与 Label.MiddleLeft 同标志，保证跨控件同中线），返回紧边界宽度。</summary>
+        private static float DrawCentered(Graphics g, string text, Font f, Color c, float x, int rowH)
         {
             var sz = TextRenderer.MeasureText(g, text, f, Size.Empty, NoPad);
-            float top = baseY - sz.Height;
-            TextRenderer.DrawText(g, text, f, new Point((int)Math.Round(x), (int)Math.Round(top)), c, NoPad);
+            var rect = new Rectangle((int)Math.Round(x), 0, sz.Width + 2, rowH);
+            TextRenderer.DrawText(g, text, f, rect, c,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
+                TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
             return sz.Width;
         }
 
@@ -1495,7 +1502,7 @@ namespace Toolbox
         {
             _editing = true;
             _beginText = _edit.Text;
-            // 与自绘数值同一左缘、同一 30 高行盒（单行 TextBox 文本垂直居中，基线≈自绘 baseY=21），
+            // 与自绘数值同一左缘、同一 30 高行盒（单行 TextBox 垂直居中，与 DrawCentered 同中线），
             // 左对齐 + 零边距：进入编辑时数字像素位置不变，仅出现选区/光标。
             SyncEditBounds();
             _edit.Visible = true;

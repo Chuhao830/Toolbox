@@ -537,27 +537,34 @@ namespace Toolbox
                 var parent = c.Parent;
                 int idx = parent.Controls.GetChildIndex(c);
 
-                // v1.5.5 全局输入框对齐：统一标准高度 30。绝对定位的矮控件（如 26 高的螺纹类别下拉、
-                // 未显式设高的搜索框）补齐到 30 并保持原垂直中心，避免被 RoundFrame 的 Padding 压缩后
-                // ComboBox 文字偏上（质量/公差页本就 30 高故居中；螺纹页 26 高被压到 22 故偏上）。
+                // v1.5.6：必须先解除 ComboBox 的 IntegralHeight 约束，再调整高度。默认 true 时
+                // SetBoundsCore 会把显式 Height=30 按 ItemHeight 压回约 24（只改高度、Top 不变），
+                // 若先补高再解除，补高会被立即压回，frame 复制到被污染的矮尺寸，下拉文字因此比标签偏高。
+                ComboBox cb0 = c as ComboBox;
+                if (cb0 != null)
+                {
+                    try { cb0.FlatStyle = FlatStyle.Flat; cb0.IntegralHeight = false; } catch { }
+                }
+
+                // 统一标准高度 30。绝对定位的矮控件补齐到 30：普通控件按原垂直中心补齐；
+                // ComboBox 被系统压缩时 Top 仍是设计值（压缩只改高度），直接补高并保持 Top，
+                // 避免按被污染的中心重算导致整框上移（v1.5.6 公差筛选行对齐修复）。
                 const int StdH = 30;
                 if (c.Dock == DockStyle.None && c.Height < StdH)
                 {
-                    int centerY = c.Top + c.Height / 2;
-                    c.Height = StdH;
-                    c.Top = centerY - StdH / 2;
+                    if (cb0 != null)
+                    {
+                        c.Height = StdH;
+                    }
+                    else
+                    {
+                        int centerY = c.Top + c.Height / 2;
+                        c.Height = StdH;
+                        c.Top = centerY - StdH / 2;
+                    }
                 }
                 if (c is TextBox tb) tb.BorderStyle = BorderStyle.None;
                 else if (c is NumericUpDown nud) nud.BorderStyle = BorderStyle.None;
-                else if (c is ComboBox cb)
-                {
-                    try
-                    {
-                        cb.FlatStyle = FlatStyle.Flat;
-                        cb.IntegralHeight = false;   // 禁止系统按 ItemHeight 强制改高，保证 Dock=Fill 后文字垂直居中
-                    }
-                    catch { }
-                }
                 var frame = new RoundFrame
                 {
                     Dock = c.Dock,
