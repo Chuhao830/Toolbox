@@ -83,10 +83,11 @@ jobs:
             Write-Host ("current mode=" + $dm.dmPelsWidth + "x" + $dm.dmPelsHeight + " hz=" + $dm.dmDisplayFrequency)
           }
           function Get-CurMode {
-            $d = New-Object Disp+DEVMODE
-            $d.dmSize = [ushort][System.Runtime.InteropServices.Marshal]::SizeOf([type]'Disp+DEVMODE')
-            [void][Disp]::EnumDisplaySettings($null, -1, [ref]$d)
-            return @([int]$d.dmPelsWidth, [int]$d.dmPelsHeight)
+            # EnumDisplaySettings 在 PS 里传 $null 设备名会失败，改用 WMI 读真实当前模式
+            $vc = Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($vc -and $vc.CurrentHorizontalResolution) { return @([int]$vc.CurrentHorizontalResolution, [int]$vc.CurrentVerticalResolution) }
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            return @([int]$b.Width, [int]$b.Height)
           }
           foreach ($t in @(@(1920,1080), @(1680,1050), @(1280,1024))) {
             $dm.dmPelsWidth = [uint32]$t[0]
@@ -112,7 +113,8 @@ jobs:
           Add-Type -AssemblyName System.Windows.Forms
           $scr = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
           Write-Host ("screen=" + $scr.Width + "x" + $scr.Height)
-          $winW = 1366
+          $winW = [Math]::Min(1366, $scr.Width - 8)
+          if ($winW -lt 900) { $winW = $scr.Width - 8 }
           # 桌面够高才用 1000 高窗口（可屏幕直采）；否则退回旧的 1400 高 + PrintWindow 兜底。
           $envH = 0
           if ($env:SHOT_SCREEN_H) { $envH = [int]$env:SHOT_SCREEN_H }
