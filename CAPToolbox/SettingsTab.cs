@@ -105,7 +105,7 @@ namespace Toolbox
 
             // 托盘开关卡
             var trayCard = MakeCard(leftCol, 0, 316, 620, 120, "关闭按钮行为（系统托盘）", "方案 B：点窗口右上角 X 不退出，最小化到托盘后台运行。", GlyphKind.Info);
-            _chkTray = new CheckBox
+            _chkTray = new RoundCheckBox
             {
                 Left = 20, Top = 62, Width = 560, Height = 26,
                 Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right,
@@ -175,10 +175,10 @@ namespace Toolbox
                 Font = Theme.F(8.2f), ForeColor = Theme.Sub,
                 Text = "数据依据：GB/T 1800.1-2020、GB/T 196/197、ISO 965、螺丝攻牙钻孔径对照表、GB/T 24425、ASME B1.1/B1.20.1 等；结果仅供工程参考，关键尺寸以正式标准为准。"
             };
-            var btnUpdate = new Button { Text = "检查更新", Left = 18, Top = 250, Width = 110, Height = 32 };
+            var btnUpdate = new RoundButton { Text = "检查更新", Left = 18, Top = 250, Width = 110, Height = 32 };
             Theme.StyleButton(btnUpdate, false);
             btnUpdate.Click += (s, e) => MessageBox.Show("当前版本 v" + ver + " 已是最新。\r\n版本链：v1.0.1 → v1.1.1 → v1.2.1 → v1.3.1 → v1.4.1 → v1.5.1 → v1.5.2 → v1.5.3（按发布递增）。", "检查更新", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            var btnRepo = new Button { Text = "GitHub 仓库 / Release", Left = 138, Top = 250, Width = 170, Height = 32 };
+            var btnRepo = new RoundButton { Text = "GitHub 仓库 / Release", Left = 138, Top = 250, Width = 170, Height = 32 };
             Theme.StyleButton(btnRepo, true);
             btnRepo.Click += (s, e) => TryOpen(AppConfig.Current.RepoUrl);
             aboutCard.Controls.Add(aboutName); aboutCard.Controls.Add(aboutTech); aboutCard.Controls.Add(aboutDesc);
@@ -259,7 +259,7 @@ namespace Toolbox
                 Font = new Font("Consolas", 9f), TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(8, 0, 0, 0),
                 Text = path
             };
-            var btn = new Button { Left = x + 290, Top = y - 1, Width = 96, Height = 26, Text = btnText, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            var btn = new RoundButton { Left = x + 290, Top = y - 1, Width = 96, Height = 26, Text = btnText, Anchor = AnchorStyles.Top | AnchorStyles.Right };
             Theme.StyleButton(btn, false);
             btn.Font = Theme.F(8.6f, FontStyle.Bold);
             btn.Click += (s, e) => onClick();
@@ -273,18 +273,26 @@ namespace Toolbox
             var g = e.Graphics;
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
             bool sel = AppConfig.Current.RadiusMode == (string)opt.Tag;
-            var rect = new Rectangle(0, 0, opt.Width - 1, opt.Height - 1);
-            using (var br = new SolidBrush(sel ? Theme.TealLl : Color.White))
-                g.FillRectangle(br, rect);
-            using (var pen = new Pen(sel ? Theme.Teal : Theme.Line, sel ? 1.8f : 1.3f))
-                g.DrawRectangle(pen, rect);
+            var rect = new RectangleF(0.5f, 0.5f, opt.Width - 1, opt.Height - 1);
+            // v1.5.4：选项卡圆角跟随全局（原 DrawRectangle 写死直角）；先铺父底色让弧外四角融合
+            Color corner = opt.Parent != null && opt.Parent.BackColor != Color.Transparent ? opt.Parent.BackColor : Color.White;
+            using (var b0 = new SolidBrush(corner))
+                g.FillRectangle(b0, opt.ClientRectangle);
+            using (var path = Glyph.RoundedRect(rect, Theme.RadiusPanel))
+            {
+                using (var br = new SolidBrush(sel ? Theme.TealLl : Color.White))
+                    g.FillPath(br, path);
+                using (var pen = new Pen(sel ? Theme.Teal : Theme.Line, sel ? 1.8f : 1.3f))
+                    g.DrawPath(pen, path);
+            }
 
-            // 默认徽标
+            // 默认徽标（圆角小徽标，贴选项卡右上角）
             if (idx == 0)
             {
-                var badge = new Rectangle(opt.Width - 52, 0, 52, 18);
+                var badge = new RectangleF(opt.Width - 52, 0, 52, 18);
+                using (var bp = Glyph.RoundedRect(badge, Theme.RadiusSmall))
                 using (var br = new SolidBrush(Theme.Teal))
-                    g.FillRectangle(br, badge);
+                    g.FillPath(br, bp);
                 using (var f = Theme.F(7.8f, FontStyle.Bold))
                 using (var fb = new SolidBrush(Color.White))
                 {

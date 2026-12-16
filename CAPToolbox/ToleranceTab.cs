@@ -200,7 +200,7 @@ namespace Toolbox
             bar.Controls.Add(_nominalFieldLim);
 
             // 第二行（y=37）：显示全部代号
-            var chkAll = new CheckBox
+            var chkAll = new RoundCheckBox
             {
                 Left = 0, Top = 37, Width = 200, Height = 24,
                 Text = "显示全部代号",
@@ -250,7 +250,7 @@ namespace Toolbox
             _lblLetter = new Label { Font = new Font("Segoe UI", 18f, FontStyle.Bold, GraphicsUnit.Point), ForeColor = Theme.Ink, Text = "H6" };
             _lblUp = new Label { Font = new Font("Segoe UI", 17f, FontStyle.Bold, GraphicsUnit.Point), ForeColor = Theme.Ink, Text = "+0" };
             _lblDn = new Label { Font = new Font("Segoe UI", 17f, FontStyle.Bold, GraphicsUnit.Point), ForeColor = Theme.Ink, Text = "−0.022" };
-            var copyBtn = new Button
+            var copyBtn = new RoundButton
             {
                 Size = new Size(30, 30), Location = new Point(334, 27), FlatStyle = FlatStyle.Flat,
                 BackColor = Color.White, Cursor = Cursors.Hand, Text = "",
@@ -272,7 +272,7 @@ namespace Toolbox
             // 四角铺白（与 BandMapBox 白底一致），再画 Arous 浅底圆角结果面板（替代旧黑框）
             g.Clear(Color.White);
             var panelRect = new RectangleF(0.5f, 0.5f, _float.Width - 1, _float.Height - 1);
-            using (var path = BandMapBox.RoundRect(panelRect, 10f))
+            using (var path = BandMapBox.RoundRect(panelRect, Theme.RadiusPanel))
             using (var bPanel = new SolidBrush(Theme.ResultBg))
             using (var penPanel = new Pen(Theme.ResultLine, 1f))
             {
@@ -749,10 +749,12 @@ namespace Toolbox
                 float total = box + ib + w1 + gap + box + ib + w2;
                 float x = Width - total;
                 float y = (Height - box) / 2;
-                g.FillRectangle(bb, x, y, box, box);
+                using (var lp = Glyph.RoundedRect(new RectangleF(x, y, box, box), Theme.RadiusSmall))
+                    g.FillPath(bb, lp);
                 g.DrawString(s1, f, b, x + box + ib, y - 1);
                 x += box + ib + w1 + gap;
-                g.FillRectangle(bg, x, y, box, box);
+                using (var lp2 = Glyph.RoundedRect(new RectangleF(x, y, box, box), Theme.RadiusSmall))
+                    g.FillPath(bg, lp2);
                 g.DrawString(s2, f, b, x + box + ib, y - 1);
             }
         }
@@ -839,7 +841,7 @@ namespace Toolbox
             using (var bWhiteTxt = new SolidBrush(Color.White))
             {
                 // 格子圆角跟随全局设置：直角模式=0，圆角模式取较小半径（不写死 R 角）
-                float cellR = Theme.CornerRadius > 0 ? Math.Min(4f, Theme.CornerRadius * 0.5f) : 0f;
+                float cellR = Theme.RadiusSmall;   // 极限页错落矩阵格子：跟随全局（圆角态 3 / 直角态 0）
                 int x = 0;
                 foreach (var c in ActiveCols())
                 {
@@ -972,6 +974,12 @@ namespace Toolbox
             g.TranslateTransform(ox, oy);
             g.ScaleTransform(scale, scale);
 
+            // v1.5.4：紧凑配合矩阵整体外框圆角（内部网格线保持锐利），用圆角路径裁剪全部矩阵绘制
+            var matrixRect = new RectangleF(0, 0, RH + 19 * CW, AH + CH + ZH + FitRows.Length * DH);
+            var matrixState = g.Save();
+            using (var matrixClip = Glyph.RoundedRect(matrixRect, Theme.RadiusPanel))
+                g.SetClip(matrixClip);
+
             using (var fNum = new Font("Segoe UI", 12.5f, FontStyle.Regular, GraphicsUnit.Pixel))
             using (var fNumB = new Font("Segoe UI", 12.5f, FontStyle.Bold, GraphicsUnit.Pixel))
             using (var fCn = new Font("Microsoft YaHei UI", 12f, FontStyle.Regular, GraphicsUnit.Pixel))
@@ -1079,7 +1087,8 @@ namespace Toolbox
                         if (ri == SelRow && ci == SelCol)
                         {
                             var sel = new RectangleF(cell.X + 1.2f, cell.Y + 1.2f, cell.Width - 2.4f, cell.Height - 2.4f);
-                            g.DrawRectangle(penSel, sel.X, sel.Y, sel.Width, sel.Height);
+                            using (var selPath = Glyph.RoundedRect(sel, Theme.RadiusSmall))
+                                g.DrawPath(penSel, selPath);
                         }
 
                         _hit.Add(new RectangleF(ox + cell.X * scale, oy + cell.Y * scale, cell.Width * scale, cell.Height * scale));
@@ -1088,6 +1097,12 @@ namespace Toolbox
                 }
             }
             DrawFitResult(g);   // 矩阵格子绘制完后，在右下空白自绘配合结果（同一坐标系，随矩阵缩放）
+
+            // 恢复裁剪并绘制圆角外框（描边宽度按缩放还原为物理 1px）
+            g.Restore(matrixState);
+            using (var framePath = Glyph.RoundedRect(matrixRect, Theme.RadiusPanel))
+            using (var framePen = new Pen(Theme.CardLine, 1f / scale))
+                g.DrawPath(framePen, framePath);
         }
 
         // 右下结果区：浅底圆角面板（图例 + 公式 + 复制按钮 + 底部说明），全部在矩阵同一逻辑坐标系内随缩放联动。
@@ -1096,7 +1111,7 @@ namespace Toolbox
             var rc = ResultRect;
 
             // —— 面板背景：浅底 + 1px 细边 + 圆角（逻辑半径 10，随矩阵缩放）——
-            using (var panelPath = Glyph.RoundedRect(new RectangleF(rc.X, rc.Y, rc.Width, rc.Height), 10f))
+            using (var panelPath = Glyph.RoundedRect(new RectangleF(rc.X, rc.Y, rc.Width, rc.Height), Theme.RadiusPanel))
             using (var bPanel = new SolidBrush(Theme.ResultBg))
             using (var pPanel = new Pen(Theme.ResultLine, 1f))
             {
@@ -1109,7 +1124,7 @@ namespace Toolbox
             var btnLogical = new RectangleF(rc.Right - btnS - 12, rc.Top + 10, btnS, btnS);
             _copyHit = new RectangleF(_ox + btnLogical.X * _scale, _oy + btnLogical.Y * _scale,
                                      btnLogical.Width * _scale, btnLogical.Height * _scale);
-            using (var btnPath = Glyph.RoundedRect(btnLogical, 6f))
+            using (var btnPath = Glyph.RoundedRect(btnLogical, Theme.RadiusControl))
             using (var bBtn = new SolidBrush(Color.White))
             using (var pBtn = new Pen(Theme.CardLine, 1f))
             {
@@ -1136,7 +1151,7 @@ namespace Toolbox
                 // 图例：圆角绿块 + 文字（与复制按钮同一行，垂直居中）
                 var legendRow = new RectangleF(rc.X + 14, rc.Top + 10, rc.Width - 14 - btnS - 24, 26);
                 var gb = new RectangleF(legendRow.X, legendRow.Y + (legendRow.Height - 15) / 2f, 15, 15);
-                using (var gp = Glyph.RoundedRect(gb, 4f))
+                using (var gp = Glyph.RoundedRect(gb, Theme.RadiusSmall))
                     g.FillPath(bGreen, gp);
                 using (var sfLeg = new StringFormat { LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
                     g.DrawString("优先选用配合", fLegend, bSub,
@@ -1272,21 +1287,26 @@ namespace Toolbox
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
-            g.Clear(BackColor);
-            var box = new Rectangle(0, (Height - 16) / 2, 16, 16);
-            if (Checked)
+            Color parentBg = Parent != null && Parent.BackColor != Color.Transparent ? Parent.BackColor : BackColor;
+            using (var b0 = new SolidBrush(parentBg)) g.FillRectangle(b0, ClientRectangle);
+            var box = new RectangleF(0, (Height - 16) / 2f, 16, 16);
+            // v1.5.4：选项框圆角跟随全局，选中态统一为 Toolbox 青绿（原深色直角方块）
+            using (var path = Glyph.RoundedRect(box, Theme.RadiusSmall))
             {
-                using (var b = new SolidBrush(Theme.Ink)) g.FillRectangle(b, box);
-                using (var p = new Pen(Color.White, 2f))
+                if (Checked)
                 {
-                    g.DrawLine(p, box.X + 3.5f, box.Y + 8.5f, box.X + 6.5f, box.Y + 11.5f);
-                    g.DrawLine(p, box.X + 6.5f, box.Y + 11.5f, box.X + 12.5f, box.Y + 4.5f);
+                    using (var b = new SolidBrush(Theme.Teal)) g.FillPath(b, path);
+                    using (var p = new Pen(Color.White, 2f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                        g.DrawLines(p, new[] {
+                            new PointF(box.X + 3.4f, box.Y + 8.6f),
+                            new PointF(box.X + 6.4f, box.Y + 11.6f),
+                            new PointF(box.X + 12.6f, box.Y + 4.4f) });
                 }
-            }
-            else
-            {
-                using (var p = new Pen(Color.FromArgb(0x8A, 0x95, 0x9B), 2f))
-                    g.DrawRectangle(p, box.X + 1, box.Y + 1, box.Width - 2, box.Height - 2);
+                else
+                {
+                    using (var p = new Pen(Color.FromArgb(0x8A, 0x95, 0x9B), 1.4f))
+                        g.DrawPath(p, path);
+                }
             }
             using (var f = Theme.F(10.9f))
             using (var b = new SolidBrush(Theme.Ink))

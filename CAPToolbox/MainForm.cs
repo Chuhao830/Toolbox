@@ -110,6 +110,7 @@ namespace Toolbox
                 }
             }
             catch { }
+            try { RoundInputs.Apply(this); } catch { }   // 统一把输入控件包进圆角容器（仅一次，幂等）
             try { Theme.ApplyWindowCorner(this, AppConfig.Current.EffectiveRadius); } catch { }
             try { Theme.ApplyRadius(this); } catch { }
         }
@@ -146,6 +147,7 @@ namespace Toolbox
                 _pages[i].Visible = i == idx;
             _pages[idx].BringToFront();
             _tabStrip.Select(idx);
+            try { RoundInputs.Apply(_pages[idx]); } catch { }   // 幂等兜底：动态/懒建输入控件切到该页时补圆角包裹
         }
 
         private void OnAppearanceChanged()

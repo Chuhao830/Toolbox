@@ -107,7 +107,7 @@ namespace Toolbox
                 _sync = true; txtDensity.Text = FmtD(m.Density); _sync = false;
                 Recalc();
             };
-            btnCustomMat = new Button
+            btnCustomMat = new RoundButton
             {
                 Left = 267, Top = 3, Width = 34, Height = 30, FlatStyle = FlatStyle.Flat,
                 BackColor = Color.White, Cursor = Cursors.Hand,
@@ -195,7 +195,7 @@ namespace Toolbox
             resultRow.Controls.Add(amtBox, 2, 0);
 
             // 右下外链图标（复制全部）
-            var extLink = new Button
+            var extLink = new RoundButton
             {
                 FlatStyle = FlatStyle.Flat, Size = new Size(30, 30),
                 BackColor = Color.White, Cursor = Cursors.Hand,
@@ -277,10 +277,11 @@ namespace Toolbox
         // 用 1px 深灰 Panel 作边框容器、Combo 填满内部，使质量页所有下拉与输入框边框完全统一（颜色取 TextBox 实测边框 Theme.Ink）。
         private static Panel WrapCombo(ComboBox cb, int left, int top, int width, int height)
         {
-            var wrap = new Panel
+            // v1.5.4：容器改用 RoundFrame，圆角半径跟随全局（原直角 Panel 写死）
+            var wrap = new RoundFrame
             {
                 Left = left, Top = top, Width = width, Height = height,
-                BackColor = Theme.CardLineStrong, Padding = new Padding(1)
+                BorderColor = Theme.CardLineStrong, FillColor = Color.White
             };
             cb.Dock = DockStyle.Fill;
             cb.FlatStyle = FlatStyle.Flat;
@@ -317,6 +318,7 @@ namespace Toolbox
                 _dimBoxes.Add(tb); _dimUnits.Add(cb);
             }
             dimHost.Height = names.Length * 48 + 4;
+            RoundInputs.Apply(dimHost);   // 动态尺寸行的裸 TextBox 也包进圆角容器（下拉已在 RoundFrame 内会跳过）
         }
 
         // ---------------- 尺寸串识别 ----------------

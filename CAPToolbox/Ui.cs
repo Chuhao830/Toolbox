@@ -166,23 +166,31 @@ namespace Toolbox
         }
 
         /// <summary>
-        /// 全局卡片圆角半径（px），所有 RoundPanel 卡片统一引用（Arous 卡片 12px）。
-        /// square=0（直角）；round=12；auto 由 AppConfig.EffectiveRadius 按系统判定（Win11=12，Win10=0）。
-        /// 小控件（Tab 选中项、矩阵格子）在各自绘制处用 Math.Min 封顶，不受此值放大影响。
+        /// 全局圆角基准半径（px）。v1.5.4 由 12 调整为更克制精致的 6：
+        /// round=6（圆角界面 / Win11 跟随）；square=0（直角界面 / Win10 跟随）；
+        /// auto 由 AppConfig.EffectiveRadius 按系统判定（Win11=round，Win10=square）。
+        /// 所有控件半径只允许从本属性与下方 Radius* 派生，禁止再写死 9f/10f/4f/6f。
         /// </summary>
         public static int CornerRadius
         {
             get
             {
-                try { return AppConfig.Current != null && AppConfig.Current.EffectiveRadius == "round" ? 12 : 0; }
+                try { return AppConfig.Current != null && AppConfig.Current.EffectiveRadius == "round" ? 6 : 0; }
                 catch { return 0; }
             }
         }
 
-        /// <summary>设置切换后递归刷新整棵控件树：RoundPanel 重设 Region 并重绘，实现直角/圆角实时生效。</summary>
+        // 语义化派生半径：圆角态按层级等比缩小，直角态全部为 0（与全局基准联动）。
+        public static int RadiusCard    => CornerRadius;                                   // 6 主卡片 / 大容器 / 窗口内卡
+        public static int RadiusPanel   => CornerRadius > 0 ? Math.Max(0, CornerRadius - 1) : 0; // 5 结果面板 / 提示条 / 选项卡
+        public static int RadiusControl => CornerRadius > 0 ? Math.Max(0, CornerRadius - 2) : 0; // 4 按钮 / 输入框 / 下拉 / 分段
+        public static int RadiusSmall   => CornerRadius > 0 ? Math.Max(0, CornerRadius - 3) : 0; // 3 色块 / 复选框 / 小图标钮 / 矩阵格
+
+        /// <summary>设置切换后递归刷新整棵控件树：所有自绘控件按新半径重绘，实现直角/圆角实时生效。</summary>
         public static void ApplyRadius(Control root)
         {
             if (root == null) return;
+            try { root.Invalidate(true); } catch { }   // 递归使整棵树失效，TipBar/结果面板/矩阵/选项卡等自绘控件一并重绘
             ApplyRadiusOne(root);
             foreach (Control c in root.Controls) ApplyRadius(c);
         }
@@ -192,6 +200,9 @@ namespace Toolbox
             try
             {
                 if (c is RoundPanel rp) rp.RefreshRadius();
+                else if (c is RoundFrame rf) rf.RefreshRadius();
+                else if (c is RoundButton rb) rb.RefreshRadius();
+                else if (c is RoundCheckBox rc) rc.RefreshRadius();
             }
             catch { }
         }
@@ -282,7 +293,7 @@ namespace Toolbox
                 using (var b0 = new SolidBrush(corner))
                     g.FillRectangle(b0, ClientRectangle);
                 var rect = new RectangleF(0.5f, 0.5f, Math.Max(0, Width - 1), Math.Max(0, Height - 1));
-                using (var path = Glyph.RoundedRect(rect, 9f))
+                using (var path = Glyph.RoundedRect(rect, Theme.RadiusPanel))
                 using (var b = new SolidBrush(Theme.TipBg))
                 using (var p = new Pen(Theme.TipLine, 1f))
                 {
@@ -325,6 +336,226 @@ namespace Toolbox
                 }
             }
             base.OnPaint(e);
+        }
+    }
+
+    /// <summary>圆角按钮：抗锯齿自绘，半径跟随 Theme.CornerRadius（Radius=-1）。兼容 StyleButton 的颜色与 Image/Text。</summary>
+    public class RoundButton : Button
+    {
+        public int Radius = -1;
+        public int EffectiveRadius => Radius < 0 ? Theme.RadiusControl : Radius;
+        private bool _hover;
+        public RoundButton()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
+                     ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw |
+                     ControlStyles.SupportsTransparentBackColor, true);
+            FlatStyle = FlatStyle.Flat;
+            FlatAppearance.BorderSize = 1;
+            Cursor = Cursors.Hand;
+        }
+        public void RefreshRadius() { Invalidate(); }
+        protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); _hover = true; Invalidate(); }
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); _hover = false; Invalidate(); }
+        protected override void OnEnabledChanged(EventArgs e) { base.OnEnabledChanged(e); Invalidate(); }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+            int r = EffectiveRadius;
+            var rect = new RectangleF(0.5f, 0.5f, Math.Max(0, Width - 1), Math.Max(0, Height - 1));
+            Color bg = BackColor;
+            if (!Enabled) bg = Color.FromArgb(240, 241, 243);
+            else if (_hover && FlatAppearance.MouseOverBackColor != Color.Empty) bg = FlatAppearance.MouseOverBackColor;
+            Color corner = Parent != null && Parent.BackColor != Color.Transparent ? Parent.BackColor : bg;
+            using (var b0 = new SolidBrush(corner)) g.FillRectangle(b0, ClientRectangle);
+            using (var path = Glyph.RoundedRect(rect, r))
+            {
+                using (var bb = new SolidBrush(bg))
+                    g.FillPath(bb, path);
+                if (FlatAppearance.BorderSize > 0)
+                {
+                    Color bc = Enabled ? FlatAppearance.BorderColor : Theme.CardLineStrong;
+                    using (var p = new Pen(bc, FlatAppearance.BorderSize))
+                        g.DrawPath(p, path);
+                }
+            }
+            DrawContent(g);
+        }
+        private void DrawContent(Graphics g)
+        {
+            bool hasImg = Image != null;
+            bool hasTxt = !string.IsNullOrEmpty(Text);
+            Color fg = Enabled ? ForeColor : Theme.Ink3;
+            if (hasImg && hasTxt)
+            {
+                const int gap = 6;
+                SizeF ts = g.MeasureString(Text, Font);
+                float totalW = Image.Width + gap + ts.Width;
+                float x = (Width - totalW) / 2f;
+                float iy = (Height - Image.Height) / 2f;
+                g.DrawImage(Image, x, iy);
+                using (var b = new SolidBrush(fg))
+                using (var sf = new StringFormat { LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
+                    g.DrawString(Text, Font, b, new RectangleF(x + Image.Width + gap, 0, ts.Width + 2, Height), sf);
+            }
+            else if (hasImg)
+            {
+                g.DrawImage(Image, (Width - Image.Width) / 2f, (Height - Image.Height) / 2f);
+            }
+            else if (hasTxt)
+            {
+                using (var b = new SolidBrush(fg))
+                using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
+                    g.DrawString(Text, Font, b, new RectangleF(0, 0, Width, Height), sf);
+            }
+        }
+    }
+
+    /// <summary>圆角复选框：自绘圆角方框 + 对勾，半径跟随全局。</summary>
+    public class RoundCheckBox : CheckBox
+    {
+        public int Radius = -1;
+        public int EffectiveRadius => Radius < 0 ? Theme.RadiusSmall : Radius;
+        public RoundCheckBox()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
+                     ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            FlatStyle = FlatStyle.Flat;
+            Cursor = Cursors.Hand;
+        }
+        public void RefreshRadius() { Invalidate(); }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+            Color parentBg = Parent != null && Parent.BackColor != Color.Transparent ? Parent.BackColor : BackColor;
+            using (var b0 = new SolidBrush(parentBg)) g.FillRectangle(b0, ClientRectangle);
+            const int box = 16;
+            float by = (Height - box) / 2f;
+            var boxRect = new RectangleF(2, by, box, box);
+            int r = EffectiveRadius;
+            Color boxBg = Checked ? Theme.Teal : Color.White;
+            using (var path = Glyph.RoundedRect(boxRect, r))
+            {
+                using (var bb = new SolidBrush(boxBg))
+                    g.FillPath(bb, path);
+                using (var p = new Pen(Checked ? Theme.Teal : Theme.CardLineStrong, 1.4f))
+                    g.DrawPath(p, path);
+            }
+            if (Checked)
+            {
+                using (var pen = new Pen(Color.White, 2f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+                    g.DrawLines(pen, new[] {
+                        new PointF(boxRect.X + 3.4f, boxRect.Y + 8.6f),
+                        new PointF(boxRect.X + 6.4f, boxRect.Y + 11.6f),
+                        new PointF(boxRect.X + 12.6f, boxRect.Y + 4.4f) });
+            }
+            if (!string.IsNullOrEmpty(Text))
+            {
+                using (var b = new SolidBrush(ForeColor))
+                using (var sf = new StringFormat { LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
+                    g.DrawString(Text, Font, b, new RectangleF(boxRect.Right + 7, 0, Math.Max(0, Width - boxRect.Right - 9), Height), sf);
+            }
+        }
+    }
+
+    /// <summary>圆角描边容器：包裹 TextBox/ComboBox/NumericUpDown，提供跟随全局的圆角外框（内层 BorderStyle=None 填满）。</summary>
+    public class RoundFrame : Panel
+    {
+        public int Radius = -1;
+        public Color BorderColor = Theme.CardLineStrong;
+        public Color FillColor = Color.White;
+        public int BorderSize = 1;
+        public int EffectiveRadius => Radius < 0 ? Theme.RadiusControl : Radius;
+        public RoundFrame()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
+                     ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            BackColor = Color.White;
+            SyncPadding();
+        }
+        /// <summary>圆角态内缩 2px，确保子控件矩形角落在圆角弧内不穿帮；直角态内缩 1px 贴近原生。</summary>
+        private void SyncPadding()
+        {
+            int r = EffectiveRadius;
+            Padding = new Padding(r >= 3 ? 2 : 1);
+        }
+        public void RefreshRadius() { SyncPadding(); Invalidate(); }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+            Color corner = Parent != null && Parent.BackColor != Color.Transparent ? Parent.BackColor : FillColor;
+            using (var b0 = new SolidBrush(corner)) g.FillRectangle(b0, ClientRectangle);
+            var rect = new RectangleF(0.5f, 0.5f, Math.Max(0, Width - 1), Math.Max(0, Height - 1));
+            int r = EffectiveRadius;
+            if (r <= 0)
+            {
+                using (var b = new SolidBrush(FillColor)) g.FillRectangle(b, rect);
+                using (var p = new Pen(BorderColor, BorderSize)) g.DrawRectangle(p, rect.X, rect.Y, rect.Width, rect.Height);
+            }
+            else
+            {
+                using (var path = Glyph.RoundedRect(rect, r))
+                {
+                    using (var b = new SolidBrush(FillColor))
+                        g.FillPath(b, path);
+                    using (var p = new Pen(BorderColor, BorderSize))
+                        g.DrawPath(p, path);
+                }
+            }
+            base.OnPaint(e);
+        }
+    }
+
+    /// <summary>递归把页面内所有 TextBox/ComboBox/NumericUpDown 就地包进圆角 RoundFrame（绝对定位与 Dock 均支持）。</summary>
+    public static class RoundInputs
+    {
+        public static void Apply(Control root)
+        {
+            if (root == null) return;
+            var list = new System.Collections.Generic.List<Control>();
+            Collect(root, list);
+            foreach (var c in list) Wrap(c);
+        }
+        private static void Collect(Control c, System.Collections.Generic.List<Control> list)
+        {
+            if (c == null) return;
+            if (c is RoundFrame) return;                              // 已包裹，内部不再处理
+            if (c.GetType().Name == "NominalField") return;           // 公称尺寸自绘控件内部编辑框有精确基线，跳过
+            if (c is TextBox || c is ComboBox || c is NumericUpDown) { list.Add(c); return; }
+            foreach (Control ch in c.Controls) Collect(ch, list);
+        }
+        private static void Wrap(Control c)
+        {
+            try
+            {
+                if (c.Parent == null || c.Parent is RoundFrame) return;
+                var parent = c.Parent;
+                int idx = parent.Controls.GetChildIndex(c);
+                var frame = new RoundFrame
+                {
+                    Dock = c.Dock,
+                    Anchor = c.Anchor,
+                    Margin = c.Margin,
+                    Location = c.Location,
+                    Size = c.Size
+                };
+                if (c is TextBox tb) tb.BorderStyle = BorderStyle.None;
+                else if (c is NumericUpDown nud) nud.BorderStyle = BorderStyle.None;
+                else if (c is ComboBox cb) { try { cb.FlatStyle = FlatStyle.Flat; } catch { } }
+                c.Dock = DockStyle.Fill;
+                c.Margin = new Padding(0);
+                parent.Controls.Remove(c);
+                frame.Controls.Add(c);
+                parent.Controls.Add(frame);
+                parent.Controls.SetChildIndex(frame, idx);
+            }
+            catch { }
         }
     }
 }

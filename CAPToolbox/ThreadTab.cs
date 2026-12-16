@@ -201,10 +201,19 @@ namespace Toolbox
             // v1.5.2：统一 1px 纯黑网格——gridHost 黑底 + dimTlp 黑底作线色，
             // 单元格用不对称 Margin(1,1,0,0) 只在左上留 1px 黑缝，相邻格的缝只由一侧 Margin 贡献，
             // 彻底替代“每格自绘矩形、相邻边框重叠”导致的半像素发灰 / 时粗时细 / 错位重叠。
+            // v1.5.4：尺寸表包入圆角卡片（原 gridHost 是直角裸表，与其他 RoundPanel 卡片风格割裂）。
+            // 外层 RoundPanel 提供跟随全局的圆角 + 白卡底 + 内边距；内层 gridHost 仍用 CellLine 作 1px 网格缝。
+            var tableCard = new RoundPanel
+            {
+                Dock = DockStyle.Fill, Radius = -1,
+                FillColor = Color.White, BorderColor = Theme.CardLine,
+                Margin = new Padding(0, 0, 16, 0),
+                Padding = new Padding(10)
+            };
             var gridHost = new Panel
             {
                 Dock = DockStyle.Fill, BackColor = Theme.CellLine,
-                Margin = new Padding(0, 0, 16, 0),  // 与右侧推荐底孔卡留 16px 间距，板块明确分离
+                Margin = new Padding(0),
                 Padding = new Padding(1, 1, 0, 0)   // 左上 1px 浅灰缝；右下外框由末行/末列 cell 的 margin 提供
             };
             dimTlp = new TableLayoutPanel
@@ -270,7 +279,8 @@ namespace Toolbox
             for (int c = 0; c < 4; c++) dimTlp.Controls.Add(_dimCells[c, 4], c, 4);
 
             gridHost.Controls.Add(dimTlp);
-            host.Controls.Add(gridHost);
+            tableCard.Controls.Add(gridHost);
+            host.Controls.Add(tableCard);
         }
 
         private Label Cell(string text, Font f, Color fg, Color bg, ContentAlignment align = ContentAlignment.MiddleCenter)
@@ -447,8 +457,19 @@ namespace Toolbox
             var lb = (ListBox)sender;
             var sp = _view[e.Index];
             bool sel = (e.State & DrawItemState.Selected) == DrawItemState.Selected;
-            using (var bg = new SolidBrush(sel ? Theme.Teal : Color.White))
-                e.Graphics.FillRectangle(bg, e.Bounds);
+            if (sel)
+            {
+                // v1.5.4：选中项改为内缩圆角块（原整行直角实心）
+                var rr = new RectangleF(e.Bounds.X + 4, e.Bounds.Y + 2, e.Bounds.Width - 8, e.Bounds.Height - 4);
+                using (var path = Glyph.RoundedRect(rr, Theme.RadiusSmall))
+                using (var bg = new SolidBrush(Theme.Teal))
+                    e.Graphics.FillPath(bg, path);
+            }
+            else
+            {
+                using (var bg = new SolidBrush(Color.White))
+                    e.Graphics.FillRectangle(bg, e.Bounds);
+            }
             Color fg = sel ? Color.White : Color.FromArgb(0x3A, 0x44, 0x4B);
             var icon = sel ? _boltWhite : _boltGray;
             e.Graphics.DrawImage(icon, e.Bounds.X + 14, e.Bounds.Y + (e.Bounds.Height - 22) / 2, 22, 22);
@@ -481,7 +502,7 @@ namespace Toolbox
             txtInsertSearch = new TextBox { Left = 660, Top = 13, Width = 190, Font = Theme.F(9.8f), BorderStyle = BorderStyle.FixedSingle };
             SetCue(txtInsertSearch, "搜索规格，如 M6 / 1/4");
             txtInsertSearch.TextChanged += (s, e) => LoadInserts();
-            _btnBack = new Button { Text = "返回螺纹查询", Left = 862, Top = 11, Width = 120, Height = 32 };
+            _btnBack = new RoundButton { Text = "返回螺纹查询", Left = 862, Top = 11, Width = 120, Height = 32 };
             Theme.StyleButton(_btnBack, false);
             _btnBack.Click += (s, e) => CloseInsert();
             bar.Controls.Add(ico); bar.Controls.Add(t); bar.Controls.Add(l1); bar.Controls.Add(cbInsertType);
