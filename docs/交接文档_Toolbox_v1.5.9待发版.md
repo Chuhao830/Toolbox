@@ -1,6 +1,6 @@
 # Toolbox（工具箱 / CAPToolbox）交接文档 — v1.5.9 待发版
 
-> 最后更新：2026-12-16。本文档用于**新开会话无缝接续**。新会话先通读本文档，再动手。
+> 最后更新：2026-12-16（新增 §7.1 设计词汇表）。本文档用于**新开会话无缝接续**。新会话先通读本文档，再动手。
 > 用户已明确：**v1.5.9 三项改动均已截图确认认可，但「先不要发包」，等用户明确通知后才走发版 checklist。当前版本号仍为 1.5.8，未打 v1.5.9 tag、未发 Release。**
 
 ---
@@ -165,6 +165,40 @@ gh run download 49813729384 -R Chuhao830/Toolbox -D /tmp/ci_v159c
 7. 审美：全部圆角、直角跟随系统（圆角基准 **6** 非 12；Win10 Build19045 跟随=直角，Win11=圆角）；紧凑表格外框圆角+内部网格锐利；克制的 Arous 浅灰卡片风（灰底白卡 + 1px 细边 + 圆角）。
 8. 全流程文档备份到 GitHub，便于后续跟进原作者更新。
 9. 用户推测从事 CAD/CAM（Siemens UG、Mastercam）工程技术，具备 Windows 软件定制与 GitHub Actions 深度需求；偏好快速推进、少废话，但**发版前截图确认不可省**。
+
+---
+
+## 7.1 设计词汇表（统一口径，新会话必读）
+
+> 2026-12-16 新增：用户询问「Arous 卡片化」的专业叫法，确认以此表为准；此后所有会话**统一说「Fluent 卡片」**，不再用「Arous 卡化」这类自造词。
+
+- **一句话定义**：Toolbox / Arous 这类「灰底 + 白卡 + 1px 发丝边 + 小圆角 + 无阴影」的界面，专业名称是 **Fluent 2 的 SettingsCard（设置卡片）**；口语简称 **Fluent 卡片**；英文 **Fluent 2 Card (SettingsCard)**；对方听不懂时补一句「也就是 Win11 设置页那种卡片」。
+- Arous（`https://github.com/Chuhao830/Arous`，Rust/GPUI 实现）即严格照 Windows 11 Fluent 规范做：Mica 云母、系统强调色、Segoe UI Variable、Fluent 移动曲线、48px 标题栏、46×32 窗口按钮（依据其 `docs/design/README.md`、`docs/design/window.md`）。
+
+| 层次 | 术语 | 含义 |
+|---|---|---|
+| 设计系统 | Fluent Design System / **Fluent 2** | 微软官方，Win11 桌面规范 |
+| 布局 | **Card-based settings layout**（分组设置 grouped settings） | 一项/一组一卡，卡间留缝 |
+| 组件 | **Card / SettingsCard / SettingsExpander** | WinUI 3 + Community Toolkit 真实控件名 |
+| 材质 | **Mica 云母 + Layering 层叠** | 靠底色差 + 描边分层，不用投影 |
+| 分隔 | **Hairline border**（发丝边） | 1px 低透明度描边替代阴影 |
+| 卡片档位 | Elevated / Filled / **Outlined** | Material 3 的分档；本项目属 Outlined 一路 |
+| 圆角 | **Corner radius token**（圆角令牌） | 跟随系统 = DWM `DWMWA_WINDOW_CORNER_PREFERENCE` |
+| 动效 | **Fluent motion curve** | 缓存出曲线，167ms / 250ms，非弹跳 |
+
+- **勿混用**：Material Card、Bento Grid、Neumorphism、Glassmorphism —— 都不是这套。
+
+### Toolbox 现状 vs Arous 真值（口径基准）
+
+| 项 | Toolbox（`Ui.cs`） | Arous（`resources/theme.json`） |
+|---|---|---|
+| 页面底 | PageBg `0xF3F3F3` | `window-bg #f3f3f3` ✅ 一致 |
+| 卡面 | 纯白 | `rgb(255 255 255 / 0.5)` 半透明白（叠在 Mica 上） |
+| 描边 | CardLine `0xE6E7EA` | `rgba(0,0,0,0.075)`（更轻） |
+| 圆角 | 6（RadiusCard） | Fluent 标准 4 / 8 |
+| 阴影 | 无 | 无 ✅ 一致 |
+
+> 是否把卡面改半透明、描边减淡、圆角对齐 Fluent 标准，**用户尚未决定**；真要做仍走「先出 CI 截图确认」流程。
 
 ---
 
