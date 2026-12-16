@@ -297,6 +297,53 @@ jobs:
           if ($failed) { exit 1 }
           Write-Host "SMOKE OK: launch + 4 tab screenshots saved"
 
+          # === 直角态（Win10 跟随系统）二次冒烟：写 square config 重启，截极限页 + 设置页，验证 r=0 直角分支 ===
+          try {
+            $folder2 = (Resolve-Path ".build/folder").Path
+            $cfg2 = Join-Path $folder2 "config.json"
+            $hadCfg = Test-Path $cfg2
+            $bakCfg = $null
+            if ($hadCfg) { $bakCfg = Get-Content $cfg2 -Raw }
+            '{"RadiusMode":"square"}' | Set-Content -Path $cfg2 -Encoding UTF8
+            $p2 = Start-Process -FilePath $exe -PassThru -ArgumentList "--shot-w=1366"
+            Start-Sleep -Seconds 16
+            function Save-Shot2($proc, $name) {
+              try {
+                $hwnd2 = $proc.MainWindowHandle
+                $bmp2 = New-Object System.Drawing.Bitmap 1366, 820
+                $g2 = [System.Drawing.Graphics]::FromImage($bmp2)
+                $ok2 = $false
+                if ($hwnd2 -ne [IntPtr]::Zero) {
+                  $hdc2 = $g2.GetHdc()
+                  try { $ok2 = [W32.Win32]::PrintWindow($hwnd2, $hdc2, 2) } finally { $g2.ReleaseHdc($hdc2) }
+                }
+                if (-not $ok2) { $g2.Dispose(); $bmp2.Dispose(); return }
+                $bmp2.Save((Join-Path (Get-Location) ".build/shots/$name.png"))
+                $g2.Dispose(); $bmp2.Dispose()
+                Write-Host "square shot $name"
+              } catch { Write-Host "square shot failed $name : $_" }
+            }
+            Save-Shot2 $p2 "sq_00_tolerance"
+            try {
+              $root2 = [System.Windows.Automation.AutomationElement]::RootElement
+              $pidCond2 = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $p2.Id)
+              $win2 = $root2.FindFirst([System.Windows.Automation.TreeScope]::Children, $pidCond2)
+              if ($win2 -ne $null) {
+                $setCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $tabSet)
+                $setEl = $win2.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $setCond)
+                if ($setEl -ne $null) {
+                  $setEl.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                  Start-Sleep -Seconds 2
+                  Save-Shot2 $p2 "sq_01_settings"
+                  Write-Host "square settings shot saved"
+                } else { Write-Host "square: settings tab not found" }
+              }
+            } catch { Write-Host "square UIA failed (non-blocking): $_" }
+            Stop-Process -Id $p2.Id -Force -ErrorAction SilentlyContinue
+            if ($hadCfg) { Set-Content -Path $cfg2 -Value $bakCfg -Encoding UTF8 } else { Remove-Item $cfg2 -Force -ErrorAction SilentlyContinue }
+            Write-Host "SQUARE-MODE SMOKE DONE"
+          } catch { Write-Host "square-mode block failed (non-blocking): $_" }
+
       - name: 上传启动截图
         if: always()
         uses: actions/upload-artifact@v4

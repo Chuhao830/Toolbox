@@ -56,15 +56,22 @@ namespace Toolbox
                 appearance.Controls.Add(opt);
             }
 
+            // v1.5.4：系统判定说明框改圆角容器（原 Label.FixedSingle 为直角）；长说明精简留待下一波
+            var sysNoteCard = new RoundPanel
+            {
+                Left = 18, Top = 162, Width = 584, Height = 82,
+                Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right,
+                FillColor = Theme.HeadBg, BorderColor = Theme.CardLineStrong, Radius = -1,
+                Padding = new Padding(10, 7, 10, 6)
+            };
             _lblSysNote = new Label
             {
-                Left = 18, Top = 162, Width = 584, Height = 82, AutoSize = false,
-                Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right,
+                Dock = DockStyle.Fill, AutoSize = false,
                 BackColor = Theme.HeadBg, ForeColor = Theme.Sub,
-                Font = Theme.F(8.6f), Padding = new Padding(10, 7, 10, 6),
-                BorderStyle = BorderStyle.FixedSingle
+                Font = Theme.F(8.6f), BorderStyle = BorderStyle.None
             };
-            appearance.Controls.Add(_lblSysNote);
+            sysNoteCard.Controls.Add(_lblSysNote);
+            appearance.Controls.Add(sysNoteCard);
 
             // 主题色
             var themeLab = new Label { Text = "主题色", Left = 18, Top = 258, AutoSize = true, Font = Theme.F(9.6f, FontStyle.Bold), ForeColor = Theme.Ink };
@@ -72,22 +79,24 @@ namespace Toolbox
             for (int i = 0; i < AppConfig.Themes.Length; i++)
             {
                 int idx = i;
+                // v1.5.4：色板改圆形（Panel 白底与卡片融合，Paint 自绘圆；原 Panel 矩形背景把圆盖成直角方块）
                 var sw = new Panel
                 {
                     Left = 84 + i * 38, Top = 254, Width = 26, Height = 26,
-                    BackColor = Color.FromArgb(AppConfig.Themes[i].R, AppConfig.Themes[i].G, AppConfig.Themes[i].B),
+                    BackColor = Color.White,
                     Cursor = Cursors.Hand, Tag = AppConfig.Themes[i].Key
                 };
                 sw.Paint += (s, e) =>
                 {
                     e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-                    using (var b = new SolidBrush(sw.BackColor))
+                    var tc = Color.FromArgb(AppConfig.Themes[idx].R, AppConfig.Themes[idx].G, AppConfig.Themes[idx].B);
+                    using (var b = new SolidBrush(tc))
                         e.Graphics.FillEllipse(b, 2, 2, 22, 22);
                     bool sel = AppConfig.Current.Theme == AppConfig.Themes[idx].Key;
                     if (sel)
                     {
-                        using (var pen = new Pen(Theme.Teal, 2.4f))
-                            e.Graphics.DrawEllipse(pen, 0, 0, 25, 25);
+                        using (var pen = new Pen(Theme.Teal, 2.2f))
+                            e.Graphics.DrawEllipse(pen, 1.5f, 1.5f, 23f, 23f);
                         using (var f = Theme.F(10f, FontStyle.Bold))
                         using (var fb = new SolidBrush(Color.White))
                         {
