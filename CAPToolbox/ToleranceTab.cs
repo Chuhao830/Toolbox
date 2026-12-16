@@ -12,7 +12,7 @@ namespace Toolbox
 {
     /// <summary>公差查询（定稿效果图 01 极限偏差 + 02 配合公差）。
     /// 极限：左参数卡 + 错落分组公差带图（COLS 算法）+ 右下浮动结果卡；
-    /// 配合：自绘分数矩阵（不存在格透明占位、三分区、优先绿块）+ 右侧大结果栏。</summary>
+    /// 配合：自绘分数矩阵（不存在格透明占位、三分区、优先绿块）+ 右下空白内嵌结果区。</summary>
     public class ToleranceTab : UserControl
     {
         private Panel _lim, _fit;
@@ -30,7 +30,6 @@ namespace Toolbox
         private OptBox _optHole, _optShaft;
         private TextBox _txtFitSize;
         private FitMatrixBox _matrix;
-        private FitResultBox _fitResult;
         private TipBar _tipFit;
 
         private bool _ready;
@@ -357,11 +356,11 @@ namespace Toolbox
             var zone = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
             _matrix = new FitMatrixBox { Dock = DockStyle.Fill };
             _matrix.Picked += (r, c) => MatrixPicked(r, c);
+            _matrix.CopyRequested += CopyFit;
             zone.Controls.Add(_matrix);
 
-            // v1.5.3：取消右侧独立结果卡（黑框），配合结果（图例+公式+复制）作为无边框覆盖层
-            // 嵌入矩阵右下空白（FitMatrixBox.ResultRect），矩阵占满整行并放大铺满；位置随矩阵缩放动态计算。
-            BuildFitOverlay();
+            // v1.5.3：取消右侧独立结果卡（黑框），配合结果（图例+公式+复制）由 FitMatrixBox
+            // 在右下空白自绘（DrawFitResult），矩阵占满整行并放大铺满；位置随矩阵缩放精确联动。
 
             body.Controls.Add(zone);
             card.Controls.Add(body);
@@ -369,52 +368,6 @@ namespace Toolbox
             wrap.Controls.Add(card);
             _fit.Controls.Add(wrap);
             _fit.Controls.Add(_tipFit);
-        }
-
-        private void BuildFitOverlay()
-        {
-            // 结果覆盖层：白底、无边框，由 FitMatrixBox 定位到矩阵右下空白（ResultRect）。
-            var overlay = new Panel
-            {
-                BackColor = Color.White,
-                BorderStyle = BorderStyle.None,
-                Padding = new Padding(12, 6, 10, 8)
-            };
-
-            // 2 行：图例(顶) / 大结果(填满)；基孔/基轴+公称尺寸选项行在顶部条 BuildFitOptions
-            var tlp = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, BackColor = Color.White };
-            tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            tlp.RowStyles.Add(new RowStyle(SizeType.AutoSize));    // 0 图例
-            tlp.RowStyles.Add(new RowStyle(SizeType.Percent, 100)); // 1 大结果
-
-            // 图例
-            var legend = new Panel { Dock = DockStyle.Fill, Height = 28 };
-            var gb = new Panel { Location = new Point(0, 3), Size = new Size(22, 22), BackColor = Theme.Green };
-            var gl = new Label { Text = "优先选用配合", Font = Theme.F(11.25f), ForeColor = Theme.Sub, Location = new Point(30, 4), AutoSize = true };
-            legend.Controls.Add(gb); legend.Controls.Add(gl);
-
-            // 大结果
-            var big = new Panel { Dock = DockStyle.Fill };
-            _fitResult = new FitResultBox { Dock = DockStyle.Fill };
-            var copyBtn = new Button
-            {
-                Size = new Size(38, 38), FlatStyle = FlatStyle.Flat, BackColor = Color.White,
-                Cursor = Cursors.Hand, Text = "", Anchor = AnchorStyles.None,
-                Image = Glyph.Make(GlyphKind.Copy, Theme.Sub, 21, 1.7f), ImageAlign = ContentAlignment.MiddleCenter
-            };
-            copyBtn.FlatAppearance.BorderSize = 0;
-            copyBtn.Location = new Point(big.Width - 40, (big.Height - 38) / 2);
-            copyBtn.Click += (s, e) => CopyFit();
-            // 复制按钮垂直居中于结果区右侧，与结果块同一水平带（不再钉在顶部）
-            big.Resize += (s, e) => copyBtn.Location = new Point(big.Width - 40, (big.Height - 38) / 2);
-            big.Controls.Add(_fitResult);
-            big.Controls.Add(copyBtn);
-            copyBtn.BringToFront();   // 确保复制按钮位于 Dock=Fill 的自绘结果控件之上，不被遮挡
-
-            tlp.Controls.Add(legend, 0, 0);
-            tlp.Controls.Add(big, 0, 1);
-            overlay.Controls.Add(tlp);
-            _matrix.SetOverlay(overlay);
         }
 
         // 配合页顶部选项行（v1.5.2 第三轮：从右侧结果卡底部移到顶部条左侧，与极限偏差页参数行位置对齐）。
@@ -570,7 +523,7 @@ namespace Toolbox
 
         private void ComputeFit()
         {
-            if (_fitResult == null || _matrix == null) return;
+            if (_matrix == null) return;
             double nom = ParseNominal(_txtFitSize, 100);
             var row = FitRows[_fitRow];
             int hGrade = int.Parse(row.H.Substring(1), CultureInfo.InvariantCulture);
@@ -591,20 +544,17 @@ namespace Toolbox
             _matrix.BaseHole = _baseHole;
             _matrix.SelRow = _fitRow;
             _matrix.SelCol = _fitCol;
+            _matrix.HoleCode = holeCode;
+            _matrix.ShaftCode = shaftCode;
+            _matrix.HoleUp = fr.Hole.Upper;
+            _matrix.HoleLo = fr.Hole.Lower;
+            _matrix.ShaftUp = fr.Shaft.Upper;
+            _matrix.ShaftLo = fr.Shaft.Lower;
+            if (fr.Kind == "间隙配合") { _matrix.Clear1 = fr.MaxClear; _matrix.Clear2 = fr.MinClear; }
+            else if (fr.Kind == "过盈配合") { _matrix.Clear1 = -fr.MaxInterf; _matrix.Clear2 = -fr.MinInterf; }
+            else { _matrix.Clear1 = fr.MaxClear; _matrix.Clear2 = -fr.MinInterf; }
+            _matrix.Kind = fr.Kind;
             _matrix.Invalidate();
-
-            _fitResult.Nominal = nom;
-            _fitResult.HoleCode = holeCode;
-            _fitResult.ShaftCode = shaftCode;
-            _fitResult.HoleUp = fr.Hole.Upper;
-            _fitResult.HoleLo = fr.Hole.Lower;
-            _fitResult.ShaftUp = fr.Shaft.Upper;
-            _fitResult.ShaftLo = fr.Shaft.Lower;
-            if (fr.Kind == "间隙配合") { _fitResult.Clear1 = fr.MaxClear; _fitResult.Clear2 = fr.MinClear; }
-            else if (fr.Kind == "过盈配合") { _fitResult.Clear1 = -fr.MaxInterf; _fitResult.Clear2 = -fr.MinInterf; }
-            else { _fitResult.Clear1 = fr.MaxClear; _fitResult.Clear2 = -fr.MinInterf; }
-            _fitResult.Kind = fr.Kind;
-            _fitResult.Invalidate();
 
             string tip;
             if (fr.Kind == "间隙配合")
@@ -987,39 +937,21 @@ namespace Toolbox
         public int SelRow = 1, SelCol = 5;
         public double Nominal = 100;
         public event Action<int, int> Picked;
+        // v1.5.3：右下结果区数据（原 FitResultBox 字段，改为矩阵内自绘，与格子同一坐标系）
+        public string HoleCode = "H7", ShaftCode = "f6", Kind = "间隙配合";
+        public int HoleUp, HoleLo, ShaftUp, ShaftLo, Clear1, Clear2;
+        public event Action CopyRequested;
+        private RectangleF _copyHit;
 
         private const float RH = 42, CW = 32, AH = 22, CH = 24, ZH = 24, DH = 56;
         private const float TW = RH + 19 * CW;   // 650
         private const float TH = AH + CH + ZH + 7 * DH; // 462（v1.5.2 改高瘦格子，贴近 u10，矩阵更高更饱满）
 
-        // v1.5.3：右下结果覆盖层的逻辑矩形（矩阵未缩放坐标系）。经 FitRows 逐行核对：
+        // v1.5.3：右下结果区的逻辑矩形（矩阵未缩放坐标系）。经 FitRows 逐行核对：
         // x≥300（js 列 index8 左缘 298 以右）、y≥240（H9 行顶 238 起）的区域，H9–H12 四行均无数据格子，
-        // 可安全放置「优先选用配合 + 结果公式 + 复制」覆盖层，不遮挡任何配合代号。
-        private static readonly RectangleF ResultRect = new RectangleF(300, 240, 346, 220);
-        private Control _overlay;
+        // 可安全绘制「优先选用配合 + 结果公式 + 复制」，不遮挡任何配合代号；左缘再留 12 逻辑单位呼吸间隙。
+        private static readonly RectangleF ResultRect = new RectangleF(312, 246, 330, 208);
         private float _scale = 1f, _ox = 6f, _oy = 8f;
-
-        public void SetOverlay(Control overlay)
-        {
-            _overlay = overlay;
-            if (overlay == null) return;
-            if (!Controls.Contains(overlay)) Controls.Add(overlay);
-            overlay.Visible = false;   // 首次 OnPaint 算出真实缩放后再显示，避免在 (0,0) 闪现
-            PositionOverlay();
-        }
-
-        // 按矩阵当前缩放/偏移，把覆盖层精确放到右下空白（控件坐标）；Bounds 不变不重复赋值，避免布局循环。
-        private void PositionOverlay()
-        {
-            if (_overlay == null) return;
-            var b = Rectangle.Round(new RectangleF(
-                _ox + ResultRect.X * _scale,
-                _oy + ResultRect.Y * _scale,
-                ResultRect.Width * _scale,
-                ResultRect.Height * _scale));
-            if (_overlay.Bounds != b) _overlay.Bounds = b;
-            if (!_overlay.Visible) _overlay.Visible = true;
-        }
 
         private readonly List<RectangleF> _hit = new List<RectangleF>();
         private readonly List<int> _hitRow = new List<int>();
@@ -1162,12 +1094,122 @@ namespace Toolbox
                     }
                 }
             }
-            PositionOverlay();   // 矩阵绘制完成后，按最新缩放定位右下结果覆盖层
+            DrawFitResult(g);   // 矩阵格子绘制完后，在右下空白自绘配合结果（同一坐标系，随矩阵缩放）
+        }
+
+        // 右下结果区：图例（绿块+文字）+ 公式（公称尺寸/分数/偏差/间隙）+ 复制图标。
+        // 全部使用逻辑像素字体并在 ResultRect 内自适应，字号克制、与格子比例协调，不越出空白矩形。
+        private void DrawFitResult(Graphics g)
+        {
+            var rc = ResultRect;
+            // 复制图标命中区（控件坐标，供 OnMouseDown）
+            float copyS = 17f;
+            var copyLogical = new RectangleF(rc.Right - copyS - 2, rc.Top + 2, copyS, copyS);
+            _copyHit = new RectangleF(_ox + copyLogical.X * _scale, _oy + copyLogical.Y * _scale,
+                                      copyLogical.Width * _scale, copyLogical.Height * _scale);
+
+            using (var fLegend = new Font("Microsoft YaHei UI", 12f, FontStyle.Regular, GraphicsUnit.Pixel))
+            using (var fNom = new Font("Segoe UI", 23f, FontStyle.Bold, GraphicsUnit.Pixel))
+            using (var fFrac = new Font("Georgia", 19f, FontStyle.Italic, GraphicsUnit.Pixel))
+            using (var fDev = new Font("Segoe UI", 11.5f, FontStyle.Bold, GraphicsUnit.Pixel))
+            using (var fClear = new Font("Segoe UI", 12.5f, FontStyle.Bold, GraphicsUnit.Pixel))
+            using (var bInk = new SolidBrush(Color.FromArgb(0x2B, 0x33, 0x38)))
+            using (var bSub = new SolidBrush(Theme.Sub))
+            using (var bGreen = new SolidBrush(Theme.Green))
+            using (var penBar = new Pen(Color.FromArgb(0x2B, 0x33, 0x38), 1.8f))
+            using (var penBar2 = new Pen(Color.FromArgb(0x2B, 0x33, 0x38), 1.5f))
+            {
+                // 图例：绿块 + 文字（顶部）
+                var gb = new RectangleF(rc.X, rc.Top + 1, 15, 15);
+                g.FillRectangle(bGreen, gb);
+                g.DrawString("优先选用配合", fLegend, bSub, rc.X + 21, rc.Top - 1);
+
+                // 复制图标（右上角）
+                using (var icon = Glyph.Make(GlyphKind.Copy, Theme.Sub, 17, 1.6f))
+                    g.DrawImage(icon, copyLogical);
+
+                string nom = ToleranceTab.FmtNom(Nominal);
+                string hu = ToleranceTab.FmtDevMm(HoleUp), hl = ToleranceTab.FmtDevMm(HoleLo);
+                string su = ToleranceTab.FmtDevMm(ShaftUp), sl = ToleranceTab.FmtDevMm(ShaftLo);
+                string c1 = ToleranceTab.FmtDevMm(Clear1), c2 = ToleranceTab.FmtDevMm(Clear2);
+
+                // 基准尺寸测量：临时重置世界变换，避免矩阵 scale 污染 MeasureString 导致 fit 失准
+                SizeF szNom, szFracT, szFracB, szC1, szC2;
+                float fracW, fracH, devW, devH, devLineH, clearW, clearH;
+                var ms = g.Save();
+                g.ResetTransform();
+                {
+                    szNom = g.MeasureString(nom, fNom);
+                    szFracT = g.MeasureString(HoleCode, fFrac);
+                    szFracB = g.MeasureString(ShaftCode, fFrac);
+                    fracW = Math.Max(szFracT.Width, szFracB.Width);
+                    fracH = szFracT.Height + 2 + 1.8f + 2 + szFracB.Height;
+                    var devLines = new[] { hu, hl, su, sl };
+                    devW = 0; devH = 0; devLineH = 0;
+                    foreach (var s in devLines)
+                    {
+                        var z = g.MeasureString(s, fDev);
+                        devW = Math.Max(devW, z.Width);
+                        devH += z.Height;
+                        devLineH = z.Height;
+                    }
+                    devH += 2 + 1.5f + 2;
+                    szC1 = g.MeasureString(c1, fClear);
+                    szC2 = g.MeasureString(c2, fClear);
+                    clearW = Math.Max(szC1.Width, szC2.Width);
+                    clearH = szC1.Height + 3 + szC2.Height;
+                }
+                g.Restore(ms);
+
+                float gap = 9;
+                float totalW = szNom.Width + gap + fracW + gap + devW + gap + clearW;
+                float contentH = Math.Max(szNom.Height, Math.Max(fracH, Math.Max(devH, clearH)));
+
+                // 公式可用区：图例下方，左右留 4、上下留 4
+                float areaX = rc.X + 4, areaY = rc.Top + 26;
+                float areaW = rc.Width - 8, areaH = rc.Height - 30;
+                float fit = Math.Min(areaW / totalW, areaH / contentH);
+                if (fit > 1.18f) fit = 1.18f;   // 克制放大，避免与格子比例失调
+                if (fit <= 0) fit = 0.6f;
+
+                float contentW = totalW * fit;
+                float tx = areaX + (areaW - contentW) / 2f;   // 水平居中于结果区
+                float ty = areaY + (areaH - contentH * fit) / 2f;
+                var state = g.Save();
+                g.TranslateTransform(tx, ty);
+                g.ScaleTransform(fit, fit);
+
+                float x = 0;
+                g.DrawString(nom, fNom, bInk, x, (contentH - szNom.Height) / 2f);
+                x += szNom.Width + gap;
+
+                float fy = (contentH - fracH) / 2f;
+                g.DrawString(HoleCode, fFrac, bInk, x + (fracW - szFracT.Width) / 2f, fy);
+                g.DrawLine(penBar, x, fy + szFracT.Height + 2, x + fracW, fy + szFracT.Height + 2);
+                g.DrawString(ShaftCode, fFrac, bInk, x + (fracW - szFracB.Width) / 2f, fy + szFracT.Height + 2 + 1.8f + 2);
+                x += fracW + gap;
+
+                float dy = (contentH - devH) / 2f;
+                float lineY = dy;
+                g.DrawString(hu, fDev, bInk, x, lineY); lineY += devLineH;
+                g.DrawString(hl, fDev, bInk, x, lineY); lineY += devLineH + 2;
+                g.DrawLine(penBar2, x, lineY, x + devW, lineY); lineY += 1.5f + 2;
+                g.DrawString(su, fDev, bInk, x, lineY); lineY += devLineH;
+                g.DrawString(sl, fDev, bInk, x, lineY);
+                x += devW + gap;
+
+                float cy = (contentH - clearH) / 2f;
+                g.DrawString(c1, fClear, bInk, x, cy);
+                g.DrawString(c2, fClear, bInk, x, cy + szC1.Height + 3);
+
+                g.Restore(state);
+            }
         }
 
         protected override void OnMouseDown(MouseEventArgs e)
         {
             base.OnMouseDown(e);
+            if (_copyHit.Contains(e.Location)) { CopyRequested?.Invoke(); return; }
             for (int i = 0; i < _hit.Count; i++)
             {
                 if (_hit[i].Contains(e.Location))
@@ -1175,98 +1217,6 @@ namespace Toolbox
                     Picked?.Invoke(_hitRow[i], _hitCol[i]);
                     return;
                 }
-            }
-        }
-    }
-
-    // ===================== 右侧大结果（自绘，防重叠） =====================
-    internal class FitResultBox : Control
-    {
-        public double Nominal;
-        public string HoleCode = "H7", ShaftCode = "f6", Kind = "间隙配合";
-        public int HoleUp, HoleLo, ShaftUp, ShaftLo, Clear1, Clear2;
-
-        public FitResultBox()
-        {
-            DoubleBuffered = true;
-            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            BackColor = Color.White;
-        }
-
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            var g = e.Graphics;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
-            g.Clear(BackColor);
-
-            using (var fNom = new Font("Segoe UI", 33f, FontStyle.Bold, GraphicsUnit.Point))
-            using (var fFrac = new Font("Georgia", 27f, FontStyle.Italic, GraphicsUnit.Point))
-            using (var fDev = new Font("Segoe UI", 16.5f, FontStyle.Bold, GraphicsUnit.Point))
-            using (var fClear = new Font("Segoe UI", 18f, FontStyle.Bold, GraphicsUnit.Point))
-            using (var bInk = new SolidBrush(Color.FromArgb(0x2B, 0x33, 0x38)))
-            using (var penBar = new Pen(Color.FromArgb(0x2B, 0x33, 0x38), 2.5f))
-            using (var penBar2 = new Pen(Color.FromArgb(0x2B, 0x33, 0x38), 2f))
-            {
-                string nom = ToleranceTab.FmtNom(Nominal);
-                string hu = ToleranceTab.FmtDevMm(HoleUp), hl = ToleranceTab.FmtDevMm(HoleLo);
-                string su = ToleranceTab.FmtDevMm(ShaftUp), sl = ToleranceTab.FmtDevMm(ShaftLo);
-                string c1 = ToleranceTab.FmtDevMm(Clear1), c2 = ToleranceTab.FmtDevMm(Clear2);
-
-                var szNom = g.MeasureString(nom, fNom);
-                var szFracT = g.MeasureString(HoleCode, fFrac);
-                var szFracB = g.MeasureString(ShaftCode, fFrac);
-                float fracW = Math.Max(szFracT.Width, szFracB.Width);
-                float fracH = szFracT.Height + 3 + 2.5f + 3 + szFracB.Height;
-                var devLines = new[] { hu, hl, su, sl };
-                float devW = 0, devH = 0;
-                foreach (var s in devLines) { var z = g.MeasureString(s, fDev); devW = Math.Max(devW, z.Width); devH += z.Height; }
-                devH += 3 + 2 + 3;
-                var szC1 = g.MeasureString(c1, fClear);
-                var szC2 = g.MeasureString(c2, fClear);
-                float clearW = Math.Max(szC1.Width, szC2.Width);
-                float clearH = szC1.Height + 4 + szC2.Height;
-
-                float gap = 12;
-                float totalW = szNom.Width + gap + fracW + gap + devW + gap + clearW;
-                float availW = Width - 48; // 右侧留给垂直居中的复制按钮（38）+ 间距
-                float scale = Math.Min(1.32f, availW / totalW);   // v1.5.2：宽度富余时放大结果，消除“信息偏小”
-                if (scale <= 0) scale = 0.5f;
-
-                float contentH = Math.Max(szNom.Height, Math.Max(fracH, Math.Max(devH, clearH)));
-                // v1.5.2：结果贴右对齐到复制按钮左侧（用户要求“往右移动一些”），不再居中/靠左
-                float contentW = totalW * scale;
-                float tx = Math.Max(2f, Width - 48 - contentW);
-                float ty = (Height - contentH * scale) / 2f;
-                g.TranslateTransform(tx, ty);
-                g.ScaleTransform(scale, scale);
-
-                float x = 0;
-                // 公称尺寸（垂直居中）
-                g.DrawString(nom, fNom, bInk, x, (contentH - szNom.Height) / 2f);
-                x += szNom.Width + gap;
-
-                // 分数
-                float fy = (contentH - fracH) / 2f;
-                g.DrawString(HoleCode, fFrac, bInk, x + (fracW - szFracT.Width) / 2f, fy);
-                g.DrawLine(penBar, x, fy + szFracT.Height + 3, x + fracW, fy + szFracT.Height + 3);
-                g.DrawString(ShaftCode, fFrac, bInk, x + (fracW - szFracB.Width) / 2f, fy + szFracT.Height + 3 + 2.5f + 3);
-                x += fracW + gap;
-
-                // 偏差列（孔上/下 + 分隔线 + 轴上/下）
-                float dy = (contentH - devH) / 2f;
-                float lineY = dy;
-                g.DrawString(hu, fDev, bInk, x, lineY); lineY += g.MeasureString(hu, fDev).Height;
-                g.DrawString(hl, fDev, bInk, x, lineY); lineY += g.MeasureString(hl, fDev).Height + 3;
-                g.DrawLine(penBar2, x, lineY, x + devW, lineY); lineY += 2 + 3;
-                g.DrawString(su, fDev, bInk, x, lineY); lineY += g.MeasureString(su, fDev).Height;
-                g.DrawString(sl, fDev, bInk, x, lineY);
-                x += devW + gap;
-
-                // 间隙/过盈列
-                float cy = (contentH - clearH) / 2f;
-                g.DrawString(c1, fClear, bInk, x, cy);
-                g.DrawString(c2, fClear, bInk, x, cy + szC1.Height + 4);
             }
         }
     }
