@@ -141,10 +141,12 @@ jobs:
                 Write-Host "before force-resize rect=$($mainWin.Current.BoundingRectangle)"
                 [W32.Win32Move]::ShowWindow($hw, 9) | Out-Null
                 Start-Sleep -Milliseconds 700
-                $mvOk = [W32.Win32Move]::MoveWindow($hw, 0, 0, 1366, 820, $true)
+                # v1.5.4：不再 MoveWindow 强制 1366x820——它会覆盖 --shot-h=1400 并把窗口 clamp 回
+                # 屏幕高度，导致设置页单列下半被裁。应用自身 --shot-w/--shot-h 已设定整窗逻辑尺寸，
+                # PrintWindow(flag=2) 可捕获超出虚拟屏的窗口区域，故这里只恢复窗口、不重设大小。
                 Start-Sleep -Milliseconds 1300
                 $mainWin = $root.FindFirst([System.Windows.Automation.TreeScope]::Children, $pidCond)
-                Write-Host "MoveWindow ok=$mvOk after rect=$($mainWin.Current.BoundingRectangle)"
+                Write-Host "after restore rect=$($mainWin.Current.BoundingRectangle)"
               } catch { Write-Host "force resize failed (non-blocking): $_" }
 
               $btnCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
@@ -262,6 +264,17 @@ jobs:
               # Settings page: capture top, then scroll the visible AutoScroll pane
               # vertically to bottom and horizontally to right (narrow CI screen).
               try {
+                # hover 块末尾用真实鼠标点回了公差 Tab；滚动前先重新切到设置页，确保滚轮作用于设置页。
+                try {
+                  $setEl2 = $mainWin.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
+                    (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $tabSet)))
+                  if ($setEl2 -ne $null) {
+                    $setEl2.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                    Start-Sleep -Seconds 2
+                    Save-Shot "tab4_settings"
+                    Write-Host "re-clicked settings tab before scroll"
+                  }
+                } catch { Write-Host "re-click settings failed (non-blocking): $_" }
                 $paneCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Pane)
                 $panes = $mainWin.FindAll([System.Windows.Automation.TreeScope]::Descendants, $paneCond)
                 $scrolledV = $false; $scrolledH = $false
@@ -326,20 +339,39 @@ jobs:
                   }
                 } catch { Write-Host "WM_VSCROLL fallback failed: $_" }
                 # 真实鼠标滚轮兜底：UIA ScrollPattern 与 WS_VSCROLL 样式在 WinForms Panel 上均不可靠，
-                # 直接把光标移到设置页内容区中央发 WHEEL 事件（物理坐标在 1024x768 屏内），最接近用户操作。
+                # 先按 UIA 找到最大的可见 Pane（即 AutoScroll 容器），把光标移到其物理中心再发 WHEEL，
+                # 最接近用户真实操作。物理坐标必须落在 1024x768 虚拟屏内。
                 try {
                   if (-not $scrolledV) {
-                    [W32.Win32Mouse]::SetCursorPos(500, 470) | Out-Null
+                    $wheelX = 500; $wheelY = 470
+                    try {
+                      $best = $null; $bestArea = 0
+                      foreach ($pn in $panes) {
+                        if ($pn.Current.IsOffscreen) { continue }
+                        $r = $pn.Current.BoundingRectangle
+                        $area = $r.Width * $r.Height
+                        if ($area -gt $bestArea) { $bestArea = $area; $best = $r }
+                      }
+                      if ($best -ne $null) {
+                        $wheelX = [int]($best.Left + $best.Width / 2)
+                        $wheelY = [int]($best.Top + $best.Height / 2)
+                        # clamp 到虚拟屏内（留 40px 边距）
+                        if ($wheelX -gt 980) { $wheelX = 980 }
+                        if ($wheelY -gt 720) { $wheelY = 720 }
+                        Write-Host "wheel target pane center=$wheelX,$wheelY area=$bestArea"
+                      }
+                    } catch { Write-Host "wheel target resolve failed: $_" }
+                    [W32.Win32Mouse]::SetCursorPos($wheelX, $wheelY) | Out-Null
                     Start-Sleep -Milliseconds 400
                     # WHEEL_DELTA=-120 的无符号补码（PowerShell 不能直接把负数转 UInt32）
                     $wheelDelta = [BitConverter]::ToUInt32([BitConverter]::GetBytes([int32](-120)), 0)
-                    for ($i=0; $i -lt 20; $i++) {
+                    for ($i=0; $i -lt 22; $i++) {
                       [W32.Win32Mouse]::mouse_event(0x0800,0,0,$wheelDelta,[System.IntPtr]::Zero)
                       Start-Sleep -Milliseconds 45
                     }
                     Start-Sleep -Milliseconds 900
                     Save-Shot "tab4b_settings_bottom"
-                    Write-Host "mouse-wheel bottom shot saved"
+                    Write-Host "mouse-wheel bottom shot saved at $wheelX,$wheelY"
                     $scrolledV = $true
                   }
                 } catch { Write-Host "mouse wheel fallback failed: $_" }
