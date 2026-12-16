@@ -209,29 +209,40 @@ jobs:
                     } catch { Write-Host "horizontal scroll failed: $_" }
                   }
                 }
-                if (-not $scrolledV) {
-                  # Fallback: send WM_VSCROLL SB_BOTTOM to the largest visible pane (the AutoScroll panel).
-                  try {
-                    if (-not ("W32.Win32Scroll" -as [type])) {
-                      Add-Type -MemberDefinition '[DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, IntPtr l);' -Name Win32Scroll -Namespace W32
-                    }
-                    $best = $null; $bestArea = 0.0
-                    foreach ($pn in $panes) {
-                      if ($pn.Current.IsOffscreen) { continue }
-                      $r = $pn.Current.BoundingRectangle
-                      $a = [double]$r.Width * [double]$r.Height
-                      if ($a -gt $bestArea) { $bestArea = $a; $best = $pn }
-                    }
-                    if ($best -ne $null) {
-                      $h = [IntPtr]$best.Current.NativeWindowHandle
-                      Write-Host ("WM_VSCROLL target hwnd={0} rect={1} class={2}" -f $h, $best.Current.BoundingRectangle, $best.Current.ClassName)
+                # WinForms Panel does not expose UIA ScrollPattern reliably (the loop above finds
+                # none). Locate the REAL AutoScroll container by its WS_VSCROLL window style and send
+                # WM_VSCROLL SB_BOTTOM. The largest pane is usually an outer container without a
+                # scrollbar, which is why the old "largest pane" fallback never moved the settings page.
+                try {
+                  if (-not ("W32.Win32Scroll" -as [type])) {
+                    Add-Type -MemberDefinition '[DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, int m, IntPtr w, IntPtr l); [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr h, int n);' -Name Win32Scroll -Namespace W32
+                  }
+                  $GWL_STYLE = -16
+                  $WS_VSCROLL = 0x00200000
+                  $hit = 0
+                  foreach ($pn in $panes) {
+                    if ($pn.Current.IsOffscreen) { continue }
+                    $h = [IntPtr]$pn.Current.NativeWindowHandle
+                    if ($h -eq [IntPtr]::Zero) { continue }
+                    $style = 0
+                    try { $style = [W32.Win32Scroll]::GetWindowLong($h, $GWL_STYLE) } catch { $style = 0 }
+                    $hasV = ($style -band $WS_VSCROLL) -ne 0
+                    Write-Host ("pane hwnd={0} rect={1} class={2} WS_VSCROLL={3}" -f $h, $pn.Current.BoundingRectangle, $pn.Current.ClassName, $hasV)
+                    if ($hasV) {
+                      $hit++
                       [W32.Win32Scroll]::SendMessage($h, 0x115, [IntPtr]7, [IntPtr]::Zero) | Out-Null
-                      Start-Sleep -Milliseconds 900
-                      Save-Shot "tab4b_settings_bottom"
-                      Write-Host "WM_VSCROLL bottom shot"
-                    } else { Write-Host "no visible pane for WM_VSCROLL" }
-                  } catch { Write-Host "WM_VSCROLL fallback failed: $_" }
-                }
+                      Start-Sleep -Milliseconds 250
+                      [W32.Win32Scroll]::SendMessage($h, 0x115, [IntPtr]7, [IntPtr]::Zero) | Out-Null
+                    }
+                  }
+                  if ($hit -gt 0) {
+                    Start-Sleep -Milliseconds 900
+                    Save-Shot "tab4b_settings_bottom"
+                    Write-Host "WM_VSCROLL SB_BOTTOM shot saved (targets=$hit)"
+                  } else {
+                    Write-Host "no WS_VSCROLL pane found; settings bottom not captured"
+                  }
+                } catch { Write-Host "WM_VSCROLL fallback failed: $_" }
               } catch { Write-Host "settings scroll block failed (non-blocking): $_" }
             } else { Write-Host "WARN no main window; launch shot only" }
           } catch { Write-Host "UIA diagnostic error (non-blocking): $_" }
