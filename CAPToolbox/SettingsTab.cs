@@ -223,19 +223,33 @@ namespace Toolbox
                 const int AboutH = 316;
                 const int RightH = AboutY + AboutH;              // 542
 
-                int colW = Math.Min(780, Math.Max(360, W - 2 * M));
+                // v1.5.5：单列水平居中（原固定贴左 x=28，宽屏右侧空约 400px）；宽度上限放宽到 880 更舒展
+                int colW = Math.Min(880, Math.Max(360, W - 2 * M));
+                int colX = Math.Max(M, (W - colW) / 2);
 
-                leftCol.Location = new Point(M, 82);
+                title.Left = colX;
+                sub.Left = colX;
+
+                leftCol.Location = new Point(colX, 82);
                 leftCol.Size = new Size(colW, LeftH);
                 appearance.Size = new Size(colW, AppH);
                 trayCard.Location = new Point(0, TrayY);
                 trayCard.Size = new Size(colW, TrayH);
 
-                rightCol.Location = new Point(M, 82 + LeftH + GAP);
+                rightCol.Location = new Point(colX, 82 + LeftH + GAP);
                 rightCol.Size = new Size(colW, RightH);
                 dataCard.Size = new Size(colW, DataH);
                 aboutCard.Location = new Point(0, AboutY);
                 aboutCard.Size = new Size(colW, AboutH);
+
+                // 三个模式选项卡等宽填满外观卡（原固定 184 宽，卡片加宽后右侧留白）
+                const int optPad = 18, optGap = 12, optTop = 60, optH = 92;
+                int optW = (colW - 2 * optPad - 2 * optGap) / 3;
+                for (int i = 0; i < _radiusOpts.Length; i++)
+                {
+                    _radiusOpts[i].Location = new Point(optPad + i * (optW + optGap), optTop);
+                    _radiusOpts[i].Size = new Size(optW, optH);
+                }
 
                 scroll.AutoScrollMinSize = new Size(0, 82 + LeftH + GAP + RightH + M);
             }
@@ -296,7 +310,8 @@ namespace Toolbox
             {
                 using (var br = new SolidBrush(sel ? Theme.TealLl : Color.White))
                     g.FillPath(br, path);
-                using (var pen = new Pen(sel ? Theme.Teal : Theme.Line, sel ? 1.8f : 1.3f))
+                // v1.5.5：选中/未选中笔宽统一为 1.4（原 1.8/1.3 造成“粗细不一”），选中只靠颜色+浅底区分
+                using (var pen = new Pen(sel ? Theme.Teal : Theme.Line, 1.4f))
                     g.DrawPath(pen, path);
             }
 
@@ -361,21 +376,32 @@ namespace Toolbox
         {
             bool win11 = AppConfig.IsWin11;
             string eff = AppConfig.Current.EffectiveRadius;
-            // 常驻只显示一行摘要；完整判定规则收进「详情」弹窗，避免长说明一直占用版面。
-            _lblSysNote.Text = "跟随系统：" + (win11 ? "Windows 11" : "Windows 10/更早") +
-                                "（Build " + AppConfig.WindowsBuild + "）→ " + (eff == "round" ? "圆角" : "直角");
+            string mode = AppConfig.Current.RadiusMode;
+            // v1.5.5：手动选择后不再误显“跟随系统”；常驻一行摘要，完整判定规则收进「详情」弹窗。
+            if (mode == "square")
+                _lblSysNote.Text = "手动指定：直角界面（当前生效：直角）";
+            else if (mode == "round")
+                _lblSysNote.Text = "手动指定：圆角界面（当前生效：圆角）";
+            else
+                _lblSysNote.Text = "跟随系统：" + (win11 ? "Windows 11" : "Windows 10/更早") +
+                                    "（Build " + AppConfig.WindowsBuild + "）→ " + (eff == "round" ? "圆角" : "直角");
         }
 
         private static string BuildSysNoteDetail()
         {
             bool win11 = AppConfig.IsWin11;
             string eff = AppConfig.Current.EffectiveRadius;
+            string mode = AppConfig.Current.RadiusMode;
+            string modeText = mode == "auto" ? "跟随系统（自动识别）"
+                            : mode == "square" ? "手动指定：直角界面"
+                            : "手动指定：圆角界面";
             return
+                "当前模式：" + modeText + "\r\n" +
+                "当前系统：" + (win11 ? "Windows 11" : "Windows 10/更早") + "（Build " + AppConfig.WindowsBuild + "）\r\n" +
+                "实际生效：" + (eff == "round" ? "圆角" : "直角") + "\r\n\r\n" +
                 "跟随系统判定规则：\r\n" +
                 "· Windows 10（内部版本 10240–21999）→ 直角 UI\r\n" +
                 "· Windows 11（内部版本 ≥ 22000）→ 圆角 UI\r\n\r\n" +
-                "当前系统内部版本 Build " + AppConfig.WindowsBuild + "（" + (win11 ? "Windows 11" : "Windows 10/更早") + "）；实际生效：" +
-                (eff == "round" ? "圆角" : "直角") + "。\r\n" +
                 "手动选择「直角界面 / 圆角界面」后写入便携配置，重启保持。";
         }
 

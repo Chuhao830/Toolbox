@@ -129,8 +129,7 @@ namespace Toolbox
             var optCard = new RoundPanel
             {
                 Dock = DockStyle.Top, Height = 80, BackColor = Color.White, FillColor = Color.White,
-                BorderColor = Theme.CardLine, Radius = -1, Padding = new Padding(14, 8, 14, 8),
-                Margin = new Padding(0, 0, 0, 14)
+                BorderColor = Theme.CardLine, Radius = -1, Padding = new Padding(14, 8, 14, 8)
             };
             var topBar = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
             BuildParams(topBar);
@@ -143,10 +142,15 @@ namespace Toolbox
             topBar.Resize += (s, e) => LayoutTopBar(topBar);
             optCard.Controls.Add(topBar);
 
-            _tipLim.Margin = new Padding(0, 14, 0, 0);
+            // v1.5.5：WinForms 对 Dock 控件忽略 Margin（官方文档明确），原 Margin 14 灰缝从未生效，
+            // 导致筛选卡与公差带图卡紧贴、用户反馈“底部没有区分边界”。改用显式灰色间隔条。
+            var gapTop = new Panel { Dock = DockStyle.Top, Height = 14, BackColor = Theme.PageBg };
+            var gapBottom = new Panel { Dock = DockStyle.Bottom, Height = 14, BackColor = Theme.PageBg };
 
-            // Dock 顺序：Fill 先加，Top/Bottom 后加（后加先停靠）：tip 先占底、opt 再占顶、main 填中间
+            // Dock 顺序（后加先停靠）：tip 占底 → opt 占顶 → 上/下间隔条 → main 填中间
             wrap.Controls.Add(mainCard);
+            wrap.Controls.Add(gapTop);
+            wrap.Controls.Add(gapBottom);
             wrap.Controls.Add(optCard);
             wrap.Controls.Add(_tipLim);
             _lim.Controls.Add(wrap);
@@ -351,7 +355,7 @@ namespace Toolbox
             var optCard = new RoundPanel
             {
                 Dock = DockStyle.Top, Height = 54, BackColor = Color.White, FillColor = Color.White,
-                BorderColor = Theme.CardLine, Radius = -1, Margin = new Padding(0, 0, 0, 14)
+                BorderColor = Theme.CardLine, Radius = -1
             };
             _swFit = new ModeSwitch { Size = new Size(250, 30), Location = new Point(0, 12) };
             _swFit.Changed += m => ShowMode(m);
@@ -362,11 +366,14 @@ namespace Toolbox
                 _swFit.Location = new Point(optCard.ClientSize.Width - _swFit.Width - 20, 12);
             };
 
-            // 提示条：独立圆角灰条（CardStyle），与主卡留 14px
-            _tipFit.Margin = new Padding(0, 14, 0, 0);
+            // v1.5.5：Dock 控件 Margin 无效，用显式间隔条制造 14px 灰缝（同极限偏差视图）
+            var gapTop = new Panel { Dock = DockStyle.Top, Height = 14, BackColor = Theme.PageBg };
+            var gapBottom = new Panel { Dock = DockStyle.Bottom, Height = 14, BackColor = Theme.PageBg };
 
-            // Dock 顺序：Fill 先加，Top/Bottom 后加（后加先停靠）：tip 先占底、opt 再占顶、main 填中间
+            // Dock 顺序（后加先停靠）：tip 占底 → opt 占顶 → 上/下间隔条 → main 填中间
             wrap.Controls.Add(mainCard);
+            wrap.Controls.Add(gapTop);
+            wrap.Controls.Add(gapBottom);
             wrap.Controls.Add(optCard);
             wrap.Controls.Add(_tipFit);
             _fit.Controls.Add(wrap);

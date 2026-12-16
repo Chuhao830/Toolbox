@@ -85,8 +85,9 @@ namespace Toolbox
             var catLabel = new Label { Text = "螺纹类别", Left = 0, Top = 0, Width = 76, Height = 40, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(10.5f), ForeColor = Theme.Sub };
             cbCat = new ComboBox
             {
-                Left = 78, Top = 7, Width = 262, Height = 26, DropDownStyle = ComboBoxStyle.DropDownList,
-                Font = Theme.F(10.5f), FlatStyle = FlatStyle.Flat   // v1.5.2：类别下拉文字不加粗
+                // v1.5.5：统一 30 高、Top=5 与 40 高标签行垂直居中（原 26 高被圆角内边距压到 22，文字偏上）
+                Left = 78, Top = 5, Width = 262, Height = 30, DropDownStyle = ComboBoxStyle.DropDownList,
+                Font = Theme.F(10.5f), FlatStyle = FlatStyle.Flat, IntegralHeight = false
             };
             cbCat.Items.AddRange(ThreadData.Categories.ToArray());
             cbCat.SelectedIndex = 0;
@@ -494,12 +495,12 @@ namespace Toolbox
             var bar = new Panel { Dock = DockStyle.Top, Height = 54, BackColor = Color.White };
             var ico = new PictureBox { Left = 18, Top = 13, Width = 28, Height = 28, SizeMode = PictureBoxSizeMode.StretchImage, Image = Glyph.Make(GlyphKind.Coil, Theme.TealDark, 28, 1.7f) };
             var t = new Label { Text = "钢丝螺套（牙套）规格与钻孔", Left = 54, Top = 13, AutoSize = true, Font = Theme.F(15f, FontStyle.Bold), ForeColor = Theme.Ink };
-            var l1 = new Label { Text = "牙套类型", Left = 430, Top = 18, AutoSize = true, Font = Theme.F(9.6f), ForeColor = Theme.Sub };
-            cbInsertType = new ComboBox { Left = 498, Top = 13, Width = 150, DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(9.6f), FlatStyle = FlatStyle.Flat };
+            var l1 = new Label { Text = "牙套类型", Left = 430, Top = 12, Width = 64, Height = 30, AutoSize = false, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(9.6f), ForeColor = Theme.Sub };
+            cbInsertType = new ComboBox { Left = 498, Top = 12, Width = 150, Height = 30, DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(9.6f), FlatStyle = FlatStyle.Flat, IntegralHeight = false };
             cbInsertType.Items.AddRange(new object[] { "全部", "公制粗牙", "公制细牙", "UNC", "UNF", "火星塞" });
             cbInsertType.SelectedIndex = 0;
             cbInsertType.SelectedIndexChanged += (s, e) => LoadInserts();
-            txtInsertSearch = new TextBox { Left = 660, Top = 13, Width = 190, Font = Theme.F(9.8f), BorderStyle = BorderStyle.FixedSingle };
+            txtInsertSearch = new TextBox { Left = 660, Top = 12, Width = 190, Height = 30, Font = Theme.F(9.8f), BorderStyle = BorderStyle.FixedSingle };
             SetCue(txtInsertSearch, "搜索规格，如 M6 / 1/4");
             txtInsertSearch.TextChanged += (s, e) => LoadInserts();
             _btnBack = new RoundButton { Text = "返回螺纹查询", Left = 862, Top = 11, Width = 120, Height = 32 };

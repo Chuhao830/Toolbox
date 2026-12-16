@@ -214,7 +214,7 @@ namespace Toolbox
         public TabBar(string[] names)
         {
             Height = 42;
-            BackColor = Color.White;
+            BackColor = Theme.PageBg;   // v1.5.5：与内容区同色，消除白底通栏分界（用户反馈底部横线太长、超过 R 角）
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
 
             _btns = new TabButton[names.Length];
@@ -224,8 +224,8 @@ namespace Toolbox
                 var b = new TabButton(i + 1, names[i])
                 {
                     Left = x,
-                    Top = 0,
-                    Height = 39   // 不覆盖 y=39..41 的指示条/底线
+                    Top = 1,
+                    Height = 40   // v1.5.5：胶囊在 42 高 TabBar 内垂直居中（上下各留 1px）
                 };
                 b.Width = b.PreferredWidth;
                 int idx = i;
@@ -245,7 +245,7 @@ namespace Toolbox
             {
                 Location = new Point(_btns[0].Left, 0),
                 Size = new Size(2, Height),
-                BackColor = Color.White,
+                BackColor = Theme.PageBg,
                 BorderStyle = BorderStyle.None
             };
             Controls.Add(leftMask);
@@ -269,23 +269,9 @@ namespace Toolbox
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
             g.Clear(BackColor);
 
-            // Tab 轨道线（v1.5.4：不再横贯整个窗口——只覆盖全部 Tab 的总宽，两端与首个/末个 Tab
-            // 对齐；用更淡的 Line2，圆角态下与圆角卡片协调，避免一条又长又硬的通栏直线）。
-            if (_btns.Length > 0)
-            {
-                int x0 = _btns[0].Left;
-                int x1 = _btns[_btns.Length - 1].Right;
-                using (var penLine = new Pen(Theme.Line2, 1f))
-                    g.DrawLine(penLine, x0, Height - 1, x1, Height - 1);
-            }
-
-            // 选中段青绿指示条（实心 3px，覆盖轨道线；整体重绘，切换无残留）
-            if (_selected >= 0 && _selected < _btns.Length)
-            {
-                var b = _btns[_selected];
-                using (var br = new SolidBrush(Theme.Teal))
-                    g.FillRectangle(br, b.Left + 2, Height - 3, b.Width - 4, 3);
-            }
+            // v1.5.5：去掉横贯所有 Tab 的长轨道线与底部 3px 指示条（用户反馈“横线太长、超过 R 角”）。
+            // 选中态完全由 TabButton 的圆角胶囊 + 青绿圆点 + 加粗文字表达；TabBar 与内容区同为 PageBg，
+            // 顶部不再有任何通栏分界线，圆角/直角随全局设置。
         }
     }
 
@@ -377,10 +363,10 @@ namespace Toolbox
             Text = text;
             FlatStyle = FlatStyle.Flat;
             FlatAppearance.BorderSize = 0;
-            FlatAppearance.BorderColor = Color.White;   // v1.5.3：残留边框与白底同色，杜绝按钮边缘灰线
-            FlatAppearance.MouseOverBackColor = Color.White;
-            FlatAppearance.MouseDownBackColor = Color.White;
-            BackColor = Color.White;
+            FlatAppearance.BorderColor = Theme.PageBg;   // v1.5.5：与 TabBar 灰底同色，杜绝边缘灰线/白块
+            FlatAppearance.MouseOverBackColor = Theme.PageBg;
+            FlatAppearance.MouseDownBackColor = Theme.PageBg;
+            BackColor = Theme.PageBg;
             ForeColor = Theme.Sub;
             Font = Theme.F(10.5f);
             Cursor = Cursors.Hand;
@@ -398,7 +384,7 @@ namespace Toolbox
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
             var rect = new Rectangle(0, 0, Width, Height);
-            using (var br = new SolidBrush(Color.White))
+            using (var br = new SolidBrush(Theme.PageBg))
                 g.FillRectangle(br, rect);
 
             // 悬停浅底（未选中时极淡反馈；选中态由下方 TealLl 胶囊表达，不叠加）
@@ -410,14 +396,20 @@ namespace Toolbox
                     g.FillPath(hb, hp);
             }
 
-            // 选中浅底（圆角跟随全局设置；直角模式为直角）。左右各内缩 2px：相邻按钮重叠 1px 时，
+            // 选中胶囊（圆角跟随全局设置；直角模式为直角）。左右各内缩 2px：相邻按钮重叠 1px 时，
             // 后一个按钮的不透明底只会盖住本按钮最右 1px 外沿，切不到圆角胶囊。
             if (Active)
             {
                 int cr = Theme.CornerRadius > 0 ? Math.Min(8, Theme.CornerRadius) : 0;
-                using (var path = Glyph.RoundedRect(new Rectangle(2, 1, Width - 4, Height - 2), cr))
+                var capRect = new Rectangle(2, 1, Width - 4, Height - 2);
+                using (var path = Glyph.RoundedRect(capRect, cr))
                 using (var br = new SolidBrush(Theme.TealLl))
+                {
                     g.FillPath(br, path);
+                    // v1.5.5：灰底上给胶囊一圈极淡青绿描边，保证选中态边缘清晰（直角态同样为直角）
+                    using (var pen = new Pen(Color.FromArgb(0x45, Theme.Teal.R, Theme.Teal.G, Theme.Teal.B), 1f))
+                        g.DrawPath(pen, path);
+                }
             }
 
             int cy = Height / 2;

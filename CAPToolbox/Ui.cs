@@ -234,18 +234,17 @@ namespace Toolbox
         {
             DoubleBuffered = true;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true);
-            BackColor = Color.White;
+            BackColor = Theme.PageBg;   // v1.5.5：与 TabBar/内容区同色，去掉通栏底线，顶部一体化
         }
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
-            g.Clear(Color.White);
+            g.Clear(Theme.PageBg);
 
-            // v1.5.3：标题区精简——白底 + 底部 1px 浅灰分隔线（替代原 3px 青绿粗线与重渐变），更克制精准
-            using (var pen = new Pen(Theme.Line, 1f))
-                g.DrawLine(pen, 0, Height - 1, Width, Height - 1);
+            // v1.5.5：移除原底部通栏 1px 分隔线（用户反馈“横线太长、超过 R 角”）；顶部与内容区同色，
+            // 层次改由白色圆角卡片承担，不再用横贯全窗的硬线切分。
 
             if (!string.IsNullOrEmpty(Title))
             {
@@ -537,6 +536,28 @@ namespace Toolbox
                 if (c.Parent == null || c.Parent is RoundFrame) return;
                 var parent = c.Parent;
                 int idx = parent.Controls.GetChildIndex(c);
+
+                // v1.5.5 全局输入框对齐：统一标准高度 30。绝对定位的矮控件（如 26 高的螺纹类别下拉、
+                // 未显式设高的搜索框）补齐到 30 并保持原垂直中心，避免被 RoundFrame 的 Padding 压缩后
+                // ComboBox 文字偏上（质量/公差页本就 30 高故居中；螺纹页 26 高被压到 22 故偏上）。
+                const int StdH = 30;
+                if (c.Dock == DockStyle.None && c.Height < StdH)
+                {
+                    int centerY = c.Top + c.Height / 2;
+                    c.Height = StdH;
+                    c.Top = centerY - StdH / 2;
+                }
+                if (c is TextBox tb) tb.BorderStyle = BorderStyle.None;
+                else if (c is NumericUpDown nud) nud.BorderStyle = BorderStyle.None;
+                else if (c is ComboBox cb)
+                {
+                    try
+                    {
+                        cb.FlatStyle = FlatStyle.Flat;
+                        cb.IntegralHeight = false;   // 禁止系统按 ItemHeight 强制改高，保证 Dock=Fill 后文字垂直居中
+                    }
+                    catch { }
+                }
                 var frame = new RoundFrame
                 {
                     Dock = c.Dock,
@@ -545,9 +566,6 @@ namespace Toolbox
                     Location = c.Location,
                     Size = c.Size
                 };
-                if (c is TextBox tb) tb.BorderStyle = BorderStyle.None;
-                else if (c is NumericUpDown nud) nud.BorderStyle = BorderStyle.None;
-                else if (c is ComboBox cb) { try { cb.FlatStyle = FlatStyle.Flat; } catch { } }
                 c.Dock = DockStyle.Fill;
                 c.Margin = new Padding(0);
                 parent.Controls.Remove(c);
