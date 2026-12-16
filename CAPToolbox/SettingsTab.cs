@@ -234,7 +234,7 @@ namespace Toolbox
         private Panel MakeCard(Control parent, int x, int y, int w, int h, string title, string desc, GlyphKind icon)
         {
             // v1.5.3：统一为 RoundPanel 圆角黑框白卡片（与螺纹/质量页一致），替代原直角系统边框
-            var card = new RoundPanel { Left = x, Top = y, Width = w, Height = h, BackColor = Color.White, FillColor = Color.White, BorderColor = Color.Black, Radius = -1 };
+            var card = new RoundPanel { Left = x, Top = y, Width = w, Height = h, BackColor = Color.White, FillColor = Color.White, BorderColor = Theme.CardLine, Radius = -1 };
             var ico = new PictureBox { Left = 14, Top = 12, Width = 20, Height = 20, SizeMode = PictureBoxSizeMode.StretchImage, Image = Glyph.Make(icon, Theme.TealDark, 20, 1.7f) };
             var t = new Label { Left = 40, Top = 10, AutoSize = true, Font = Theme.F(10.5f, FontStyle.Bold), ForeColor = Theme.Ink, Text = title };
             card.Controls.Add(ico); card.Controls.Add(t);

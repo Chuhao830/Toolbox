@@ -22,8 +22,20 @@ namespace Toolbox
         public static Color Weak = Color.FromArgb(0x98, 0xA2, 0xA9);
         public static Color Line = Color.FromArgb(0xDD, 0xE3, 0xE5);
         public static Color Line2 = Color.FromArgb(0xE9, 0xEE, 0xF0);
-        // v1.5.3：内容区浅灰底，衬托白色卡片，四页统一“卡片浮于灰底”的产品级层次
-        public static Color PageBg = Color.FromArgb(0xF1, 0xF4, 0xF5);
+        // v1.5.3：Arous 风格卡片化 token——灰底 + 白卡 + 1px 中性细边 + 12px 圆角 + 充足留白
+        public static Color PageBg = Color.FromArgb(0xF3, 0xF3, 0xF3);    // 窗口灰底（Arous window-bg）
+        public static Color CardLine = Color.FromArgb(0xE6, 0xE7, 0xEA);  // 卡片 1px 细边
+        public static Color CardLineStrong = Color.FromArgb(0xD4, 0xD6, 0xDB); // 分隔线 / 输入下划线
+        public static Color Ink2 = Color.FromArgb(0x5B, 0x5F, 0x6D);       // 次级文字
+        public static Color Ink3 = Color.FromArgb(0x8E, 0x92, 0xA0);      // 弱化文字 / 图标
+        public static Color HeadBg = Color.FromArgb(0xF4, 0xF6, 0xF7);     // 矩阵角头 / 行头底
+        public static Color ColHeadBg = Color.FromArgb(0xF7, 0xF8, 0xFA);  // 矩阵列头底
+        public static Color AxisBg = Color.FromArgb(0xFA, 0xFB, 0xFC);     // 矩阵轴标题 / 分区行底
+        public static Color CellLine = Color.FromArgb(0xE6, 0xE7, 0xEA);  // 矩阵格子细线
+        public static Color ResultBg = Color.FromArgb(0xF8, 0xFA, 0xF9);  // 结果面板浅底
+        public static Color ResultLine = Color.FromArgb(0xE6, 0xEB, 0xE9); // 结果面板细边
+        public static Color TipBg = Color.FromArgb(0xEC, 0xEE, 0xF1);      // 底部提示条灰底
+        public static Color TipLine = Color.FromArgb(0xE2, 0xE5, 0xE9);    // 底部提示条细边
         public static Color Panel = Color.FromArgb(0xF7, 0xFA, 0xFA);
         public static Color White = Color.White;
         public static Color Warn = Color.FromArgb(0xBE, 0x78, 0x14);
@@ -154,14 +166,15 @@ namespace Toolbox
         }
 
         /// <summary>
-        /// 全局控件圆角半径（px），所有自绘卡片/面板统一引用。
-        /// square=0（直角）；round=8；auto 由 AppConfig.EffectiveRadius 按系统判定（Win11=8，Win10=0）。
+        /// 全局卡片圆角半径（px），所有 RoundPanel 卡片统一引用（Arous 卡片 12px）。
+        /// square=0（直角）；round=12；auto 由 AppConfig.EffectiveRadius 按系统判定（Win11=12，Win10=0）。
+        /// 小控件（Tab 选中项、矩阵格子）在各自绘制处用 Math.Min 封顶，不受此值放大影响。
         /// </summary>
         public static int CornerRadius
         {
             get
             {
-                try { return AppConfig.Current != null && AppConfig.Current.EffectiveRadius == "round" ? 8 : 0; }
+                try { return AppConfig.Current != null && AppConfig.Current.EffectiveRadius == "round" ? 12 : 0; }
                 catch { return 0; }
             }
         }
@@ -242,10 +255,12 @@ namespace Toolbox
         }
     }
 
-    /// <summary>底部提示条（灯泡图标 + 文字）。</summary>
+    /// <summary>底部提示条（灯泡图标 + 文字）。CardStyle=true 为 Arous 风格独立圆角灰条（配合页用）；false 为原通栏顶部细线样式（其他页）。</summary>
     public class TipBar : Panel
     {
         public string Text { get; set; }
+        /// <summary>true=独立圆角灰底卡片条（圆角 9、细边、内缩）；false=原通栏顶部细线样式。</summary>
+        public bool CardStyle;
         public TipBar()
         {
             Dock = DockStyle.Bottom;
@@ -258,11 +273,48 @@ namespace Toolbox
         {
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+
+            if (CardStyle)
+            {
+                // 圆角外四角用父容器灰底铺满，保证弧边平滑、不露矩形底色
+                Color corner = Parent != null && Parent.BackColor != Color.Transparent ? Parent.BackColor : Theme.TipBg;
+                using (var b0 = new SolidBrush(corner))
+                    g.FillRectangle(b0, ClientRectangle);
+                var rect = new RectangleF(0.5f, 0.5f, Math.Max(0, Width - 1), Math.Max(0, Height - 1));
+                using (var path = Glyph.RoundedRect(rect, 9f))
+                using (var b = new SolidBrush(Theme.TipBg))
+                using (var p = new Pen(Theme.TipLine, 1f))
+                {
+                    g.FillPath(b, path);
+                    g.DrawPath(p, path);
+                }
+                var ico = Glyph.Make(GlyphKind.Bulb, Theme.Ink2, 16, 1.7f);
+                g.DrawImage(ico, 15, (Height - 16) / 2f);
+                ico.Dispose();
+                if (!string.IsNullOrEmpty(Text))
+                {
+                    using (var f = Theme.F(8.8f))
+                    using (var b = new SolidBrush(Theme.Ink2))
+                    {
+                        var sf = new StringFormat
+                        {
+                            Trimming = StringTrimming.EllipsisCharacter,
+                            LineAlignment = StringAlignment.Center,
+                            FormatFlags = StringFormatFlags.NoWrap
+                        };
+                        g.DrawString(Text, f, b, new RectangleF(38, 0, Width - 52, Height), sf);
+                    }
+                }
+                base.OnPaint(e);
+                return;
+            }
+
             using (var pen = new Pen(Theme.Line2, 1))
                 g.DrawLine(pen, 0, 0, Width, 0);
-            var ico = Glyph.Make(GlyphKind.Bulb, Theme.Sub, 18, 1.6f);
-            g.DrawImage(ico, 16, 8);
-            ico.Dispose();
+            var icoOld = Glyph.Make(GlyphKind.Bulb, Theme.Sub, 18, 1.6f);
+            g.DrawImage(icoOld, 16, 8);
+            icoOld.Dispose();
             if (!string.IsNullOrEmpty(Text))
             {
                 using (var f = Theme.F(8.8f))

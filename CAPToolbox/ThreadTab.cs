@@ -102,7 +102,7 @@ namespace Toolbox
             var listCard = new RoundPanel
             {
                 Dock = DockStyle.Right, Width = 300, Radius = -1,
-                FillColor = Color.White, BorderColor = Color.Black,   // v1.5.2：统一 1px 纯黑边框
+                FillColor = Color.White, BorderColor = Theme.CardLine,   // v1.5.2：统一 1px 纯黑边框
                 Margin = new Padding(16, 0, 0, 0),
                 Padding = new Padding(10)   // 子控件内缩到圆角弧以内（RoundPanel 已无 Region 裁剪）
             };
@@ -162,7 +162,7 @@ namespace Toolbox
             var profileBox = new RoundPanel
             {
                 Dock = DockStyle.Fill, Radius = -1,
-                FillColor = Color.FromArgb(0xF6, 0xFB, 0xFA), BorderColor = Color.Black,   // v1.5.2：统一 1px 纯黑边框
+                FillColor = Color.FromArgb(0xF6, 0xFB, 0xFA), BorderColor = Theme.CardLine,   // v1.5.2：统一 1px 纯黑边框
                 Padding = new Padding(10),  // 内缩到圆角内，浅青底与牙型图同色
                 Margin = new Padding(0, 0, 0, 16)   // v1.5.3：与下方尺寸表留 16px 白间距，板块明确分离不挤叠
             };
@@ -322,7 +322,7 @@ namespace Toolbox
             var panel = new RoundPanel
             {
                 Dock = DockStyle.Right, Width = 214, Radius = -1,
-                FillColor = Color.White, BorderColor = Color.Black,   // v1.5.2：统一 1px 纯黑边框
+                FillColor = Color.White, BorderColor = Theme.CardLine,   // v1.5.2：统一 1px 纯黑边框
                 Padding = new Padding(10)   // 子控件内缩到圆角内（RoundPanel 已无 Region 裁剪）
             };
 

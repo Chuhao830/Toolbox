@@ -74,7 +74,7 @@ namespace Toolbox
             var left = new RoundPanel
             {
                 Dock = DockStyle.Left, Width = 472, AutoScroll = true,
-                BackColor = Color.White, FillColor = Color.White, BorderColor = Color.Black, Radius = -1,
+                BackColor = Color.White, FillColor = Color.White, BorderColor = Theme.CardLine, Radius = -1,
                 Margin = new Padding(16, 14, 8, 10)
             };
             int y = 18;
@@ -171,7 +171,7 @@ namespace Toolbox
             var right = new RoundPanel
             {
                 Dock = DockStyle.Fill,
-                BackColor = Color.White, FillColor = Color.White, BorderColor = Color.Black, Radius = -1,
+                BackColor = Color.White, FillColor = Color.White, BorderColor = Theme.CardLine, Radius = -1,
                 Padding = new Padding(20, 12, 20, 10),
                 Margin = new Padding(8, 14, 16, 10)
             };

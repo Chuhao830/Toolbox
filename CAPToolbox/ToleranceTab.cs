@@ -28,7 +28,7 @@ namespace Toolbox
 
         // 配合公差
         private OptBox _optHole, _optShaft;
-        private TextBox _txtFitSize;
+        private NominalField _nominalField;
         private FitMatrixBox _matrix;
         private TipBar _tipFit;
 
@@ -111,11 +111,11 @@ namespace Toolbox
 
             var body = new Panel { Dock = DockStyle.Fill, BackColor = Theme.PageBg, Padding = new Padding(16, 14, 16, 10) };
 
-            // v1.5.3：参数条 + 公差带图统一收进一张白卡片（黑框圆角）；卡片内顶部参数条、下方矩阵，中间浅灰分隔线
+            // v1.5.3：参数条 + 公差带图统一收进一张白卡片（Arous 风格浅细边圆角）；卡片内顶部参数条、下方矩阵，中间浅灰分隔线
             var card = new RoundPanel
             {
                 Dock = DockStyle.Fill, BackColor = Color.White, FillColor = Color.White,
-                BorderColor = Color.Black, Radius = -1, Padding = new Padding(14, 10, 14, 10)
+                BorderColor = Theme.CardLine, Radius = -1, Padding = new Padding(14, 10, 14, 10)
             };
 
             // 顶部参数工具条（横向紧凑，替代原左侧 258 固定卡片，把横向空间让给公差带图）
@@ -328,86 +328,67 @@ namespace Toolbox
         private void BuildFit()
         {
             _fit = new Panel { Dock = DockStyle.Fill, BackColor = Theme.PageBg };
-            _tipFit = new TipBar();
+            _tipFit = new TipBar { CardStyle = true, Height = 40 };
 
-            var wrap = new Panel { Dock = DockStyle.Fill, BackColor = Theme.PageBg, Padding = new Padding(16, 14, 16, 10) };
+            // Arous 风格：灰底留白 + 选项卡 / 主卡 / 提示条三块分离，块间 14px 间距，不再挤在一张黑框大卡里
+            var wrap = new Panel { Dock = DockStyle.Fill, BackColor = Theme.PageBg, Padding = new Padding(16, 14, 16, 12) };
 
-            // v1.5.3：参数条 + 配合矩阵/结果统一收进一张白卡片（黑框圆角）
-            var card = new RoundPanel
+            // 主卡：配合矩阵 + 右下空白内自绘结果面板
+            var mainCard = new RoundPanel
             {
                 Dock = DockStyle.Fill, BackColor = Color.White, FillColor = Color.White,
-                BorderColor = Color.Black, Radius = -1, Padding = new Padding(14, 10, 14, 10)
+                BorderColor = Theme.CardLine, Radius = -1, Padding = new Padding(16, 14, 16, 14)
             };
-
-            // 顶部条：左侧「基孔/基轴 + 公称尺寸」选项行（v1.5.2 第三轮：从右侧结果卡底部移到左上角，与极限偏差参数行同构），
-            // 右侧为「极限偏差/配合公差」视图切换开关（固定 30 高、随宽度右对齐，复刻极限页 LayoutTopBar）。
-            var top = new Panel { Dock = DockStyle.Top, Height = 40, BackColor = Color.White };
-            _swFit = new ModeSwitch { Size = new Size(250, 30), Location = new Point(0, 5) };
-            _swFit.Changed += m => ShowMode(m);
-            top.Controls.Add(_swFit);
-            BuildFitOptions(top);
-            top.Resize += (s, e) =>
-            {
-                _swFit.Location = new Point(top.ClientSize.Width - _swFit.Width - 2, 5);
-            };
-            top.Controls.Add(new Panel { Dock = DockStyle.Bottom, Height = 1, BackColor = Theme.Line });
-
-            var body = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
-            var zone = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
             _matrix = new FitMatrixBox { Dock = DockStyle.Fill };
             _matrix.Picked += (r, c) => MatrixPicked(r, c);
             _matrix.CopyRequested += CopyFit;
-            zone.Controls.Add(_matrix);
+            mainCard.Controls.Add(_matrix);
 
-            // v1.5.3：取消右侧独立结果卡（黑框），配合结果（图例+公式+复制）由 FitMatrixBox
-            // 在右下空白自绘（DrawFitResult），矩阵占满整行并放大铺满；位置随矩阵缩放精确联动。
+            // 选项卡：左侧「基孔/基轴 + 公称尺寸」，右侧「极限偏差/配合公差」视图切换
+            var optCard = new RoundPanel
+            {
+                Dock = DockStyle.Top, Height = 54, BackColor = Color.White, FillColor = Color.White,
+                BorderColor = Theme.CardLine, Radius = -1, Margin = new Padding(0, 0, 0, 14)
+            };
+            _swFit = new ModeSwitch { Size = new Size(250, 30), Location = new Point(0, 12) };
+            _swFit.Changed += m => ShowMode(m);
+            optCard.Controls.Add(_swFit);
+            BuildFitOptions(optCard);
+            optCard.Resize += (s, e) =>
+            {
+                _swFit.Location = new Point(optCard.ClientSize.Width - _swFit.Width - 20, 12);
+            };
 
-            body.Controls.Add(zone);
-            card.Controls.Add(body);
-            card.Controls.Add(top);
-            wrap.Controls.Add(card);
+            // 提示条：独立圆角灰条（CardStyle），与主卡留 14px
+            _tipFit.Margin = new Padding(0, 14, 0, 0);
+
+            // Dock 顺序：Fill 先加，Top/Bottom 后加（后加先停靠）：tip 先占底、opt 再占顶、main 填中间
+            wrap.Controls.Add(mainCard);
+            wrap.Controls.Add(optCard);
+            wrap.Controls.Add(_tipFit);
             _fit.Controls.Add(wrap);
-            _fit.Controls.Add(_tipFit);
         }
 
-        // 配合页顶部选项行（v1.5.2 第三轮：从右侧结果卡底部移到顶部条左侧，与极限偏差页参数行位置对齐）。
-        // 坐标沿用原 opt 面板（高 40）内的布局，整体平移到 top（高 40），零坐标风险。
+        // 配合页选项卡内容（Arous 风格）：基孔/基轴 + 竖分隔线 + 公称尺寸字段（自绘基线对齐，彻底解决 100/mm 错位）。
+        // host 为高 54 的选项卡，控件垂直居中（28 高 → Top=13；30 高字段 → Top=12），左边距 20。
         private void BuildFitOptions(Panel host)
         {
-            _optHole = new OptBox { Checked = true, Text = "基孔制配合", Width = 100, Height = 28, Location = new Point(0, 6) };
-            _optShaft = new OptBox { Checked = false, Text = "基轴制配合", Width = 100, Height = 28, Location = new Point(104, 6) };
+            _optHole = new OptBox { Checked = true, Text = "基孔制配合", Width = 104, Height = 28, Location = new Point(20, 13) };
+            _optShaft = new OptBox { Checked = false, Text = "基轴制配合", Width = 104, Height = 28, Location = new Point(132, 13) };
             _optHole.Changed += (s, e) => { if (_optHole.Checked) { _baseHole = true; _optShaft.Checked = false; SyncBase(); } };
             _optShaft.Changed += (s, e) => { if (_optShaft.Checked) { _baseHole = false; _optHole.Checked = false; SyncBase(); } };
 
-            // 尺寸组（图标+标签+输入框+单位）。v1.5.3：输入框去黑框改下划线（与同一排纯文字协调），
-            // 所有元素统一 28 高、Top=3（中心 y=17），mm 用固定高度 MiddleLeft，彻底消除与输入框的垂直错位；
-            // 面板宽度按 mm 实际文本动态计算 + 右边距，杜绝高 DPI/宽字体下切掉第二个 m。
-            var sizePanel = new Panel { Height = 34, Location = new Point(208, 3) };
-            var pencil = new PictureBox { Image = Glyph.Make(GlyphKind.Pencil, Theme.Sub, 16, 1.7f), Location = new Point(0, 9), Size = new Size(16, 16) };
-            var sizeLab = new Label { Text = "公称尺寸", Font = Theme.F(10.5f), ForeColor = Theme.Ink, AutoSize = false, Location = new Point(18, 3), Size = new Size(72, 28), TextAlign = ContentAlignment.MiddleLeft };
-            _txtFitSize = new TextBox
-            {
-                Location = new Point(94, 3), Width = 44, Height = 28, Text = "100",
-                Font = Theme.F(11f, FontStyle.Bold), TextAlign = HorizontalAlignment.Center,
-                BorderStyle = BorderStyle.None
-            };
-            _txtFitSize.TextChanged += (s, e) => FitOnNominalChanged();
-            // 下划线替代黑框：保留可编辑提示，视觉上与文字排协调
-            var sizeUnderline = new Panel { Location = new Point(94, 30), Size = new Size(44, 1), BackColor = Theme.Line };
-            var mm = new Label
-            {
-                Text = "mm", Font = Theme.F(10f), ForeColor = Theme.Sub, AutoSize = false,
-                TextAlign = ContentAlignment.MiddleLeft, Location = new Point(_txtFitSize.Right + 8, 3), Size = new Size(34, 28)
-            };
-            sizePanel.Controls.Add(pencil); sizePanel.Controls.Add(sizeLab);
-            sizePanel.Controls.Add(_txtFitSize); sizePanel.Controls.Add(sizeUnderline); sizePanel.Controls.Add(mm);
-            int mmW = TextRenderer.MeasureText(mm.Text, mm.Font).Width;
-            mm.Width = mmW + 6;
-            sizePanel.Width = mm.Right + 12;
+            // 竖分隔线（预览稿 .vline：1px × 22，中性灰）
+            var vline = new Panel { Location = new Point(252, 16), Size = new Size(1, 22), BackColor = Theme.CardLineStrong };
+
+            // 公称尺寸：铅笔 + 标签 + 数值(粗体下划线) + mm，全部按同一基线自绘；点击数值就地编辑
+            _nominalField = new NominalField { Location = new Point(268, 12) };
+            _nominalField.Changed += (s, e) => FitOnNominalChanged();
 
             host.Controls.Add(_optHole);
             host.Controls.Add(_optShaft);
-            host.Controls.Add(sizePanel);
+            host.Controls.Add(vline);
+            host.Controls.Add(_nominalField);
         }
 
         private void SyncBase()
@@ -524,7 +505,7 @@ namespace Toolbox
         private void ComputeFit()
         {
             if (_matrix == null) return;
-            double nom = ParseNominal(_txtFitSize, 100);
+            double nom = _nominalField.Value;
             var row = FitRows[_fitRow];
             int hGrade = int.Parse(row.H.Substring(1), CultureInfo.InvariantCulture);
             string hLetter, sLetter, holeCode, shaftCode;
@@ -554,6 +535,11 @@ namespace Toolbox
             else if (fr.Kind == "过盈配合") { _matrix.Clear1 = -fr.MaxInterf; _matrix.Clear2 = -fr.MinInterf; }
             else { _matrix.Clear1 = fr.MaxClear; _matrix.Clear2 = -fr.MinInterf; }
             _matrix.Kind = fr.Kind;
+            _matrix.Caption = fr.Kind == "间隙配合"
+                ? $"间隙配合 · 最大间隙 {Mm(fr.MaxClear)} mm ／ 最小间隙 {Mm(fr.MinClear)} mm"
+                : fr.Kind == "过盈配合"
+                    ? $"过盈配合 · 最大过盈 {Mm(fr.MaxInterf)} mm ／ 最小过盈 {Mm(fr.MinInterf)} mm"
+                    : $"过渡配合 · 最大间隙 {Mm(fr.MaxClear)} mm ／ 最大过盈 {Mm(fr.MinInterf)} mm";
             _matrix.Invalidate();
 
             string tip;
@@ -569,7 +555,7 @@ namespace Toolbox
 
         private void CopyFit()
         {
-            double nom = ParseNominal(_txtFitSize, 100);
+            double nom = _nominalField.Value;
             var row = FitRows[_fitRow];
             int hGrade = int.Parse(row.H.Substring(1), CultureInfo.InvariantCulture);
             string hLetter, sLetter, holeCode, shaftCode;
@@ -939,6 +925,7 @@ namespace Toolbox
         public event Action<int, int> Picked;
         // v1.5.3：右下结果区数据（原 FitResultBox 字段，改为矩阵内自绘，与格子同一坐标系）
         public string HoleCode = "H7", ShaftCode = "f6", Kind = "间隙配合";
+        public string Caption = "";   // 结果面板底部精简说明（ComputeFit 按配合类型生成）
         public int HoleUp, HoleLo, ShaftUp, ShaftLo, Clear1, Clear2;
         public event Action CopyRequested;
         private RectangleF _copyHit;
@@ -988,18 +975,20 @@ namespace Toolbox
             using (var fCnB = new Font("Microsoft YaHei UI", 13f, FontStyle.Bold, GraphicsUnit.Pixel))
             using (var fRow = new Font("Segoe UI", 14f, FontStyle.Bold, GraphicsUnit.Pixel))
             using (var fZone = new Font("Microsoft YaHei UI", 13f, FontStyle.Bold, GraphicsUnit.Pixel))
-            using (var bHead = new SolidBrush(Color.FromArgb(0xF2, 0xF6, 0xF6)))
-            using (var bCol = new SolidBrush(Color.FromArgb(0xF7, 0xFA, 0xFA)))
-            using (var bZone = new SolidBrush(Color.FromArgb(0xFB, 0xFD, 0xFD)))
+            using (var bHead = new SolidBrush(Theme.HeadBg))
+            using (var bCol = new SolidBrush(Theme.ColHeadBg))
+            using (var bAxis = new SolidBrush(Theme.AxisBg))
+            using (var bZone = new SolidBrush(Theme.AxisBg))
             using (var bWhite = new SolidBrush(Color.White))
             using (var bGreen = new SolidBrush(Theme.Green))
-            using (var bInk = new SolidBrush(Color.FromArgb(0x2B, 0x33, 0x38)))
-            using (var bSub = new SolidBrush(Theme.Sub))
+            using (var bInk = new SolidBrush(Theme.Ink))
+            using (var bSub = new SolidBrush(Theme.Ink2))
             using (var bWhiteTxt = new SolidBrush(Color.White))
-            using (var penCell = new Pen(Color.FromArgb(0xC9, 0xD2, 0xD6), 1f / scale))
-            using (var penZone = new Pen(Color.FromArgb(0xC9, 0xD2, 0xD6), 1.5f / scale))
+            using (var penCell = new Pen(Theme.CellLine, 1f / scale))
+            using (var penZone = new Pen(Theme.CardLineStrong, 1.2f / scale))
+            using (var penPref = new Pen(Theme.Green, 1f / scale))
             using (var penSel = new Pen(Theme.TealDark, 2.5f / scale))
-            using (var penBar = new Pen(Color.FromArgb(0x9A, 0xA4, 0xAB), 1f / scale))
+            using (var penBar = new Pen(Theme.Ink3, 1f / scale))
             using (var penBarW = new Pen(Color.FromArgb(0xCC, 0xFF, 0xFF, 0xFF), 1f / scale))
             {
                 var sfC = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
@@ -1013,7 +1002,7 @@ namespace Toolbox
 
                 // axis 行
                 var axis = new RectangleF(RH, 0, 19 * CW, AH);
-                g.FillRectangle(bHead, axis);
+                g.FillRectangle(bAxis, axis);
                 g.DrawRectangle(penCell, axis.X, axis.Y, axis.Width, axis.Height);
                 g.DrawString(BaseHole ? "轴" : "孔", fCnB, bSub, axis, sfC);
 
@@ -1067,21 +1056,22 @@ namespace Toolbox
                         var cell = new RectangleF(RH + ci * CW, ry, CW, DH);
                         bool pref = Array.IndexOf(row.Pref, letter) >= 0;
                         g.FillRectangle(pref ? bGreen : bWhite, cell);
-                        g.DrawRectangle(pref ? penZone : penCell, cell.X, cell.Y, cell.Width, cell.Height);
+                        g.DrawRectangle(pref ? penPref : penCell, cell.X, cell.Y, cell.Width, cell.Height);
 
                         string topCode, botCode;
                         if (BaseHole) { topCode = row.H; botCode = letter + row.G.ToString(CultureInfo.InvariantCulture); }
                         else { topCode = letter.ToUpperInvariant() + hGrade.ToString(CultureInfo.InvariantCulture); botCode = "h" + row.G.ToString(CultureInfo.InvariantCulture); }
 
                         var txtBrush = pref ? bWhiteTxt : bInk;
-                        // 上代号
+                        var loBrush = pref ? bWhiteTxt : bSub;
+                        // 上代号（粗体，主色）
                         g.DrawString(topCode, fNumB, txtBrush, new RectangleF(cell.X, cell.Y + 2, cell.Width, 16), sfC);
                         // 横线（78%）
                         float barX1 = cell.X + cell.Width * 0.11f, barX2 = cell.Right - cell.Width * 0.11f;
                         float barY = cell.Y + DH / 2f;
                         g.DrawLine(pref ? penBarW : penBar, barX1, barY, barX2, barY);
-                        // 下代号
-                        g.DrawString(botCode, fNum, txtBrush, new RectangleF(cell.X, cell.Y + DH - 18, cell.Width, 16), sfC);
+                        // 下代号（常规，次级灰；优先格仍为白）
+                        g.DrawString(botCode, fNum, loBrush, new RectangleF(cell.X, cell.Y + DH - 18, cell.Width, 16), sfC);
 
                         if (ri == SelRow && ci == SelCol)
                         {
@@ -1097,36 +1087,57 @@ namespace Toolbox
             DrawFitResult(g);   // 矩阵格子绘制完后，在右下空白自绘配合结果（同一坐标系，随矩阵缩放）
         }
 
-        // 右下结果区：图例（绿块+文字）+ 公式（公称尺寸/分数/偏差/间隙）+ 复制图标。
-        // 全部使用逻辑像素字体并在 ResultRect 内自适应，字号克制、与格子比例协调，不越出空白矩形。
+        // 右下结果区：浅底圆角面板（图例 + 公式 + 复制按钮 + 底部说明），全部在矩阵同一逻辑坐标系内随缩放联动。
         private void DrawFitResult(Graphics g)
         {
             var rc = ResultRect;
-            // 复制图标命中区（控件坐标，供 OnMouseDown）
-            float copyS = 17f;
-            var copyLogical = new RectangleF(rc.Right - copyS - 2, rc.Top + 2, copyS, copyS);
-            _copyHit = new RectangleF(_ox + copyLogical.X * _scale, _oy + copyLogical.Y * _scale,
-                                      copyLogical.Width * _scale, copyLogical.Height * _scale);
+
+            // —— 面板背景：浅底 + 1px 细边 + 圆角（逻辑半径 10，随矩阵缩放）——
+            using (var panelPath = Glyph.RoundedRect(new RectangleF(rc.X, rc.Y, rc.Width, rc.Height), 10f))
+            using (var bPanel = new SolidBrush(Theme.ResultBg))
+            using (var pPanel = new Pen(Theme.ResultLine, 1f))
+            {
+                g.FillPath(bPanel, panelPath);
+                g.DrawPath(pPanel, panelPath);
+            }
+
+            // —— 复制按钮（右上角，白底圆角小方块，命中区同步扩大）——
+            float btnS = 26f;
+            var btnLogical = new RectangleF(rc.Right - btnS - 12, rc.Top + 10, btnS, btnS);
+            _copyHit = new RectangleF(_ox + btnLogical.X * _scale, _oy + btnLogical.Y * _scale,
+                                     btnLogical.Width * _scale, btnLogical.Height * _scale);
+            using (var btnPath = Glyph.RoundedRect(btnLogical, 6f))
+            using (var bBtn = new SolidBrush(Color.White))
+            using (var pBtn = new Pen(Theme.CardLine, 1f))
+            {
+                g.FillPath(bBtn, btnPath);
+                g.DrawPath(pBtn, btnPath);
+            }
+            using (var icon = Glyph.Make(GlyphKind.Copy, Theme.Ink3, 14, 1.6f))
+                g.DrawImage(icon, btnLogical.X + 6, btnLogical.Y + 6, 14, 14);
 
             using (var fLegend = new Font("Microsoft YaHei UI", 12f, FontStyle.Regular, GraphicsUnit.Pixel))
             using (var fNom = new Font("Segoe UI", 23f, FontStyle.Bold, GraphicsUnit.Pixel))
             using (var fFrac = new Font("Georgia", 19f, FontStyle.Italic, GraphicsUnit.Pixel))
             using (var fDev = new Font("Segoe UI", 11.5f, FontStyle.Bold, GraphicsUnit.Pixel))
             using (var fClear = new Font("Segoe UI", 12.5f, FontStyle.Bold, GraphicsUnit.Pixel))
-            using (var bInk = new SolidBrush(Color.FromArgb(0x2B, 0x33, 0x38)))
-            using (var bSub = new SolidBrush(Theme.Sub))
+            using (var fCap = new Font("Microsoft YaHei UI", 10.5f, FontStyle.Regular, GraphicsUnit.Pixel))
+            using (var bInk = new SolidBrush(Theme.Ink))
+            using (var bSub = new SolidBrush(Theme.Ink2))
             using (var bGreen = new SolidBrush(Theme.Green))
-            using (var penBar = new Pen(Color.FromArgb(0x2B, 0x33, 0x38), 1.8f))
-            using (var penBar2 = new Pen(Color.FromArgb(0x2B, 0x33, 0x38), 1.5f))
+            using (var bClear = new SolidBrush(Theme.TealDark))
+            using (var bCap = new SolidBrush(Theme.Ink3))
+            using (var penBar = new Pen(Theme.Ink, 1.8f))
+            using (var penBar2 = new Pen(Theme.Ink, 1.5f))
             {
-                // 图例：绿块 + 文字（顶部）
-                var gb = new RectangleF(rc.X, rc.Top + 1, 15, 15);
-                g.FillRectangle(bGreen, gb);
-                g.DrawString("优先选用配合", fLegend, bSub, rc.X + 21, rc.Top - 1);
-
-                // 复制图标（右上角）
-                using (var icon = Glyph.Make(GlyphKind.Copy, Theme.Sub, 17, 1.6f))
-                    g.DrawImage(icon, copyLogical);
+                // 图例：圆角绿块 + 文字（与复制按钮同一行，垂直居中）
+                var legendRow = new RectangleF(rc.X + 14, rc.Top + 10, rc.Width - 14 - btnS - 24, 26);
+                var gb = new RectangleF(legendRow.X, legendRow.Y + (legendRow.Height - 15) / 2f, 15, 15);
+                using (var gp = Glyph.RoundedRect(gb, 4f))
+                    g.FillPath(bGreen, gp);
+                using (var sfLeg = new StringFormat { LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
+                    g.DrawString("优先选用配合", fLegend, bSub,
+                        new RectangleF(legendRow.X + 21, legendRow.Y, legendRow.Width - 21, legendRow.Height), sfLeg);
 
                 string nom = ToleranceTab.FmtNom(Nominal);
                 string hu = ToleranceTab.FmtDevMm(HoleUp), hl = ToleranceTab.FmtDevMm(HoleLo);
@@ -1165,11 +1176,11 @@ namespace Toolbox
                 float totalW = szNom.Width + gap + fracW + gap + devW + gap + clearW;
                 float contentH = Math.Max(szNom.Height, Math.Max(fracH, Math.Max(devH, clearH)));
 
-                // 公式可用区：图例下方，左右留 4、上下留 4
-                float areaX = rc.X + 4, areaY = rc.Top + 26;
-                float areaW = rc.Width - 8, areaH = rc.Height - 30;
+                // 公式可用区：图例下方、底部说明上方
+                float areaX = rc.X + 12, areaY = rc.Top + 36;
+                float areaW = rc.Width - 24, areaH = rc.Height - 36 - 24;
                 float fit = Math.Min(areaW / totalW, areaH / contentH);
-                if (fit > 1.18f) fit = 1.18f;   // 克制放大，避免与格子比例失调
+                if (fit > 1.12f) fit = 1.12f;   // 克制放大，避免与格子比例失调
                 if (fit <= 0) fit = 0.6f;
 
                 float contentW = totalW * fit;
@@ -1199,10 +1210,24 @@ namespace Toolbox
                 x += devW + gap;
 
                 float cy = (contentH - clearH) / 2f;
-                g.DrawString(c1, fClear, bInk, x, cy);
-                g.DrawString(c2, fClear, bInk, x, cy + szC1.Height + 3);
+                g.DrawString(c1, fClear, bClear, x, cy);
+                g.DrawString(c2, fClear, bClear, x, cy + szC1.Height + 3);
 
                 g.Restore(state);
+
+                // 底部说明（居中、弱化灰，超长省略）
+                if (!string.IsNullOrEmpty(Caption))
+                {
+                    var capRect = new RectangleF(rc.X + 10, rc.Bottom - 20, rc.Width - 20, 16);
+                    using (var sfCap = new StringFormat
+                    {
+                        Alignment = StringAlignment.Center,
+                        LineAlignment = StringAlignment.Center,
+                        Trimming = StringTrimming.EllipsisCharacter,
+                        FormatFlags = StringFormatFlags.NoWrap
+                    })
+                        g.DrawString(Caption, fCap, bCap, capRect, sfCap);
+                }
             }
         }
 
@@ -1270,6 +1295,167 @@ namespace Toolbox
             Checked = true;
             Invalidate();
             Changed?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    // ===================== 公称尺寸字段（标签+数值+单位 同一基线自绘，点击数值就地编辑） =====================
+    /// <summary>
+    /// 配合页「公称尺寸」字段：铅笔 + 标签 + 粗体数值(下划线) + mm 全部按同一文字基线绘制，
+    /// 彻底规避 TextBox 顶部对齐与 Label 居中机制不同导致的 100/mm 错位。点击数值区弹出无边框 TextBox 就地编辑，
+    /// 回车/失焦提交、Esc 还原；内部 EditBox 保留为数据载体，外部可用 Value 读取（与 ParseNominal 同口径）。
+    /// </summary>
+    internal class NominalField : Control
+    {
+        private readonly TextBox _edit;
+        private bool _editing;
+        private string _beginText = "100";
+        private RectangleF _valueRect;
+
+        public event EventHandler Changed;
+
+        /// <summary>内部编辑框（数据载体，隐藏时 Text 仍可读）。</summary>
+        public TextBox EditBox => _edit;
+
+        /// <summary>解析后的公称尺寸；非法/非正回退 100（与 ParseNominal 同口径）。</summary>
+        public double Value => ToleranceTab.ParseNominal(_edit, 100.0);
+
+        private const TextFormatFlags NoPad =
+            TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.Left | TextFormatFlags.NoPrefix;
+
+        public NominalField()
+        {
+            DoubleBuffered = true;
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            BackColor = Color.White;
+            Cursor = Cursors.IBeam;
+
+            _edit = new TextBox
+            {
+                BorderStyle = BorderStyle.None,
+                Font = Theme.F(12f, FontStyle.Bold),
+                TextAlign = HorizontalAlignment.Center,
+                BackColor = Color.White,
+                ForeColor = Theme.Ink,
+                Visible = false
+            };
+            _edit.Text = "100";
+            _edit.TextChanged += (s, e) => Changed?.Invoke(this, EventArgs.Empty);
+            _edit.KeyDown += (s, e) =>
+            {
+                if (e.KeyCode == Keys.Enter) { Commit(); e.SuppressKeyPress = true; }
+                else if (e.KeyCode == Keys.Escape) { CancelEdit(); e.SuppressKeyPress = true; }
+            };
+            _edit.Leave += (s, e) => Commit();
+            Controls.Add(_edit);
+
+            Size = new Size(MeasureWidth(), 30);
+        }
+
+        private int MeasureWidth()
+        {
+            using (var fLab = Theme.F(10.5f))
+            using (var fVal = Theme.F(12f, FontStyle.Bold))
+            using (var fUnit = Theme.F(10f))
+            {
+                int w = 16 + 8;                                   // 铅笔 + 间距
+                w += TextRenderer.MeasureText("公称尺寸", fLab).Width;
+                w += 12;
+                w += TextRenderer.MeasureText(string.IsNullOrEmpty(_edit.Text) ? "100" : _edit.Text, fVal).Width;
+                w += 8;
+                w += TextRenderer.MeasureText("mm", fUnit).Width;
+                w += 4;
+                return w;
+            }
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+            g.Clear(BackColor);
+
+            using (var fLab = Theme.F(10.5f))
+            using (var fVal = Theme.F(12f, FontStyle.Bold))
+            using (var fUnit = Theme.F(10f))
+            {
+                // 共同基线：控件高 30，基线取 y=21（下方留 9px 给下划线与呼吸）。
+                // NoPadding 紧边界测量，让数字/mm/中文的墨迹底部对齐同一基线（数字与 m 均无下伸部）。
+                const float baseY = 21f;
+                float x = 0;
+
+                // 铅笔图标（16×16，垂直居中于文字行）
+                using (var icon = Glyph.Make(GlyphKind.Pencil, Theme.Ink3, 16, 1.7f))
+                    g.DrawImage(icon, x, baseY - 13f, 16, 16);
+                x += 16 + 8;
+
+                // 标签
+                float labW = DrawBaseline(g, "公称尺寸", fLab, Theme.Ink, x, baseY);
+                x += labW + 12;
+
+                // 数值（粗体），记录命中矩形
+                string val = string.IsNullOrEmpty(_edit.Text) ? "100" : _edit.Text;
+                float valW = DrawBaseline(g, val, fVal, Theme.Ink, x, baseY);
+                _valueRect = new RectangleF(x - 3, baseY - 16, valW + 6, 19);
+
+                // 数值下划线（1.4px 中性灰，对应预览稿 .size-input 下划线）
+                using (var pen = new Pen(Theme.CardLineStrong, 1.4f))
+                    g.DrawLine(pen, x - 1, baseY + 3.2f, x + valW + 1, baseY + 3.2f);
+                x += valW + 8;
+
+                // 单位 mm
+                DrawBaseline(g, "mm", fUnit, Theme.Ink2, x, baseY);
+            }
+        }
+
+        /// <summary>按墨迹底部对齐 baseY 绘制单行文字，返回紧边界宽度。</summary>
+        private static float DrawBaseline(Graphics g, string text, Font f, Color c, float x, float baseY)
+        {
+            var sz = TextRenderer.MeasureText(g, text, f, Size.Empty, NoPad);
+            float top = baseY - sz.Height;
+            TextRenderer.DrawText(g, text, f, new Point((int)Math.Round(x), (int)Math.Round(top)), c, NoPad);
+            return sz.Width;
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            Cursor = _valueRect.Contains(e.Location) ? Cursors.IBeam : Cursors.Default;
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            if (!_editing && _valueRect.Contains(e.Location)) BeginEdit();
+        }
+
+        private void BeginEdit()
+        {
+            _editing = true;
+            _beginText = _edit.Text;
+            // 编辑框覆盖数值区：白底不透明盖住自绘数值；高度略放大以容纳 TextBox 内部行高
+            _edit.Bounds = new Rectangle((int)_valueRect.X - 2, (int)_valueRect.Y - 3,
+                                         (int)_valueRect.Width + 4, (int)_valueRect.Height + 6);
+            _edit.Visible = true;
+            _edit.BringToFront();
+            _edit.Focus();
+            _edit.SelectAll();
+        }
+
+        private void Commit()
+        {
+            if (!_editing) return;
+            _editing = false;
+            _edit.Visible = false;
+            Invalidate();
+        }
+
+        private void CancelEdit()
+        {
+            _edit.Text = _beginText;
+            _editing = false;
+            _edit.Visible = false;
+            Invalidate();
         }
     }
 
