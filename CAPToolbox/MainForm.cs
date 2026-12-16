@@ -230,7 +230,9 @@ namespace Toolbox
                 b.Click += (s, e) => Select(idx);
                 _btns[i] = b;
                 Controls.Add(b);
-                x += b.Width;    // 无缝连续（不再留 4px 间隙）
+                // 相邻按钮重叠 1px（后加入者 z-order 更高、不透明底覆盖交界），彻底消除两个独立
+                // HWND 接缝处系统绘制的 1px 灰竖线（hover/焦点后残留）；胶囊左右各内缩 2px，不会被切。
+                x += b.Width - 1;
             }
             _btns[0].Active = true;
         }
@@ -252,11 +254,17 @@ namespace Toolbox
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
             g.Clear(BackColor);
 
-            // 贯穿分隔线（v1.5.3：统一 1px 浅灰，弱化导航栏、与卡片黑框区分层级）
-            using (var penLine = new Pen(Theme.Line, 1f))
-                g.DrawLine(penLine, 0, Height - 1, Width, Height - 1);
+            // Tab 轨道线（v1.5.4：不再横贯整个窗口——只覆盖全部 Tab 的总宽，两端与首个/末个 Tab
+            // 对齐；用更淡的 Line2，圆角态下与圆角卡片协调，避免一条又长又硬的通栏直线）。
+            if (_btns.Length > 0)
+            {
+                int x0 = _btns[0].Left;
+                int x1 = _btns[_btns.Length - 1].Right;
+                using (var penLine = new Pen(Theme.Line2, 1f))
+                    g.DrawLine(penLine, x0, Height - 1, x1, Height - 1);
+            }
 
-            // 选中段青绿指示条（实心 3px，覆盖灰线；整体重绘，切换无残留）
+            // 选中段青绿指示条（实心 3px，覆盖轨道线；整体重绘，切换无残留）
             if (_selected >= 0 && _selected < _btns.Length)
             {
                 var b = _btns[_selected];
@@ -271,6 +279,7 @@ namespace Toolbox
     {
         public int Num { get; }
         private bool _active;
+        private bool _hover;
         /// <summary>选中态；赋值即重绘，避免切换 Tab 后旧按钮残留选中底色、出现多项同时选中（v1.5.2 第三轮修复）。</summary>
         public bool Active
         {
@@ -281,6 +290,36 @@ namespace Toolbox
                 _active = value;
                 Invalidate();
             }
+        }
+
+        // v1.5.4：真实鼠标 hover/焦点/离开时，按钮自身与父 TabBar 都强制全量重绘。
+        // 相邻 Button 是独立 HWND，系统在 hover/焦点态可能在交界画 1px 灰竖线，鼠标移开后若不
+        // 主动重绘会残留；这里在状态变化的第一时间清掉按钮与父栏的失效区，杜绝“移开后残留”。
+        protected override void OnMouseEnter(EventArgs e)
+        {
+            base.OnMouseEnter(e);
+            _hover = true;
+            Invalidate();
+            Parent?.Invalidate();
+        }
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+            _hover = false;
+            Invalidate();
+            Parent?.Invalidate();
+        }
+        protected override void OnGotFocus(EventArgs e)
+        {
+            base.OnGotFocus(e);
+            Invalidate();
+            Parent?.Invalidate();
+        }
+        protected override void OnLostFocus(EventArgs e)
+        {
+            base.OnLostFocus(e);
+            Invalidate();
+            Parent?.Invalidate();
         }
 
         // v1.5.3：自绘 Tab 不使用系统焦点虚线框——其上下边被 TabBar 边缘/选中指示条遮挡，
@@ -347,11 +386,21 @@ namespace Toolbox
             using (var br = new SolidBrush(Color.White))
                 g.FillRectangle(br, rect);
 
-            // 选中浅底（圆角跟随全局设置；直角模式为直角）
+            // 悬停浅底（未选中时极淡反馈；选中态由下方 TealLl 胶囊表达，不叠加）
+            if (_hover && !Active)
+            {
+                int hcr = Theme.CornerRadius > 0 ? Math.Min(8, Theme.CornerRadius) : 0;
+                using (var hp = Glyph.RoundedRect(new Rectangle(2, 1, Width - 4, Height - 2), hcr))
+                using (var hb = new SolidBrush(Color.FromArgb(0xF4, 0xF8, 0xF8)))
+                    g.FillPath(hb, hp);
+            }
+
+            // 选中浅底（圆角跟随全局设置；直角模式为直角）。左右各内缩 2px：相邻按钮重叠 1px 时，
+            // 后一个按钮的不透明底只会盖住本按钮最右 1px 外沿，切不到圆角胶囊。
             if (Active)
             {
                 int cr = Theme.CornerRadius > 0 ? Math.Min(8, Theme.CornerRadius) : 0;
-                using (var path = Glyph.RoundedRect(new Rectangle(1, 1, Width - 2, Height - 2), cr))
+                using (var path = Glyph.RoundedRect(new Rectangle(2, 1, Width - 4, Height - 2), cr))
                 using (var br = new SolidBrush(Theme.TealLl))
                     g.FillPath(br, path);
             }

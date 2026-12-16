@@ -178,6 +178,49 @@ jobs:
                 } catch { Write-Host "click failed $($t.f) : $_" }
               }
 
+              # === v1.5.4 Tab hover/leave residual check: drive a REAL mouse (UIA Invoke does not
+              # move the cursor, so it cannot reproduce the hover border/leftover the user reported).
+              # Non-blocking: any failure here must not affect the main smoke result. ===
+              try {
+                if (-not ("W32.Win32Mouse" -as [type])) {
+                  Add-Type -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, uint d, System.IntPtr e);' -Name Win32Mouse -Namespace W32
+                }
+                $tolEl = $mainWin.FindFirst([System.Windows.Automation.TreeScope]::Descendants, (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $tabTol)))
+                if ($tolEl -ne $null) {
+                  try { $tolEl.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() } catch {}
+                  Start-Sleep -Seconds 2
+                }
+                $thrEl = $mainWin.FindFirst([System.Windows.Automation.TreeScope]::Descendants, (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $tabThr)))
+                if ($thrEl -ne $null) {
+                  $tr = $thrEl.Current.BoundingRectangle
+                  $tx = [int]($tr.Left + $tr.Width / 2); $ty = [int]($tr.Top + $tr.Height / 2)
+                  [W32.Win32Mouse]::SetCursorPos($tx, $ty) | Out-Null
+                  Start-Sleep -Milliseconds 700
+                  Save-Shot "hover_01_over_thread"
+                  Write-Host "hover shot over thread at $tx,$ty"
+                  # Park the cursor on the title bar so the tab strip gets MouseLeave.
+                  $wr = $mainWin.Current.BoundingRectangle
+                  [W32.Win32Mouse]::SetCursorPos([int]($wr.Left + 220), [int]($wr.Top + 14)) | Out-Null
+                  Start-Sleep -Milliseconds 700
+                  Save-Shot "hover_02_after_leave"
+                  Write-Host "hover shot after leave"
+                  # Real-mouse click the tolerance tab to also exercise the click path.
+                  if ($tolEl -ne $null) {
+                    $tr2 = $tolEl.Current.BoundingRectangle
+                    $cx = [int]($tr2.Left + $tr2.Width / 2); $cy = [int]($tr2.Top + $tr2.Height / 2)
+                    [W32.Win32Mouse]::SetCursorPos($cx, $cy) | Out-Null
+                    Start-Sleep -Milliseconds 300
+                    [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
+                    Start-Sleep -Milliseconds 60
+                    [W32.Win32Mouse]::mouse_event(0x0004,0,0,0,[System.IntPtr]::Zero)
+                    Start-Sleep -Seconds 2
+                    Save-Shot "hover_03_back_tol"
+                    Write-Host "real-mouse click tolerance at $cx,$cy"
+                  }
+                  [W32.Win32Mouse]::SetCursorPos([int]($wr.Left + 220), [int]($wr.Top + 14)) | Out-Null
+                } else { Write-Host "WARN thread tab not found for hover check" }
+              } catch { Write-Host "hover residual check failed (non-blocking): $_" }
+
               # Settings page: capture top, then scroll the visible AutoScroll pane
               # vertically to bottom and horizontally to right (narrow CI screen).
               try {
