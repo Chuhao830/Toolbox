@@ -49,7 +49,7 @@ jobs:
           $ErrorActionPreference = "Continue"
           New-Item -ItemType Directory -Force -Path .build/shots | Out-Null
           $exe = (Resolve-Path ".build/folder/Toolbox.exe").Path
-          $p = Start-Process -FilePath $exe -PassThru -ArgumentList "--shot-w=1366"
+          $p = Start-Process -FilePath $exe -PassThru -ArgumentList "--shot-w=1366","--shot-h=1400"
           try {
             $cl = (Get-CimInstance Win32_Process -Filter "ProcessId=$($p.Id)" -ErrorAction Stop).CommandLine
             Write-Host "LAUNCHED CMDLINE: $cl"
@@ -61,7 +61,7 @@ jobs:
           # Win32 for window resize + PrintWindow. The CI screen is only 1024x768 and the app
           # auto-maximizes there, so Settings stacks vertically. Restore + resize to 1366x820
           # (real-PC width) and capture the whole window via PrintWindow to verify the wide layout.
-          Add-Type -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int cx, int cy, uint f); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c); [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint f);' -Name Win32 -Namespace W32
+          Add-Type -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int cx, int cy, uint f); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c); [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint f); [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r); public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }' -Name Win32 -Namespace W32
 
           # Window size is forced by the app itself via the --shot-w=1366 launch arg (see Start-Process
           # above); this is reliable on the 1024x768 CI screen where the app otherwise auto-maximizes.
@@ -70,7 +70,15 @@ jobs:
           function Save-Shot($name) {
             try {
               $hwnd = $p.MainWindowHandle
+              # 位图尺寸跟随窗口逻辑大小（GetWindowRect 不受虚拟屏 clamp 影响；--shot-h=1400 时设置页一屏截全）
               $w = 1366; $h = 820
+              try {
+                $rc = New-Object W32.Win32+RECT
+                if ([W32.Win32]::GetWindowRect($hwnd, [ref]$rc)) {
+                  $rw = $rc.Right - $rc.Left; $rh = $rc.Bottom - $rc.Top
+                  if ($rw -ge 800 -and $rh -ge 600) { $w = $rw; $h = $rh }
+                }
+              } catch {}
               $bmp = New-Object System.Drawing.Bitmap $w, $h
               $g = [System.Drawing.Graphics]::FromImage($bmp)
               $usedPw = $false
@@ -374,12 +382,20 @@ jobs:
             $bakCfg = $null
             if ($hadCfg) { $bakCfg = Get-Content $cfg2 -Raw }
             '{"RadiusMode":"square"}' | Set-Content -Path $cfg2 -Encoding UTF8
-            $p2 = Start-Process -FilePath $exe -PassThru -ArgumentList "--shot-w=1366"
+            $p2 = Start-Process -FilePath $exe -PassThru -ArgumentList "--shot-w=1366","--shot-h=1400"
             Start-Sleep -Seconds 16
             function Save-Shot2($proc, $name) {
               try {
                 $hwnd2 = $proc.MainWindowHandle
-                $bmp2 = New-Object System.Drawing.Bitmap 1366, 820
+                $w2 = 1366; $h2 = 820
+                try {
+                  $rc2 = New-Object W32.Win32+RECT
+                  if ([W32.Win32]::GetWindowRect($hwnd2, [ref]$rc2)) {
+                    $rw2 = $rc2.Right - $rc2.Left; $rh2 = $rc2.Bottom - $rc2.Top
+                    if ($rw2 -ge 800 -and $rh2 -ge 600) { $w2 = $rw2; $h2 = $rh2 }
+                  }
+                } catch {}
+                $bmp2 = New-Object System.Drawing.Bitmap $w2, $h2
                 $g2 = [System.Drawing.Graphics]::FromImage($bmp2)
                 $ok2 = $false
                 if ($hwnd2 -ne [IntPtr]::Zero) {

@@ -124,10 +124,10 @@ namespace Toolbox
             appearance.Controls.Add(_lblCurTheme);
 
             // 托盘开关卡（单列布局下位于外观卡下方，y 由 LayoutSettings 统一重排）
-            var trayCard = MakeCard(leftCol, 0, 272, 620, 116, "关闭按钮行为（系统托盘）", "点窗口右上角 X 不退出，最小化到托盘后台运行。", GlyphKind.Info);
+            var trayCard = MakeCard(leftCol, 0, 272, 620, 122, "关闭按钮行为（系统托盘）", "点窗口右上角 X 不退出，最小化到托盘后台运行。", GlyphKind.Info);
             _chkTray = new RoundCheckBox
             {
-                Left = 20, Top = 60, Width = 560, Height = 26,
+                Left = 20, Top = 66, Width = 560, Height = 26,
                 Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right,
                 Text = "点 X 时最小化到系统托盘（不彻底关闭）；右键托盘图标可退出",
                 Font = Theme.F(9.6f), Checked = AppConfig.Current.MinimizeToTray
@@ -139,7 +139,7 @@ namespace Toolbox
             };
             var trayNote = new Label
             {
-                Left = 20, Top = 90, Width = 560, Height = 20, AutoSize = false,
+                Left = 20, Top = 98, Width = 560, Height = 20, AutoSize = false,
                 Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right,
                 Text = "「—」最小化按钮仍只到任务栏；首次点 X 会弹出气泡提示。",
                 Font = Theme.F(8.8f), ForeColor = Theme.Sub
@@ -216,8 +216,8 @@ namespace Toolbox
                 const int M = 28, GAP = 16;
                 const int AppH = 256;    // 外观卡（系统判定收紧为单行后）
                 const int TrayY = 272;   // 托盘卡在 leftCol 内的 y（AppH + GAP）
-                const int TrayH = 116;
-                const int LeftH = TrayY + TrayH;                 // 388
+                const int TrayH = 122;
+                const int LeftH = TrayY + TrayH;                 // 394
                 const int DataH = 210;
                 const int AboutY = 226;
                 const int AboutH = 316;

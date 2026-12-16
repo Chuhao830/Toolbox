@@ -69,8 +69,8 @@ namespace Toolbox
                 return;
             }
 
-            // CI 截图钩子：--shot-w=1366 强制主窗口宽度（仅自动化截图用，普通用户不传，零影响）
-            int shotW = 0;
+            // CI 截图钩子：--shot-w=1366 强制主窗口宽度、--shot-h=1400 强制高度（仅自动化截图用，普通用户不传，零影响）
+            int shotW = 0, shotH = 0;
             if (args != null)
             {
                 foreach (var a in args)
@@ -79,13 +79,16 @@ namespace Toolbox
                     if (a.StartsWith("--shot-w=", StringComparison.OrdinalIgnoreCase) &&
                         int.TryParse(a.Substring("--shot-w=".Length), out int w) && w >= 1120 && w <= 2560)
                         shotW = w;
+                    else if (a.StartsWith("--shot-h=", StringComparison.OrdinalIgnoreCase) &&
+                        int.TryParse(a.Substring("--shot-h=".Length), out int h) && h >= 700 && h <= 2400)
+                        shotH = h;
                 }
             }
 
             try
             {
                 DiagLog.Write("正在创建主窗口 MainForm ...");
-                using (var form = new MainForm(shotW))
+                using (var form = new MainForm(shotW, shotH))
                 {
                     DiagLog.Write("MainForm 创建成功，进入消息循环。");
                     Application.Run(form);

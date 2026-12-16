@@ -13,10 +13,12 @@ namespace Toolbox
         private readonly NotifyIcon _tray;
         private bool _reallyExit;
         private readonly int _shotWidth;   // CI 截图钩子：>0 时强制窗口宽度；普通用户为 0，零影响
+        private readonly int _shotHeight; // CI 截图钩子：>0 时强制窗口高度（超高窗口一屏截全设置页）；普通用户为 0
 
-        public MainForm(int shotWidth = 0)
+        public MainForm(int shotWidth = 0, int shotHeight = 0)
         {
             _shotWidth = shotWidth;
+            _shotHeight = shotHeight;
             string ver = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "1.2.1";
             Text = "工具箱 v" + ver;
             Width = 1280;
@@ -34,7 +36,7 @@ namespace Toolbox
                 StartPosition = FormStartPosition.Manual;
                 Location = new Point(0, 0);
                 Width = _shotWidth;
-                Height = 820;
+                Height = _shotHeight > 0 ? _shotHeight : 820;
             }
             else if (wa0.Width < 1280 || wa0.Height < 840)
                 WindowState = FormWindowState.Maximized;
@@ -125,14 +127,14 @@ namespace Toolbox
                 WindowState = FormWindowState.Normal;
                 StartPosition = FormStartPosition.Manual;
                 Location = new Point(0, 0);
-                Size = new Size(_shotWidth, 820);
+                Size = new Size(_shotWidth, _shotHeight > 0 ? _shotHeight : 820);
                 BeginInvoke((Action)(() =>
                 {
                     try
                     {
                         WindowState = FormWindowState.Normal;
                         Location = new Point(0, 0);
-                        Size = new Size(_shotWidth, 820);
+                        Size = new Size(_shotWidth, _shotHeight > 0 ? _shotHeight : 820);
                     }
                     catch { }
                 }));
