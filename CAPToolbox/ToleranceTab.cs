@@ -359,17 +359,11 @@ namespace Toolbox
             _matrix.Picked += (r, c) => MatrixPicked(r, c);
             zone.Controls.Add(_matrix);
 
-            // 右侧结果卡（独立白卡片，与矩阵间距 12）
-            var result = new RoundPanel
-            {
-                Dock = DockStyle.Right, Width = 380, BackColor = Color.White, FillColor = Color.White,
-                BorderColor = Color.Black, Radius = -1, Padding = new Padding(12, 10, 12, 10),
-                Margin = new Padding(12, 0, 0, 0)
-            };
-            BuildFitResult(result);
+            // v1.5.3：取消右侧独立结果卡（黑框），配合结果（图例+公式+复制）作为无边框覆盖层
+            // 嵌入矩阵右下空白（FitMatrixBox.ResultRect），矩阵占满整行并放大铺满；位置随矩阵缩放动态计算。
+            BuildFitOverlay();
 
             body.Controls.Add(zone);
-            body.Controls.Add(result);
             card.Controls.Add(body);
             card.Controls.Add(top);
             wrap.Controls.Add(card);
@@ -377,9 +371,17 @@ namespace Toolbox
             _fit.Controls.Add(_tipFit);
         }
 
-        private void BuildFitResult(Panel result)
+        private void BuildFitOverlay()
         {
-            // 2 行：图例(顶) / 大结果(填满)；基孔/基轴+公称尺寸选项行已移至顶部条 BuildFitOptions
+            // 结果覆盖层：白底、无边框，由 FitMatrixBox 定位到矩阵右下空白（ResultRect）。
+            var overlay = new Panel
+            {
+                BackColor = Color.White,
+                BorderStyle = BorderStyle.None,
+                Padding = new Padding(12, 6, 10, 8)
+            };
+
+            // 2 行：图例(顶) / 大结果(填满)；基孔/基轴+公称尺寸选项行在顶部条 BuildFitOptions
             var tlp = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, BackColor = Color.White };
             tlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             tlp.RowStyles.Add(new RowStyle(SizeType.AutoSize));    // 0 图例
@@ -411,7 +413,8 @@ namespace Toolbox
 
             tlp.Controls.Add(legend, 0, 0);
             tlp.Controls.Add(big, 0, 1);
-            result.Controls.Add(tlp);
+            overlay.Controls.Add(tlp);
+            _matrix.SetOverlay(overlay);
         }
 
         // 配合页顶部选项行（v1.5.2 第三轮：从右侧结果卡底部移到顶部条左侧，与极限偏差页参数行位置对齐）。
@@ -423,26 +426,31 @@ namespace Toolbox
             _optHole.Changed += (s, e) => { if (_optHole.Checked) { _baseHole = true; _optShaft.Checked = false; SyncBase(); } };
             _optShaft.Changed += (s, e) => { if (_optShaft.Checked) { _baseHole = false; _optHole.Checked = false; SyncBase(); } };
 
-            // 尺寸组（图标+标签+输入框+单位）。v1.5.3 彻底修复单位 mm 被裁切：
-            // 面板宽度随内容 AutoSize（GrowAndShrink）+ 右侧安全边距，单位紧跟输入框动态定位，
-            // 不再写死面板宽 170 / mm 坐标 142——高 DPI 或宽字体下 mm 超出固定面板就会切掉第二个 m。
-            var sizePanel = new Panel { Height = 34, Location = new Point(208, 3) };  // 宽度在下方按 mm 实际文本动态计算
-            var pencil = new PictureBox { Image = Glyph.Make(GlyphKind.Pencil, Theme.Sub, 16, 1.7f), Location = new Point(0, 8), Size = new Size(16, 16) };
-            var sizeLab = new Label { Text = "公称尺寸", Font = Theme.F(10.5f), ForeColor = Theme.Ink, AutoSize = false, Location = new Point(18, 4), Size = new Size(72, 24), TextAlign = ContentAlignment.MiddleLeft };
+            // 尺寸组（图标+标签+输入框+单位）。v1.5.3：输入框去黑框改下划线（与同一排纯文字协调），
+            // 所有元素统一 28 高、Top=3（中心 y=17），mm 用固定高度 MiddleLeft，彻底消除与输入框的垂直错位；
+            // 面板宽度按 mm 实际文本动态计算 + 右边距，杜绝高 DPI/宽字体下切掉第二个 m。
+            var sizePanel = new Panel { Height = 34, Location = new Point(208, 3) };
+            var pencil = new PictureBox { Image = Glyph.Make(GlyphKind.Pencil, Theme.Sub, 16, 1.7f), Location = new Point(0, 9), Size = new Size(16, 16) };
+            var sizeLab = new Label { Text = "公称尺寸", Font = Theme.F(10.5f), ForeColor = Theme.Ink, AutoSize = false, Location = new Point(18, 3), Size = new Size(72, 28), TextAlign = ContentAlignment.MiddleLeft };
             _txtFitSize = new TextBox
             {
-                Location = new Point(94, 1), Width = 42, Height = 30, Text = "100",
+                Location = new Point(94, 3), Width = 44, Height = 28, Text = "100",
                 Font = Theme.F(11f, FontStyle.Bold), TextAlign = HorizontalAlignment.Center,
-                BorderStyle = BorderStyle.FixedSingle
+                BorderStyle = BorderStyle.None
             };
             _txtFitSize.TextChanged += (s, e) => FitOnNominalChanged();
-            var mm = new Label { Text = "mm", Font = Theme.F(10f), ForeColor = Theme.Sub, AutoSize = true, TextAlign = ContentAlignment.MiddleLeft };
-            mm.Location = new Point(_txtFitSize.Right + 8, 8);
+            // 下划线替代黑框：保留可编辑提示，视觉上与文字排协调
+            var sizeUnderline = new Panel { Location = new Point(94, 30), Size = new Size(44, 1), BackColor = Theme.Line };
+            var mm = new Label
+            {
+                Text = "mm", Font = Theme.F(10f), ForeColor = Theme.Sub, AutoSize = false,
+                TextAlign = ContentAlignment.MiddleLeft, Location = new Point(_txtFitSize.Right + 8, 3), Size = new Size(34, 28)
+            };
             sizePanel.Controls.Add(pencil); sizePanel.Controls.Add(sizeLab);
-            sizePanel.Controls.Add(_txtFitSize); sizePanel.Controls.Add(mm);
-            // 按 mm 实际文本宽度动态撑开面板并留 14px 右边距：彻底杜绝固定宽度在高 DPI/宽字体下切掉第二个 m
+            sizePanel.Controls.Add(_txtFitSize); sizePanel.Controls.Add(sizeUnderline); sizePanel.Controls.Add(mm);
             int mmW = TextRenderer.MeasureText(mm.Text, mm.Font).Width;
-            sizePanel.Width = mm.Left + mmW + 14;
+            mm.Width = mmW + 6;
+            sizePanel.Width = mm.Right + 12;
 
             host.Controls.Add(_optHole);
             host.Controls.Add(_optShaft);
@@ -983,6 +991,36 @@ namespace Toolbox
         private const float RH = 42, CW = 32, AH = 22, CH = 24, ZH = 24, DH = 56;
         private const float TW = RH + 19 * CW;   // 650
         private const float TH = AH + CH + ZH + 7 * DH; // 462（v1.5.2 改高瘦格子，贴近 u10，矩阵更高更饱满）
+
+        // v1.5.3：右下结果覆盖层的逻辑矩形（矩阵未缩放坐标系）。经 FitRows 逐行核对：
+        // x≥300（js 列 index8 左缘 298 以右）、y≥240（H9 行顶 238 起）的区域，H9–H12 四行均无数据格子，
+        // 可安全放置「优先选用配合 + 结果公式 + 复制」覆盖层，不遮挡任何配合代号。
+        private static readonly RectangleF ResultRect = new RectangleF(300, 240, 346, 220);
+        private Control _overlay;
+        private float _scale = 1f, _ox = 6f, _oy = 8f;
+
+        public void SetOverlay(Control overlay)
+        {
+            _overlay = overlay;
+            if (overlay == null) return;
+            if (!Controls.Contains(overlay)) Controls.Add(overlay);
+            overlay.Visible = false;   // 首次 OnPaint 算出真实缩放后再显示，避免在 (0,0) 闪现
+            PositionOverlay();
+        }
+
+        // 按矩阵当前缩放/偏移，把覆盖层精确放到右下空白（控件坐标）；Bounds 不变不重复赋值，避免布局循环。
+        private void PositionOverlay()
+        {
+            if (_overlay == null) return;
+            var b = Rectangle.Round(new RectangleF(
+                _ox + ResultRect.X * _scale,
+                _oy + ResultRect.Y * _scale,
+                ResultRect.Width * _scale,
+                ResultRect.Height * _scale));
+            if (_overlay.Bounds != b) _overlay.Bounds = b;
+            if (!_overlay.Visible) _overlay.Visible = true;
+        }
+
         private readonly List<RectangleF> _hit = new List<RectangleF>();
         private readonly List<int> _hitRow = new List<int>();
         private readonly List<int> _hitCol = new List<int>();
@@ -1004,10 +1042,11 @@ namespace Toolbox
 
             float scale = Math.Min((Width - 12) / TW, (Height - 12) / TH);
             if (scale <= 0) scale = 0.5f;
-            if (scale > 1.5f) scale = 1.5f;
+            if (scale > 1.8f) scale = 1.8f;   // v1.5.3：移除右侧结果卡后矩阵占满整行，放宽上限让大屏更饱满
             float ox = (TW * scale >= Width - 16) ? 6f : (Width - TW * scale) / 2f;
             if (ox < 6) ox = 6;
             float oy = 8f;   // 顶部对齐，留白集中到底部（贴近 u10 原版）
+            _scale = scale; _ox = ox; _oy = oy;
             g.TranslateTransform(ox, oy);
             g.ScaleTransform(scale, scale);
 
@@ -1123,6 +1162,7 @@ namespace Toolbox
                     }
                 }
             }
+            PositionOverlay();   // 矩阵绘制完成后，按最新缩放定位右下结果覆盖层
         }
 
         protected override void OnMouseDown(MouseEventArgs e)
