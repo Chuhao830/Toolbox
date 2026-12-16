@@ -66,13 +66,15 @@ namespace Toolbox
         {
             pnlMain = new Panel { Dock = DockStyle.Fill, BackColor = Theme.PageBg };
 
-            // 底部温馨提示
+            // 底部温馨提示（Arous 风格独立圆角灰条，纳入 wrap 卡片流与内容左右对齐）
             _tip = new TipBar
             {
+                CardStyle = true, Height = 40,
                 Text = "温馨提示：螺纹数据资料来自公开标准（GB/T、ISO、ASME、IEC）与攻牙对照表，查询结果仅供参考；攻丝前请按实际材料与刀具复核底孔。"
             };
+            _tip.Margin = new Padding(0, 14, 0, 0);
 
-            var wrap = new Panel { Dock = DockStyle.Fill, BackColor = Theme.PageBg, Padding = new Padding(16, 12, 16, 8) };
+            var wrap = new Panel { Dock = DockStyle.Fill, BackColor = Theme.PageBg, Padding = new Padding(16, 14, 16, 12) };
 
             // ---- 顶部标题行 ----
             var head = new Panel { Dock = DockStyle.Top, Height = 40, BackColor = Theme.PageBg, Margin = new Padding(0, 0, 0, 8) };
@@ -102,7 +104,7 @@ namespace Toolbox
             var listCard = new RoundPanel
             {
                 Dock = DockStyle.Right, Width = 300, Radius = -1,
-                FillColor = Color.White, BorderColor = Theme.CardLine,   // v1.5.2：统一 1px 纯黑边框
+                FillColor = Color.White, BorderColor = Theme.CardLine,   // Arous 浅灰细边
                 Margin = new Padding(16, 0, 0, 0),
                 Padding = new Padding(10)   // 子控件内缩到圆角弧以内（RoundPanel 已无 Region 裁剪）
             };
@@ -113,7 +115,7 @@ namespace Toolbox
             txtSearch.TextChanged += (s, e) => ApplyFilter();
             searchBar.Controls.Add(txtSearch);
 
-            var listFoot = new Panel { Dock = DockStyle.Bottom, Height = 34, BackColor = Color.FromArgb(0xFB, 0xFD, 0xFD) };
+            var listFoot = new Panel { Dock = DockStyle.Bottom, Height = 34, BackColor = Theme.ColHeadBg };
             lblListFoot = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(2, 0, 0, 0), Font = Theme.F(9f), ForeColor = Theme.Weak, Text = "" };
             var ext = new PictureBox { Dock = DockStyle.Right, Width = 30, Height = 34, SizeMode = PictureBoxSizeMode.CenterImage, Image = Glyph.Make(GlyphKind.External, Theme.Sub, 22, 1.7f) };
             listFoot.Controls.Add(lblListFoot);
@@ -162,7 +164,7 @@ namespace Toolbox
             var profileBox = new RoundPanel
             {
                 Dock = DockStyle.Fill, Radius = -1,
-                FillColor = Color.FromArgb(0xF6, 0xFB, 0xFA), BorderColor = Theme.CardLine,   // v1.5.2：统一 1px 纯黑边框
+                FillColor = Color.FromArgb(0xF6, 0xFB, 0xFA), BorderColor = Theme.CardLine,   // Arous 浅灰细边
                 Padding = new Padding(10),  // 内缩到圆角内，浅青底与牙型图同色
                 Margin = new Padding(0, 0, 0, 16)   // v1.5.3：与下方尺寸表留 16px 白间距，板块明确分离不挤叠
             };
@@ -179,8 +181,8 @@ namespace Toolbox
 
             wrap.Controls.Add(body);
             wrap.Controls.Add(head);
+            wrap.Controls.Add(_tip);
             pnlMain.Controls.Add(wrap);
-            pnlMain.Controls.Add(_tip);
         }
 
         private void EnsureVisible()
@@ -201,14 +203,14 @@ namespace Toolbox
             // 彻底替代“每格自绘矩形、相邻边框重叠”导致的半像素发灰 / 时粗时细 / 错位重叠。
             var gridHost = new Panel
             {
-                Dock = DockStyle.Fill, BackColor = Color.Black,
-                Margin = new Padding(0, 0, 16, 0),  // v1.5.3：与右侧推荐底孔卡留 16px 白间距，板块明确分离
-                Padding = new Padding(1, 1, 0, 0)   // 左上 1px 黑外框；右下外框由末行/末列 cell 的 margin 提供
+                Dock = DockStyle.Fill, BackColor = Theme.CellLine,
+                Margin = new Padding(0, 0, 16, 0),  // 与右侧推荐底孔卡留 16px 间距，板块明确分离
+                Padding = new Padding(1, 1, 0, 0)   // 左上 1px 浅灰缝；右下外框由末行/末列 cell 的 margin 提供
             };
             dimTlp = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill, ColumnCount = 4, RowCount = 5,
-                BackColor = Color.Black, CellBorderStyle = TableLayoutPanelCellBorderStyle.None,
+                BackColor = Theme.CellLine, CellBorderStyle = TableLayoutPanelCellBorderStyle.None,
                 Margin = new Padding(0)
             };
             // 第一列加宽到 30%，容纳“公称尺寸 M×螺距 P / 最小底孔径（咬合率）”，其余三列等宽
@@ -229,8 +231,8 @@ namespace Toolbox
             catch { }
 
             // 一次性创建 20 个固定单元格并缓存；切换规格只改 Text，不再 Controls.Clear/重建（消除整块色块遮挡）
-            var headBg = Color.FromArgb(0xF2, 0xF6, 0xF6);
-            var subBg = Color.FromArgb(0xF7, 0xFA, 0xFA);
+            var headBg = Theme.HeadBg;
+            var subBg = Theme.ColHeadBg;
             var fHead = Theme.F(9.4f, FontStyle.Bold);
             var fHead0 = Theme.F(9.0f, FontStyle.Bold);
             var fVal = Theme.F(10.6f, FontStyle.Bold);
@@ -322,7 +324,7 @@ namespace Toolbox
             var panel = new RoundPanel
             {
                 Dock = DockStyle.Right, Width = 214, Radius = -1,
-                FillColor = Color.White, BorderColor = Theme.CardLine,   // v1.5.2：统一 1px 纯黑边框
+                FillColor = Color.White, BorderColor = Theme.CardLine,   // Arous 浅灰细边
                 Padding = new Padding(10)   // 子控件内缩到圆角内（RoundPanel 已无 Region 裁剪）
             };
 
@@ -335,7 +337,7 @@ namespace Toolbox
             var body = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(0, 6, 0, 0) };
 
             // 标准径大数字（v1.5.2：1px 纯黑边框——黑底+1px Padding，内部浅青底）
-            tapStd = new Panel { Dock = DockStyle.Top, Height = 54, BackColor = Color.Black, Padding = new Padding(1) };
+            tapStd = new Panel { Dock = DockStyle.Top, Height = 54, BackColor = Theme.CardLine, Padding = new Padding(1) };
             var stdLab = new Label
             {
                 Dock = DockStyle.Top, Height = 16, Text = "标准径 · 推荐钻头",
@@ -351,7 +353,7 @@ namespace Toolbox
             tapStd.Controls.Add(stdLab);
 
             // 钻孔径范围（两行；v1.5.2：1px 纯黑边框——黑底+1px Padding，内部白底）
-            tpRange = new Panel { Dock = DockStyle.Top, Height = 54, BackColor = Color.Black, Padding = new Padding(1) };
+            tpRange = new Panel { Dock = DockStyle.Top, Height = 54, BackColor = Theme.CardLine, Padding = new Padding(1) };
             var r1 = new Panel { Dock = DockStyle.Top, Height = 27, BackColor = Color.White };
             lblMinLab = new Label { Text = "最小钻孔径", Dock = DockStyle.Left, Width = 82, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(9.2f), ForeColor = Theme.Sub, Padding = new Padding(8, 0, 0, 0) };
             lblMinVal = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleRight, Font = Theme.F(10.8f, FontStyle.Bold), ForeColor = Theme.Ink, Padding = new Padding(0, 0, 8, 0), Text = "–" };
@@ -359,7 +361,7 @@ namespace Toolbox
             var r2 = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
             lblMaxLab = new Label { Text = "最大钻孔径", Dock = DockStyle.Left, Width = 82, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(9.2f), ForeColor = Theme.Sub, Padding = new Padding(8, 0, 0, 0) };
             lblMaxVal = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleRight, Font = Theme.F(10.8f, FontStyle.Bold), ForeColor = Theme.Ink, Padding = new Padding(0, 0, 8, 0), Text = "–" };
-            var sep = new Panel { Dock = DockStyle.Top, Height = 1, BackColor = Color.Black };
+            var sep = new Panel { Dock = DockStyle.Top, Height = 1, BackColor = Theme.CellLine };
             r2.Controls.Add(lblMaxVal); r2.Controls.Add(lblMaxLab); r2.Controls.Add(sep);
             tpRange.Controls.Add(r2);
             tpRange.Controls.Add(r1);
@@ -458,7 +460,7 @@ namespace Toolbox
             }
             if (!sel)
             {
-                using (var pen = new Pen(Color.Black, 1))   // v1.5.2：列表项分隔线统一 1px 纯黑
+                using (var pen = new Pen(Theme.CellLine, 1))   // Arous 浅灰分隔线
                     e.Graphics.DrawLine(pen, e.Bounds.X + 14, e.Bounds.Bottom - 1, e.Bounds.Right - 14, e.Bounds.Bottom - 1);
             }
         }
@@ -486,8 +488,8 @@ namespace Toolbox
             bar.Controls.Add(txtInsertSearch); bar.Controls.Add(_btnBack);
 
             var card = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(18, 4, 18, 8) };
-            // v1.5.2：牙套表外框统一 1px 纯黑（黑底+1px Padding，内部白底）
-            var inner = new Panel { Dock = DockStyle.Fill, BackColor = Color.Black, Padding = new Padding(1) };
+            // 牙套表外框统一 1px 浅灰（浅灰底+1px Padding，内部白底）
+            var inner = new Panel { Dock = DockStyle.Fill, BackColor = Theme.CardLine, Padding = new Padding(1) };
 
             insNote = new Label { Dock = DockStyle.Bottom, Height = 52, BackColor = Color.FromArgb(0xFB, 0xFD, 0xFD), Font = Theme.F(8.6f), ForeColor = Theme.Sub, Padding = new Padding(12, 8, 12, 6), Text = ThreadData.StiNote };
 
@@ -495,7 +497,7 @@ namespace Toolbox
             {
                 Dock = DockStyle.Fill, AllowUserToAddRows = false, ReadOnly = true,
                 RowHeadersVisible = false, BackgroundColor = Color.White, BorderStyle = BorderStyle.None,
-                GridColor = Color.Black, CellBorderStyle = DataGridViewCellBorderStyle.Single,   // v1.5.2：网格线统一纯黑 1px
+                GridColor = Theme.CellLine, CellBorderStyle = DataGridViewCellBorderStyle.Single,   // Arous 浅灰网格线
                 ColumnHeadersHeight = 34, RowTemplate = { Height = 30 }, EnableHeadersVisualStyles = false,
                 Font = Theme.F(9.2f), SelectionMode = DataGridViewSelectionMode.FullRowSelect, MultiSelect = false,
                 AllowUserToResizeRows = false, AllowUserToResizeColumns = false

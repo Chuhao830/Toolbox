@@ -20,7 +20,7 @@ namespace Toolbox
 
         // 极限偏差
         private ComboBox _cbQType, _cbLetter, _cbGrade;
-        private TextBox _txtSize;
+        private NominalField _nominalFieldLim;
         private BandMapBox _map;
         private Panel _float;
         private Label _lblNom, _lblLetter, _lblUp, _lblDn;
@@ -107,55 +107,56 @@ namespace Toolbox
         private void BuildLim()
         {
             _lim = new Panel { Dock = DockStyle.Fill, BackColor = Theme.PageBg };
-            _tipLim = new TipBar();
+            _tipLim = new TipBar { CardStyle = true, Height = 40 };
 
-            var body = new Panel { Dock = DockStyle.Fill, BackColor = Theme.PageBg, Padding = new Padding(16, 14, 16, 10) };
+            // Arous 风格：选项卡 / 主卡 / 提示条三块分离，块间 14px，与配合页同一套卡片语言
+            var wrap = new Panel { Dock = DockStyle.Fill, BackColor = Theme.PageBg, Padding = new Padding(16, 14, 16, 12) };
 
-            // v1.5.3：参数条 + 公差带图统一收进一张白卡片（Arous 风格浅细边圆角）；卡片内顶部参数条、下方矩阵，中间浅灰分隔线
-            var card = new RoundPanel
+            // 主卡：公差带图 + 右下浅底圆角结果面板（_float 作为 _map 子控件，由 OnPaint 回调按真实尺寸定位）
+            var mainCard = new RoundPanel
             {
                 Dock = DockStyle.Fill, BackColor = Color.White, FillColor = Color.White,
-                BorderColor = Theme.CardLine, Radius = -1, Padding = new Padding(14, 10, 14, 10)
+                BorderColor = Theme.CardLine, Radius = -1, Padding = new Padding(12, 10, 12, 10)
             };
+            _map = new BandMapBox { Dock = DockStyle.Fill };
+            _map.Picked += (l, g) => MapPicked(l, g);
+            BuildFloat();
+            _map.Controls.Add(_float);
+            _map.OverlayLayout = PositionFloat;
+            mainCard.Controls.Add(_map);
 
-            // 顶部参数工具条（横向紧凑，替代原左侧 258 固定卡片，把横向空间让给公差带图）
-            var topBar = new Panel { Dock = DockStyle.Top, Height = 64, BackColor = Color.White };
+            // 选项卡：两行参数（查询类型/基本偏差/公差等级/公称尺寸 + 显示全部代号），右侧视图切换与图例
+            var optCard = new RoundPanel
+            {
+                Dock = DockStyle.Top, Height = 80, BackColor = Color.White, FillColor = Color.White,
+                BorderColor = Theme.CardLine, Radius = -1, Padding = new Padding(14, 8, 14, 8),
+                Margin = new Padding(0, 0, 0, 14)
+            };
+            var topBar = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
             BuildParams(topBar);
 
-            _swLim = new ModeSwitch { Size = new Size(236, 30), Location = new Point(0, 4) };
+            _swLim = new ModeSwitch { Size = new Size(236, 30), Location = new Point(0, 3) };
             _swLim.Changed += m => ShowMode(m);
             var legend = new LegendBox { Size = new Size(340, 24), Location = new Point(0, 38) };
             topBar.Controls.Add(legend);
             topBar.Controls.Add(_swLim);
             topBar.Resize += (s, e) => LayoutTopBar(topBar);
-            topBar.Controls.Add(new Panel { Dock = DockStyle.Bottom, Height = 1, BackColor = Theme.Line });
+            optCard.Controls.Add(topBar);
 
-            // 中间公差带图（Fill，占满 topBar 以下全部区域）
-            var main = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
-            _map = new BandMapBox { Dock = DockStyle.Fill };
-            _map.Picked += (l, g) => MapPicked(l, g);
+            _tipLim.Margin = new Padding(0, 14, 0, 0);
 
-            // 右下轻量结果（浮动、无框，贴近原版 CAP 极限页）：作为 _map 子控件保证显示在矩阵之上，
-            // 并由 BandMapBox.OnPaint 回调按真实尺寸定位，规避浮动 Panel 在窗体首次布局前被定位到屏外的时序问题
-            BuildFloat();
-            _map.Controls.Add(_float);
-            _map.OverlayLayout = PositionFloat;
-
-            // Dock 顺序：Fill 先加，Top 后加（后加先停靠）
-            main.Controls.Add(_map);
-            card.Controls.Add(main);
-            card.Controls.Add(topBar);
-
-            body.Controls.Add(card);
-            _lim.Controls.Add(body);
-            _lim.Controls.Add(_tipLim);
+            // Dock 顺序：Fill 先加，Top/Bottom 后加（后加先停靠）：tip 先占底、opt 再占顶、main 填中间
+            wrap.Controls.Add(mainCard);
+            wrap.Controls.Add(optCard);
+            wrap.Controls.Add(_tipLim);
+            _lim.Controls.Add(wrap);
         }
 
         // 顶部条右侧：切换器在第一行最右、图例在第二行最右（随宽度右对齐）
         private void LayoutTopBar(Panel topBar)
         {
             if (_swLim != null)
-                _swLim.Location = new Point(topBar.ClientSize.Width - _swLim.Width - 2, 4);
+                _swLim.Location = new Point(topBar.ClientSize.Width - _swLim.Width - 2, 3);
             var legend = topBar.Controls.OfType<LegendBox>().FirstOrDefault();
             if (legend != null)
                 legend.Location = new Point(topBar.ClientSize.Width - legend.Width - 2, 38);
@@ -193,14 +194,10 @@ namespace Toolbox
             bar.Controls.Add(_cbGrade);
 
             AddGroupSep(bar, 534);
-            AddBarLabel(bar, "公称尺寸", 548);
-            _txtSize = new TextBox { Left = 636, Top = 3, Width = 72, Height = 30, Text = "100", Font = Theme.F(11f), BorderStyle = BorderStyle.FixedSingle };
-            _txtSize.TextChanged += (s, e) => OnNominalChanged();
-            bar.Controls.Add(_txtSize);
-            // 单位紧跟输入框右侧（动态定位，避免写死坐标在高 DPI/宽字体下错位）；AutoSize 自适应文本宽度
-            var unit = new Label { Text = "mm", Top = 7, AutoSize = true, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(10f), ForeColor = Theme.Sub };
-            unit.Left = _txtSize.Right + 8;
-            bar.Controls.Add(unit);
+            // 公称尺寸：铅笔+标签+数值(粗体下划线)+mm 同一基线自绘（复用配合页 NominalField，彻底解决 100/mm 错位）
+            _nominalFieldLim = new NominalField { Location = new Point(548, 3) };
+            _nominalFieldLim.Changed += (s, e) => OnNominalChanged();
+            bar.Controls.Add(_nominalFieldLim);
 
             // 第二行（y=37）：显示全部代号
             var chkAll = new CheckBox
@@ -255,11 +252,11 @@ namespace Toolbox
             _lblDn = new Label { Font = new Font("Segoe UI", 17f, FontStyle.Bold, GraphicsUnit.Point), ForeColor = Theme.Ink, Text = "−0.022" };
             var copyBtn = new Button
             {
-                Size = new Size(32, 32), Location = new Point(332, 26), FlatStyle = FlatStyle.Flat,
+                Size = new Size(30, 30), Location = new Point(334, 27), FlatStyle = FlatStyle.Flat,
                 BackColor = Color.White, Cursor = Cursors.Hand, Text = "",
-                Image = Glyph.Make(GlyphKind.Copy, Theme.Sub, 18, 1.7f), ImageAlign = ContentAlignment.MiddleCenter
+                Image = Glyph.Make(GlyphKind.Copy, Theme.Ink2, 16, 1.7f), ImageAlign = ContentAlignment.MiddleCenter
             };
-            copyBtn.FlatAppearance.BorderColor = Theme.Line;
+            copyBtn.FlatAppearance.BorderColor = Theme.CardLineStrong;
             copyBtn.FlatAppearance.BorderSize = 1;
             copyBtn.Click += (s, e) => CopyLimit();
             _float.Controls.Add(copyBtn);
@@ -272,10 +269,16 @@ namespace Toolbox
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+            // 四角铺白（与 BandMapBox 白底一致），再画 Arous 浅底圆角结果面板（替代旧黑框）
             g.Clear(Color.White);
-            // v1.5.3：浮动结果加 1px 黑框，成为清晰的小结果卡（与全局卡片语言统一）
-            using (var pen = new Pen(Color.Black, 1f))
-                g.DrawRectangle(pen, 0.5f, 0.5f, _float.Width - 1, _float.Height - 1);
+            var panelRect = new RectangleF(0.5f, 0.5f, _float.Width - 1, _float.Height - 1);
+            using (var path = BandMapBox.RoundRect(panelRect, 10f))
+            using (var bPanel = new SolidBrush(Theme.ResultBg))
+            using (var penPanel = new Pen(Theme.ResultLine, 1f))
+            {
+                g.FillPath(bPanel, path);
+                g.DrawPath(penPanel, path);
+            }
             using (var b = new SolidBrush(Theme.Ink))
             {
                 var fNom = _lblNom.Font;
@@ -435,7 +438,7 @@ namespace Toolbox
         private void OnNominalChanged()
         {
             if (!_ready) return;
-            _nominal = ParseNominal(_txtSize, 100);
+            _nominal = _nominalFieldLim.Value;
             if (_map != null) { _map.Nominal = _nominal; _map.Invalidate(); }
             ComputeLimit();
         }
@@ -453,7 +456,7 @@ namespace Toolbox
         private void ComputeLimit()
         {
             if (_float == null || _map == null) return;
-            _nominal = ParseNominal(_txtSize, 100);
+            _nominal = _nominalFieldLim.Value;
             var b = Tol.CalcBand(_hole, _letter, _grade, _nominal);
             _map.Nominal = _nominal;
             _map.Hole = _hole;

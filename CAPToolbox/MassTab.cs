@@ -75,7 +75,7 @@ namespace Toolbox
             {
                 Dock = DockStyle.Left, Width = 472, AutoScroll = true,
                 BackColor = Color.White, FillColor = Color.White, BorderColor = Theme.CardLine, Radius = -1,
-                Margin = new Padding(16, 14, 8, 10)
+                Margin = new Padding(0, 0, 7, 0)
             };
             int y = 18;
 
@@ -114,7 +114,7 @@ namespace Toolbox
                 Image = Glyph.Make(GlyphKind.Pencil, FicoColor, 16, 1.7f),
                 ImageAlign = ContentAlignment.MiddleCenter, Text = ""
             };
-            btnCustomMat.FlatAppearance.BorderColor = Theme.Ink;
+            btnCustomMat.FlatAppearance.BorderColor = Theme.CardLineStrong;
             btnCustomMat.FlatAppearance.BorderSize = 1;
             btnCustomMat.FlatAppearance.MouseOverBackColor = Theme.TealLight;
             btnCustomMat.Click += (s, e) =>
@@ -173,7 +173,7 @@ namespace Toolbox
                 Dock = DockStyle.Fill,
                 BackColor = Color.White, FillColor = Color.White, BorderColor = Theme.CardLine, Radius = -1,
                 Padding = new Padding(20, 12, 20, 10),
-                Margin = new Padding(8, 14, 16, 10)
+                Margin = new Padding(7, 0, 0, 0)
             };
 
             // 底部结果行：TableLayoutPanel 三列（kg | 竖线 | 元），彻底避免两个 Fill 组重叠
@@ -232,16 +232,21 @@ namespace Toolbox
             right.Controls.Add(rightTitle);
             right.Controls.Add(extLink);
 
-            // 底部提示条（全宽）
+            // 底部提示条（Arous 独立圆角灰条）
             _tip = new TipBar
             {
+                CardStyle = true, Height = 40,
                 Text = "温馨提示：材料密度表资料参照于公开密度表，可自行定义材料密度；体积按几何公式计算，重量 = 体积 × 密度，金额 = 总重量 × 单价，计算结果仅供参考。"
             };
+            _tip.Margin = new Padding(0, 14, 0, 0);
 
-            // Dock 顺序：Fill 先加，Left 后加（后加先停靠），Bottom 最后加（保证提示条占最底）
-            Controls.Add(right);
-            Controls.Add(left);
-            Controls.Add(_tip);
+            // 统一灰底留白容器：左表单卡 + 右结果卡 + 底部提示条（外边距由 wrap.Padding 统一提供）
+            var wrap = new Panel { Dock = DockStyle.Fill, BackColor = Theme.PageBg, Padding = new Padding(16, 14, 16, 12) };
+            // Dock 顺序：Fill 先加，Left 后加，Bottom 最后加（后加先停靠：tip 占底、left 占左、right 填中）
+            wrap.Controls.Add(right);
+            wrap.Controls.Add(left);
+            wrap.Controls.Add(_tip);
+            Controls.Add(wrap);
         }
 
         [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
@@ -275,7 +280,7 @@ namespace Toolbox
             var wrap = new Panel
             {
                 Left = left, Top = top, Width = width, Height = height,
-                BackColor = Theme.Ink, Padding = new Padding(1)
+                BackColor = Theme.CardLineStrong, Padding = new Padding(1)
             };
             cb.Dock = DockStyle.Fill;
             cb.FlatStyle = FlatStyle.Flat;

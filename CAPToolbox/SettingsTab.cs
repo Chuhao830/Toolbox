@@ -60,7 +60,7 @@ namespace Toolbox
             {
                 Left = 18, Top = 162, Width = 584, Height = 82, AutoSize = false,
                 Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right,
-                BackColor = Color.FromArgb(0xF4, 0xF8, 0xF8), ForeColor = Theme.Sub,
+                BackColor = Theme.HeadBg, ForeColor = Theme.Sub,
                 Font = Theme.F(8.6f), Padding = new Padding(10, 7, 10, 6),
                 BorderStyle = BorderStyle.FixedSingle
             };
@@ -255,7 +255,7 @@ namespace Toolbox
             {
                 Left = x + 92, Top = y, Width = 190, Height = 24,
                 Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right,
-                BackColor = Color.FromArgb(0xF4, 0xF7, 0xF7), ForeColor = Theme.TealDark,
+                BackColor = Theme.HeadBg, ForeColor = Theme.TealDark,
                 Font = new Font("Consolas", 9f), TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(8, 0, 0, 0),
                 Text = path
             };
