@@ -135,10 +135,10 @@ namespace Toolbox
             txtDensity.TextChanged += (s, e) => Recalc();
             denHost.Controls.Add(txtDensity); denHost.Controls.Add(WrapCombo(cbDenUnit, 197, 3, 104, 30));
 
-            // 数量
+            // 数量（输入框与密度/单价同宽 193，单位“件”对齐到单位列 x197/宽104，所有“输入框+单位”行右缘统一）
             y = AddRow(left, y, "数 量：", GlyphKind.Database, out var qtyHost);
-            txtQty = new TextBox { Left = 0, Top = 3, Width = 266, Height = 30, Text = "1", Font = Theme.F(11f), BorderStyle = BorderStyle.FixedSingle };
-            var qtyUnit = new Label { Left = 272, Top = 3, Width = 29, Height = 30, Text = "件", TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(11f), ForeColor = Theme.Ink };
+            txtQty = new TextBox { Left = 0, Top = 3, Width = 193, Height = 30, Text = "1", Font = Theme.F(11f), BorderStyle = BorderStyle.FixedSingle };
+            var qtyUnit = new Label { Left = 197, Top = 3, Width = 104, Height = 30, Text = "件", TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(11f), ForeColor = Theme.Ink };
             txtQty.TextChanged += (s, e) => Recalc();
             qtyHost.Controls.Add(txtQty); qtyHost.Controls.Add(qtyUnit);
 
@@ -307,14 +307,16 @@ namespace Toolbox
                     SizeMode = PictureBoxSizeMode.StretchImage,
                     Image = Glyph.Make(GlyphKind.Pencil, FicoColor, 23, 1.6f)
                 };
+                // dimHost 位于 left 卡片 x26：ico 0→绝对26、lab 34→60、tb 123→149，与 AddRow 固定行同列。
+                // 输入框宽 193（右缘绝对 342），单位下拉 320→绝对346、宽104→右缘450，与密度/单价行完全同网格。
                 var lab = new Label { Left = 34, Top = top + 3, Width = 78, Height = 30, Text = names[i], Font = Theme.F(12f), ForeColor = Theme.Ink, TextAlign = ContentAlignment.MiddleLeft };
-                var tb = new TextBox { Left = 123, Top = top + 3, Width = 182, Height = 30, Text = defs[i], Font = Theme.F(11f), BorderStyle = BorderStyle.FixedSingle };
+                var tb = new TextBox { Left = 123, Top = top + 3, Width = 193, Height = 30, Text = defs[i], Font = Theme.F(11f), BorderStyle = BorderStyle.FixedSingle };
                 var cb = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(10.5f), FlatStyle = FlatStyle.Flat };
                 cb.Items.AddRange(UnitNames);
                 cb.SelectedIndex = 0;
                 tb.TextChanged += (s, e) => Recalc();
                 cb.SelectedIndexChanged += (s, e) => Recalc();
-                dimHost.Controls.Add(ico); dimHost.Controls.Add(lab); dimHost.Controls.Add(tb); dimHost.Controls.Add(WrapCombo(cb, 313, top + 2, 111, 30));
+                dimHost.Controls.Add(ico); dimHost.Controls.Add(lab); dimHost.Controls.Add(tb); dimHost.Controls.Add(WrapCombo(cb, 320, top + 3, 104, 30));
                 _dimBoxes.Add(tb); _dimUnits.Add(cb);
             }
             dimHost.Height = names.Length * 48 + 4;

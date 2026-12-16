@@ -31,7 +31,7 @@ namespace Toolbox
             var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Theme.PageBg };
 
             var title = new Label { Text = "设置", Left = 28, Top = 18, AutoSize = true, Font = Theme.F(16f, FontStyle.Bold), ForeColor = Theme.Ink };
-            var sub = new Label { Text = "界面外观、便携数据存储与版本信息；偏好仅保存在程序目录，不写入系统盘或注册表。", Left = 28, Top = 50, AutoSize = true, Font = Theme.F(8.8f), ForeColor = Theme.Sub };
+            var sub = new Label { Text = "界面外观、便携数据存储与版本信息；偏好仅保存在程序目录，不写入系统盘或注册表。", Left = 28, Top = 50, AutoSize = true, Font = Theme.F(9.2f), ForeColor = Theme.Sub };
             scroll.Controls.Add(title); scroll.Controls.Add(sub);
 
             // 左列：界面外观卡
@@ -56,25 +56,36 @@ namespace Toolbox
                 appearance.Controls.Add(opt);
             }
 
-            // v1.5.4：系统判定说明框改圆角容器（原 Label.FixedSingle 为直角）；长说明精简留待下一波
+            // v1.5.4：系统判定改为「一行摘要常驻 + 详情按需查看」（原两行长说明常驻冗余）；圆角容器跟随全局
             var sysNoteCard = new RoundPanel
             {
-                Left = 18, Top = 162, Width = 584, Height = 82,
+                Left = 18, Top = 160, Width = 584, Height = 40,
                 Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right,
                 FillColor = Theme.HeadBg, BorderColor = Theme.CardLineStrong, Radius = -1,
-                Padding = new Padding(10, 7, 10, 6)
+                Padding = new Padding(12, 0, 8, 0)
             };
             _lblSysNote = new Label
             {
                 Dock = DockStyle.Fill, AutoSize = false,
-                BackColor = Theme.HeadBg, ForeColor = Theme.Sub,
-                Font = Theme.F(8.6f), BorderStyle = BorderStyle.None
+                BackColor = Theme.HeadBg, ForeColor = Theme.Ink,
+                Font = Theme.F(9.0f), BorderStyle = BorderStyle.None,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Padding = new Padding(0, 0, 58, 0)   // 给右侧「详情」按钮留位
             };
+            var btnSysDetail = new RoundButton
+            {
+                Text = "详情", Left = 524, Top = 7, Width = 52, Height = 26,
+                Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                Font = Theme.F(8.8f, FontStyle.Bold)
+            };
+            Theme.StyleButton(btnSysDetail, false);
+            btnSysDetail.Click += (s, e) => MessageBox.Show(BuildSysNoteDetail(), "跟随系统判定", MessageBoxButtons.OK, MessageBoxIcon.Information);
             sysNoteCard.Controls.Add(_lblSysNote);
+            sysNoteCard.Controls.Add(btnSysDetail);
             appearance.Controls.Add(sysNoteCard);
 
-            // 主题色
-            var themeLab = new Label { Text = "主题色", Left = 18, Top = 258, AutoSize = true, Font = Theme.F(9.6f, FontStyle.Bold), ForeColor = Theme.Ink };
+            // 主题色（系统判定卡收紧为单行后上移）
+            var themeLab = new Label { Text = "主题色", Left = 18, Top = 214, AutoSize = true, Font = Theme.F(9.6f, FontStyle.Bold), ForeColor = Theme.Ink };
             appearance.Controls.Add(themeLab);
             for (int i = 0; i < AppConfig.Themes.Length; i++)
             {
@@ -82,7 +93,7 @@ namespace Toolbox
                 // v1.5.4：色板改圆形（Panel 白底与卡片融合，Paint 自绘圆；原 Panel 矩形背景把圆盖成直角方块）
                 var sw = new Panel
                 {
-                    Left = 84 + i * 38, Top = 254, Width = 26, Height = 26,
+                    Left = 84 + i * 38, Top = 210, Width = 26, Height = 26,
                     BackColor = Color.White,
                     Cursor = Cursors.Hand, Tag = AppConfig.Themes[i].Key
                 };
@@ -109,14 +120,14 @@ namespace Toolbox
                 _swatches[i] = sw;
                 appearance.Controls.Add(sw);
             }
-            _lblCurTheme = new Label { Left = 280, Top = 258, AutoSize = true, Font = Theme.F(8.6f), ForeColor = Theme.Sub };
+            _lblCurTheme = new Label { Left = 280, Top = 214, AutoSize = true, Font = Theme.F(8.8f), ForeColor = Theme.Sub };
             appearance.Controls.Add(_lblCurTheme);
 
-            // 托盘开关卡
-            var trayCard = MakeCard(leftCol, 0, 316, 620, 120, "关闭按钮行为（系统托盘）", "方案 B：点窗口右上角 X 不退出，最小化到托盘后台运行。", GlyphKind.Info);
+            // 托盘开关卡（单列布局下位于外观卡下方，y 由 LayoutSettings 统一重排）
+            var trayCard = MakeCard(leftCol, 0, 272, 620, 116, "关闭按钮行为（系统托盘）", "点窗口右上角 X 不退出，最小化到托盘后台运行。", GlyphKind.Info);
             _chkTray = new RoundCheckBox
             {
-                Left = 20, Top = 62, Width = 560, Height = 26,
+                Left = 20, Top = 60, Width = 560, Height = 26,
                 Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right,
                 Text = "点 X 时最小化到系统托盘（不彻底关闭）；右键托盘图标可退出",
                 Font = Theme.F(9.6f), Checked = AppConfig.Current.MinimizeToTray
@@ -128,10 +139,10 @@ namespace Toolbox
             };
             var trayNote = new Label
             {
-                Left = 20, Top = 90, Width = 560, Height = 24, AutoSize = false,
+                Left = 20, Top = 90, Width = 560, Height = 20, AutoSize = false,
                 Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right,
-                Text = "「—」最小化按钮仍只最小化到任务栏；首次点 X 会弹出气泡提示，可在提示中不再显示。",
-                Font = Theme.F(8.4f), ForeColor = Theme.Sub
+                Text = "「—」最小化按钮仍只到任务栏；首次点 X 会弹出气泡提示。",
+                Font = Theme.F(8.8f), ForeColor = Theme.Sub
             };
             trayCard.Controls.Add(_chkTray); trayCard.Controls.Add(trayNote);
 
@@ -176,12 +187,12 @@ namespace Toolbox
             string ver = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "1.2.1";
             var aboutName = new Label { Left = 82, Top = 56, AutoSize = true, Font = Theme.F(13f, FontStyle.Bold), ForeColor = Theme.Ink, Text = "工具箱  v" + ver };
             var aboutTech = new Label { Left = 82, Top = 84, AutoSize = true, Font = Theme.F(8.8f), ForeColor = Theme.TealDark, Text = "内部技术名 Toolbox（程序集 / 命名空间）" };
-            var aboutDesc = new Label { Left = 18, Top = 118, Width = 384, Height = 34, AutoSize = false, Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right, Font = Theme.F(8.6f), ForeColor = Theme.Sub, Text = "界面参照 CAPToolbox 原版风格，补全原版缺失的螺纹底孔与材料数据。" };
+            var aboutDesc = new Label { Left = 18, Top = 118, Width = 384, Height = 34, AutoSize = false, Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right, Font = Theme.F(9.0f), ForeColor = Theme.Sub, Text = "界面参照 CAPToolbox 原版风格，补全原版缺失的螺纹底孔与材料数据。" };
             var basis = new Label
             {
                 Left = 18, Top = 156, Width = 384, Height = 84, AutoSize = false,
                 Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right,
-                Font = Theme.F(8.2f), ForeColor = Theme.Sub,
+                Font = Theme.F(8.8f), ForeColor = Theme.Sub,
                 Text = "数据依据：GB/T 1800.1-2020、GB/T 196/197、ISO 965、螺丝攻牙钻孔径对照表、GB/T 24425、ASME B1.1/B1.20.1 等；结果仅供工程参考，关键尺寸以正式标准为准。"
             };
             var btnUpdate = new RoundButton { Text = "检查更新", Left = 18, Top = 250, Width = 110, Height = 32 };
@@ -196,44 +207,37 @@ namespace Toolbox
             scroll.Controls.Add(leftCol);
             scroll.Controls.Add(rightCol);
 
-            // v1.5.3：响应式两列——宽屏(≥1120)左列固定 620、右列弹性填满到右边距（消除宽屏右侧留白）；
-            // 窄屏上下堆叠、列宽自适应，杜绝 1024 等小窗右栏被裁切。卡片内控件用 Anchor 跟随拉伸。
+            // v1.5.4：按用户要求改为「单一整体」单列布局——外观 → 托盘 → 数据 → 关于 纵向排列，
+            // 原右列（数据/关于）移到左列下方；宽屏列宽封顶 780 避免卡片过宽，窄屏自适应。
+            // 卡片内控件用 Anchor 跟随拉伸。
             void LayoutSettings()
             {
                 int W = scroll.ClientSize.Width;
                 const int M = 28, GAP = 16;
-                if (W >= 1120)
-                {
-                    int leftW = 620;
-                    int rightX = M + leftW + GAP;
-                    int rightW = Math.Max(380, W - rightX - M);
-                    leftCol.Location = new Point(M, 82);
-                    leftCol.Size = new Size(leftW, 560);
-                    rightCol.Location = new Point(rightX, 82);
-                    rightCol.Size = new Size(rightW, 560);
-                    appearance.Size = new Size(leftW, 300);
-                    trayCard.Location = new Point(0, 316);
-                    trayCard.Size = new Size(leftW, 120);
-                    dataCard.Size = new Size(rightW, 210);
-                    aboutCard.Location = new Point(0, 226);
-                    aboutCard.Size = new Size(rightW, 316);
-                    scroll.AutoScrollMinSize = new Size(0, 660);
-                }
-                else
-                {
-                    int colW = Math.Max(360, W - 2 * M);
-                    leftCol.Location = new Point(M, 82);
-                    leftCol.Size = new Size(colW, 560);
-                    rightCol.Location = new Point(M, 82 + 560 + GAP);
-                    rightCol.Size = new Size(colW, 560);
-                    appearance.Size = new Size(colW, 300);
-                    trayCard.Location = new Point(0, 316);
-                    trayCard.Size = new Size(colW, 120);
-                    dataCard.Size = new Size(colW, 210);
-                    aboutCard.Location = new Point(0, 226);
-                    aboutCard.Size = new Size(colW, 316);
-                    scroll.AutoScrollMinSize = new Size(0, 82 + 560 + GAP + 560 + M);
-                }
+                const int AppH = 256;    // 外观卡（系统判定收紧为单行后）
+                const int TrayY = 272;   // 托盘卡在 leftCol 内的 y（AppH + GAP）
+                const int TrayH = 116;
+                const int LeftH = TrayY + TrayH;                 // 388
+                const int DataH = 210;
+                const int AboutY = 226;
+                const int AboutH = 316;
+                const int RightH = AboutY + AboutH;              // 542
+
+                int colW = Math.Min(780, Math.Max(360, W - 2 * M));
+
+                leftCol.Location = new Point(M, 82);
+                leftCol.Size = new Size(colW, LeftH);
+                appearance.Size = new Size(colW, AppH);
+                trayCard.Location = new Point(0, TrayY);
+                trayCard.Size = new Size(colW, TrayH);
+
+                rightCol.Location = new Point(M, 82 + LeftH + GAP);
+                rightCol.Size = new Size(colW, RightH);
+                dataCard.Size = new Size(colW, DataH);
+                aboutCard.Location = new Point(0, AboutY);
+                aboutCard.Size = new Size(colW, AboutH);
+
+                scroll.AutoScrollMinSize = new Size(0, 82 + LeftH + GAP + RightH + M);
             }
             scroll.Resize += (s, e) => LayoutSettings();
             Controls.Add(scroll);
@@ -249,7 +253,7 @@ namespace Toolbox
             card.Controls.Add(ico); card.Controls.Add(t);
             if (!string.IsNullOrEmpty(desc))
             {
-                var d = new Label { Left = 16, Top = 36, Width = w - 32, Height = 18, AutoSize = false, Font = Theme.F(8.4f), ForeColor = Theme.Sub, Text = desc };
+                var d = new Label { Left = 16, Top = 36, Width = w - 32, Height = 18, AutoSize = false, Font = Theme.F(8.8f), ForeColor = Theme.Sub, Text = desc };
                 card.Controls.Add(d);
             }
             parent.Controls.Add(card);
@@ -272,7 +276,7 @@ namespace Toolbox
             Theme.StyleButton(btn, false);
             btn.Font = Theme.F(8.6f, FontStyle.Bold);
             btn.Click += (s, e) => onClick();
-            var dd = new Label { Left = x + 26, Top = y + 28, Width = 360, Height = 18, AutoSize = false, Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right, Font = Theme.F(8.2f), ForeColor = Theme.Sub, Text = desc };
+            var dd = new Label { Left = x + 26, Top = y + 28, Width = 360, Height = 18, AutoSize = false, Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right, Font = Theme.F(8.8f), ForeColor = Theme.Sub, Text = desc };
             card.Controls.Add(di); card.Controls.Add(nm); card.Controls.Add(pathBox); card.Controls.Add(btn); card.Controls.Add(dd);
         }
 
@@ -281,6 +285,7 @@ namespace Toolbox
         {
             var g = e.Graphics;
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;   // 描述小字清晰不发虚
             bool sel = AppConfig.Current.RadiusMode == (string)opt.Tag;
             var rect = new RectangleF(0.5f, 0.5f, opt.Width - 1, opt.Height - 1);
             // v1.5.4：选项卡圆角跟随全局（原 DrawRectangle 写死直角）；先铺父底色让弧外四角融合
@@ -312,14 +317,14 @@ namespace Toolbox
 
             string[] names = { "跟随系统", "直角界面", "圆角界面" };
             string[] descs = { "自动识别：Win10 直角，Win11 圆角", "窗口、按钮、表格统一直角", "Win11 风格圆角；Win10 控件自绘" };
-            using (var tf = Theme.F(10.2f, FontStyle.Bold))
+            using (var tf = Theme.F(10.6f, FontStyle.Bold))
             using (var tb = new SolidBrush(sel ? Theme.TealDark : Theme.Ink))
-                g.DrawString(names[idx], tf, tb, 12, 12);
-            using (var df = Theme.F(8.2f))
+                g.DrawString(names[idx], tf, tb, 12, 11);
+            using (var df = Theme.F(9.2f))
             using (var db = new SolidBrush(Theme.Sub))
             {
                 var sf = new StringFormat { Trimming = StringTrimming.EllipsisCharacter };
-                g.DrawString(descs[idx], df, db, new RectangleF(12, 38, opt.Width - 24, 48), sf);
+                g.DrawString(descs[idx], df, db, new RectangleF(12, 38, opt.Width - 24, 50), sf);
             }
         }
 
@@ -356,10 +361,22 @@ namespace Toolbox
         {
             bool win11 = AppConfig.IsWin11;
             string eff = AppConfig.Current.EffectiveRadius;
-            _lblSysNote.Text =
-                "跟随系统判定：Windows 10（内部版本 10240–21999）→ 直角 UI；Windows 11（内部版本 ≥ 22000）→ 圆角 UI。\r\n" +
+            // 常驻只显示一行摘要；完整判定规则收进「详情」弹窗，避免长说明一直占用版面。
+            _lblSysNote.Text = "跟随系统：" + (win11 ? "Windows 11" : "Windows 10/更早") +
+                                "（Build " + AppConfig.WindowsBuild + "）→ " + (eff == "round" ? "圆角" : "直角");
+        }
+
+        private static string BuildSysNoteDetail()
+        {
+            bool win11 = AppConfig.IsWin11;
+            string eff = AppConfig.Current.EffectiveRadius;
+            return
+                "跟随系统判定规则：\r\n" +
+                "· Windows 10（内部版本 10240–21999）→ 直角 UI\r\n" +
+                "· Windows 11（内部版本 ≥ 22000）→ 圆角 UI\r\n\r\n" +
                 "当前系统内部版本 Build " + AppConfig.WindowsBuild + "（" + (win11 ? "Windows 11" : "Windows 10/更早") + "）；实际生效：" +
-                (eff == "round" ? "圆角" : "直角") + "。手动选择后写入便携配置，重启保持。";
+                (eff == "round" ? "圆角" : "直角") + "。\r\n" +
+                "手动选择「直角界面 / 圆角界面」后写入便携配置，重启保持。";
         }
 
         private void LoadState()
