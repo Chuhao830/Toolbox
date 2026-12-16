@@ -82,18 +82,26 @@ jobs:
           if ([Disp]::EnumDisplaySettings($null, -1, [ref]$dm)) {
             Write-Host ("current mode=" + $dm.dmPelsWidth + "x" + $dm.dmPelsHeight + " hz=" + $dm.dmDisplayFrequency)
           }
+          function Get-CurMode {
+            $d = New-Object Disp+DEVMODE
+            $d.dmSize = [ushort][System.Runtime.InteropServices.Marshal]::SizeOf([type]'Disp+DEVMODE')
+            [void][Disp]::EnumDisplaySettings($null, -1, [ref]$d)
+            return @([int]$d.dmPelsWidth, [int]$d.dmPelsHeight)
+          }
           foreach ($t in @(@(1920,1080), @(1680,1050), @(1280,1024))) {
             $dm.dmPelsWidth = [uint32]$t[0]
             $dm.dmPelsHeight = [uint32]$t[1]
             $dm.dmFields = 0x80000 -bor 0x100000
             $rc = [Disp]::ChangeDisplaySettings([ref]$dm, 0)
-            Write-Host ("ChangeDisplaySettings " + $t[0] + "x" + $t[1] + " -> " + $rc)
-            Start-Sleep -Milliseconds 600
-            $now = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-            if ($rc -eq 0 -and $now.Width -ge $t[0]) { break }
+            Start-Sleep -Milliseconds 800
+            $cur = Get-CurMode
+            Write-Host ("ChangeDisplaySettings " + $t[0] + "x" + $t[1] + " rc=" + $rc + " now=" + $cur[0] + "x" + $cur[1])
+            if ($cur[0] -ge 1600) { break }
           }
-          $after = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-          Write-Host ("screen after=" + $after.Width + "x" + $after.Height)
+          $after = Get-CurMode
+          Write-Host ("screen after=" + $after[0] + "x" + $after[1])
+          "SHOT_SCREEN_H=" + $after[1] | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding ascii
+          "SHOT_SCREEN_W=" + $after[0] | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding ascii
 
       - name: Smoke test + per-tab screenshots (UIA, ASCII-only script)
         shell: powershell
@@ -106,6 +114,10 @@ jobs:
           Write-Host ("screen=" + $scr.Width + "x" + $scr.Height)
           $winW = 1366
           # 桌面够高才用 1000 高窗口（可屏幕直采）；否则退回旧的 1400 高 + PrintWindow 兜底。
+          $envH = 0
+          if ($env:SHOT_SCREEN_H) { $envH = [int]$env:SHOT_SCREEN_H }
+          if ($envH -gt $scr.Height) { $scr = New-Object System.Drawing.Rectangle 0,0,$env:SHOT_SCREEN_W,$envH }
+          Write-Host ("screen env=" + $env:SHOT_SCREEN_W + "x" + $env:SHOT_SCREEN_H)
           if ($scr.Height -ge 1060) { $winH = 1000 } else { $winH = 1400 }
           Write-Host ("window target=" + $winW + "x" + $winH)
           $p = Start-Process -FilePath $exe -PassThru -ArgumentList "--shot-w=$winW","--shot-h=$winH"
