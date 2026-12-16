@@ -945,14 +945,17 @@ namespace Toolbox
         public event Action CopyRequested;
         private RectangleF _copyHit;
 
-        private const float RH = 42, CW = 32, AH = 22, CH = 24, ZH = 24, DH = 56;
-        private const float TW = RH + 19 * CW;   // 650
-        private const float TH = AH + CH + ZH + 7 * DH; // 462（v1.5.2 改高瘦格子，贴近 u10，矩阵更高更饱满）
+        // v1.5.9：CW 改为按容器宽度动态均分（见 OnPaint）。旧固定 CW=32 使矩阵宽高比偏瘦、被高度锁在
+        // scale≈1，宽屏两侧各空 170~240px；动态列宽让矩阵在任意窗口宽度下都填满主卡，左右留白对齐极限页。
+        private const float RH = 42, AH = 22, CH = 24, ZH = 24, DH = 56;
+        private const float MinCW = 30f, MaxCW = 74f;
+        private float _cw = 32f;
+        private float TW => RH + 19 * _cw;
+        private const float TH = AH + CH + ZH + 7 * DH; // 462（行高固定，格子内上下代号/横线布局不变）
 
-        // v1.5.3：右下结果区的逻辑矩形（矩阵未缩放坐标系）。经 FitRows 逐行核对：
-        // x≥300（js 列 index8 左缘 298 以右）、y≥240（H9 行顶 238 起）的区域，H9–H12 四行均无数据格子，
-        // 可安全绘制「优先选用配合 + 结果公式 + 复制」，不遮挡任何配合代号；左缘再留 12 逻辑单位呼吸间隙。
-        private static readonly RectangleF ResultRect = new RectangleF(312, 246, 330, 208);
+        // 右下结果区逻辑矩形（矩阵未缩放坐标系），OnPaint 按当前 _cw 动态定位：js 列 index8 左缘以右、
+        // H9 行顶（238）以下，H9–H12 四行均无数据格子（经 FitRows 逐行核对），不遮挡任何配合代号。
+        private RectangleF _resultRect = new RectangleF(312, 246, 330, 208);
         private float _scale = 1f, _ox = 6f, _oy = 8f;
 
         private readonly List<RectangleF> _hit = new List<RectangleF>();
@@ -974,18 +977,39 @@ namespace Toolbox
             g.Clear(BackColor);
             _hit.Clear(); _hitRow.Clear(); _hitCol.Clear();
 
-            float scale = Math.Min((Width - 12) / TW, (Height - 12) / TH);
-            if (scale <= 0) scale = 0.5f;
-            if (scale > 1.8f) scale = 1.8f;   // v1.5.3：移除右侧结果卡后矩阵占满整行，放宽上限让大屏更饱满
-            float ox = (TW * scale >= Width - 16) ? 6f : (Width - TW * scale) / 2f;
+            // 缩放策略（v1.5.9 动态列宽）：行高 DH 固定，先按高度定最大 scale（7 行不溢出、文字随窗口缩放），
+            // 再让 19 列均分剩余宽度填满主卡；列宽限制在 [MinCW,MaxCW]：超宽屏达到 MaxCW 后居中留白，
+            // 极窄屏降到 MinCW 后改由宽度定 scale（高度留白），任何尺寸都不溢出、左右边距对齐极限页。
+            float scaleH = (Height - 12) / TH;
+            if (scaleH <= 0) scaleH = 0.5f;
+            if (scaleH > 1.8f) scaleH = 1.8f;
+            float cwFill = ((Width - 12) / scaleH - RH) / 19f;
+            float cw, scale;
+            if (cwFill >= MinCW)
+            {
+                cw = Math.Min(cwFill, MaxCW);
+                scale = scaleH;
+            }
+            else
+            {
+                cw = MinCW;
+                scale = (Width - 12) / (RH + 19 * cw);
+                if (scale <= 0) scale = 0.5f;
+            }
+            _cw = cw;
+            float tw = TW;
+            float ox = (tw * scale >= Width - 16) ? 6f : (Width - tw * scale) / 2f;
             if (ox < 6) ox = 6;
             float oy = 8f;   // 顶部对齐，留白集中到底部（贴近 u10 原版）
             _scale = scale; _ox = ox; _oy = oy;
+            // 结果面板随 js 列（index8）右移：左缘=js 左缘+12，右缘距矩阵右边 8，纵向仍占 H9–H12 空白区。
+            float jsX = RH + 8 * _cw;
+            _resultRect = new RectangleF(jsX + 12, 246, tw - jsX - 20, 208);
             g.TranslateTransform(ox, oy);
             g.ScaleTransform(scale, scale);
 
             // v1.5.4：紧凑配合矩阵整体外框圆角（内部网格线保持锐利），用圆角路径裁剪全部矩阵绘制
-            var matrixRect = new RectangleF(0, 0, RH + 19 * CW, AH + CH + ZH + FitRows.Length * DH);
+            var matrixRect = new RectangleF(0, 0, TW, TH);
             var matrixState = g.Save();
             using (var matrixClip = Glyph.RoundedRect(matrixRect, Theme.RadiusPanel))
                 g.SetClip(matrixClip);
@@ -1022,7 +1046,7 @@ namespace Toolbox
                 g.DrawString(cornerTxt, fCn, bSub, corner, sfC);
 
                 // axis 行
-                var axis = new RectangleF(RH, 0, 19 * CW, AH);
+                var axis = new RectangleF(RH, 0, 19 * _cw, AH);
                 g.FillRectangle(bAxis, axis);
                 g.DrawRectangle(penCell, axis.X, axis.Y, axis.Width, axis.Height);
                 g.DrawString(BaseHole ? "轴" : "孔", fCnB, bSub, axis, sfC);
@@ -1030,7 +1054,7 @@ namespace Toolbox
                 // 列头
                 for (int ci = 0; ci < 19; ci++)
                 {
-                    var r = new RectangleF(RH + ci * CW, AH, CW, CH);
+                    var r = new RectangleF(RH + ci * _cw, AH, _cw, CH);
                     g.FillRectangle(bCol, r);
                     g.DrawRectangle(penCell, r.X, r.Y, r.Width, r.Height);
                     string lab = BaseHole ? FitLetters[ci] : FitLetters[ci].ToUpperInvariant();
@@ -1047,7 +1071,7 @@ namespace Toolbox
                 };
                 foreach (var z in zones)
                 {
-                    var r = new RectangleF(RH + z.Start * CW, zoneY, z.Span * CW, ZH);
+                    var r = new RectangleF(RH + z.Start * _cw, zoneY, z.Span * _cw, ZH);
                     g.FillRectangle(bZone, r);
                     g.DrawLine(penZone, r.X, r.Bottom, r.Right, r.Bottom);
                     g.DrawString(z.Name, fZone, bSub, r, sfC);
@@ -1074,7 +1098,7 @@ namespace Toolbox
                         bool exists = ci >= startIdx && Array.IndexOf(row.Cells, letter) >= 0;
                         if (!exists) continue;
 
-                        var cell = new RectangleF(RH + ci * CW, ry, CW, DH);
+                        var cell = new RectangleF(RH + ci * _cw, ry, _cw, DH);
                         bool pref = Array.IndexOf(row.Pref, letter) >= 0;
                         g.FillRectangle(pref ? bGreen : bWhite, cell);
                         g.DrawRectangle(pref ? penPref : penCell, cell.X, cell.Y, cell.Width, cell.Height);
@@ -1118,7 +1142,7 @@ namespace Toolbox
         // 右下结果区：浅底圆角面板（图例 + 公式 + 复制按钮 + 底部说明），全部在矩阵同一逻辑坐标系内随缩放联动。
         private void DrawFitResult(Graphics g)
         {
-            var rc = ResultRect;
+            var rc = _resultRect;
 
             // —— 面板背景：浅底 + 1px 细边 + 圆角（逻辑半径 10，随矩阵缩放）——
             using (var panelPath = Glyph.RoundedRect(new RectangleF(rc.X, rc.Y, rc.Width, rc.Height), Theme.RadiusPanel))
@@ -1358,8 +1382,9 @@ namespace Toolbox
             TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.Left | TextFormatFlags.NoPrefix;
 
         // 编辑框相对自绘墨迹的像素补偿（CI 真机校准：零边距+左对齐后理论为 0）。
+        // EditHeight 与 OnPaint 的 rowH=30 一致；实际 Top 由 SyncEditBounds 按系统钳制后的真实
+        // 控件高度动态居中——单行 TextBox 高度会被字体首选高度钳制，固定 Top=0 会贴顶、数字上跳。
         private const int EditDx = 0;
-        private const int EditTop = 0;
         private const int EditHeight = 30;
 
         [System.Runtime.InteropServices.DllImport("user32.dll")]
@@ -1520,11 +1545,21 @@ namespace Toolbox
                 string val = string.IsNullOrEmpty(_edit.Text) ? "100" : _edit.Text;
                 valW = TextRenderer.MeasureText(val, fVal, Size.Empty, NoPad).Width;
             }
-            _edit.Bounds = new Rectangle(
-                (int)Math.Round(_valX) + EditDx,
-                EditTop,
-                valW + 6,
-                EditHeight);
+            int x = (int)Math.Round(_valX) + EditDx;
+            // 单行 TextBox 设 Height=30 会被系统按字体首选高度钳到约 20px（CI 实测），若 Top=0 则
+            // 文字贴行盒顶部、比 OnPaint 的 VerticalCenter 自绘数字高约 5px，进入编辑瞬间数字上跳、
+            // 顶部被裁（极限页/配合页两处公称尺寸同因）。先强制建句柄并给行盒高，读回系统钳制后的真实
+            // 高度（异常时回退 PreferredHeight），再在 30 高行盒内垂直居中，使编辑/非编辑文字同中线。
+            _ = _edit.Handle;
+            _edit.Bounds = new Rectangle(x, 0, valW + 6, EditHeight);
+            int realH = _edit.Height;
+            if (realH <= 0 || realH > EditHeight)
+            {
+                realH = _edit.PreferredHeight;
+                if (realH <= 0 || realH > EditHeight) realH = EditHeight;
+            }
+            int top = (EditHeight - realH) / 2;
+            _edit.Bounds = new Rectangle(x, top, valW + 6, realH);
         }
 
         private void Commit()
