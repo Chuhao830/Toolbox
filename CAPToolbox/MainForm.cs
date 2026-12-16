@@ -137,32 +137,9 @@ namespace Toolbox
                         Size = new Size(_shotWidth, _shotHeight > 0 ? _shotHeight : 820);
                     }
                     catch { }
-                    // v1.5.7 临时诊断：布局稳定后枚举所有 RoundFrame 内 ComboBox 的最终几何
-                    try
-                    {
-                        foreach (Control f in EnumerateAll(this))
-                        {
-                            if (f is RoundFrame rf)
-                            {
-                                foreach (Control ch in rf.Controls)
-                                    if (ch is ComboBox cb)
-                                        DiagLog.Write($"[Final] frame={rf.Bounds} pad={rf.Padding.Left} r={rf.EffectiveRadius} " +
-                                                  $"cb={cb.Bounds} prefH={cb.PreferredHeight} itemH={cb.ItemHeight} dpi={cb.DeviceDpi}");
-                            }
-                        }
-                    }
-                    catch { }
                 }));
             }
             catch { }
-        }
-
-        private static System.Collections.Generic.IEnumerable<Control> EnumerateAll(Control root)
-        {
-            if (root == null) yield break;
-            yield return root;
-            foreach (Control ch in root.Controls)
-                foreach (var d in EnumerateAll(ch)) yield return d;
         }
 
         private void SelectTab(int idx)

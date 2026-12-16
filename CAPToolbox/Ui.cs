@@ -622,18 +622,6 @@ namespace Toolbox
                 frame.Controls.Add(c);
                 parent.Controls.Add(frame);
                 parent.Controls.SetChildIndex(frame, idx);
-
-                // v1.5.7 临时诊断：记录下拉框/外框真实几何（CI 截图后从 app_log 读取，定位底边被盖）
-                if (cb0 != null)
-                {
-                    try
-                    {
-                        DiagLog.Write($"[Wrap] w={frame.Width} h={frame.Height} padL={frame.Padding.Left} padT={frame.Padding.Top} r={frame.EffectiveRadius} " +
-                                  $"cbBounds={cb0.Bounds} cbBottom={cb0.Bottom} frameBottom={frame.Height - 1} cbPrefH={cb0.PreferredHeight} " +
-                                  $"font={cb0.Font.Size}pt dpi={cb0.DeviceDpi} parent={parent.GetType().Name}");
-                    }
-                    catch { }
-                }
             }
             catch { }
         }
