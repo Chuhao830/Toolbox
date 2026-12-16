@@ -198,8 +198,9 @@ namespace Toolbox
             _txtSize = new TextBox { Left = 636, Top = 3, Width = 72, Height = 30, Text = "100", Font = Theme.F(11f), BorderStyle = BorderStyle.FixedSingle };
             _txtSize.TextChanged += (s, e) => OnNominalChanged();
             bar.Controls.Add(_txtSize);
-            // 单位用 AutoSize 自适应宽度（固定宽在部分字体/DPI 度量下会裁掉第二个 m）；Top 微调与输入框垂直居中
-            var unit = new Label { Text = "mm", Left = 716, Top = 7, AutoSize = true, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(10f), ForeColor = Theme.Sub };
+            // 单位紧跟输入框右侧（动态定位，避免写死坐标在高 DPI/宽字体下错位）；AutoSize 自适应文本宽度
+            var unit = new Label { Text = "mm", Top = 7, AutoSize = true, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(10f), ForeColor = Theme.Sub };
+            unit.Left = _txtSize.Right + 8;
             bar.Controls.Add(unit);
 
             // 第二行（y=37）：显示全部代号
@@ -422,7 +423,10 @@ namespace Toolbox
             _optHole.Changed += (s, e) => { if (_optHole.Checked) { _baseHole = true; _optShaft.Checked = false; SyncBase(); } };
             _optShaft.Changed += (s, e) => { if (_optShaft.Checked) { _baseHole = false; _optHole.Checked = false; SyncBase(); } };
 
-            var sizePanel = new Panel { Width = 170, Height = 34, Location = new Point(208, 3) };
+            // 尺寸组（图标+标签+输入框+单位）。v1.5.3 彻底修复单位 mm 被裁切：
+            // 面板宽度随内容 AutoSize（GrowAndShrink）+ 右侧安全边距，单位紧跟输入框动态定位，
+            // 不再写死面板宽 170 / mm 坐标 142——高 DPI 或宽字体下 mm 超出固定面板就会切掉第二个 m。
+            var sizePanel = new Panel { Height = 34, Location = new Point(208, 3) };  // 宽度在下方按 mm 实际文本动态计算
             var pencil = new PictureBox { Image = Glyph.Make(GlyphKind.Pencil, Theme.Sub, 16, 1.7f), Location = new Point(0, 8), Size = new Size(16, 16) };
             var sizeLab = new Label { Text = "公称尺寸", Font = Theme.F(10.5f), ForeColor = Theme.Ink, AutoSize = false, Location = new Point(18, 4), Size = new Size(72, 24), TextAlign = ContentAlignment.MiddleLeft };
             _txtFitSize = new TextBox
@@ -432,9 +436,13 @@ namespace Toolbox
                 BorderStyle = BorderStyle.FixedSingle
             };
             _txtFitSize.TextChanged += (s, e) => FitOnNominalChanged();
-            var mm = new Label { Text = "mm", Font = Theme.F(10f), ForeColor = Theme.Sub, AutoSize = true, Location = new Point(142, 8), TextAlign = ContentAlignment.MiddleLeft };
+            var mm = new Label { Text = "mm", Font = Theme.F(10f), ForeColor = Theme.Sub, AutoSize = true, TextAlign = ContentAlignment.MiddleLeft };
+            mm.Location = new Point(_txtFitSize.Right + 8, 8);
             sizePanel.Controls.Add(pencil); sizePanel.Controls.Add(sizeLab);
             sizePanel.Controls.Add(_txtFitSize); sizePanel.Controls.Add(mm);
+            // 按 mm 实际文本宽度动态撑开面板并留 14px 右边距：彻底杜绝固定宽度在高 DPI/宽字体下切掉第二个 m
+            int mmW = TextRenderer.MeasureText(mm.Text, mm.Font).Width;
+            sizePanel.Width = mm.Left + mmW + 14;
 
             host.Controls.Add(_optHole);
             host.Controls.Add(_optShaft);
