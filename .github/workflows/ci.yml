@@ -43,13 +43,72 @@ jobs:
           dotnet publish CAPToolbox/CAPToolbox.csproj -c Release -r win-x64 --self-contained true
           -p:PublishSingleFile=false -o .build/folder
 
+      - name: 桌面分辨率提升（截图清晰度，失败不致命）
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Continue"
+          Add-Type -AssemblyName System.Windows.Forms
+          $before = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          Write-Host ("screen before=" + $before.Width + "x" + $before.Height)
+          if (Get-Command Set-DisplayResolution -ErrorAction SilentlyContinue) {
+            try {
+              Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop
+              Write-Host "Set-DisplayResolution ok"
+            } catch { Write-Host "Set-DisplayResolution failed: $_" }
+          } else { Write-Host "Set-DisplayResolution not available" }
+          Add-Type -TypeDefinition @"
+          using System;
+          using System.Runtime.InteropServices;
+          public class Disp {
+            [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Ansi)]
+            public struct DEVMODE {
+              [MarshalAs(UnmanagedType.ByValTStr, SizeConst=32)] public string dmDeviceName;
+              public ushort dmSpecVersion; public ushort dmDriverVersion; public ushort dmSize; public ushort dmDriverExtra;
+              public uint dmFields;
+              public int dmPositionX; public int dmPositionY; public uint dmDisplayOrientation; public uint dmDisplayFixedOutput;
+              public short dmColor; public short dmDuplex; public short dmYResolution; public short dmTTOption; public short dmCollate;
+              [MarshalAs(UnmanagedType.ByValTStr, SizeConst=32)] public string dmFormName;
+              public ushort dmLogPixels; public uint dmBitsPerPel; public uint dmPelsWidth; public uint dmPelsHeight;
+              public uint dmDisplayFlags; public uint dmDisplayFrequency;
+              public uint dmICMMethod; public uint dmICMIntent; public uint dmMediaType; public uint dmDitherType;
+              public uint dmReserved1; public uint dmReserved2; public uint dmPanningWidth; public uint dmPanningHeight;
+            }
+            [DllImport("user32.dll", CharSet=CharSet.Ansi)] public static extern bool EnumDisplaySettings(string dev, int mode, ref DEVMODE dm);
+            [DllImport("user32.dll", CharSet=CharSet.Ansi)] public static extern int ChangeDisplaySettings(ref DEVMODE dm, int flags);
+          }
+          "@
+          $dm = New-Object Disp+DEVMODE
+          $dm.dmSize = [ushort][System.Runtime.InteropServices.Marshal]::SizeOf([type]'Disp+DEVMODE')
+          if ([Disp]::EnumDisplaySettings($null, -1, [ref]$dm)) {
+            Write-Host ("current mode=" + $dm.dmPelsWidth + "x" + $dm.dmPelsHeight + " hz=" + $dm.dmDisplayFrequency)
+          }
+          foreach ($t in @(@(1920,1080), @(1680,1050), @(1280,1024))) {
+            $dm.dmPelsWidth = [uint32]$t[0]
+            $dm.dmPelsHeight = [uint32]$t[1]
+            $dm.dmFields = 0x80000 -bor 0x100000
+            $rc = [Disp]::ChangeDisplaySettings([ref]$dm, 0)
+            Write-Host ("ChangeDisplaySettings " + $t[0] + "x" + $t[1] + " -> " + $rc)
+            Start-Sleep -Milliseconds 600
+            $now = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            if ($rc -eq 0 -and $now.Width -ge $t[0]) { break }
+          }
+          $after = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          Write-Host ("screen after=" + $after.Width + "x" + $after.Height)
+
       - name: Smoke test + per-tab screenshots (UIA, ASCII-only script)
         shell: powershell
         run: |
           $ErrorActionPreference = "Continue"
           New-Item -ItemType Directory -Force -Path .build/shots | Out-Null
           $exe = (Resolve-Path ".build/folder/Toolbox.exe").Path
-          $p = Start-Process -FilePath $exe -PassThru -ArgumentList "--shot-w=1366","--shot-h=1400"
+          Add-Type -AssemblyName System.Windows.Forms
+          $scr = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          Write-Host ("screen=" + $scr.Width + "x" + $scr.Height)
+          $winW = 1366
+          # 桌面够高才用 1000 高窗口（可屏幕直采）；否则退回旧的 1400 高 + PrintWindow 兜底。
+          if ($scr.Height -ge 1060) { $winH = 1000 } else { $winH = 1400 }
+          Write-Host ("window target=" + $winW + "x" + $winH)
+          $p = Start-Process -FilePath $exe -PassThru -ArgumentList "--shot-w=$winW","--shot-h=$winH"
           try {
             $cl = (Get-CimInstance Win32_Process -Filter "ProcessId=$($p.Id)" -ErrorAction Stop).CommandLine
             Write-Host "LAUNCHED CMDLINE: $cl"
@@ -61,7 +120,7 @@ jobs:
           # Win32 for window resize + PrintWindow. The CI screen is only 1024x768 and the app
           # auto-maximizes there, so Settings stacks vertically. Restore + resize to 1366x820
           # (real-PC width) and capture the whole window via PrintWindow to verify the wide layout.
-          Add-Type -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int cx, int cy, uint f); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c); [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint f); [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r); [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, out RECT r); public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }' -Name Win32 -Namespace W32
+          Add-Type -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int cx, int cy, uint f); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c); [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint f); [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r); [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, out RECT r); [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref POINT p); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); public struct RECT { public int Left; public int Top; public int Right; public int Bottom; } public struct POINT { public int X; public int Y; }' -Name Win32 -Namespace W32
 
           # Window size is forced by the app itself via the --shot-w=1366 launch arg (see Start-Process
           # above); this is reliable on the 1024x768 CI screen where the app otherwise auto-maximizes.
@@ -70,37 +129,35 @@ jobs:
           function Save-Shot($name) {
             try {
               $hwnd = $p.MainWindowHandle
-              # PrintWindow(flag=2) 按整窗绘制，位图=应用 --shot-w/--shot-h 设定的整窗逻辑尺寸。
-              # 不能用 GetWindowRect/GetClientRect：虚拟屏 1024x768 会把它们 clamp 成 1044x788（裁掉底部）。
-              $w = 1366; $h = 1400
-              try {
-                $rc = New-Object W32.Win32+RECT
-                if ([W32.Win32]::GetClientRect($hwnd, [ref]$rc)) {
-                  Write-Host ("  clientrect=" + ($rc.Right-$rc.Left) + "x" + ($rc.Bottom-$rc.Top))
-                }
-                $wr = New-Object W32.Win32+RECT
-                if ([W32.Win32]::GetWindowRect($hwnd, [ref]$wr)) {
-                  Write-Host ("  winrect=" + ($wr.Right-$wr.Left) + "x" + ($wr.Bottom-$wr.Top))
-                }
-              } catch {}
-              $bmp = New-Object System.Drawing.Bitmap $w, $h
-              $g = [System.Drawing.Graphics]::FromImage($bmp)
-              $usedPw = $false
-              if ($hwnd -ne [IntPtr]::Zero) {
-                $hdc = $g.GetHdc()
-                try { $usedPw = [W32.Win32]::PrintWindow($hwnd, $hdc, 2) } finally { $g.ReleaseHdc($hdc) }
+              $rc = New-Object W32.Win32+RECT
+              $cw = 0; $ch = 0
+              if ($hwnd -ne [IntPtr]::Zero -and [W32.Win32]::GetClientRect($hwnd, [ref]$rc)) {
+                $cw = $rc.Right - $rc.Left; $ch = $rc.Bottom - $rc.Top
               }
-              if (-not $usedPw) {
-                $g.Dispose(); $bmp.Dispose()
-                $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-                $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
-                $g = [System.Drawing.Graphics]::FromImage($bmp)
-                $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
-                $w = $b.Width; $h = $b.Height
+              if ($cw -le 0 -or $ch -le 0) { $cw = $winW; $ch = $winH }
+              Write-Host ("  client=" + $cw + "x" + $ch)
+              $bmp = New-Object System.Drawing.Bitmap $cw, $ch
+              $g = [System.Drawing.Graphics]::FromImage($bmp)
+              $mode = "printwindow"
+              # 优先屏幕直采：位图严格等于客户区（右侧不再有黑边），Mica/半透明也不返黑。
+              if ($hwnd -ne [IntPtr]::Zero -and $cw -le $scr.Width -and $ch -le $scr.Height) {
+                $pt = New-Object W32.Win32+POINT
+                if ([W32.Win32]::ClientToScreen($hwnd, [ref]$pt)) {
+                  try {
+                    [W32.Win32]::SetForegroundWindow($hwnd) | Out-Null
+                    Start-Sleep -Milliseconds 150
+                    $g.CopyFromScreen($pt.X, $pt.Y, 0, 0, (New-Object System.Drawing.Size $cw, $ch))
+                    $mode = "screen"
+                  } catch { $mode = "printwindow" }
+                }
+              }
+              if ($mode -ne "screen" -and $hwnd -ne [IntPtr]::Zero) {
+                $hdc = $g.GetHdc()
+                try { $null = [W32.Win32]::PrintWindow($hwnd, $hdc, 2) } finally { $g.ReleaseHdc($hdc) }
               }
               $bmp.Save((Join-Path (Get-Location) ".build/shots/$name.png"))
               $g.Dispose(); $bmp.Dispose()
-              Write-Host "shot $name ($w x $h, printwindow=$usedPw)"
+              Write-Host ("shot " + $name + " " + $cw + "x" + $ch + " via " + $mode)
             } catch { Write-Host "shot failed $name : $_" }
           }
 
@@ -437,23 +494,38 @@ jobs:
             $bakCfg = $null
             if ($hadCfg) { $bakCfg = Get-Content $cfg2 -Raw }
             '{"RadiusMode":"square"}' | Set-Content -Path $cfg2 -Encoding UTF8
-            $p2 = Start-Process -FilePath $exe -PassThru -ArgumentList "--shot-w=1366","--shot-h=1400"
+            $p2 = Start-Process -FilePath $exe -PassThru -ArgumentList "--shot-w=$winW","--shot-h=$winH"
             Start-Sleep -Seconds 16
             function Save-Shot2($proc, $name) {
               try {
-                $hwnd2 = $proc.MainWindowHandle
-                $w2 = 1366; $h2 = 1400
-                $bmp2 = New-Object System.Drawing.Bitmap $w2, $h2
-                $g2 = [System.Drawing.Graphics]::FromImage($bmp2)
-                $ok2 = $false
-                if ($hwnd2 -ne [IntPtr]::Zero) {
-                  $hdc2 = $g2.GetHdc()
-                  try { $ok2 = [W32.Win32]::PrintWindow($hwnd2, $hdc2, 2) } finally { $g2.ReleaseHdc($hdc2) }
+                $h2w = $proc.MainWindowHandle
+                $rc2 = New-Object W32.Win32+RECT
+                $c2w = 0; $c2h = 0
+                if ($h2w -ne [IntPtr]::Zero -and [W32.Win32]::GetClientRect($h2w, [ref]$rc2)) {
+                  $c2w = $rc2.Right - $rc2.Left; $c2h = $rc2.Bottom - $rc2.Top
                 }
-                if (-not $ok2) { $g2.Dispose(); $bmp2.Dispose(); return }
+                if ($c2w -le 0 -or $c2h -le 0) { Write-Host "square shot skipped $name (no client rect)"; return }
+                $bmp2 = New-Object System.Drawing.Bitmap $c2w, $c2h
+                $g2 = [System.Drawing.Graphics]::FromImage($bmp2)
+                $mode2 = "printwindow"
+                if ($c2w -le $scr.Width -and $c2h -le $scr.Height) {
+                  $pt2 = New-Object W32.Win32+POINT
+                  if ([W32.Win32]::ClientToScreen($h2w, [ref]$pt2)) {
+                    try {
+                      [W32.Win32]::SetForegroundWindow($h2w) | Out-Null
+                      Start-Sleep -Milliseconds 150
+                      $g2.CopyFromScreen($pt2.X, $pt2.Y, 0, 0, (New-Object System.Drawing.Size $c2w, $c2h))
+                      $mode2 = "screen"
+                    } catch { $mode2 = "printwindow" }
+                  }
+                }
+                if ($mode2 -ne "screen" -and $h2w -ne [IntPtr]::Zero) {
+                  $hdc2 = $g2.GetHdc()
+                  try { $null = [W32.Win32]::PrintWindow($h2w, $hdc2, 2) } finally { $g2.ReleaseHdc($hdc2) }
+                }
                 $bmp2.Save((Join-Path (Get-Location) ".build/shots/$name.png"))
                 $g2.Dispose(); $bmp2.Dispose()
-                Write-Host "square shot $name"
+                Write-Host ("square shot " + $name + " " + $c2w + "x" + $c2h + " via " + $mode2)
               } catch { Write-Host "square shot failed $name : $_" }
             }
             Save-Shot2 $p2 "sq_00_tolerance"
