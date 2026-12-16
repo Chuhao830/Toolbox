@@ -144,9 +144,17 @@ jobs:
             try {
               $hwnd = $p.MainWindowHandle
               $rc = New-Object W32.Win32+RECT
-              $cw = 0; $ch = 0
-              if ($hwnd -ne [IntPtr]::Zero -and [W32.Win32]::GetClientRect($hwnd, [ref]$rc)) {
-                $cw = $rc.Right - $rc.Left; $ch = $rc.Bottom - $rc.Top
+              $cw = 0; $ch = 0; $ox = 0; $oy = 0
+              # 优先按“整窗矩形”截图：保留标题栏与窗口四角（D7 要验窗口是否真直角）。
+              if ($hwnd -ne [IntPtr]::Zero -and [W32.Win32]::GetWindowRect($hwnd, [ref]$rc)) {
+                $cw = $rc.Right - $rc.Left; $ch = $rc.Bottom - $rc.Top; $ox = $rc.Left; $oy = $rc.Top
+              }
+              if ($cw -le 0 -or $ch -le 0) {
+                if ($hwnd -ne [IntPtr]::Zero -and [W32.Win32]::GetClientRect($hwnd, [ref]$rc)) {
+                  $cw = $rc.Right - $rc.Left; $ch = $rc.Bottom - $rc.Top
+                  $pt0 = New-Object W32.Win32+POINT
+                  if ([W32.Win32]::ClientToScreen($hwnd, [ref]$pt0)) { $ox = $pt0.X; $oy = $pt0.Y }
+                }
               }
               if ($cw -le 0 -or $ch -le 0) { $cw = $winW; $ch = $winH }
               Write-Host ("  client=" + $cw + "x" + $ch)
@@ -154,16 +162,13 @@ jobs:
               $g = [System.Drawing.Graphics]::FromImage($bmp)
               $mode = "printwindow"
               # 优先屏幕直采：位图严格等于客户区（右侧不再有黑边），Mica/半透明也不返黑。
-              if ($hwnd -ne [IntPtr]::Zero -and $cw -le $scr.Width -and $ch -le $scr.Height) {
-                $pt = New-Object W32.Win32+POINT
-                if ([W32.Win32]::ClientToScreen($hwnd, [ref]$pt)) {
-                  try {
-                    [W32.Win32]::SetForegroundWindow($hwnd) | Out-Null
-                    Start-Sleep -Milliseconds 150
-                    $g.CopyFromScreen($pt.X, $pt.Y, 0, 0, (New-Object System.Drawing.Size $cw, $ch))
-                    $mode = "screen"
-                  } catch { $mode = "printwindow" }
-                }
+              if ($hwnd -ne [IntPtr]::Zero -and $cw -le $scr.Width -and $ch -le $scr.Height -and $ox -ge 0 -and $oy -ge 0) {
+                try {
+                  [W32.Win32]::SetForegroundWindow($hwnd) | Out-Null
+                  Start-Sleep -Milliseconds 150
+                  $g.CopyFromScreen($ox, $oy, 0, 0, (New-Object System.Drawing.Size $cw, $ch))
+                  $mode = "screen"
+                } catch { $mode = "printwindow" }
               }
               if ($mode -ne "screen" -and $hwnd -ne [IntPtr]::Zero) {
                 $hdc = $g.GetHdc()
@@ -514,24 +519,28 @@ jobs:
               try {
                 $h2w = $proc.MainWindowHandle
                 $rc2 = New-Object W32.Win32+RECT
-                $c2w = 0; $c2h = 0
-                if ($h2w -ne [IntPtr]::Zero -and [W32.Win32]::GetClientRect($h2w, [ref]$rc2)) {
-                  $c2w = $rc2.Right - $rc2.Left; $c2h = $rc2.Bottom - $rc2.Top
+                $c2w = 0; $c2h = 0; $o2x = 0; $o2y = 0
+                if ($h2w -ne [IntPtr]::Zero -and [W32.Win32]::GetWindowRect($h2w, [ref]$rc2)) {
+                  $c2w = $rc2.Right - $rc2.Left; $c2h = $rc2.Bottom - $rc2.Top; $o2x = $rc2.Left; $o2y = $rc2.Top
+                }
+                if ($c2w -le 0 -or $c2h -le 0) {
+                  if ($h2w -ne [IntPtr]::Zero -and [W32.Win32]::GetClientRect($h2w, [ref]$rc2)) {
+                    $c2w = $rc2.Right - $rc2.Left; $c2h = $rc2.Bottom - $rc2.Top
+                    $p20 = New-Object W32.Win32+POINT
+                    if ([W32.Win32]::ClientToScreen($h2w, [ref]$p20)) { $o2x = $p20.X; $o2y = $p20.Y }
+                  }
                 }
                 if ($c2w -le 0 -or $c2h -le 0) { Write-Host "square shot skipped $name (no client rect)"; return }
                 $bmp2 = New-Object System.Drawing.Bitmap $c2w, $c2h
                 $g2 = [System.Drawing.Graphics]::FromImage($bmp2)
                 $mode2 = "printwindow"
-                if ($c2w -le $scr.Width -and $c2h -le $scr.Height) {
-                  $pt2 = New-Object W32.Win32+POINT
-                  if ([W32.Win32]::ClientToScreen($h2w, [ref]$pt2)) {
-                    try {
-                      [W32.Win32]::SetForegroundWindow($h2w) | Out-Null
-                      Start-Sleep -Milliseconds 150
-                      $g2.CopyFromScreen($pt2.X, $pt2.Y, 0, 0, (New-Object System.Drawing.Size $c2w, $c2h))
-                      $mode2 = "screen"
-                    } catch { $mode2 = "printwindow" }
-                  }
+                if ($c2w -le $scr.Width -and $c2h -le $scr.Height -and $o2x -ge 0 -and $o2y -ge 0) {
+                  try {
+                    [W32.Win32]::SetForegroundWindow($h2w) | Out-Null
+                    Start-Sleep -Milliseconds 150
+                    $g2.CopyFromScreen($o2x, $o2y, 0, 0, (New-Object System.Drawing.Size $c2w, $c2h))
+                    $mode2 = "screen"
+                  } catch { $mode2 = "printwindow" }
                 }
                 if ($mode2 -ne "screen" -and $h2w -ne [IntPtr]::Zero) {
                   $hdc2 = $g2.GetHdc()
