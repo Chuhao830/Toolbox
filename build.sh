@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 # ============================================================================
-# 工具箱 Toolbox v1.5.5 —— Linux/macOS 交叉发布 win-x64 全部交付物
+# 工具箱 Toolbox v1.5.6 —— Linux/macOS 交叉发布 win-x64 全部交付物
 # 用法：bash build.sh
 # 前提：已安装 .NET 8 SDK（https://dotnet.microsoft.com/download/dotnet/8.0）
 # 产物（脚本所在目录）：
-#   工具箱_v1.5.5.exe                 单文件自包含（约 64MB，免解压直接双击）
-#   工具箱_v1.5.5_免解压便携版.zip     文件夹版（零系统盘临时解压，约 60MB）
-#   工具箱_v1.5.5_源码.zip            源码 + 文档 + 打包脚本
+#   工具箱_v1.5.6.exe                 单文件自包含（约 64MB，免解压直接双击）
+#   工具箱_v1.5.6_免解压便携版.zip     文件夹版（零系统盘临时解压，约 60MB）
+#   工具箱_v1.5.6_源码.zip            源码 + 文档 + 打包脚本
 # ============================================================================
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJ="$ROOT/CAPToolbox"
-VER="1.5.5"
+VER="1.5.6"
 NAME="工具箱_v${VER}"
 
 export PATH="$HOME/.dotnet:$PATH"
