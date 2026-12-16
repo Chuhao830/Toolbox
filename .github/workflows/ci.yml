@@ -457,6 +457,27 @@ jobs:
               } catch { Write-Host "square shot failed $name : $_" }
             }
             Save-Shot2 $p2 "sq_00_tolerance"
+            # v1.5.9: capture the fit sub-page in square (Win10 follow-system) mode to verify dynamic matrix geometry
+            try {
+              $rootF = [System.Windows.Automation.AutomationElement]::RootElement
+              $pidF = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $p2.Id)
+              $winF = $rootF.FindFirst([System.Windows.Automation.TreeScope]::Children, $pidF)
+              if ($winF -ne $null) {
+                $fitCondF = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $tabFit)
+                $fitElsF = $winF.FindAll([System.Windows.Automation.TreeScope]::Descendants, $fitCondF)
+                $fitElF = $null
+                foreach ($fe in $fitElsF) {
+                  $fr = $fe.Current.BoundingRectangle
+                  if ((-not $fe.Current.IsOffscreen) -and $fr.Width -gt 0 -and $fr.Height -gt 0) { $fitElF = $fe; break }
+                }
+                if ($fitElF -ne $null) {
+                  $fitElF.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                  Start-Sleep -Seconds 2
+                  Save-Shot2 $p2 "sq_02_fit"
+                  Write-Host "square fit shot saved (candidates=$($fitElsF.Count))"
+                } else { Write-Host "square: fit switch not found (candidates=$($fitElsF.Count))" }
+              }
+            } catch { Write-Host "square fit UIA failed (non-blocking): $_" }
             try {
               $root2 = [System.Windows.Automation.AutomationElement]::RootElement
               $pidCond2 = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $p2.Id)
