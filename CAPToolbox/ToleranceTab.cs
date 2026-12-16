@@ -1333,6 +1333,8 @@ namespace Toolbox
         private bool _editing;
         private string _beginText = "100";
         private RectangleF _valueRect;
+        // 数值墨迹几何（OnPaint 测量缓存）：编辑框据此与自绘数值严格重合，杜绝选中/未选中跳位。
+        private float _valX, _valW;
 
         public event EventHandler Changed;
 
@@ -1345,6 +1347,17 @@ namespace Toolbox
         private const TextFormatFlags NoPad =
             TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.Left | TextFormatFlags.NoPrefix;
 
+        // 编辑框相对自绘墨迹的像素补偿（CI 真机校准：零边距+左对齐后理论为 0）。
+        private const int EditDx = 0;
+        private const int EditTop = 0;
+        private const int EditHeight = 30;
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+        private const int EM_SETMARGINS = 0x00D3;
+        private const int EC_LEFTMARGIN = 1;
+        private const int EC_RIGHTMARGIN = 2;
+
         public NominalField()
         {
             DoubleBuffered = true;
@@ -1356,13 +1369,24 @@ namespace Toolbox
             {
                 BorderStyle = BorderStyle.None,
                 Font = Theme.F(12f, FontStyle.Bold),
-                TextAlign = HorizontalAlignment.Center,
+                // 旧版 Center + Bounds 左右外扩 5px + 高 25，是进入编辑瞬间数字水平/垂直跳位的根因；
+                // 改为与自绘数值一致的左对齐、同一 30 高行盒（文本垂直居中，基线≈自绘 baseY=21）。
+                TextAlign = HorizontalAlignment.Left,
                 BackColor = Color.White,
                 ForeColor = Theme.Ink,
-                Visible = false
+                Visible = false,
+                Name = "NominalValueEdit"   // UIA AutomationId，供 CI 定位公称尺寸编辑框（极限/配合两实例同名，取可见者）
             };
             _edit.Text = "100";
-            _edit.TextChanged += (s, e) => Changed?.Invoke(this, EventArgs.Empty);
+            // 去掉系统 Edit 默认左右内边距，让文本左缘精确贴齐 Bounds.X（与自绘 valX 重合）。
+            _edit.HandleCreated += (s, e) =>
+                SendMessage(_edit.Handle, EM_SETMARGINS, (IntPtr)(EC_LEFTMARGIN | EC_RIGHTMARGIN), IntPtr.Zero);
+            _edit.TextChanged += (s, e) =>
+            {
+                if (_editing) SyncEditBounds();   // 输入时编辑框宽度跟随文本，避免与右侧 mm 重叠
+                Invalidate();                       // 重算 mm/下划线随新数值宽度移动
+                Changed?.Invoke(this, EventArgs.Empty);
+            };
             _edit.KeyDown += (s, e) =>
             {
                 if (e.KeyCode == Keys.Enter) { Commit(); e.SuppressKeyPress = true; }
@@ -1416,15 +1440,23 @@ namespace Toolbox
                 float labW = DrawBaseline(g, "公称尺寸", fLab, Theme.Ink, x, baseY);
                 x += labW + 12;
 
-                // 数值（粗体），记录命中矩形
+                // 数值（粗体）：测量并缓存几何，供编辑框严格重合；记录命中矩形
                 string val = string.IsNullOrEmpty(_edit.Text) ? "100" : _edit.Text;
-                float valW = DrawBaseline(g, val, fVal, Theme.Ink, x, baseY);
-                _valueRect = new RectangleF(x - 3, baseY - 16, valW + 6, 19);
+                var szVal = TextRenderer.MeasureText(g, val, fVal, Size.Empty, NoPad);
+                _valX = x;
+                _valW = szVal.Width;
+                _valueRect = new RectangleF(x - 3, baseY - 16, _valW + 6, 19);
 
-                // 数值下划线（1.4px 中性灰，对应预览稿 .size-input 下划线）
-                using (var pen = new Pen(Theme.CardLineStrong, 1.4f))
-                    g.DrawLine(pen, x - 1, baseY + 3.2f, x + valW + 1, baseY + 3.2f);
-                x += valW + 8;
+                // 非编辑态才自绘数值与下划线；编辑态由同位置 TextBox 接管（白底盖住，避免重影/穿线）。
+                if (!_editing)
+                {
+                    DrawBaseline(g, val, fVal, Theme.Ink, x, baseY);
+
+                    // 数值下划线（1.4px 中性灰，对应预览稿 .size-input 下划线）
+                    using (var pen = new Pen(Theme.CardLineStrong, 1.4f))
+                        g.DrawLine(pen, x - 1, baseY + 3.2f, x + _valW + 1, baseY + 3.2f);
+                }
+                x += _valW + 8;
 
                 // 单位 mm
                 DrawBaseline(g, "mm", fUnit, Theme.Ink2, x, baseY);
@@ -1456,13 +1488,29 @@ namespace Toolbox
         {
             _editing = true;
             _beginText = _edit.Text;
-            // 编辑框覆盖数值区：白底不透明盖住自绘数值；高度略放大以容纳 TextBox 内部行高
-            _edit.Bounds = new Rectangle((int)_valueRect.X - 2, (int)_valueRect.Y - 3,
-                                         (int)_valueRect.Width + 4, (int)_valueRect.Height + 6);
+            // 与自绘数值同一左缘、同一 30 高行盒（单行 TextBox 文本垂直居中，基线≈自绘 baseY=21），
+            // 左对齐 + 零边距：进入编辑时数字像素位置不变，仅出现选区/光标。
+            SyncEditBounds();
             _edit.Visible = true;
             _edit.BringToFront();
             _edit.Focus();
             _edit.SelectAll();
+        }
+
+        /// <summary>按当前文本宽度同步编辑框 Bounds（左缘固定为 _valX，宽度跟随文本，避免与 mm 重叠）。</summary>
+        private void SyncEditBounds()
+        {
+            int valW;
+            using (var fVal = Theme.F(12f, FontStyle.Bold))
+            {
+                string val = string.IsNullOrEmpty(_edit.Text) ? "100" : _edit.Text;
+                valW = TextRenderer.MeasureText(val, fVal, Size.Empty, NoPad).Width;
+            }
+            _edit.Bounds = new Rectangle(
+                (int)Math.Round(_valX) + EditDx,
+                EditTop,
+                valW + 6,
+                EditHeight);
         }
 
         private void Commit()

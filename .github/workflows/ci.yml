@@ -158,6 +158,40 @@ jobs:
                     # Tolerance tab: switch to the fit sub-page (ModeSwitch is a real Button now) and capture it.
                     # Two ModeSwitch instances exist (one per sub-page); pick the visible one.
                     if ($t.f -eq "tab1_tolerance") {
+                      # === v1.5.4 nominal-size jump check: capture idle vs editing states of the
+                      # NominalField value box (real mouse click; UIA Invoke cannot focus a custom
+                      # Control's inner TextBox the way a user click does). Non-blocking. ===
+                      try {
+                        if (-not ("W32.Win32Mouse" -as [type])) {
+                          Add-Type -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, uint d, System.IntPtr e);' -Name Win32Mouse -Namespace W32
+                        }
+                        $nomCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::AutomationIdProperty, "NominalValueEdit")
+                        $nomEdits = $mainWin.FindAll([System.Windows.Automation.TreeScope]::Descendants, $nomCond)
+                        $nomEl = $null
+                        foreach ($ne in $nomEdits) {
+                          $nr = $ne.Current.BoundingRectangle
+                          if ((-not $ne.Current.IsOffscreen) -and $nr.Width -gt 0 -and $nr.Height -gt 0) { $nomEl = $ne; break }
+                        }
+                        if ($nomEl -ne $null) {
+                          $nr = $nomEl.Current.BoundingRectangle
+                          $nx = [int]($nr.Left + $nr.Width / 2); $ny = [int]($nr.Top + $nr.Height / 2)
+                          [W32.Win32Mouse]::SetCursorPos($nx, $ny) | Out-Null
+                          Start-Sleep -Milliseconds 300
+                          [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
+                          Start-Sleep -Milliseconds 60
+                          [W32.Win32Mouse]::mouse_event(0x0004,0,0,0,[System.IntPtr]::Zero)
+                          Start-Sleep -Milliseconds 700
+                          Save-Shot "nom_edit"
+                          Write-Host "nominal edit shot at $nx,$ny (rect=$nr)"
+                          # Park on the title bar to blur the value box (Commit -> idle self-drawn state).
+                          $wrN = $mainWin.Current.BoundingRectangle
+                          [W32.Win32Mouse]::SetCursorPos([int]($wrN.Left + 220), [int]($wrN.Top + 14)) | Out-Null
+                          Start-Sleep -Milliseconds 700
+                          Save-Shot "nom_idle"
+                          Write-Host "nominal idle shot after blur"
+                        } else { Write-Host "WARN visible NominalValueEdit not found (candidates=$($nomEdits.Count))" }
+                      } catch { Write-Host "nominal jump check failed (non-blocking): $_" }
+
                       try {
                         $fitCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $tabFit)
                         $fitEls = $mainWin.FindAll([System.Windows.Automation.TreeScope]::Descendants, $fitCond)
