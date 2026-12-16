@@ -235,6 +235,19 @@ namespace Toolbox
                 x += b.Width - 1;
             }
             _btns[0].Active = true;
+
+            // 最左缘遮罩：首个 TabButton 是独立 HWND，其最左列在焦点/hover 态可能露出系统 1px 灰边
+            // （与相邻按钮接缝同源；中间接缝已用重叠 1px 消除，最左缘无相邻窗口覆盖）。用 2px 白色
+            // 无边框 Panel 盖住该列；该区域在选中胶囊/圆点之外，不影响点击与视觉。
+            var leftMask = new Panel
+            {
+                Location = new Point(_btns[0].Left, 0),
+                Size = new Size(2, Height),
+                BackColor = Color.White,
+                BorderStyle = BorderStyle.None
+            };
+            Controls.Add(leftMask);
+            leftMask.BringToFront();
         }
 
         public int SelectedIndex => _selected;
