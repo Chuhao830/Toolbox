@@ -550,7 +550,8 @@ namespace Toolbox
                 // ComboBox 被系统压缩时 Top 仍是设计值（压缩只改高度），直接补高并保持 Top，
                 // 避免按被污染的中心重算导致整框上移（v1.5.6 公差筛选行对齐修复）。
                 const int StdH = 30;
-                if (c.Dock == DockStyle.None && c.Height < StdH)
+                bool absolute = c.Dock == DockStyle.None;
+                if (absolute && c.Height < StdH)
                 {
                     if (cb0 != null)
                     {
@@ -565,16 +566,37 @@ namespace Toolbox
                 }
                 if (c is TextBox tb) tb.BorderStyle = BorderStyle.None;
                 else if (c is NumericUpDown nud) nud.BorderStyle = BorderStyle.None;
+
+                // v1.5.7：绝对定位控件的外框高度强制标准 30。ComboBox 在句柄创建/字体时序下
+                // 即使 IntegralHeight=false 也可能把 Height 压回 ItemHeight 高度（约 27~28），
+                // frame 若直接复制 c.Size 会变矮；内部 ComboBox 作为 HWND 子控件又会溢出，
+                // 盖住外框底边（真机/CI 像素均见底边直线段缺失，只剩左右竖边与圆角外缘）。
+                int frameW = c.Width;
+                int frameH = absolute ? Math.Max(c.Height, StdH) : c.Height;
                 var frame = new RoundFrame
                 {
                     Dock = c.Dock,
                     Anchor = c.Anchor,
                     Margin = c.Margin,
                     Location = c.Location,
-                    Size = c.Size
+                    Size = new Size(frameW, frameH)
                 };
-                c.Dock = DockStyle.Fill;
-                c.Margin = new Padding(0);
+
+                if (absolute && cb0 != null)
+                {
+                    // 绝对定位下拉框：显式内缩到 frame 显示区（不用 Dock=Fill），
+                    // 保证 ComboBox 窗口严格位于外框边框内侧，绝不溢出覆盖底边。
+                    int pad = frame.Padding.Left;
+                    c.Dock = DockStyle.None;
+                    c.Margin = new Padding(0);
+                    c.Location = new Point(pad, pad);
+                    c.Size = new Size(Math.Max(1, frameW - pad * 2), Math.Max(1, frameH - pad * 2));
+                }
+                else
+                {
+                    c.Dock = DockStyle.Fill;
+                    c.Margin = new Padding(0);
+                }
                 parent.Controls.Remove(c);
                 frame.Controls.Add(c);
                 parent.Controls.Add(frame);
