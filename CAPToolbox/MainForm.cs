@@ -62,7 +62,7 @@ namespace Toolbox
             };
             ((SettingsTab)_pages[3]).AppearanceChanged += OnAppearanceChanged;
 
-            // 标签条（单一自绘控件：底线贯穿、选中段覆盖，杜绝多按钮接缝/切换残留）
+            // 标签条（4 张独立 Arous 卡片式 Tab，UIA 可逐页切换）
             string[] names = { "公差查询", "螺纹查询", "质量计算", "设置" };
             _tabStrip = new TabBar(names) { Dock = DockStyle.Top };
             _tabStrip.TabChanged += SelectTab;
@@ -203,8 +203,8 @@ namespace Toolbox
         }
     }
 
-    /// <summary>标签条容器：白底 + 一条贯穿底线 + 选中段青绿指示条；内部为真实 Button（UIA/键盘可访问，CI 可逐页点击）。
-    /// 按钮无缝连续排列、高度不覆盖底部指示条，按钮自身不画底线，根治多按钮间隙接缝与切换残留。</summary>
+    /// <summary>标签条容器：灰底上排列 4 张独立 Arous 卡片式 Tab（真实 Button，UIA/键盘可访问，CI 可逐页点击）。
+    /// 卡片间留缝、各自描边，选中卡浅青底 + 青绿边；切换由 TabButton.Active 重绘，无接缝残留。</summary>
     internal class TabBar : Panel
     {
         private readonly TabButton[] _btns;
@@ -218,38 +218,27 @@ namespace Toolbox
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
 
             _btns = new TabButton[names.Length];
+            // v1.5.9 Arous 卡片化：4 个 Tab 为各自独立的白卡，卡间留 10px 灰底缝隙；
+            // 不再重叠 1px、不再用最左遮罩（旧重叠是为消除连体胶囊的 HWND 接缝，独立卡片自带描边后无需）。
+            const int gap = 10;
+            const int cardH = 34;
             int x = 18;
             for (int i = 0; i < names.Length; i++)
             {
                 var b = new TabButton(i + 1, names[i])
                 {
                     Left = x,
-                    Top = 1,
-                    Height = 40   // v1.5.5：胶囊在 42 高 TabBar 内垂直居中（上下各留 1px）
+                    Top = (Height - cardH) / 2,   // 卡片在 42 高 TabBar 内垂直居中（上下各 4px）
+                    Height = cardH
                 };
                 b.Width = b.PreferredWidth;
                 int idx = i;
                 b.Click += (s, e) => Select(idx);
                 _btns[i] = b;
                 Controls.Add(b);
-                // 相邻按钮重叠 1px（后加入者 z-order 更高、不透明底覆盖交界），彻底消除两个独立
-                // HWND 接缝处系统绘制的 1px 灰竖线（hover/焦点后残留）；胶囊左右各内缩 2px，不会被切。
-                x += b.Width - 1;
+                x += b.Width + gap;
             }
             _btns[0].Active = true;
-
-            // 最左缘遮罩：首个 TabButton 是独立 HWND，其最左列在焦点/hover 态可能露出系统 1px 灰边
-            // （与相邻按钮接缝同源；中间接缝已用重叠 1px 消除，最左缘无相邻窗口覆盖）。用 2px 白色
-            // 无边框 Panel 盖住该列；该区域在选中胶囊/圆点之外，不影响点击与视觉。
-            var leftMask = new Panel
-            {
-                Location = new Point(_btns[0].Left, 0),
-                Size = new Size(2, Height),
-                BackColor = Theme.PageBg,
-                BorderStyle = BorderStyle.None
-            };
-            Controls.Add(leftMask);
-            leftMask.BringToFront();
         }
 
         public int SelectedIndex => _selected;
@@ -377,7 +366,8 @@ namespace Toolbox
             using (var g = CreateGraphics())
             {
                 var sz = TextRenderer.MeasureText(g, text, Font);
-                PreferredWidth = sz.Width + 46;
+                // v1.5.9 卡片内边距：左 14 + 圆点 18 + 间距 8 + 文字 + 右 16
+                PreferredWidth = sz.Width + 56;
             }
         }
 
@@ -385,39 +375,44 @@ namespace Toolbox
         {
             var g = e.Graphics;
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
-            var rect = new Rectangle(0, 0, Width, Height);
+
+            // 按钮 HWND 底与 TabBar 同色（卡片占满按钮，此填充仅兜底边缘）
             using (var br = new SolidBrush(Theme.PageBg))
-                g.FillRectangle(br, rect);
+                g.FillRectangle(br, new Rectangle(0, 0, Width, Height));
 
-            // 悬停浅底（未选中时极淡反馈；选中态由下方 TealLl 胶囊表达，不叠加）
-            if (_hover && !Active)
-            {
-                int hcr = Theme.CornerRadius > 0 ? Math.Min(8, Theme.CornerRadius) : 0;
-                using (var hp = Glyph.RoundedRect(new Rectangle(2, 1, Width - 4, Height - 2), hcr))
-                using (var hb = new SolidBrush(Color.FromArgb(0xF4, 0xF8, 0xF8)))
-                    g.FillPath(hb, hp);
-            }
+            // ===== v1.5.9 Arous 卡片化：每个 Tab 是一张独立卡片，灰底(243)上白卡 + 1px 细边，与背景明确区分 =====
+            int cr = Theme.CornerRadius > 0 ? Math.Min(8, Theme.CornerRadius) : 0;
+            var cardRect = new RectangleF(0.5f, 0.5f, Width - 1f, Height - 1f);
 
-            // 选中胶囊（圆角跟随全局设置；直角模式为直角）。左右各内缩 2px：相邻按钮重叠 1px 时，
-            // 后一个按钮的不透明底只会盖住本按钮最右 1px 外沿，切不到圆角胶囊。
+            Color fill, border;
             if (Active)
             {
-                int cr = Theme.CornerRadius > 0 ? Math.Min(8, Theme.CornerRadius) : 0;
-                var capRect = new Rectangle(2, 1, Width - 4, Height - 2);
-                using (var path = Glyph.RoundedRect(capRect, cr))
-                using (var br = new SolidBrush(Theme.TealLl))
-                {
-                    g.FillPath(br, path);
-                    // v1.5.5：灰底上给胶囊一圈极淡青绿描边，保证选中态边缘清晰（直角态同样为直角）
-                    using (var pen = new Pen(Color.FromArgb(0x45, Theme.Teal.R, Theme.Teal.G, Theme.Teal.B), 1f))
-                        g.DrawPath(pen, path);
-                }
+                fill = Theme.TealLl;                                                        // 选中：浅青底
+                border = Color.FromArgb(0x80, Theme.Teal.R, Theme.Teal.G, Theme.Teal.B);    // 青绿描边
+            }
+            else if (_hover)
+            {
+                fill = Color.FromArgb(0xF6, 0xFA, 0xF9);                                    // 未选中 hover：极浅青
+                border = Theme.CardLineStrong;                                              // 描边加深
+            }
+            else
+            {
+                fill = Color.White;                                                         // 未选中：白卡
+                border = Theme.CardLine;                                                    // Arous 1px 细边
             }
 
+            using (var path = Glyph.RoundedRect(cardRect, cr))
+            {
+                using (var fb = new SolidBrush(fill)) g.FillPath(fb, path);
+                using (var bp = new Pen(border, 1f)) g.DrawPath(bp, path);
+            }
+
+            // ===== 步骤圆点 + 数字 =====
             int cy = Height / 2;
-            int dot = 19;
-            int dx = 16;
+            int dot = 18;
+            int dx = 14;
             var dotRect = new Rectangle(dx, cy - dot / 2, dot, dot);
             if (Active)
             {
@@ -433,13 +428,9 @@ namespace Toolbox
             }
             else
             {
-                // v1.5.8：未选中改为「白底 + 灰青描边 + 深灰数字」。原浅灰底(215,222,225)+白数字
-                // 与 243 背景对比仅约 1.3:1，数字 2/3/4 几乎隐形、整体像与背景重合。
-                // 空心步骤点既保证数字清晰，又保持轻盈、不抢选中青绿胶囊的视觉焦点。
-                using (var db = new SolidBrush(Color.White))
+                // 未选中：浅灰实底圆点 + 深灰数字（白卡上清晰，且不抢选中青绿焦点）
+                using (var db = new SolidBrush(Theme.Line))
                     g.FillEllipse(db, dotRect);
-                using (var dp = new Pen(Color.FromArgb(0xC2, 0xCE, 0xD2), 1.2f))
-                    g.DrawEllipse(dp, dotRect);
                 using (var nf = Theme.F(9f, FontStyle.Bold))
                 using (var nb = new SolidBrush(TabInactiveText))
                 {
@@ -448,12 +439,12 @@ namespace Toolbox
                 }
             }
 
-            // v1.5.8：未选中文字用比 Theme.Sub 更深的专用灰（约 7.5:1 对比），选中仍为青绿粗体
+            // ===== 文字：选中青绿粗体，未选中深灰常规 =====
             Color tc = Active ? Theme.TealDark : TabInactiveText;
             using (var tf = Theme.F(10.5f, Active ? FontStyle.Bold : FontStyle.Regular))
             using (var tb = new SolidBrush(tc))
             {
-                var tr = new RectangleF(dx + dot + 8, 0, Width - dx - dot - 12, Height);
+                var tr = new RectangleF(dx + dot + 8, 0, Width - dx - dot - 24, Height);
                 var sf = new StringFormat { LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap };
                 g.DrawString(Text, tf, tb, tr, sf);
             }
