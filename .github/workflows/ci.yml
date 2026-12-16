@@ -61,7 +61,7 @@ jobs:
           # Win32 for window resize + PrintWindow. The CI screen is only 1024x768 and the app
           # auto-maximizes there, so Settings stacks vertically. Restore + resize to 1366x820
           # (real-PC width) and capture the whole window via PrintWindow to verify the wide layout.
-          Add-Type -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int cx, int cy, uint f); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c); [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint f); [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r); public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }' -Name Win32 -Namespace W32
+          Add-Type -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int cx, int cy, uint f); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c); [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint f); [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r); [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, out RECT r); public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }' -Name Win32 -Namespace W32
 
           # Window size is forced by the app itself via the --shot-w=1366 launch arg (see Start-Process
           # above); this is reliable on the 1024x768 CI screen where the app otherwise auto-maximizes.
@@ -70,13 +70,17 @@ jobs:
           function Save-Shot($name) {
             try {
               $hwnd = $p.MainWindowHandle
-              # 位图尺寸跟随窗口逻辑大小（GetWindowRect 不受虚拟屏 clamp 影响；--shot-h=1400 时设置页一屏截全）
-              $w = 1366; $h = 820
+              # PrintWindow(flag=2) 按整窗绘制，位图=应用 --shot-w/--shot-h 设定的整窗逻辑尺寸。
+              # 不能用 GetWindowRect/GetClientRect：虚拟屏 1024x768 会把它们 clamp 成 1044x788（裁掉底部）。
+              $w = 1366; $h = 1400
               try {
                 $rc = New-Object W32.Win32+RECT
-                if ([W32.Win32]::GetWindowRect($hwnd, [ref]$rc)) {
-                  $rw = $rc.Right - $rc.Left; $rh = $rc.Bottom - $rc.Top
-                  if ($rw -ge 800 -and $rh -ge 600) { $w = $rw; $h = $rh }
+                if ([W32.Win32]::GetClientRect($hwnd, [ref]$rc)) {
+                  Write-Host ("  clientrect=" + ($rc.Right-$rc.Left) + "x" + ($rc.Bottom-$rc.Top))
+                }
+                $wr = New-Object W32.Win32+RECT
+                if ([W32.Win32]::GetWindowRect($hwnd, [ref]$wr)) {
+                  Write-Host ("  winrect=" + ($wr.Right-$wr.Left) + "x" + ($wr.Bottom-$wr.Top))
                 }
               } catch {}
               $bmp = New-Object System.Drawing.Bitmap $w, $h
@@ -316,10 +320,27 @@ jobs:
                     Start-Sleep -Milliseconds 900
                     Save-Shot "tab4b_settings_bottom"
                     Write-Host "WM_VSCROLL SB_BOTTOM shot saved (targets=$hit)"
+                    $scrolledV = $true
                   } else {
-                    Write-Host "no WS_VSCROLL pane found; settings bottom not captured"
+                    Write-Host "no WS_VSCROLL pane found; trying real mouse wheel"
                   }
                 } catch { Write-Host "WM_VSCROLL fallback failed: $_" }
+                # 真实鼠标滚轮兜底：UIA ScrollPattern 与 WS_VSCROLL 样式在 WinForms Panel 上均不可靠，
+                # 直接把光标移到设置页内容区中央发 WHEEL 事件（物理坐标在 1024x768 屏内），最接近用户操作。
+                try {
+                  if (-not $scrolledV) {
+                    [W32.Win32Mouse]::SetCursorPos(500, 470) | Out-Null
+                    Start-Sleep -Milliseconds 400
+                    for ($i=0; $i -lt 20; $i++) {
+                      [W32.Win32Mouse]::mouse_event(0x0800,0,0,[uint32]([int32](-120)),[System.IntPtr]::Zero)
+                      Start-Sleep -Milliseconds 45
+                    }
+                    Start-Sleep -Milliseconds 900
+                    Save-Shot "tab4b_settings_bottom"
+                    Write-Host "mouse-wheel bottom shot saved"
+                    $scrolledV = $true
+                  }
+                } catch { Write-Host "mouse wheel fallback failed: $_" }
               } catch { Write-Host "settings scroll block failed (non-blocking): $_" }
             } else { Write-Host "WARN no main window; launch shot only" }
           } catch { Write-Host "UIA diagnostic error (non-blocking): $_" }
@@ -387,14 +408,7 @@ jobs:
             function Save-Shot2($proc, $name) {
               try {
                 $hwnd2 = $proc.MainWindowHandle
-                $w2 = 1366; $h2 = 820
-                try {
-                  $rc2 = New-Object W32.Win32+RECT
-                  if ([W32.Win32]::GetWindowRect($hwnd2, [ref]$rc2)) {
-                    $rw2 = $rc2.Right - $rc2.Left; $rh2 = $rc2.Bottom - $rc2.Top
-                    if ($rw2 -ge 800 -and $rh2 -ge 600) { $w2 = $rw2; $h2 = $rh2 }
-                  }
-                } catch {}
+                $w2 = 1366; $h2 = 1400
                 $bmp2 = New-Object System.Drawing.Bitmap $w2, $h2
                 $g2 = [System.Drawing.Graphics]::FromImage($bmp2)
                 $ok2 = $false
