@@ -476,11 +476,18 @@ namespace Toolbox
             BackColor = Color.White;
             SyncPadding();
         }
-        /// <summary>圆角态内缩 2px，确保子控件矩形角落在圆角弧内不穿帮；直角态内缩 1px 贴近原生。</summary>
+        /// <summary>
+        /// 圆角态左右内缩 2px，确保子控件矩形角落在圆角弧内不穿帮；上下仅内缩 1px。
+        /// 原因：ComboBox 最小高度≈PreferredHeight（10.5pt 字体在 96DPI 下为 28），
+        /// 若上下各缩 2，frame 高 30 时可用高度仅 26，ComboBox 被系统钳制回 28 并向下溢出，
+        /// 其 HWND 白底会盖住 frame 底边（真机/CI 均见底边直线段缺失）。上下各 1 时可用 28=prefH，
+        /// 且水平内缩 2 已让控件角点落在 r=4 圆角弧内，不会穿帮。直角态四边 1px 贴近原生。
+        /// </summary>
         private void SyncPadding()
         {
             int r = EffectiveRadius;
-            Padding = new Padding(r >= 3 ? 2 : 1);
+            int px = r >= 3 ? 2 : 1;
+            Padding = new Padding(px, 1, px, 1);
         }
         public void RefreshRadius() { SyncPadding(); Invalidate(); }
         protected override void OnPaint(PaintEventArgs e)
@@ -584,13 +591,27 @@ namespace Toolbox
 
                 if (absolute && cb0 != null)
                 {
-                    // 绝对定位下拉框：显式内缩到 frame 显示区（不用 Dock=Fill），
-                    // 保证 ComboBox 窗口严格位于外框边框内侧，绝不溢出覆盖底边。
-                    int pad = frame.Padding.Left;
+                    // 绝对定位下拉框：显式内缩到 frame 显示区（不用 Dock=Fill），保证 ComboBox 窗口
+                    // 严格位于外框边框内侧。Padding 为非对称（左右 2 保圆角、上下 1 保底边），
+                    // 故垂直可用高 = frameH-2 = 28，恰好等于 10.5pt 字体的 PreferredHeight(28)，
+                    // 不会被系统钳制溢出；combo 底部止于 frame 内 y28，外框底边 y29 完整可见。
+                    int pl = frame.Padding.Left, pt = frame.Padding.Top;
+                    int pr = frame.Padding.Right, pb = frame.Padding.Bottom;
                     c.Dock = DockStyle.None;
                     c.Margin = new Padding(0);
-                    c.Location = new Point(pad, pad);
-                    c.Size = new Size(Math.Max(1, frameW - pad * 2), Math.Max(1, frameH - pad * 2));
+                    int availH = Math.Max(1, frameH - pt - pb);
+                    c.Size = new Size(Math.Max(1, frameW - pl - pr), availH);
+                    int realH = c.Height;   // 系统可能把小于 PreferredHeight 的高度抬到 prefH
+                    if (realH > availH)
+                    {
+                        // 高 DPI/大字体下 prefH 更大：加高 frame 容纳，并上移保持与原控件同中线
+                        int extra = realH - availH;
+                        frame.Height = frameH + extra;
+                        frame.Top -= extra / 2;
+                        availH = realH;
+                    }
+                    c.Location = new Point(pl, pt);
+                    c.Size = new Size(Math.Max(1, frameW - pl - pr), availH);
                 }
                 else
                 {
@@ -607,8 +628,8 @@ namespace Toolbox
                 {
                     try
                     {
-                        DiagLog.Write($"[Wrap] w={frame.Width} h={frame.Height} pad={frame.Padding.Left} r={frame.EffectiveRadius} " +
-                                  $"cbBounds={cb0.Bounds} cbPrefH={cb0.PreferredHeight} itemH={cb0.ItemHeight} " +
+                        DiagLog.Write($"[Wrap] w={frame.Width} h={frame.Height} padL={frame.Padding.Left} padT={frame.Padding.Top} r={frame.EffectiveRadius} " +
+                                  $"cbBounds={cb0.Bounds} cbBottom={cb0.Bottom} frameBottom={frame.Height - 1} cbPrefH={cb0.PreferredHeight} " +
                                   $"font={cb0.Font.Size}pt dpi={cb0.DeviceDpi} parent={parent.GetType().Name}");
                     }
                     catch { }
