@@ -278,6 +278,9 @@ namespace Toolbox
     /// <summary>标签按钮：数字圆点 + 文字 + 选中浅底（圆角跟随全局）；不画底部指示条（由 TabBar 统一绘制）。</summary>
     internal class TabButton : Button
     {
+        // v1.5.8：未选中步骤标签专用深灰（在 243 页面底上对比约 7.5:1，明显优于 Theme.Sub 的偏淡观感）
+        private static readonly Color TabInactiveText = Color.FromArgb(0x4A, 0x56, 0x5E);
+
         public int Num { get; }
         private bool _active;
         private bool _hover;
@@ -416,16 +419,37 @@ namespace Toolbox
             int dot = 19;
             int dx = 16;
             var dotRect = new Rectangle(dx, cy - dot / 2, dot, dot);
-            using (var db = new SolidBrush(Active ? Theme.Teal : Color.FromArgb(0xD7, 0xDE, 0xE1)))
-                g.FillEllipse(db, dotRect);
-            using (var nf = Theme.F(9f, FontStyle.Bold))
-            using (var nb = new SolidBrush(Color.White))
+            if (Active)
             {
-                var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-                g.DrawString(Num.ToString(), nf, nb, dotRect, sf);
+                // 选中：青绿实底 + 白数字
+                using (var db = new SolidBrush(Theme.Teal))
+                    g.FillEllipse(db, dotRect);
+                using (var nf = Theme.F(9f, FontStyle.Bold))
+                using (var nb = new SolidBrush(Color.White))
+                {
+                    var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+                    g.DrawString(Num.ToString(), nf, nb, dotRect, sf);
+                }
+            }
+            else
+            {
+                // v1.5.8：未选中改为「白底 + 灰青描边 + 深灰数字」。原浅灰底(215,222,225)+白数字
+                // 与 243 背景对比仅约 1.3:1，数字 2/3/4 几乎隐形、整体像与背景重合。
+                // 空心步骤点既保证数字清晰，又保持轻盈、不抢选中青绿胶囊的视觉焦点。
+                using (var db = new SolidBrush(Color.White))
+                    g.FillEllipse(db, dotRect);
+                using (var dp = new Pen(Color.FromArgb(0xC2, 0xCE, 0xD2), 1.2f))
+                    g.DrawEllipse(dp, dotRect);
+                using (var nf = Theme.F(9f, FontStyle.Bold))
+                using (var nb = new SolidBrush(TabInactiveText))
+                {
+                    var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+                    g.DrawString(Num.ToString(), nf, nb, dotRect, sf);
+                }
             }
 
-            Color tc = Active ? Theme.TealDark : Theme.Sub;
+            // v1.5.8：未选中文字用比 Theme.Sub 更深的专用灰（约 7.5:1 对比），选中仍为青绿粗体
+            Color tc = Active ? Theme.TealDark : TabInactiveText;
             using (var tf = Theme.F(10.5f, Active ? FontStyle.Bold : FontStyle.Regular))
             using (var tb = new SolidBrush(tc))
             {
