@@ -1098,30 +1098,15 @@ namespace Toolbox
                     int startIdx = Array.IndexOf(FitLetters, row.Start);
                     int hGrade = int.Parse(row.H.Substring(1), CultureInfo.InvariantCulture);
 
-                    // v1.5.10e（A 方案）：每行数据格之后的空白补成空格子，让各行右端收在同一条竖线上，
-                    // 不再呈阶梯参差；贴着结果卡的那几行补到卡片左侧白缝处，避免钻到卡下面。
-                    int lastIdx = -1;
-                    for (int k = 0; k < row.Cells.Length; k++)
-                    {
-                        int idx = Array.IndexOf(FitLetters, row.Cells[k]);
-                        if (idx > lastIdx) lastIdx = idx;
-                    }
-                    bool besideCard = ry + DH > _resultRect.Top + 0.5f && ry < _resultRect.Bottom - 0.5f;
-                    int fillTo = 18;
-                    if (besideCard)
-                        fillTo = (int)Math.Floor((_resultRect.X - 10f - RH) / _cw) - 1;
-                    if (fillTo < lastIdx) fillTo = lastIdx;
-
                     for (int ci = 0; ci < 19; ci++)
                     {
                         string letter = FitLetters[ci];
                         bool exists = ci >= startIdx && Array.IndexOf(row.Cells, letter) >= 0;
                         if (!exists) continue;
 
+                        // v1.5.10f（B 方案）：阶梯保留数据本身的样子——每行画到自己最后一个有配对的列，
+                        // 每格宽度恒定、右端必定落在整格竖线上，不拉长、不补空，也不做半格对齐。
                         var cell = new RectangleF(RH + ci * _cw, ry, _cw, DH);
-                        // 该行最后那一格向右拉长，直到与其它行收在同一条竖线上
-                        if (ci == lastIdx && fillTo > lastIdx)
-                            cell.Width = RH + (fillTo + 1) * _cw - cell.X;
                         bool pref = Array.IndexOf(row.Pref, letter) >= 0;
                         g.FillRectangle(pref ? bGreen : bWhite, cell);
                         g.DrawRectangle(pref ? penPref : penCell, cell.X, cell.Y, cell.Width, cell.Height);
