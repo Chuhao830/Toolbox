@@ -478,7 +478,7 @@ namespace Toolbox
         // 下拉框右端伸到壳内右缘、由 ComboCap 盖住系统灰底箭头块并改画细箭头。
         public const int FieldH = 30;
         public const int CapW = 26;
-        public const int TextInset = 7;
+        public const int TextInset = 8;
         private Control _field;
         private bool _isCombo;
         private ComboCap _cap;
@@ -500,7 +500,7 @@ namespace Toolbox
         {
             if (_field == null) return;
             int innerH = Math.Max(1, Height - 2);
-            int left = _isCombo ? 5 : TextInset;
+            int left = _isCombo ? 4 : TextInset;
             int w = Math.Max(1, Width - left - 2);
             if (_isCombo)
             {
@@ -638,19 +638,22 @@ namespace Toolbox
                 if (c.Parent == null || c.Parent is RoundFrame) return;
                 var parent = c.Parent;
                 int idx = parent.Controls.GetChildIndex(c);
+                // 先记录原停靠方式，再 Prepare（Prepare 会把 Dock 置 None，否则所有控件都会被当成绝对定位）
+                var originalDock = c.Dock;
+                var originalBounds = c.Bounds;
                 Prepare(c);
 
                 int stdH = RoundFrame.FieldH;
-                bool absolute = c.Dock == DockStyle.None;
+                bool absolute = originalDock == DockStyle.None;
                 RoundFrame frame;
                 if (absolute)
                 {
                     // 绝对定位：保持设计 Top（控件高度可能被系统压到 23~28），壳高统一 30
-                    frame = WrapField(c, new Rectangle(c.Left, c.Top, c.Width, Math.Max(c.Height, stdH)));
+                    frame = WrapField(c, new Rectangle(originalBounds.X, originalBounds.Y, originalBounds.Width, Math.Max(originalBounds.Height, stdH)));
                 }
                 else
                 {
-                    var dock = c.Dock;
+                    var dock = originalDock;
                     frame = new RoundFrame
                     {
                         Dock = dock,
