@@ -1006,7 +1006,12 @@ namespace Toolbox
             // v1.5.10：结果面板左缘严格落在 js 列左侧那条竖网格线上（原先 +12 留出 14px 白缝，
             // 接缝处竖线断开、看着"错位没对齐"）；右缘距矩阵右边仍 8，纵向仍占 H9–H12 空白区。
             float jsX = RH + 8 * _cw;
-            _resultRect = new RectangleF(jsX, 246, tw - jsX - 8, 208);
+            // v1.5.10b：把左缘吸附到"设备像素"上——矩阵是缩放绘制的，jsX 落在半像素时，
+            // 面板 1px 描边会和上面那条网格线的抗锯齿峰值错开 1~2px，看着就是"没对齐/压住"。
+            // 先算出该竖线在屏幕上的整数像素列，再反推回逻辑坐标，描边就必然和网格线同列。
+            float seamDev = (float)Math.Floor(ox + jsX * scale);
+            float jsXSnap = (seamDev + 0.5f - ox) / scale;
+            _resultRect = new RectangleF(jsXSnap, 246, tw - jsXSnap - 8, 208);
             g.TranslateTransform(ox, oy);
             g.ScaleTransform(scale, scale);
 
@@ -1149,6 +1154,8 @@ namespace Toolbox
             // —— 面板背景：浅底 + 1px 细边 + 圆角（逻辑半径 10，随矩阵缩放）——
             // v1.5.10：左侧两角做直角——接缝处（矩阵 js 列左边界）必须是一条从上贯到下的笔直竖线，
             // 圆角会在接缝上下各留一个 6px 的缺口，看起来就像"错位"。
+            var seamState = g.PixelOffsetMode;
+            g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;   // 描边压在单像素列上，不做双向模糊
             using (var panelPath = Glyph.RoundedRectLeftFlat(new RectangleF(rc.X, rc.Y, rc.Width, rc.Height), Theme.RadiusPanel))
             using (var bPanel = new SolidBrush(Theme.ResultBg))
             using (var pPanel = new Pen(Theme.ResultLine, 1f))
@@ -1156,6 +1163,7 @@ namespace Toolbox
                 g.FillPath(bPanel, panelPath);
                 g.DrawPath(pPanel, panelPath);
             }
+            g.PixelOffsetMode = seamState;
 
             // —— 复制按钮（右上角，白底圆角小方块，命中区同步扩大）——
             float btnS = 26f;
