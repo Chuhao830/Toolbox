@@ -237,8 +237,8 @@ namespace Toolbox
             // 一次性创建 20 个固定单元格并缓存；切换规格只改 Text，不再 Controls.Clear/重建（消除整块色块遮挡）
             var headBg = Theme.HeadBg;
             var subBg = Theme.ColHeadBg;
-            var fHead = Theme.F(9.4f, FontStyle.Bold);
-            var fHead0 = Theme.F(9.0f, FontStyle.Bold);
+            var fHead = Theme.F(9.3f, FontStyle.Bold);   // v1.5.11：表头字号统一 9.3 粗体
+            var fHead0 = Theme.F(9.3f, FontStyle.Bold);
             var fVal = Theme.F(10.6f, FontStyle.Bold);
             var fBig = Theme.F(12.5f, FontStyle.Bold);
             var fSub = Theme.F(9.0f);
@@ -255,8 +255,8 @@ namespace Toolbox
             _dimCells[3, 1] = Cell("", fVal, Theme.Ink, Color.White);
             for (int c = 0; c < 4; c++) dimTlp.Controls.Add(_dimCells[c, 1], c, 1);
 
-            _dimCells[0, 2] = Cell("", fSub, Theme.Sub, subBg);
-            var span = Cell("", fSub, Theme.Sub, subBg);
+            _dimCells[0, 2] = Cell("", fHead, Theme.Sub, subBg);
+            var span = Cell("", fHead, Theme.Sub, subBg);
             _dimCells[1, 2] = _dimCells[2, 2] = _dimCells[3, 2] = span;
             dimTlp.Controls.Add(_dimCells[0, 2], 0, 2);
             dimTlp.Controls.Add(span, 1, 2);
@@ -295,7 +295,7 @@ namespace Toolbox
         private void FillDimTable(ThreadSpec s)
         {
             if (_dimCells == null) return;
-            _dimCells[0, 0].Text = "公称尺寸\nM×螺距 P";
+            _dimCells[0, 0].Text = "公称尺寸 M×螺距 P";
             _dimCells[1, 0].Text = "大径 D = d";
             _dimCells[2, 0].Text = "中径 D2 = d2";
             _dimCells[3, 0].Text = "小径 D1 = d1";
@@ -305,7 +305,7 @@ namespace Toolbox
             _dimCells[2, 1].Text = V(s.PitchDia);
             _dimCells[3, 1].Text = V(s.Minor);
 
-            _dimCells[0, 2].Text = "最小底孔径\n（咬合率）";
+            _dimCells[0, 2].Text = "最小底孔径（咬合率）";
             _dimCells[1, 2].Text = "最大底孔径 ISO（咬合率）";   // 跨 3 列的同一控件
 
             string minD = s.Minor.HasValue ? Fmt(s.Minor.Value) : "–";

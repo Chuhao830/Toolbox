@@ -358,7 +358,9 @@ namespace Toolbox
             g.TranslateTransform(0, -_scroll);
             for (int i = first; i <= last; i++)
             {
-                var bounds = new Rectangle(0, i * RowH, Width, RowH);
+                // v1.5.11：右侧给滚动条留出独立车道，行块不再伸到条下面（原来条压在选中/悬浮块上）
+                int lane = Scrollable > 0 ? BarW + BarPad + 4 : 0;
+                var bounds = new Rectangle(0, i * RowH, Math.Max(1, Width - lane), RowH);
                 if (RowPaint != null) RowPaint(i, g, bounds, i == _sel, i == _hover);
             }
             g.Restore(st);

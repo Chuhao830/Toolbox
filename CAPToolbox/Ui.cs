@@ -551,22 +551,32 @@ namespace Toolbox
             using (var b0 = new SolidBrush(corner)) g.FillRectangle(b0, ClientRectangle);
             var rect = new RectangleF(0.5f, 0.5f, Math.Max(0, Width - 1), Math.Max(0, Height - 1));
             int r = EffectiveRadius;
-            if (r <= 0)
+            using (var b = new SolidBrush(FillColor))
             {
-                using (var b = new SolidBrush(FillColor)) g.FillRectangle(b, rect);
-                using (var p = new Pen(BorderColor, BorderSize)) g.DrawRectangle(p, rect.X, rect.Y, rect.Width, rect.Height);
+                if (r <= 0) g.FillRectangle(b, rect);
+                else using (var fillPath = Glyph.RoundedRect(rect, r)) g.FillPath(b, fillPath);
             }
-            else
-            {
-                using (var path = Glyph.RoundedRect(rect, r))
-                {
-                    using (var b = new SolidBrush(FillColor))
-                        g.FillPath(b, path);
-                    using (var p = new Pen(BorderColor, BorderSize))
-                        g.DrawPath(p, path);
-                }
-            }
+            PaintFieldBorder(g);
             base.OnPaint(e);
+        }
+
+        /// <summary>
+        /// v1.5.11：单独暴露边框绘制。子控件（ComboCap、原生 ComboBox）会盖住本壳的右边框与右侧两个 R 角，
+        /// 由它们在自绘完成后再调用本方法补画一遍边框，接缝处就不会"缺一块"。
+        /// </summary>
+        public void PaintFieldBorder(Graphics g)
+        {
+            var rect = new RectangleF(0.5f, 0.5f, Math.Max(0, Width - 1), Math.Max(0, Height - 1));
+            int r = EffectiveRadius;
+            var oldSmooth = g.SmoothingMode; var oldPix = g.PixelOffsetMode;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+            using (var p = new Pen(BorderColor, BorderSize))
+            {
+                if (r <= 0) g.DrawRectangle(p, rect.X, rect.Y, rect.Width, rect.Height);
+                else using (var path = Glyph.RoundedRect(rect, r)) g.DrawPath(p, path);
+            }
+            g.SmoothingMode = oldSmooth; g.PixelOffsetMode = oldPix;
         }
     }
 
@@ -717,6 +727,18 @@ namespace Toolbox
                     new PointF(cx, cy + 1.8f),
                     new PointF(cx + 3.5f, cy - 1.8f)
                 });
+
+            // v1.5.11：本控件压在圆角外壳右端，白底会把外壳的右边框和右侧两个 R 角盖掉，
+            // 这里把外壳边框按同样几何补画一遍，右侧圆角不再"断口缺一块"。
+            var rf = Parent as RoundFrame;
+            if (rf != null)
+            {
+                var st = g.Save();
+                g.TranslateTransform(-Left, -Top);
+                g.SetClip(new RectangleF(-Left, -Top, rf.Width, rf.Height));
+                rf.PaintFieldBorder(g);
+                g.Restore(st);
+            }
         }
 
         protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); _hover = true; Invalidate(); }
