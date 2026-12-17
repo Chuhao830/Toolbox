@@ -783,48 +783,52 @@ namespace Toolbox
     {
         internal struct Box
         {
-            public int Top;     // 墨迹相对「行盒顶部」的偏移
+            public int Top;     // 墨迹相对「给定盒高矩形顶部」的偏移
             public int Height;  // 墨迹高度
-            public int Width;   // 墨迹宽度
         }
 
         private static readonly System.Collections.Generic.Dictionary<string, Box> _cache =
             new System.Collections.Generic.Dictionary<string, Box>();
 
-        public static Box Measure(string text, Font f)
+        /// <summary>
+        /// 在「与真实绘制完全相同的矩形高度 + 相同 flags」下量墨迹位置。
+        /// 必须带 boxH：TextRenderer 往矩形里绘制时会插入自己的上下内边距，
+        /// 只有同高矩形、同 flags 量出来的偏移才与真实绘制一致（否则会整体偏移几个像素、被底部裁掉）。
+        /// </summary>
+        public static Box Measure(string text, Font f, int boxH)
         {
-            if (string.IsNullOrEmpty(text)) return new Box { Top = 0, Height = 0, Width = 0 };
-            string key = text + "|" + f.FontFamily.Name + "|" + f.SizeInPoints.ToString("0.##") + "|" + (int)f.Style;
+            if (string.IsNullOrEmpty(text) || boxH <= 0) return new Box { Top = 0, Height = 0 };
+            string key = text + "|" + f.FontFamily.Name + "|" + f.SizeInPoints.ToString("0.##") + "|" + (int)f.Style + "|" + boxH;
             Box b;
             if (_cache.TryGetValue(key, out b)) return b;
 
-            int lineH = Math.Max(8, TextRenderer.MeasureText(text, f).Height);
-            int w = Math.Max(8, TextRenderer.MeasureText(text, f).Width + 2);
-            int top = 0, bottom = lineH - 1, right = 0;
-            using (var bmp = new Bitmap(w, lineH + 4))
+            int w = Math.Max(16, TextRenderer.MeasureText(text, f).Width + 20);
+            using (var bmp = new Bitmap(w, boxH + 8))
             {
                 using (var g = Graphics.FromImage(bmp))
                 {
                     g.Clear(Color.White);
-                    TextRenderer.DrawText(g, text, f, new Rectangle(0, 0, w, lineH + 4), Color.Black,
+                    TextRenderer.DrawText(g, text, f, new Rectangle(0, 0, w, boxH), Color.Black,
                         TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.NoPadding |
                         TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
                 }
-                int first = -1, last = -1, lastX = 0;
-                for (int y = 0; y < bmp.Height; y++)
+                int first = -1, last = -1;
+                for (int y = 0; y < boxH; y++)
                 {
-                    bool hit = false;
                     for (int x = 0; x < bmp.Width; x++)
                     {
                         var c = bmp.GetPixel(x, y);
-                        if (c.R < 160 && c.G < 160 && c.B < 160) { hit = true; if (x > lastX) lastX = x; }
+                        if (c.R < 160 && c.G < 160 && c.B < 160)
+                        {
+                            if (first < 0) first = y;
+                            last = y;
+                            break;
+                        }
                     }
-                    if (hit) { if (first < 0) first = y; last = y; }
                 }
-                if (first < 0) { first = 0; last = lineH - 1; }
-                top = first; bottom = last; right = lastX;
+                if (first < 0) { first = 0; last = boxH - 1; }
+                b = new Box { Top = first, Height = last - first + 1 };
             }
-            b = new Box { Top = top, Height = bottom - top + 1, Width = right + 1 };
             _cache[key] = b;
             return b;
         }
@@ -877,7 +881,7 @@ namespace Toolbox
                 Color tf = en ? Theme.Ink : Theme.CardLineStrong;
                 // v1.5.15：按「墨迹上下边界」居中（不是按行盒）。mm/cm 这类小写字若按行盒居中会偏低 1–2px，
                 // 这正是用户反复反馈“单位文字没有上下居中”的根因；这里用实测墨迹把每条字符串钉在盒子正中。
-                var ik = TextInk.Measure(sel, _cb.Font);
+                var ik = TextInk.Measure(sel, _cb.Font, Height);
                 int ty = (Height - ik.Height) / 2 - ik.Top;
                 var tr = new Rectangle(8, ty, Math.Max(6, Width - CapTextRight), ik.Height + 2);
                 TextRenderer.DrawText(g, sel, _cb.Font, tr, tf,

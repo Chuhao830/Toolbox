@@ -67,7 +67,9 @@ namespace Toolbox
                     Left = 84 + i * 38, Top = 174, Width = 26, Height = 26,
                     BackColor = Color.White,
                     Cursor = Cursors.Hand, Tag = AppConfig.Themes[i].Key,
-                    Name = "theme_" + AppConfig.Themes[i].Key
+                    Name = "theme_" + AppConfig.Themes[i].Key,
+                    AccessibleName = "theme_" + AppConfig.Themes[i].Key,   // UIA 可定位（CI 点色板验证即时生效）
+                    AccessibleRole = AccessibleRole.PushButton
                 };
                 sw.Paint += (s, e) =>
                 {

@@ -853,12 +853,29 @@ jobs:
                 $condO = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, "theme_orange")
                 $elO = $winT.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condO)
                 if ($elO -ne $null) {
-                  $elO.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                  # Panel 不支持 InvokePattern，按元素矩形中心做真实鼠标点击
+                  $rO = $elO.Current.BoundingRectangle
+                  $cx = [int]($rO.Left + $rO.Width / 2); $cy = [int]($rO.Top + $rO.Height / 2)
+                  [W32.Win32Mouse]::SetCursorPos($cx, $cy) | Out-Null
+                  Start-Sleep -Milliseconds 300
+                  [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
+                  Start-Sleep -Milliseconds 60
+                  [W32.Win32Mouse]::mouse_event(0x0004,0,0,0,[System.IntPtr]::Zero)
+                  Write-Host ("u: clicked theme swatch at " + $cx + "," + $cy)
                   Start-Sleep -Seconds 2
                   Save-Shot2 $p4 "u_07_theme_orange"
                   $alive = -not $p4.HasExited
                   Write-Host ("u: theme switched to orange, process alive = " + $alive + " (title still v1.5.15 = 不重启)")
-                } else { Write-Host "u: theme_orange swatch not found" }
+                } else {
+                  [W32.Win32Mouse]::SetCursorPos(395, 387) | Out-Null
+                  Start-Sleep -Milliseconds 300
+                  [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
+                  Start-Sleep -Milliseconds 60
+                  [W32.Win32Mouse]::mouse_event(0x0004,0,0,0,[System.IntPtr]::Zero)
+                  Start-Sleep -Seconds 2
+                  Save-Shot2 $p4 "u_07_theme_orange"
+                  Write-Host ("u: theme clicked at fixed coords, process alive = " + (-not $p4.HasExited))
+                }
               }
             } catch { Write-Host "u: theme live test failed (non-blocking): $_" }
             Stop-Process -Id $p4.Id -Force -ErrorAction SilentlyContinue
