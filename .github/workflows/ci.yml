@@ -940,6 +940,64 @@ jobs:
               Write-Host "u: fit nominal shots done"
             } catch { Write-Host "u: fit nominal failed (non-blocking): $_" }
 
+            # === v1.5.17 ②③：设置页选项卡未选中发丝边 + 悬停；图例色块半径跟随直角/圆角 ===
+            # 放在滚轮测试之前跑：此时设置页还在顶部，选项卡在可视区内，能直接点/悬停
+            try {
+              function Find-ByName($win, $name) {
+                if ($null -eq $win) { return $null }
+                $cd = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $name)
+                $win.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cd)
+              }
+              function Click-At($el) {
+                if ($null -eq $el) { return $false }
+                $r = $el.Current.BoundingRectangle
+                [W32.Win32Mouse]::SetCursorPos([int]($r.Left + $r.Width / 2), [int]($r.Top + $r.Height / 2)) | Out-Null
+                Start-Sleep -Milliseconds 300
+                [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
+                Start-Sleep -Milliseconds 60
+                [W32.Win32Mouse]::mouse_event(0x0004,0,0,0,[System.IntPtr]::Zero)
+                Start-Sleep -Seconds 2
+                return $true
+              }
+              function Get-Win4 {
+                $rootV = [System.Windows.Automation.AutomationElement]::RootElement
+                $pidV = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $p4.Id)
+                $rootV.FindFirst([System.Windows.Automation.TreeScope]::Children, $pidV)
+              }
+              $winT = Get-Win4
+              $okS0 = Shot-Tab $winT $tabSet "u_14_settings_top"
+              $winT = Get-Win4
+              $elSq = Find-ByName $winT "radius_square"
+              $elRn = Find-ByName $winT "radius_round"
+              if (($elSq -ne $null) -and ($elRn -ne $null)) {
+                $rq = $elSq.Current.BoundingRectangle
+                $scx = [int]($rq.Left + $rq.Width / 2); $scy = [int]($rq.Top + $rq.Height / 2)
+                # 悬停未选中的「直角界面」卡：极浅青底 + 描边加深
+                [W32.Win32Mouse]::SetCursorPos($scx, $scy) | Out-Null
+                Start-Sleep -Milliseconds 800
+                Save-Shot2 $p4 "u_15_opt_unsel_hover"
+                [W32.Win32Mouse]::SetCursorPos(700, 120) | Out-Null
+                Start-Sleep -Milliseconds 800
+                Save-Shot2 $p4 "u_16_opt_unsel_idle"
+                # 切直角界面 → 公差页看图例色块是否 0 圆角
+                [void](Click-At $elSq)
+                Start-Sleep -Milliseconds 600
+                $winT = Get-Win4
+                [void](Shot-Tab $winT $tabTol "u_19_legend_square")
+                # 切回圆角界面 → 图例色块应回到 3px 圆角
+                $winT = Get-Win4
+                [void](Shot-Tab $winT $tabSet "u_18_settings_round_sel")
+                $winT = Get-Win4
+                $elRn2 = Find-ByName $winT "radius_round"
+                [void](Click-At $elRn2)
+                Start-Sleep -Milliseconds 600
+                [W32.Win32Mouse]::SetCursorPos(700, 120) | Out-Null
+                $winT = Get-Win4
+                [void](Shot-Tab $winT $tabTol "u_17_legend_round")
+                Write-Host "u: v1.5.17 settings/legend shots done"
+              } else { Write-Host "u: radius cards not found in UIA" }
+            } catch { Write-Host "u: v1.5.17 settings/legend shots failed (non-blocking): $_" }
+
             # === v1.5.15 ②：设置页点橙色色板，验证主题立即生效（不重启、进程不退出）===
             try {
               $rootT = [System.Windows.Automation.AutomationElement]::RootElement
@@ -1008,80 +1066,6 @@ jobs:
                 }
               }
             } catch { Write-Host "u: theme live test failed (non-blocking): $_" }
-            # === v1.5.17 ②③：选项卡未选中发丝边 + 悬停；图例色块半径跟随直角/圆角 ===
-            try {
-              function Get-Win4 {
-                $rootV = [System.Windows.Automation.AutomationElement]::RootElement
-                $pidV = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $p4.Id)
-                $rootV.FindFirst([System.Windows.Automation.TreeScope]::Children, $pidV)
-              }
-              function Click-El($el) {
-                if ($null -eq $el) { return $false }
-                $r = $el.Current.BoundingRectangle
-                [W32.Win32Mouse]::SetCursorPos([int]($r.Left + $r.Width / 2), [int]($r.Top + $r.Height / 2)) | Out-Null
-                Start-Sleep -Milliseconds 300
-                [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
-                Start-Sleep -Milliseconds 60
-                [W32.Win32Mouse]::mouse_event(0x0004,0,0,0,[System.IntPtr]::Zero)
-                Start-Sleep -Seconds 2
-                return $true
-              }
-              function Find-ByName($win, $name) {
-                if ($null -eq $win) { return $null }
-                $cd = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $name)
-                $win.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cd)
-              }
-              # 切主题会整窗重建 → UIA 元素全部失效，之后每次都要重新取窗口句柄
-              $winT = Get-Win4
-              $elTl = Find-ByName $winT "theme_teal"
-              if ($elTl -ne $null) { [void](Click-El $elTl) }
-              Start-Sleep -Milliseconds 600
-              $winT = Get-Win4
-              # 上一步滚过设置页底部，先滚回顶部，否则选项卡在可视区外、按矩形点会点空
-              $wbT = $winT.Current.BoundingRectangle
-              [W32.Win32Mouse]::SetCursorPos([int]($wbT.Left + $wbT.Width / 2), [int]($wbT.Top + 260)) | Out-Null
-              Start-Sleep -Milliseconds 200
-              $wu = [BitConverter]::ToUInt32([BitConverter]::GetBytes([int32](120)), 0)
-              for ($i = 0; $i -lt 30; $i++) {
-                [W32.Win32Mouse]::mouse_event(0x0800, 0, 0, $wu, [System.IntPtr]::Zero)
-                Start-Sleep -Milliseconds 35
-              }
-              Start-Sleep -Milliseconds 600
-              [void](Shot-Tab $winT $tabSet "u_14_settings_teal")
-              $winT = Get-Win4
-              $elRn = Find-ByName $winT "radius_round"
-              if ($elRn -ne $null) {
-                $rr = $elRn.Current.BoundingRectangle
-                $rcx = [int]($rr.Left + $rr.Width / 2); $rcy = [int]($rr.Top + $rr.Height / 2)
-                # 悬停未选中的「圆角界面」卡：应变成极浅青底 + 描边加深
-                [W32.Win32Mouse]::SetCursorPos($rcx, $rcy) | Out-Null
-                Start-Sleep -Milliseconds 700
-                Save-Shot2 $p4 "u_15_opt_unsel_hover"
-                # 移开：未选中卡回到白底 + 发丝边（与主页选项卡同款）
-                [W32.Win32Mouse]::SetCursorPos(700, 120) | Out-Null
-                Start-Sleep -Milliseconds 700
-                Save-Shot2 $p4 "u_16_opt_unsel_idle"
-                # 切到圆角界面，回公差页看图例色块是否变圆角
-                [void](Click-El $elRn)
-                $winT = Get-Win4
-                $okR = Shot-Tab $winT $tabTol "u_17_legend_round"
-                Write-Host ("u: legend round shot = " + $okR)
-                # 切回直角界面，图例色块应回到 0 圆角（与其余控件一致）
-                $winT = Get-Win4
-                [void](Shot-Tab $winT $tabSet "u_18_settings_round_sel")
-                $winT = Get-Win4
-                $elSq = Find-ByName $winT "radius_square"
-                [void](Click-El $elSq)
-                Start-Sleep -Milliseconds 500
-                [W32.Win32Mouse]::SetCursorPos(700, 120) | Out-Null
-                Start-Sleep -Milliseconds 400
-                Save-Shot2 $p4 "u_19_settings_square_sel"
-                $winT = Get-Win4
-                $okS3 = Shot-Tab $winT $tabTol "u_20_legend_square"
-                Write-Host ("u: legend square shot = " + $okS3)
-              } else { Write-Host "u: radius_round card not found in UIA" }
-            } catch { Write-Host "u: v1.5.17 settings/legend shots failed (non-blocking): $_" }
-
             Stop-Process -Id $p4.Id -Force -ErrorAction SilentlyContinue
             if ($hadCfg4) { Set-Content -Path $cfg4 -Value $bakCfg4 -Encoding UTF8 } else { Remove-Item $cfg4 -Force -ErrorAction SilentlyContinue }
             Write-Host "USER-SIZE SMOKE DONE"
