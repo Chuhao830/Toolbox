@@ -34,7 +34,7 @@ namespace Toolbox
             AutoScroll = true;
             _timer = new Timer { Interval = 40 };
             _timer.Tick += (s, e) => FadeStep();
-            _thumb = new Panel { Width = TrackW, BackColor = BackColor, Visible = false };
+            _thumb = new Panel { Width = 24, BackColor = Color.Red, Visible = true };
             DiagLog.Write("[ThinScroll] ctor ok");
             _thumb.Paint += (s, e) => PaintThumb(e);
             _thumb.MouseDown += ThumbDown;
@@ -100,7 +100,7 @@ namespace Toolbox
         private void SyncThumb()
         {
             if (_thumb == null || _timer == null) return;
-            bool need = Scrollable > 0;
+            bool need = true;   // DIAG
             if (!need)
             {
                 _thumb.Visible = false;
@@ -108,9 +108,9 @@ namespace Toolbox
                 _alpha = 0;
                 return;
             }
-            _thumb.Left = Math.Max(0, ClientSize.Width - TrackW - 6);   // 距右缘内缩 6px，悬浮感更强、不被边框吃掉
-            _thumb.Top = -AutoScrollPosition.Y;      // 抵消滚动位移 → 视觉固定在右侧
-            _thumb.Height = ViewH;
+            _thumb.Left = Math.Max(0, ClientSize.Width - 34);
+            _thumb.Top = 0;
+            _thumb.Height = 240;
             _thumb.Invalidate();
         }
 
@@ -148,7 +148,7 @@ namespace Toolbox
         private void PaintThumb(PaintEventArgs e)
         {
             var g = e.Graphics;
-            if (_alpha <= 0 || Scrollable <= 0) return;
+            _alpha = 170;
 
             int h = ThumbH;
             int span = Math.Max(1, TrackLen - h);
