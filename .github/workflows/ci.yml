@@ -671,6 +671,10 @@ jobs:
                 } else { Write-Host "round: settings tab not found" }
               }
             } catch { Write-Host "round settings UIA failed (non-blocking): $_" }
+            try {
+              $lg3 = @(Get-ChildItem -Path $folder3 -Filter "Toolbox_*.txt" -ErrorAction SilentlyContinue)
+              if ($lg3.Count -gt 0) { Copy-Item $lg3[0].FullName ".build/shots/app_log_round.txt" -Force; Write-Host "round log copied" }
+            } catch { Write-Host "round log copy failed: $_" }
             Stop-Process -Id $p3.Id -Force -ErrorAction SilentlyContinue
             if ($hadCfg3) { Set-Content -Path $cfg3 -Value $bakCfg3 -Encoding UTF8 } else { Remove-Item $cfg3 -Force -ErrorAction SilentlyContinue }
             Write-Host "ROUND-MODE SMOKE DONE"
