@@ -877,6 +877,14 @@ jobs:
                     [W32.Win32Mouse]::SetCursorPos(300, 430) | Out-Null
                     Start-Sleep -Milliseconds 700
                     Save-Shot2 $p4 "u_24_bolt_row_hover"
+                    # v1.5.22：点选单个格子（验证「单格选中、选中色同主选项卡」）
+                    [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
+                    Start-Sleep -Milliseconds 60
+                    [W32.Win32Mouse]::mouse_event(0x0004,0,0,0,[System.IntPtr]::Zero)
+                    Start-Sleep -Milliseconds 300
+                    [W32.Win32Mouse]::SetCursorPos(700, 120) | Out-Null
+                    Start-Sleep -Milliseconds 600
+                    Save-Shot2 $p4 "u_30_bolt_cell_selected"
                   } else { Write-Host "user-size: bolt tab not found" }
                 } catch { Write-Host ("bolt tab shot failed: $_") }
               }

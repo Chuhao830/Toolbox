@@ -101,9 +101,13 @@ namespace Toolbox
             card.Controls.Add(scroll);
             card.Controls.Add(thinBar);
             thinBar.BringToFront();
+            // scroll 是 Dock.Fill，首次布局时 card.Resize 早于子控件定尺，必须跟着 scroll 自己变宽再铺一次，
+            // 否则表格按旧宽度算，右侧会空出一条（用户截图「右边缺失了」）。
+            scroll.ClientSizeChanged += (s, e) => _table.FitWidth(scroll.ClientSize.Width);
+            card.SizeChanged += (s, e) => _table.FitWidth(scroll.ClientSize.Width);
             card.Resize += (s, e) =>
             {
-                _table.FitWidth(scroll.ClientSize.Width - 1);
+                _table.FitWidth(scroll.ClientSize.Width);
                 thinBar.Bounds = new Rectangle(Math.Max(0, card.ClientSize.Width - thinBar.Width - 6), 8, thinBar.Width, Math.Max(0, card.ClientSize.Height - 16));
                 thinBar.BringToFront();
             };
@@ -135,7 +139,9 @@ namespace Toolbox
         private const int HeadCellH = 46;     // 表头块高度（两行文字）
         private const int RowCellH = 22;      // 数据块高度
         private const int HeadCnH = 24;       // 表头块内：中文名行
-        private int _hover = -1;
+        private static readonly Color TabHoverFill = Color.FromArgb(0xF6, 0xFA, 0xF9);   // 与未选中 Tab 的悬停底色同一色值
+        private int _hoverRow = -1, _hoverCol = -1;   // 悬停：只加深该格描边
+        private int _selRow = -1, _selCol = -1;       // 选中：单格，配色与主选项卡选中态一致
 
         public BoltTableBox(BoltTab.Row[] rows)
         {
@@ -176,6 +182,8 @@ namespace Toolbox
             int extra = Math.Max(0, avail - sum - Gap * (WMin.Length - 1));
             for (int i = 0; i < WMin.Length; i++)
                 _w[i] = WMin[i] + extra * WMin[i] / sum;
+            int slack = avail - TotalW;          // 整数除法的余量（≤ 列数），补到最后一列，避免右侧空一条
+            if (slack > 0 && TotalW < avail) _w[WMin.Length - 1] += slack;
             Width = TotalW;
             Height = TotalH;
             Invalidate();
@@ -184,21 +192,47 @@ namespace Toolbox
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
-            int i = RowAt(e.Y);
-            if (i != _hover) { _hover = i; Invalidate(); }
+            int r, c;
+            Hit(e.X, e.Y, out r, out c);
+            if (r != _hoverRow || c != _hoverCol)
+            {
+                _hoverRow = r; _hoverCol = c;
+                Cursor = r >= 0 ? Cursors.Hand : Cursors.Default;
+                Invalidate();
+            }
         }
 
         protected override void OnMouseLeave(EventArgs e)
         {
             base.OnMouseLeave(e);
-            if (_hover != -1) { _hover = -1; Invalidate(); }
+            if (_hoverRow != -1 || _hoverCol != -1) { _hoverRow = -1; _hoverCol = -1; Cursor = Cursors.Default; Invalidate(); }
         }
 
-        private int RowAt(int y)
+        protected override void OnMouseDown(MouseEventArgs e)
         {
-            if (y < HeadCellH + Gap) return -1;
-            int i = (y - HeadCellH - Gap) / (RowCellH + Gap);
-            return i >= 0 && i < _rows.Length ? i : -1;
+            base.OnMouseDown(e);
+            int r, c;
+            Hit(e.X, e.Y, out r, out c);
+            if (r < 0) return;
+            // 单格选中：再点一下同一格取消选中（同一时刻只有一格是选中态）
+            if (r == _selRow && c == _selCol) { _selRow = -1; _selCol = -1; }
+            else { _selRow = r; _selCol = c; }
+            Invalidate();
+        }
+
+        /// <summary>把屏幕点换算成（行, 列）；表头区域返回 -1。</summary>
+        private void Hit(int x, int y, out int row, out int col)
+        {
+            row = -1; col = -1;
+            if (y < HeadCellH + Gap) return;
+            int r = (y - HeadCellH - Gap) / (RowCellH + Gap);
+            if (r < 0 || r >= _rows.Length) return;
+            int within = (y - HeadCellH - Gap) % (RowCellH + Gap);
+            if (within >= RowCellH) return;            // 落在行间缝里
+            for (int c = 0; c < _w.Length; c++)
+            {
+                if (x >= ColX(c) && x < ColX(c) + _w[c]) { row = r; col = c; return; }
+            }
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -232,16 +266,31 @@ namespace Toolbox
             using (var bb = new SolidBrush(Theme.Ink))
             using (var br = new SolidBrush(Theme.Ink2))
             {
-                for (int i = 0; i < _rows.Length; i++)
+                using (var fsel = Theme.F(10.2f, FontStyle.Bold))
+                using (var bsel = new SolidBrush(Color.White))
                 {
-                    var row = _rows[i];
-                    bool hot = i == _hover;
-                    string[] cells = { row.D, row.DkMax, row.DkKnurl, row.K, row.S, row.T, row.B };
-                    for (int c = 0; c < cells.Length; c++)
+                    for (int i = 0; i < _rows.Length; i++)
                     {
-                        var rr = new Rectangle(ColX(c), RowY(i), _w[c], RowCellH);
-                        Block(g, rr, hot ? Theme.TealLight : Color.White, hot ? Theme.TealDark : Theme.CardLine, rad);
-                        Center(g, cells[c], c == 0 ? fb : fr, c == 0 ? bb : br, rr);
+                        var row = _rows[i];
+                        string[] cells = { row.D, row.DkMax, row.DkKnurl, row.K, row.S, row.T, row.B };
+                        for (int c = 0; c < cells.Length; c++)
+                        {
+                            var rr = new Rectangle(ColX(c), RowY(i), _w[c], RowCellH);
+                            bool selected = i == _selRow && c == _selCol;
+                            bool hover = i == _hoverRow && c == _hoverCol;
+
+                            if (selected)
+                            {
+                                // 与主选项卡选中态同源：主题色实底 + 深色描边 + 白字粗体
+                                Block(g, rr, Theme.Teal, Theme.TealDark, rad);
+                                Center(g, cells[c], fsel, bsel, rr);
+                            }
+                            else
+                            {
+                                Block(g, rr, hover ? TabHoverFill : Color.White, hover ? Theme.CardLineStrong : Theme.CardLine, rad);   // 悬停 = 与 TabButton 同源的极浅底 + 加深描边
+                                Center(g, cells[c], c == 0 ? fb : fr, c == 0 ? bb : br, rr);
+                            }
+                        }
                     }
                 }
             }
