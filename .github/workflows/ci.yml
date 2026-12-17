@@ -308,7 +308,7 @@ jobs:
                           Add-Type -AssemblyName System.Windows.Forms
                           [System.Windows.Forms.SendKeys]::SendWait("^a")
                           Start-Sleep -Milliseconds 120
-                          [System.Windows.Forms.SendKeys]::SendWait("399969")
+                          [System.Windows.Forms.SendKeys]::SendWait("399969999")
                           Start-Sleep -Milliseconds 700
                           Save-Shot "nom_long_edit"
                           $wrL = $mainWin.Current.BoundingRectangle
