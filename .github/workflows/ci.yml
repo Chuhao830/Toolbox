@@ -605,6 +605,74 @@ jobs:
             Write-Host "SQUARE-MODE SMOKE DONE"
           } catch { Write-Host "square-mode block failed (non-blocking): $_" }
 
+          # === 圆角态二次冒烟（v1.5.9：两态手动互换 → 验证 round 分支 卡片6/控件4 + 悬浮细滚动条）===
+          try {
+            $folder3 = (Resolve-Path ".build/folder").Path
+            $cfg3 = Join-Path $folder3 "config.json"
+            $hadCfg3 = Test-Path $cfg3
+            $bakCfg3 = $null
+            if ($hadCfg3) { $bakCfg3 = Get-Content $cfg3 -Raw }
+            '{"RadiusMode":"round"}' | Set-Content -Path $cfg3 -Encoding UTF8
+            $p3 = Start-Process -FilePath $exe -PassThru -ArgumentList "--shot-w=$winW","--shot-h=$winH"
+            Start-Sleep -Seconds 16
+            Save-Shot2 $p3 "rd_00_tolerance"
+            $rootR = [System.Windows.Automation.AutomationElement]::RootElement
+            $pidR = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $p3.Id)
+            $winR = $rootR.FindFirst([System.Windows.Automation.TreeScope]::Children, $pidR)
+            # 圆角态：配合页
+            try {
+              if ($winR -ne $null) {
+                $fitCondR = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $tabFit)
+                $fitElsR = $winR.FindAll([System.Windows.Automation.TreeScope]::Descendants, $fitCondR)
+                $fitElR = $null
+                foreach ($fe in $fitElsR) {
+                  $fr = $fe.Current.BoundingRectangle
+                  if ((-not $fe.Current.IsOffscreen) -and $fr.Width -gt 0 -and $fr.Height -gt 0) { $fitElR = $fe; break }
+                }
+                if ($fitElR -ne $null) {
+                  $fitElR.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                  Start-Sleep -Seconds 2
+                  Save-Shot2 $p3 "rd_02_fit"
+                  Write-Host "round fit shot saved (candidates=$($fitElsR.Count))"
+                } else { Write-Host "round: fit switch not found (candidates=$($fitElsR.Count))" }
+              }
+            } catch { Write-Host "round fit UIA failed (non-blocking): $_" }
+            # 圆角态：设置页（顶部）+ 滚轮滚到底（同时验证悬浮细滚动条）
+            try {
+              if ($winR -ne $null) {
+                $setCondR = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $tabSet)
+                $setElR = $winR.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $setCondR)
+                if ($setElR -ne $null) {
+                  $setElR.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                  Start-Sleep -Seconds 2
+                  Save-Shot2 $p3 "rd_01_settings"
+                  Write-Host "round settings shot saved"
+                  try {
+                    Add-Type -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, uint d, System.IntPtr e);' -Name Win32Mouse -Namespace W32 -ErrorAction SilentlyContinue
+                  } catch { }
+                  $rw = $winR.Current.BoundingRectangle
+                  $wx = [int]($rw.Left + $rw.Width / 2)
+                  $wy = [int]($rw.Top + $rw.Height / 2)
+                  if ($wx -gt 980) { $wx = 980 }
+                  if ($wy -gt 720) { $wy = 720 }
+                  [W32.Win32Mouse]::SetCursorPos($wx, $wy) | Out-Null
+                  Start-Sleep -Milliseconds 400
+                  $wdR = [BitConverter]::ToUInt32([BitConverter]::GetBytes([int32](-120)), 0)
+                  for ($i = 0; $i -lt 22; $i++) {
+                    [W32.Win32Mouse]::mouse_event(0x0800, 0, 0, $wdR, [System.IntPtr]::Zero)
+                    Start-Sleep -Milliseconds 45
+                  }
+                  Start-Sleep -Milliseconds 500
+                  Save-Shot2 $p3 "rd_03_settings_bottom"
+                  Write-Host "round settings bottom shot saved (wheel at $wx,$wy)"
+                } else { Write-Host "round: settings tab not found" }
+              }
+            } catch { Write-Host "round settings UIA failed (non-blocking): $_" }
+            Stop-Process -Id $p3.Id -Force -ErrorAction SilentlyContinue
+            if ($hadCfg3) { Set-Content -Path $cfg3 -Value $bakCfg3 -Encoding UTF8 } else { Remove-Item $cfg3 -Force -ErrorAction SilentlyContinue }
+            Write-Host "ROUND-MODE SMOKE DONE"
+          } catch { Write-Host "round-mode block failed (non-blocking): $_" }
+
       - name: 上传启动截图
         if: always()
         uses: actions/upload-artifact@v4
