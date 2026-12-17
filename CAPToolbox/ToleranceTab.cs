@@ -768,11 +768,13 @@ namespace Toolbox
                 float x = (float)Math.Floor(Width - total);
                 // 整数落点 + 正方形（14×14）+ 半径 3：四边对称，不再一角色深一角发虚
                 float y = (float)Math.Floor((Height - box) / 2f);
-                using (var lp = Glyph.RoundedRect(new RectangleF(x, y, box, box), 3))
+                // v1.5.17：半径不再写死 3，派生自 Theme.RadiusSmall（直角态 0 / 圆角态 3），
+                // 与其余控件同一套令牌，切直角界面时不会再残留一个圆角色块。
+                using (var lp = Glyph.RoundedRect(new RectangleF(x, y, box, box), Theme.RadiusSmall))
                     g.FillPath(bb, lp);
                 g.DrawString(s1, f, b, x + box + ib, y - 1);
                 x = (float)Math.Floor(x + box + ib + w1 + gap);
-                using (var lp2 = Glyph.RoundedRect(new RectangleF(x, y, box, box), 3))
+                using (var lp2 = Glyph.RoundedRect(new RectangleF(x, y, box, box), Theme.RadiusSmall))
                     g.FillPath(bg, lp2);
                 g.DrawString(s2, f, b, x + box + ib, y - 1);
             }
@@ -1430,6 +1432,9 @@ namespace Toolbox
         // 现在两态用同一套常量布局，宽度计算把它们全部算进去，编辑/空闲位置完全一致。
         private const int EditOverhang = 4;
         private const int UnitGap = 12;
+        // v1.5.17：编辑框真实宽度（含探针补量）。OnPaint 的 mm 落点、MeasureWidth、SyncEditBounds
+        // 三处必须用同一个数，否则 mm 会被输入框压住或反过来留出假缝。
+        private int _boxW;
 
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
@@ -1462,6 +1467,7 @@ namespace Toolbox
                 SendMessage(_edit.Handle, EM_SETMARGINS, (IntPtr)(EC_LEFTMARGIN | EC_RIGHTMARGIN), IntPtr.Zero);
             _edit.TextChanged += (s, e) =>
             {
+                _boxW = ProbeBoxWidth();          // v1.5.17：先按控件自己排出的文字宽定框宽（含光标余量）
                 if (_editing) SyncEditBounds();   // 输入时编辑框宽度跟随文本，避免与右侧 mm 重叠
                 // v1.5.12：控件自身宽度也随文字重算，否则长数字（如 399969）会被控件右边界裁掉、
                 // 后面的 mm 被顶出可见区。宽度按"铅笔+标签+数值+mm"重新量。
@@ -1481,6 +1487,35 @@ namespace Toolbox
             Size = new Size(MeasureWidth(), 30);
         }
 
+        /// <summary>
+        /// v1.5.17：编辑框宽度探针。TextRenderer 量的墨迹宽与输入框（GDI Edit 控件）自己排出来的
+        /// 文字宽会差几像素，再加上尾部光标 1px，一旦超宽单行输入框就横向滚动、把第一个字推出左边界
+        /// （用户截图：值 666666 首位只剩半个 6，空闲态自绘反而正常）。
+        /// 不再靠常量猜：按基准宽摆好框，直接问控件"第 0 个字符是否还在 x>=0"，被挤出去多少补多少，最多 4 轮。
+        /// </summary>
+        private int ProbeBoxWidth()
+        {
+            int w = Math.Max((int)Math.Ceiling(_valW), ValueInkWidth()) + EditOverhang;
+            if (!_edit.IsHandleCreated || _edit.TextLength == 0) { _boxW = w; return w; }
+            int x = Math.Max(0, (int)Math.Round(_valX));
+            for (int i = 0; i < 4; i++)
+            {
+                _edit.Bounds = new Rectangle(x, 0, w, EditHeight);
+                int dx = _edit.GetPositionFromCharIndex(0).X;   // 横向滚动时首字符偏移为负
+                if (dx >= 0) break;
+                w += -dx + 2;
+            }
+            _boxW = w;
+            return w;
+        }
+
+        /// <summary>当前编辑框宽度（未算过时按基准宽兜底，保证 OnPaint/MeasureWidth 永不为 0）。</summary>
+        private int BoxWidth()
+        {
+            if (_boxW <= 0) _boxW = Math.Max((int)Math.Ceiling(_valW), ValueInkWidth()) + EditOverhang;
+            return _boxW;
+        }
+
         private int MeasureWidth()
         {
             using (var fLab = Theme.F(10.5f))
@@ -1490,7 +1525,7 @@ namespace Toolbox
                 int w = 16 + 8;                                   // 铅笔 + 间距
                 w += TextRenderer.MeasureText("公称尺寸", fLab).Width;
                 w += 12;
-                w += ValueInkWidth() + EditOverhang;              // 数值墨迹 + 编辑框外扩
+                w += BoxWidth();                                  // 数值框真实宽度（含探针补量）
                 w += UnitGap;                                     // 数值(框)右缘到 mm 的固定缝（与 OnPaint 一致）
                 w += TextRenderer.MeasureText("mm", fUnit).Width;
                 // 右端再留 8px 呼吸，长数字（7–9 位）时 mm 也不会贴住或压到数字
@@ -1563,10 +1598,10 @@ namespace Toolbox
                     using (var pen = new Pen(Theme.CardLineStrong, 1.4f))
                         g.DrawLine(pen, x - 1, lineY, x + _valW + 1, lineY);
                 }
-                // v1.5.16：编辑态与空闲态用同一落点——数值墨迹右缘 + 编辑框固定外扩 + UnitGap。
+                // v1.5.16/17：编辑态与空闲态用同一落点——数值框真实宽度 + UnitGap。
                 // 不再读 _edit.Right（输入框是压在自绘层上的真实窗口，动态取值会随文本宽度跳位，
                 // 且会把 mm 顶出控件右缘被裁）。MeasureWidth 已把这两段计入控件宽度，故永不重叠。
-                x = x + _valW + EditOverhang + UnitGap;
+                x = x + BoxWidth() + UnitGap;
 
                 // 单位 mm
                 DrawCentered(g, "mm", fUnit, Theme.Ink2, x, rowH);
@@ -1614,7 +1649,7 @@ namespace Toolbox
         {
             // v1.5.16：编辑框宽度 = 墨迹宽 + EditOverhang（与 OnPaint/MeasureWidth 同一常量），
             // 右侧 mm 的落点据此确定，长数字边打字边撑开也不会压到单位
-            int valW = ValueInkWidth() + EditOverhang;
+            int valW = ProbeBoxWidth();          // v1.5.17：宽度带探针补量，首字不再被横向滚动推出框外
             int x = (int)Math.Round(_valX) + EditDx;
             // 单行 TextBox 设 Height=30 会被系统按字体首选高度钳到约 20px（CI 实测），若 Top=0 则
             // 文字贴行盒顶部、比 OnPaint 的 VerticalCenter 自绘数字高约 5px，进入编辑瞬间数字上跳、

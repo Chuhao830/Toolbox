@@ -828,6 +828,29 @@ jobs:
               Write-Host "u: 10-digit nominal shots done"
             } catch { Write-Host "u: nom10 shots failed (non-blocking): $_" }
 
+            # === v1.5.17 ①：6 位公称尺寸（666666）聚焦+光标在尾，验证首字不被横向滚动切掉 ===
+            try {
+              Start-Sleep -Milliseconds 300
+              [W32.Win32Mouse]::SetCursorPos(681, 155) | Out-Null
+              Start-Sleep -Milliseconds 250
+              [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
+              Start-Sleep -Milliseconds 60
+              [W32.Win32Mouse]::mouse_event(0x0004,0,0,0,[System.IntPtr]::Zero)
+              Start-Sleep -Milliseconds 500
+              Add-Type -AssemblyName System.Windows.Forms
+              [System.Windows.Forms.SendKeys]::SendWait("^a")
+              Start-Sleep -Milliseconds 120
+              [System.Windows.Forms.SendKeys]::SendWait("666666")
+              Start-Sleep -Milliseconds 800
+              Save-Shot2 $p4 "u_12_nom_6digits_edit"
+              [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
+              Start-Sleep -Milliseconds 400
+              [W32.Win32Mouse]::SetCursorPos(220, 14) | Out-Null
+              Start-Sleep -Milliseconds 600
+              Save-Shot2 $p4 "u_13_nom_6digits_idle"
+              Write-Host "u: 6-digit nominal shots done"
+            } catch { Write-Host "u: nom6 shots failed (non-blocking): $_" }
+
             try {
               $rootU = [System.Windows.Automation.AutomationElement]::RootElement
               $pidU = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $p4.Id)
@@ -978,6 +1001,67 @@ jobs:
                 }
               }
             } catch { Write-Host "u: theme live test failed (non-blocking): $_" }
+            # === v1.5.17 ②③：选项卡未选中发丝边 + 悬停；图例色块半径跟随直角/圆角 ===
+            try {
+              # 本段自持窗口句柄，避免上游 try 内赋值失败时连坐
+              $rootV = [System.Windows.Automation.AutomationElement]::RootElement
+              $pidV = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $p4.Id)
+              $winT = $rootV.FindFirst([System.Windows.Automation.TreeScope]::Children, $pidV)
+              # 先把主题从橙点回青，保证截图对比口径一致
+              $condTl = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, "theme_teal")
+              $elTl = $winT.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condTl)
+              if ($elTl -ne $null) {
+                $rl = $elTl.Current.BoundingRectangle
+                [W32.Win32Mouse]::SetCursorPos([int]($rl.Left + $rl.Width / 2), [int]($rl.Top + $rl.Height / 2)) | Out-Null
+                Start-Sleep -Milliseconds 250
+                [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
+                Start-Sleep -Milliseconds 60
+                [W32.Win32Mouse]::mouse_event(0x0004,0,0,0,[System.IntPtr]::Zero)
+                Start-Sleep -Seconds 2
+              }
+              $condRn = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, "radius_round")
+              $condSq = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, "radius_square")
+              $elRn = $winT.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condRn)
+              $elSq = $winT.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condSq)
+              if ($elRn -ne $null) {
+                $rr = $elRn.Current.BoundingRectangle
+                $rcx = [int]($rr.Left + $rr.Width / 2); $rcy = [int]($rr.Top + $rr.Height / 2)
+                # 悬停未选中的「圆角界面」卡：应变成极浅青底 + 描边加深
+                [W32.Win32Mouse]::SetCursorPos($rcx, $rcy) | Out-Null
+                Start-Sleep -Milliseconds 700
+                Save-Shot2 $p4 "u_15_opt_unsel_hover"
+                # 移到空白处：未选中卡应回到白底 + 发丝边（与主页选项卡同款）
+                [W32.Win32Mouse]::SetCursorPos(220, 14) | Out-Null
+                Start-Sleep -Milliseconds 700
+                Save-Shot2 $p4 "u_16_opt_unsel_idle"
+                # 切到圆角界面，回公差页看图例色块是否变成圆角
+                [W32.Win32Mouse]::SetCursorPos($rcx, $rcy) | Out-Null
+                Start-Sleep -Milliseconds 250
+                [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
+                Start-Sleep -Milliseconds 60
+                [W32.Win32Mouse]::mouse_event(0x0004,0,0,0,[System.IntPtr]::Zero)
+                Start-Sleep -Seconds 2
+                [W32.Win32Mouse]::SetCursorPos(220, 14) | Out-Null
+                $okR = Shot-Tab $winT $tabTol "u_17_legend_round"
+                Write-Host ("u: legend round shot = " + $okR)
+                # 切回直角界面，图例色块应回到 0 圆角（与其余控件一致）
+                $okS2 = Shot-Tab $winT $tabSet "u_18_settings_round_sel"
+                if ($elSq -ne $null) {
+                  $rq = $elSq.Current.BoundingRectangle
+                  [W32.Win32Mouse]::SetCursorPos([int]($rq.Left + $rq.Width / 2), [int]($rq.Top + $rq.Height / 2)) | Out-Null
+                  Start-Sleep -Milliseconds 250
+                  [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
+                  Start-Sleep -Milliseconds 60
+                  [W32.Win32Mouse]::mouse_event(0x0004,0,0,0,[System.IntPtr]::Zero)
+                  Start-Sleep -Seconds 2
+                }
+                [W32.Win32Mouse]::SetCursorPos(220, 14) | Out-Null
+                Save-Shot2 $p4 "u_19_settings_square_sel"
+                $okS3 = Shot-Tab $winT $tabTol "u_20_legend_square"
+                Write-Host ("u: legend square shot = " + $okS3)
+              } else { Write-Host "u: radius_round card not found in UIA" }
+            } catch { Write-Host "u: v1.5.17 settings/legend shots failed (non-blocking): $_" }
+
             Stop-Process -Id $p4.Id -Force -ErrorAction SilentlyContinue
             if ($hadCfg4) { Set-Content -Path $cfg4 -Value $bakCfg4 -Encoding UTF8 } else { Remove-Item $cfg4 -Force -ErrorAction SilentlyContinue }
             Write-Host "USER-SIZE SMOKE DONE"

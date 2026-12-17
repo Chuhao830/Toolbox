@@ -13,6 +13,8 @@ namespace Toolbox
         public event Action AppearanceChanged;
 
         private readonly Panel[] _radiusOpts = new Panel[2];   // v1.5.9：只有直角 / 圆角两态（去掉跟随系统）
+        // v1.5.17：未选中选项卡的悬停态（与主页选项卡同一套：白卡发丝边 → 悬停极浅青 + 描边加深）
+        private readonly bool[] _radiusHover = new bool[2];
         private readonly Panel[] _swatches = new Panel[5];
         private CheckBox _chkTray;
         private Label _lblCurTheme;
@@ -46,10 +48,13 @@ namespace Toolbox
                 var opt = new Panel
                 {
                     Left = 18 + i * 196, Top = 60, Width = 184, Height = 92,
-                    BackColor = Color.White, Cursor = Cursors.Hand, Tag = keys[i]
+                    BackColor = Color.White, Cursor = Cursors.Hand, Tag = keys[i],
+                    Name = "radius_" + keys[i], AccessibleName = "radius_" + keys[i]   // UIA 可定位（CI 点选/悬停取证）
                 };
                 opt.Paint += (s, e) => DrawRadiusOption(opt, e, idx);
                 opt.Click += (s, e) => SelectRadius(keys[idx]);
+                opt.MouseEnter += (s, e) => { _radiusHover[idx] = true; opt.Invalidate(); };
+                opt.MouseLeave += (s, e) => { _radiusHover[idx] = false; opt.Invalidate(); };
                 _radiusOpts[i] = opt;
                 appearance.Controls.Add(opt);
             }
@@ -302,11 +307,14 @@ namespace Toolbox
                 g.FillRectangle(b0, opt.ClientRectangle);
             using (var path = Glyph.RoundedRect(rect, Theme.RadiusPanel))
             {
-                using (var br = new SolidBrush(sel ? Theme.TealLl : Color.White))
+                using (var br = new SolidBrush(sel ? Theme.TealLl : (_radiusHover[idx] ? Color.FromArgb(0xF6, 0xFA, 0xF9) : Color.White)))
                     g.FillPath(br, path);
                 // v1.5.10：笔宽统一 1px（1.4 在奇数坐标会落成 2px，两张卡的"分界线"看着一粗一细）；
                 // 选中只靠颜色 + 浅底区分，粗细永远一致。
-                using (var pen = new Pen(sel ? Theme.Teal : Theme.Line, 1f))
+                // v1.5.17（用户：跟主页选项卡一样处理才统一）：未选中 = 白底 + Theme.CardLine 发丝边，
+                // 悬停 = 极浅青底 #F6FAF9 + CardLineStrong，与 TabButton 的两态配色完全同源。
+                Color border = sel ? Theme.Teal : (_radiusHover[idx] ? Theme.CardLineStrong : Theme.CardLine);
+                using (var pen = new Pen(border, 1f))
                     g.DrawPath(pen, path);
             }
 
