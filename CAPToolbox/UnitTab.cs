@@ -30,23 +30,6 @@ namespace Toolbox
 
         private static readonly G[] Groups = BuildGroups();
 
-        private G _group;
-        private int _inUnit;
-        private double _value = 1.0;
-        private UnitGridBox _grid;
-        private UnitChipBar _chips;
-        private TextBox _txt;
-        private ComboBox _cbUnit;
-        private TipBar _tip;
-
-        public UnitTab()
-        {
-            Dock = DockStyle.Fill;
-            BackColor = Theme.PageBg;
-            BuildUi();
-            ApplyValue("1");
-        }
-
         // ---------------- 数据 ----------------
         private static Func<double, double> Lin(double k) => x => x * k;
         private static Func<double, double> Inv(double k) => x => x / k;
@@ -148,13 +131,39 @@ namespace Toolbox
             return v.ToString(dec <= 0 ? "0" : "0." + new string('#', dec), CultureInfo.InvariantCulture);
         }
 
+        private G _group;
+        private int _iA, _iB;              // 左栏（源）/ 右栏（目标）单位索引
+        private bool _sync;                // 防止双栏互相触发
+        private UnitGridBox _grid;
+        private UnitChipBar _chips;
+        private TextBox _txtA, _txtB;
+        private ComboBox _cbA, _cbB;
+        private TipBar _tip;
+        private Panel _conv, _paneA, _paneB;
+        private RoundButton _swap;
+
+        /// <summary>各分类的默认目标单位（英制侧）：长度 in、面积 in²、体积 gal、质量 lb、温度 °F、速度 mph、压力 psi。</summary>
+        private static readonly int[] DefaultRight = { 4, 3, 6, 4, 1, 2, 4 };
+
+        public UnitTab()
+        {
+            Dock = DockStyle.Fill;
+            BackColor = Theme.PageBg;
+            BuildUi();
+            _group = Groups[0];
+            FillUnits();
+            SetDefaultPair();
+            _sync = true; _txtA.Text = "1"; _sync = false;
+            Recalc();
+        }
+
         // ---------------- 界面 ----------------
         private void BuildUi()
         {
             _tip = new TipBar
             {
                 CardStyle = true, Height = 40,
-                Text = "温馨提示：换算系数取国际码精确定义（1 in = 25.4 mm、1 lb = 0.453 592 37 kg、1 gal = 3.785 411 784 L）。点击任意一行可复制该行数值；结果仅供工程参考。"
+                Text = "温馨提示：左右两栏可双向输入——改哪一栏，另一栏与下方全量表立即同步；点下方任意一行可把右栏切到该单位并复制数值。换算系数取国际码定义，结果仅供工程参考。"
             };
             _tip.Margin = new Padding(0, 14, 0, 0);
 
@@ -174,7 +183,7 @@ namespace Toolbox
             };
             var sub = new Label
             {
-                Text = "公制 SI ↔ 英制 US / Imperial　·　长度 · 面积 · 体积 · 质量 · 温度 · 速度 · 压力",
+                Text = "公制 SI ↔ 英制 US / Imperial　·　左右两栏双向换算",
                 Left = 200, Top = 13, AutoSize = true, Font = Theme.F(10f), ForeColor = Theme.Sub
             };
             head.Controls.Add(ico); head.Controls.Add(title); head.Controls.Add(sub);
@@ -192,82 +201,186 @@ namespace Toolbox
             _chips.Changed += idx =>
             {
                 _group = Groups[idx];
-                _inUnit = 0;
-                _cbUnit.Items.Clear();
-                foreach (var u in _group.Units) _cbUnit.Items.Add(u.Cn + "  " + u.Sym);
-                if (_cbUnit.Items.Count > 0) _cbUnit.SelectedIndex = 0;
+                FillUnits();
+                SetDefaultPair();
+                _sync = true; _txtA.Text = "1"; _sync = false;
                 Recalc();
             };
 
-            // ---- 输入行：数值 + 输入单位 ----
-            var inputRow = new Panel { Dock = DockStyle.Top, Height = 46, BackColor = Color.White };
-            var lbl1 = new Label { Text = "数值", Left = 2, Top = 12, AutoSize = true, Font = Theme.F(10f, FontStyle.Bold), ForeColor = Theme.Ink };
-            _txt = new TextBox
-            {
-                BorderStyle = BorderStyle.None, Font = Theme.F(11.5f, FontStyle.Bold),
-                TextAlign = HorizontalAlignment.Left, BackColor = Color.White, ForeColor = Theme.Ink, Text = "1"
-            };
-            var f1 = RoundInputs.WrapField(_txt, new Rectangle(52, 7, 190, 30));
-            var lbl2 = new Label { Text = "输入单位", Left = 262, Top = 12, AutoSize = true, Font = Theme.F(10f, FontStyle.Bold), ForeColor = Theme.Ink };
-            _cbUnit = new ComboBox { Name = "unit_from", AccessibleName = "unit_from" };
-            Theme.StyleCombo(_cbUnit);
-            var f2 = RoundInputs.WrapField(_cbUnit, new Rectangle(330, 7, 210, 30));
-            var hint = new Label
-            {
-                Text = "换算基准：以所选单位的数值为输入，下方列出同类别全部单位的等值", AutoSize = true,
-                Font = Theme.F(9.6f), ForeColor = Theme.Sub
-            };
-            inputRow.Controls.Add(lbl1); inputRow.Controls.Add(f1);
-            inputRow.Controls.Add(lbl2); inputRow.Controls.Add(f2); inputRow.Controls.Add(hint);
-            inputRow.Layout += (s2, e2) => { hint.Left = Math.Min(f2.Right + 18, Math.Max(0, inputRow.Width - hint.Width)); hint.Top = 14; };
+            // ---- 左右两栏（双向）----
+            _conv = new Panel { Dock = DockStyle.Top, Height = 126, BackColor = Color.White };
+            _paneA = MakePane(_conv, "源数值（可直接改）", out _txtA, out _cbA);
+            _paneB = MakePane(_conv, "目标数值（可直接改）", out _txtB, out _cbB);
+            _swap = new RoundButton { Text = "⇄", Width = 42, Height = 34, Font = new Font("Segoe UI Symbol", 13f) };
+            Theme.StyleButton(_swap, false);
+            _swap.Click += (s, e) => SwapUnits();
+            _conv.Controls.Add(_swap);
+            _conv.Resize += (s, e) => LayoutConv();
 
             _grid = new UnitGridBox { Dock = DockStyle.Fill, BackColor = Color.White };
+            _grid.RowClicked += i =>
+            {
+                if (i < 0 || _group == null || i >= _group.Units.Count) return;
+                _iB = i;
+                _sync = true; _cbB.SelectedIndex = i; _sync = false;
+                Recalc();
+            };
 
             card.Controls.Add(_grid);
-            card.Controls.Add(inputRow);
+            card.Controls.Add(_conv);
             card.Controls.Add(_chips);
             wrap.Controls.Add(card);
             wrap.Controls.Add(head);
             Controls.Add(wrap);
             Controls.Add(_tip);
 
-            _txt.TextChanged += (s, e) => ApplyValue(_txt.Text);
-            _cbUnit.SelectedIndexChanged += (s, e) =>
+            // ---- 双向绑定 ----
+            _txtA.TextChanged += (s, e) => { if (!_sync) FromA(); };
+            _txtB.TextChanged += (s, e) => { if (!_sync) FromB(); };
+            _cbA.SelectedIndexChanged += (s, e) =>
             {
-                if (_cbUnit.SelectedIndex >= 0) { _inUnit = _cbUnit.SelectedIndex; Recalc(); }
+                if (_sync || _cbA.SelectedIndex < 0) return;
+                _iA = _cbA.SelectedIndex;
+                FromA();
             };
-
-            _group = Groups[0];
-            _chips.Selected = 0;
-            foreach (var u in _group.Units) _cbUnit.Items.Add(u.Cn + "  " + u.Sym);
-            if (_cbUnit.Items.Count > 0) _cbUnit.SelectedIndex = 0;
+            _cbB.SelectedIndexChanged += (s, e) =>
+            {
+                if (_sync || _cbB.SelectedIndex < 0) return;
+                _iB = _cbB.SelectedIndex;
+                FromA();
+            };
         }
 
-        private void ApplyValue(string text)
+        private Panel MakePane(Panel host, string caption, out TextBox txt, out ComboBox cb)
         {
-            double v;
-            if (!double.TryParse((text ?? "").Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out v) &&
-                !double.TryParse((text ?? "").Trim(), NumberStyles.Float, CultureInfo.CurrentCulture, out v))
+            var pane = new Panel { BackColor = Color.White };
+            var lab = new Label { Text = caption, Left = 2, Top = 0, AutoSize = true, Font = Theme.F(9.3f, FontStyle.Bold), ForeColor = Theme.Sub };
+            txt = new TextBox
             {
-                v = 0;
+                BorderStyle = BorderStyle.None, Font = new Font("Segoe UI", 15f, FontStyle.Bold),
+                TextAlign = HorizontalAlignment.Left, BackColor = Color.White, ForeColor = Theme.Ink
+            };
+            var fa = RoundInputs.WrapField(txt, new Rectangle(0, 20, 240, 36));
+            cb = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
+            Theme.StyleCombo(cb);
+            var fb = RoundInputs.WrapField(cb, new Rectangle(0, 64, 240, 30));
+            pane.Controls.Add(lab); pane.Controls.Add(fa); pane.Controls.Add(fb);
+            pane.Tag = new object[] { fa, fb, lab };
+            host.Controls.Add(pane);
+            return pane;
+        }
+
+        private void LayoutConv()
+        {
+            if (_conv == null || _paneA == null || _paneB == null) return;
+            const int mid = 112;
+            int pw = Math.Max(150, (_conv.Width - mid) / 2);
+            _paneA.Bounds = new Rectangle(0, 2, pw, 116);
+            _paneB.Bounds = new Rectangle(Math.Max(0, _conv.Width - pw), 2, pw, 116);
+            foreach (var p in new[] { _paneA, _paneB })
+            {
+                var arr = p.Tag as object[];
+                if (arr == null) continue;
+                var fa = arr[0] as RoundFrame;
+                var fb = arr[1] as RoundFrame;
+                if (fa != null) { fa.Left = 0; fa.Width = pw - 4; }
+                if (fb != null) { fb.Left = 0; fb.Width = pw - 4; }
             }
-            _value = v;
+            if (_swap != null) _swap.Location = new Point((_conv.Width - _swap.Width) / 2, 44);
+        }
+
+        // ---------------- 逻辑 ----------------
+        private void FillUnits()
+        {
+            _sync = true;
+            _cbA.Items.Clear(); _cbB.Items.Clear();
+            foreach (var u in _group.Units) { string t = u.Cn + "  " + u.Sym; _cbA.Items.Add(t); _cbB.Items.Add(t); }
+            _sync = false;
+        }
+
+        private void SetDefaultPair()
+        {
+            int gi = Array.IndexOf(Groups, _group);
+            int n = _group.Units.Count;
+            _iA = 0;
+            _iB = Math.Max(0, Math.Min(n - 1, gi >= 0 ? DefaultRight[gi] : 0));
+            _sync = true;
+            _cbA.SelectedIndex = _iA;
+            _cbB.SelectedIndex = _iB;
+            _sync = false;
+        }
+
+        private static bool TryNum(string s, out double v)
+        {
+            v = 0;
+            s = (s ?? "").Trim();
+            if (s.Length == 0) return false;
+            return double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out v)
+                || double.TryParse(s, NumberStyles.Float, CultureInfo.CurrentCulture, out v);
+        }
+
+        private void FromA()
+        {
+            if (_group == null || _grid == null) return;
+            double v;
+            if (TryNum(_txtA.Text, out v))
+            {
+                double baseVal = _group.Units[Math.Min(_iA, _group.Units.Count - 1)].ToBase(v);
+                SetB(Fmt(_group.Units[Math.Min(_iB, _group.Units.Count - 1)].FromBase(baseVal)));
+                RecalcList(v);
+            }
+            else
+            {
+                SetB("");
+                RecalcList(0);
+            }
+        }
+
+        private void FromB()
+        {
+            if (_group == null || _grid == null) return;
+            double v;
+            if (!TryNum(_txtB.Text, out v)) return;
+            double baseVal = _group.Units[Math.Min(_iB, _group.Units.Count - 1)].ToBase(v);
+            double back = _group.Units[Math.Min(_iA, _group.Units.Count - 1)].FromBase(baseVal);
+            SetA(Fmt(back));
+            RecalcList(back);
+        }
+
+        private void SwapUnits()
+        {
+            if (_group == null) return;
+            int t = _iA; _iA = _iB; _iB = t;
+            _sync = true; _cbA.SelectedIndex = _iA; _cbB.SelectedIndex = _iB; _sync = false;
             Recalc();
         }
+
+        private void SetA(string t) { _sync = true; _txtA.Text = t; _sync = false; }
+        private void SetB(string t) { _sync = true; _txtB.Text = t; _sync = false; }
 
         private void Recalc()
         {
             if (_grid == null || _group == null) return;
-            var inU = _group.Units[Math.Max(0, Math.Min(_inUnit, _group.Units.Count - 1))];
-            double baseVal = inU.ToBase(_value);
+            double v;
+            if (!TryNum(_txtA.Text, out v)) v = 0;
+            double baseVal = _group.Units[Math.Min(_iA, _group.Units.Count - 1)].ToBase(v);
+            SetB(Fmt(_group.Units[Math.Min(_iB, _group.Units.Count - 1)].FromBase(baseVal)));
+            RecalcList(v);
+        }
+
+        /// <summary>下方全量表：以左栏数值为基准，列出同类别所有单位等值。</summary>
+        private void RecalcList(double leftValue)
+        {
+            if (_grid == null || _group == null) return;
+            double baseVal = _group.Units[Math.Min(_iA, _group.Units.Count - 1)].ToBase(leftValue);
             var rows = new List<UnitGridBox.Cell>();
-            foreach (var u in _group.Units)
+            for (int i = 0; i < _group.Units.Count; i++)
             {
-                double v = u.FromBase(baseVal);
+                var u = _group.Units[i];
                 rows.Add(new UnitGridBox.Cell
                 {
-                    Cn = u.Cn, Sym = u.Sym, Val = Fmt(v),
-                    Input = ReferenceEquals(u, inU)
+                    Cn = u.Cn, Sym = u.Sym, Val = Fmt(u.FromBase(baseVal)),
+                    Input = i == _iA, Target = i == _iB
                 });
             }
             _grid.Cells = rows;
@@ -371,11 +484,13 @@ namespace Toolbox
     /// <summary>换算结果表：表头一格 + 每行三块（单位 / 符号 / 数值），块间留缝、圆角跟随主题；点行复制数值。</summary>
     internal class UnitGridBox : Control
     {
-        internal struct Cell { public string Cn, Sym, Val; public bool Input; }
+        internal struct Cell { public string Cn, Sym, Val; public bool Input, Target; }
 
         private List<Cell> _cells = new List<Cell>();
         private int _hover = -1;
         private string _copied;
+        /// <summary>点击某一行：把右栏切到该单位（数值已复制到剪贴板）。</summary>
+        public event Action<int> RowClicked;
         private int _copiedTick;
 
         private const int Gap = 5, HeadH = 40, RowH = 30;
@@ -452,9 +567,10 @@ namespace Toolbox
                         Block(g, r, hov ? Color.FromArgb(0xF6, 0xFA, 0xF9) : Color.White,
                               hov ? Theme.CardLineStrong : Theme.CardLine, rad);
                         string txt = c == 0 ? cell.Cn : c == 1 ? cell.Sym : cell.Val;
-                        if (c == 0 && cell.Input) txt = "● " + txt;      // 输入单位加圆点标记
+                        if (c == 0 && cell.Input) txt = "● " + txt;      // 源单位加圆点标记
+                        else if (c == 0 && cell.Target) txt = "◇ " + txt;  // 目标单位加菱形标记
                         var cr = new Rectangle(r.X + 12, r.Y, Math.Max(8, r.Width - 24), r.Height);
-                        Color fg = c == 0 ? Theme.Ink : (c == 1 ? Theme.Ink2 : (cell.Input ? Theme.TealDark : Theme.Ink));
+                        Color fg = c == 0 ? Theme.Ink : (c == 1 ? Theme.Ink2 : ((cell.Input || cell.Target) ? Theme.TealDark : Theme.Ink));
                         TextRenderer.DrawText(g, txt, c == 0 ? fb : fr, cr, fg,
                             TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding |
                             (c == 2 ? TextFormatFlags.Right : TextFormatFlags.Left));
@@ -501,6 +617,7 @@ namespace Toolbox
             base.OnMouseDown(e);
             int idx = HitRow(e.Y);
             if (idx < 0) return;
+            RowClicked?.Invoke(idx);
             try
             {
                 Clipboard.SetText(_cells[idx].Val);
@@ -512,6 +629,8 @@ namespace Toolbox
                 t.Start();
             }
             catch { }
+            var rc = RowClicked;
+            if (rc != null) { try { rc(idx); } catch { } }
         }
 
         private int HitRow(int y)

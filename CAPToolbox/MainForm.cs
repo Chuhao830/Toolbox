@@ -70,16 +70,17 @@ namespace Toolbox
             {
                 new ToleranceTab { Dock = DockStyle.Fill },
                 new ThreadTab { Dock = DockStyle.Fill },
+                new InsertTab { Dock = DockStyle.Fill },    // v1.5.29：钢丝螺套独立主选项卡
                 new BoltTab { Dock = DockStyle.Fill },      // v1.5.18：内六角螺栓规格表
                 new MassTab { Dock = DockStyle.Fill },
                 new UnitTab { Dock = DockStyle.Fill },      // v1.5.28：中英单位换算
                 new SettingsTab { Dock = DockStyle.Fill }
             };
-            ((SettingsTab)_pages[5]).AppearanceChanged += OnAppearanceChanged;
-            ((SettingsTab)_pages[5]).ThemeChanged += ReloadForTheme;   // v1.5.15：主题色立即生效
+            ((SettingsTab)_pages[6]).AppearanceChanged += OnAppearanceChanged;
+            ((SettingsTab)_pages[6]).ThemeChanged += ReloadForTheme;   // v1.5.15：主题色立即生效
 
             // 标签条（4 张独立 Arous 卡片式 Tab，UIA 可逐页切换）
-            string[] names = { "公差查询", "螺纹查询", "螺栓查询", "质量计算", "单位换算", "设置" };
+            string[] names = { "公差查询", "螺纹查询", "钢丝螺套", "螺栓查询", "质量计算", "单位换算", "设置" };
             _tabStrip = new TabBar(names) { Dock = DockStyle.Top };
             _tabStrip.TabChanged += SelectTab;
 

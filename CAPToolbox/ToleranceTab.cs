@@ -124,6 +124,7 @@ namespace Toolbox
             BuildFloat();
             _map.Controls.Add(_float);
             _map.OverlayLayout = PositionFloat;
+            _map.OverlayControl = _float;   // v1.5.29：矩阵放大时逐格避让右下结果卡
             mainCard.Controls.Add(_map);
 
             // 选项卡：两行参数（查询类型/基本偏差/公差等级/公称尺寸 + 显示全部代号），右侧视图切换与图例
@@ -826,8 +827,10 @@ namespace Toolbox
         private const float CW = 40, CH = 28, GX = 6, GY = 6;
         private float _totalW, _totalH;
         public bool ShowAllColumns;
-        /// <summary>右下浮动结果卡占用的高度：矩阵缩放时先让出这块，保证最下一排格子不被遮挡（v1.5.27）。</summary>
+        /// <summary>右下浮动结果卡占用的高度（历史字段，v1.5.29 起改用逐格相交检测，不再整条让位）。</summary>
         public int ReserveBottom;
+        /// <summary>需要避让的浮动控件（右下结果卡）：矩阵缩放时逐格检测，绝不让格子压到它。</summary>
+        public Control OverlayControl;
         private readonly List<RectangleF> _hit = new List<RectangleF>();
         private readonly List<string> _hitCode = new List<string>();
 
@@ -874,14 +877,23 @@ namespace Toolbox
             g.Clear(BackColor);
             _hit.Clear(); _hitCode.Clear();
 
-            // 矩阵用满 topBar 以下区域：宽度受限时左对齐铺满，高度方向顶部对齐（右下留白给浮动结果）
-            float availH = Math.Max(80, Height - 16 - ReserveBottom);
-            float scale = Math.Min((Width - 16) / _totalW, availH / _totalH);
-            if (scale <= 0.5f) scale = 0.5f;
-            if (scale > 1.2f) scale = 1.2f;
-            float ox = (_totalW * scale >= Width - 20) ? 8f : (Width - _totalW * scale) / 2f;
-            if (ox < 6) ox = 6;
+            // v1.5.29（用户：卡片部分整体扩大一点，注意不要遮挡数值区域）：
+            // 不再「整条底边预留高度」把矩阵整体上抬，而是从最大可用缩放往下试算，
+            // 直到没有任何格子与右下结果卡相交 —— 矩阵因此能吃满剩余高度，格子整体放大。
+            float maxScale = Math.Min((Width - 16) / _totalW, (Height - 12) / _totalH);
+            if (maxScale > 1.6f) maxScale = 1.6f;
+            float scale = Math.Max(0.5f, maxScale);
+            float ox = 8f;
             float oy = 6f;
+            var avoid = OverlayControl != null ? OverlayControl.Bounds : Rectangle.Empty;
+            for (int step = 0; step < 70; step++)
+            {
+                ox = (_totalW * scale >= Width - 20) ? 8f : (Width - _totalW * scale) / 2f;
+                if (ox < 6) ox = 6;
+                if (!HitsOverlay(scale, ox, oy, avoid)) break;
+                scale -= 0.02f;
+                if (scale <= 0.5f) { scale = 0.5f; break; }
+            }
 
             g.TranslateTransform(ox, oy);
             g.ScaleTransform(scale, scale);
@@ -934,6 +946,27 @@ namespace Toolbox
 
             // 矩阵绘制完成后，按当前真实尺寸校正浮动结果卡位置（_float 是本子控件，层级在矩阵之上）
             OverlayLayout?.Invoke();
+        }
+
+        /// <summary>某一缩放/偏移下，是否有格子与右下结果卡（含 6px 间隙）相交。</summary>
+        private bool HitsOverlay(float s, float ox, float oy, Rectangle avoid)
+        {
+            if (avoid.IsEmpty) return false;
+            var ar = Rectangle.Inflate(avoid, 6, 6);
+            var arF = new RectangleF(ar.X, ar.Y, ar.Width, ar.Height);
+            int x = 0;
+            foreach (var c in ActiveCols())
+            {
+                x += c.Gap;
+                for (int gr = c.G0; gr <= c.G1; gr++)
+                {
+                    int top = (gr - 1) * (int)(CH + GY);
+                    var r = new RectangleF(ox + x * s, oy + top * s, CW * s, CH * s);
+                    if (r.IntersectsWith(arF)) return true;
+                }
+                x += (int)(CW + GX);
+            }
+            return false;
         }
 
         protected override void OnMouseDown(MouseEventArgs e)

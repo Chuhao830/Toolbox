@@ -59,11 +59,19 @@ namespace Toolbox
         private static readonly double[] UnitMm = { 1, 10, 1000, 25.4 }; // mm cm m inch
         private static readonly string[] UnitNames = { "mm", "cm", "m", "inch" };
         private static readonly Color FicoColor = Color.FromArgb(0x4A, 0x55, 0x5C);
+        private Bitmap _pencilGray, _pencilWhite;
+        private int _customIdx = -1;           // 自定义材质在材质下拉里的下标（-1 = 还没有）
+        private string _customName = "";
+        private double _customDen = 7.85;
+        private bool _customOn;                // 当前选中的是否自定义材质
+
 
         public MassTab()
         {
             Dock = DockStyle.Fill;
             BackColor = Theme.PageBg;
+            _pencilGray = Glyph.Make(GlyphKind.Pencil, FicoColor, 16, 1.7f);
+            _pencilWhite = Glyph.Make(GlyphKind.Pencil, Color.White, 16, 1.7f);
             BuildUi();
             RebuildDimRows();
             Recalc();
@@ -104,26 +112,27 @@ namespace Toolbox
             cbMat.SelectedIndexChanged += (s, e) =>
             {
                 if (_sync || cbMat.SelectedIndex < 0) return;
+                if (cbMat.SelectedIndex == _customIdx) { RefreshCustomBtn(); return; }
+                if (cbMat.SelectedIndex >= MaterialData.All.Count) { RefreshCustomBtn(); return; }
                 var m = MaterialData.All[cbMat.SelectedIndex];
                 _sync = true; txtDensity.Text = FmtD(m.Density); _sync = false;
+                RefreshCustomBtn();
                 Recalc();
             };
             btnCustomMat = new RoundButton
             {
                 Left = 267, Top = 3, Width = 34, Height = 30, FlatStyle = FlatStyle.Flat,
                 BackColor = Color.White, Cursor = Cursors.Hand,
-                Image = Glyph.Make(GlyphKind.Pencil, FicoColor, 16, 1.7f),
+                Image = _pencilGray,
                 ImageAlign = ContentAlignment.MiddleCenter, Text = ""
             };
             btnCustomMat.FlatAppearance.BorderColor = Theme.CardLineStrong;
             btnCustomMat.FlatAppearance.BorderSize = 1;
             btnCustomMat.FlatAppearance.MouseOverBackColor = Theme.TealLight;
-            btnCustomMat.Click += (s, e) =>
-            {
-                cbMat.DropDownStyle = ComboBoxStyle.DropDown;
-                cbMat.Focus();
-                Theme.CopyText("可直接在材质框输入自定义名称，密度在下方填写", this);
-            };
+            // v1.5.29（用户：这个按钮没有启用功能、选中后没跟随主题色填充）：
+            // 改为真正可用的「自定义材质」入口——弹窗填名称 + 密度，写入材质下拉并立即参与计算；
+            // 当前选中的是自定义材质时，按钮变主题色实底 + 白色铅笔。
+            btnCustomMat.Click += (s, e) => EditCustomMaterial();
             matHost.Controls.Add(RoundInputs.WrapField(cbMat, new Rectangle(0, 3, 262, 30))); matHost.Controls.Add(btnCustomMat);
 
             // 密度 + 单位
@@ -436,6 +445,53 @@ namespace Toolbox
             amtBox.Value = amount.ToString("F2", CultureInfo.InvariantCulture);
         }
 
+        /// <summary>自定义材质：弹窗输入名称 + 密度，写入下拉并参与计算（v1.5.29）。</summary>
+        private void EditCustomMaterial()
+        {
+            string name = _customOn ? _customName : "";
+            double den = _customOn ? _customDen : 7.85;
+            using (var dlg = new CustomMaterialDialog(name, den))
+            {
+                if (dlg.ShowDialog(FindForm()) != DialogResult.OK) return;
+                AddOrUpdateCustom(dlg.MatName, dlg.Density);
+            }
+        }
+
+        private void AddOrUpdateCustom(string name, double density)
+        {
+            _customName = string.IsNullOrWhiteSpace(name) ? "自定义材质" : name.Trim();
+            _customDen = density > 0 ? density : 1;
+            string text = "自定义 ｜ " + _customName + "（" + FmtD(_customDen) + "）";
+            _sync = true;
+            if (_customIdx < 0 || _customIdx >= cbMat.Items.Count)
+            {
+                cbMat.Items.Add(text);
+                _customIdx = cbMat.Items.Count - 1;
+            }
+            else
+            {
+                cbMat.Items[_customIdx] = text;
+            }
+            cbMat.SelectedIndex = _customIdx;
+            txtDensity.Text = FmtD(_customDen);
+            _sync = false;
+            RefreshCustomBtn();
+            Recalc();
+            Theme.CopyText("已应用自定义材质：" + _customName + "（" + FmtD(_customDen) + " g/cm³）", this);
+        }
+
+        /// <summary>铅笔按钮随「是否选中自定义材质」切换：选中=主题色实底白笔，未选中=白底灰笔。</summary>
+        private void RefreshCustomBtn()
+        {
+            if (btnCustomMat == null) return;
+            _customOn = _customIdx >= 0 && cbMat.SelectedIndex == _customIdx;
+            btnCustomMat.BackColor = _customOn ? Theme.Teal : Color.White;
+            btnCustomMat.FlatAppearance.BorderColor = _customOn ? Theme.TealDark : Theme.CardLineStrong;
+            btnCustomMat.FlatAppearance.MouseOverBackColor = _customOn ? Theme.TealDark : Theme.TealLight;
+            btnCustomMat.Image = _customOn ? _pencilWhite : _pencilGray;
+            btnCustomMat.Invalidate();
+        }
+
         private void CopyAll()
         {
             string s = string.Format(CultureInfo.InvariantCulture,
@@ -450,6 +506,77 @@ namespace Toolbox
     }
 
     /// <summary>超大数字组：青绿数字（底部 3px 下划线）+ 右侧单位，横向 baseline 居中；点击复制数值。</summary>
+    /// <summary>自定义材质弹窗：名称 + 密度（g/cm³），与主界面同一套留白与按钮语言。</summary>
+    internal class CustomMaterialDialog : Form
+    {
+        private readonly TextBox _tbName, _tbDen;
+        public string MatName { get { return (_tbName.Text ?? "").Trim(); } }
+        public double Density
+        {
+            get
+            {
+                double d;
+                if (!double.TryParse((_tbDen.Text ?? "").Trim(), System.Globalization.NumberStyles.Float,
+                        System.Globalization.CultureInfo.InvariantCulture, out d)
+                    && !double.TryParse((_tbDen.Text ?? "").Trim(), System.Globalization.NumberStyles.Float,
+                        System.Globalization.CultureInfo.CurrentCulture, out d))
+                    d = 0;
+                return d;
+            }
+        }
+
+        public CustomMaterialDialog(string name, double density)
+        {
+            Text = "自定义材质";
+            FormBorderStyle = FormBorderStyle.FixedDialog;
+            StartPosition = FormStartPosition.CenterParent;
+            MaximizeBox = false; MinimizeBox = false; ShowInTaskbar = false;
+            ClientSize = new Size(380, 196);
+            BackColor = Color.White;
+            Font = Theme.F(10f);
+
+            var title = new Label
+            {
+                Text = "自定义材质", Left = 20, Top = 16, AutoSize = true,
+                Font = Theme.F(13f, FontStyle.Bold), ForeColor = Theme.Ink
+            };
+            var tip = new Label
+            {
+                Text = "填名称与密度，确定后写入材质下拉并立即参与计算。", Left = 20, Top = 46, AutoSize = true,
+                Font = Theme.F(9f), ForeColor = Theme.Sub
+            };
+
+            var l1 = new Label { Text = "名 称", Left = 20, Top = 84, Width = 56, Height = 30, TextAlign = ContentAlignment.MiddleLeft, ForeColor = Theme.Sub };
+            _tbName = new TextBox { Text = name ?? "", Font = Theme.F(10.5f), BorderStyle = BorderStyle.FixedSingle };
+            var f1 = RoundInputs.WrapField(_tbName, new Rectangle(80, 84, 274, 30));
+
+            var l2 = new Label { Text = "密 度", Left = 20, Top = 122, Width = 56, Height = 30, TextAlign = ContentAlignment.MiddleLeft, ForeColor = Theme.Sub };
+            _tbDen = new TextBox
+            {
+                Text = density > 0 ? density.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) : "7.85",
+                Font = Theme.F(10.5f), BorderStyle = BorderStyle.FixedSingle
+            };
+            var f2 = RoundInputs.WrapField(_tbDen, new Rectangle(80, 122, 214, 30));
+            var unit = new Label { Text = "g/cm³", Left = 300, Top = 122, Width = 60, Height = 30, TextAlign = ContentAlignment.MiddleLeft, ForeColor = Theme.Ink };
+
+            var ok = new RoundButton { Text = "确 定", Width = 78, Height = 30, Left = 168, Top = 158 };
+            Theme.StyleButton(ok, true);
+            ok.Text = "确 定";   // StyleButton 不改文字
+            var cancel = new RoundButton { Text = "取 消", Width = 78, Height = 30, Left = 256, Top = 158 };
+            Theme.StyleButton(cancel, false);
+            cancel.Text = "取 消";
+            ok.Click += (s, e) => { DialogResult = DialogResult.OK; Close(); };
+            cancel.Click += (s, e) => { DialogResult = DialogResult.Cancel; Close(); };
+            AcceptButton = ok;
+            CancelButton = cancel;
+
+            Controls.Add(title); Controls.Add(tip);
+            Controls.Add(l1); Controls.Add(f1);
+            Controls.Add(l2); Controls.Add(f2); Controls.Add(unit);
+            Controls.Add(ok); Controls.Add(cancel);
+        }
+    }
+
     internal class BigNumberBox : Control
     {
         // 必须是属性并在赋值后 Invalidate：Recalc 每次输入都更新数值，

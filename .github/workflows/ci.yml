@@ -196,6 +196,7 @@ jobs:
           $tabMass = U 0x8D28,0x91CF,0x8BA1,0x7B97
           $tabBolt = U 0x87BA,0x6813,0x67E5,0x8BE2   # v1.5.18 new tab
           $tabUnit = U 0x5355,0x4F4D,0x6362,0x7B97   # v1.5.28 new tab (unit conversion)
+          $tabIns  = U 0x94A2,0x4E1D,0x87BA,0x5957   # v1.5.29 new tab (钢丝螺套)
           $tabSet  = U 0x8BBE,0x7F6E
           $tabFit  = U 0x914D,0x5408,0x516C,0x5DEE   # fit sub-page inside tolerance tab (ModeSwitch)
 
@@ -894,6 +895,35 @@ jobs:
                   if (Shot-Tab $winU $tabUnit "u_31_unit") { Write-Host "user-size shot u_31_unit saved" }
                   else { Write-Host "user-size: unit tab not found" }
                 } catch { Write-Host ("unit tab shot failed: $_") }
+                # v1.5.29: 钢丝螺套独立主选项卡
+                try {
+                  if (-not ("W32.Win32Mouse" -as [type])) {
+                    Add-Type -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, uint d, System.IntPtr e);' -Name Win32Mouse -Namespace W32
+                  }
+                  if (Shot-Tab $winU $tabIns "u_32_insert") { Write-Host "user-size shot u_32_insert saved" }
+                  else { Write-Host "user-size: insert tab not found" }
+                } catch { Write-Host ("insert tab shot failed: $_") }
+                # v1.5.29: 螺纹页牙型图（角度标示位置 / 内外螺纹标注重排）
+                try {
+                  if (Shot-Tab $winU $tabThr "u_33_thread_diagram") { Write-Host "user-size shot u_33_thread_diagram saved" }
+                  else { Write-Host "user-size: thread tab not found" }
+                } catch { Write-Host ("thread diagram shot failed: $_") }
+                # v1.5.29: 质量页自定义材质弹窗（点「材质」右侧铅笔）
+                try {
+                  if (Shot-Tab $winU $tabMass "u_34_mass") {
+                    $wrM = $winU.Current.BoundingRectangle
+                    [W32.Win32Mouse]::SetCursorPos([int]($wrM.Left + 447), [int]($wrM.Top + 305)) | Out-Null
+                    Start-Sleep -Milliseconds 350
+                    [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
+                    Start-Sleep -Milliseconds 80
+                    [W32.Win32Mouse]::mouse_event(0x0004,0,0,0,[System.IntPtr]::Zero)
+                    Start-Sleep -Seconds 1
+                    Save-Shot2 $p4 "u_35_custom_material"
+                    Write-Host "user-size shot u_35_custom_material saved"
+                    [System.Windows.Forms.SendKeys]::SendWait("{ESC}")
+                    Start-Sleep -Milliseconds 500
+                  }
+                } catch { Write-Host ("custom material shot failed: $_") }
               }
             } catch { Write-Host "user-size UIA failed (non-blocking): $_" }
 

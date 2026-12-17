@@ -319,6 +319,20 @@ namespace Toolbox
                     if (iso.d5 > 0) { s.Drill5 = F2(iso.d5); s.Pct5 = Pct(s.Major, d1, iso.d5, h); }
                     if (iso.d6 > 0) { s.Drill6 = F2(iso.d6); s.Pct6 = Pct(s.Major, d1, iso.d6, h); }
                 }
+                else if ((s.Profile == 0 || s.Profile == 1) && s.Major.HasValue && s.Minor.HasValue
+                         && s.Major.Value > s.Minor.Value)
+                {
+                    // v1.5.29（用户：数据缺失，各种型号数据补全）：非公制 M 的规格没有 ISO 攻牙表，
+                    // 按公制表的咬合率模型反推 4H / 5H / 6H 最大底孔径（83% / 77.5% / 73.5% 牙高），
+                    // 结果带 * 号，界面注明为“按咬合率推算的参考值”，不与标准表值混淆。
+                    double d = s.Major.Value, h = d - s.Minor.Value;
+                    double d4 = Math.Round(d - 0.83 * h, 2);
+                    double d5 = Math.Round(d - 0.775 * h, 2);
+                    double d6 = Math.Round(d - 0.735 * h, 2);
+                    if (d4 > 0) { s.Drill4 = F2(d4) + "*"; s.Pct4 = Pct(s.Major, s.Minor, d4, h); }
+                    if (d5 > 0) { s.Drill5 = F2(d5) + "*"; s.Pct5 = Pct(s.Major, s.Minor, d5, h); }
+                    if (d6 > 0) { s.Drill6 = F2(d6) + "*"; s.Pct6 = Pct(s.Major, s.Minor, d6, h); }
+                }
             }
         }
 

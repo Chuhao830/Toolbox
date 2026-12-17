@@ -143,38 +143,19 @@ namespace Toolbox
                     ? "P=" + Spec.Pitch.Value.ToString("0.###", CultureInfo.InvariantCulture)
                     : "P";
                 using (var pBg = new SolidBrush(BackColor))
-                    g.FillRectangle(pBg, 292, 195, 82, 20);
-                TextAt(g, pLab, f135, bText, 292, 196, 82, 18);
+                    g.FillRectangle(pBg, 292, 207, 82, 18);   // 压在尺寸线上，形成标准的“文字断开尺寸线”
+                TextAt(g, pLab, f135, bText, 292, 207, 82, 18);
 
-                // 牙型角标注（随 Profile 变化）
-                if (prof == 2 || prof == 3)
-                {
-                    string ang = prof == 2 ? "30°" : "29°";
-                    string half = prof == 2 ? "15°" : "14.5°";
-                    g.DrawArc(penAng, 212, 76, 42, 42, 250, 72);
-                    TextAt(g, ang, f135, bText, 210, 58, 46, 16);
-                    TextAt(g, half, f135, bText, 182, 106, 42, 16);
-                    TextAt(g, "梯形牙型", fCn, bSub, 300, 58, 84, 18);
-                }
-                else if (prof == 4)
-                {
-                    TextAt(g, "锯齿/特殊牙型", fCn, bSub, 232, 66, 128, 18);
-                }
-                else
-                {
-                    string ang = prof == 1 ? "55°" : "60°";
-                    string half = prof == 1 ? "27.5°" : "30°";
-                    // 角弧保留（复刻效果图）；三个角度标签重新分散定位，彻底消除原设计中 60° 与右 30° 的重叠
-                    // （左半角在左腰外侧、牙型角居中偏下、右半角在右腰外侧；矩形加宽到 40 以容纳 27.5° 等长文本）
-                    g.DrawArc(penAng, 244.22f, 73.35f, 52, 52, 282.8f, 69.8f);
-                    TextAt(g, half, f135, bText, 196, 64, 40, 16);
-                    TextAt(g, ang, f135, bText, 244, 80, 36, 16);
-                    TextAt(g, half, f135, bText, 312, 64, 40, 16);
-                }
+                // 牙型角（v1.5.29）：所有牙型统一改到顶部空白带画「独立角度示意」——
+                // 顶点 + 两条牙侧射线 + 角度弧 + 两行说明，不再把弧线与文字压在轮廓线 / D2 参考线上
+                //（用户：角度标示位置错误、文字错位与其他元素重叠）。
+                DrawAngleGlyph(g, penAng, f135, bText, fCn, bSub, prof);
 
-                // 内/外螺纹文字
-                TextAt(g, "内螺纹", fCn, bSub, 424, 82, 60, 18);
-                TextAt(g, "外螺纹", fCn, bSub, 294, 168, 60, 18);
+                // 内 / 外螺纹标识：移到轮廓带外侧，用短线引出，彻底避开牙型线与 P 尺寸线
+                g.DrawLine(penDim, 700, 22, 622, 50);       // 指向外螺纹牙顶
+                TextAt(g, "外螺纹", fCn, bSub, 690, 2, 62, 18);
+                g.DrawLine(penDim, 700, 206, 614, 200);     // 指向内螺纹牙顶（下方虚线带）
+                TextAt(g, "内螺纹", fCn, bSub, 690, 206, 62, 18);
 
                 // 锥管螺纹（R/Rc/Rp/NPT/PT）：顶部补画 1:16 锥度示意，随规格联动
                 string des = Spec.Designation ?? "";
@@ -184,7 +165,7 @@ namespace Toolbox
                     || (Spec.Note ?? "").Contains("锥度") || (Spec.Category ?? "").Contains("锥管");
                 if (isTaper)
                 {
-                    float cx = 250, cy = 13, cw = 118, ch = 27;
+                    float cx = 250, cy = 8, cw = 118, ch = 24;
                     using (var penCone = new Pen(Color.Black, 1.0f))
                     {
                         // 锥形轴向剖面（上下母线向右侧收敛，锥度做了夸张示意）
@@ -198,7 +179,7 @@ namespace Toolbox
                     using (var penCL = new Pen(Color.Black, 1.0f) { DashStyle = DashStyle.DashDot })
                         g.DrawLine(penCL, cx - 8, cy + ch / 2, cx + cw + 8, cy + ch / 2);
                     using (var fTaper = new Font("Microsoft YaHei UI", 12.5f, FontStyle.Bold, GraphicsUnit.Pixel))
-                        g.DrawString("锥管螺纹 · 锥度 1:16（圆锥角约 1°47′）", fTaper, bSub, cx + cw + 14, cy + 3);
+                        g.DrawString("锥管 · 1:16（约 1°47′）", fTaper, bSub, cx + cw + 14, cy + 2);
                 }
 
                 // 公式（按牙型类型切换；60° 普通螺纹与效果图一致）
@@ -207,6 +188,31 @@ namespace Toolbox
                 for (int i = 0; i < lines.Length; i++)
                     g.DrawString(lines[i], f14, bText, 30, 196 + i * 20);
             }
+        }
+
+        /// <summary>顶部空白带的牙型角示意：顶点 + 两条牙侧射线 + 角度弧 + 两行说明（不压在轮廓线 / 参考线上）。</summary>
+        private static void DrawAngleGlyph(Graphics g, Pen pen, Font fVal, Brush bTxt, Font fCn, Brush bSub, int prof)
+        {
+            const float ax = 96f, ay = 46f, rayLen = 33f, arcR = 20f;
+            float halfL, halfR;
+            string line1, line2;
+            switch (prof)
+            {
+                case 1: halfL = 27.5f; halfR = 27.5f; line1 = "55° 惠氏 / 管"; line2 = "半角 27.5°"; break;
+                case 2: halfL = 15f; halfR = 15f; line1 = "30° 梯形 Tr"; line2 = "半角 15°"; break;
+                case 3: halfL = 14.5f; halfR = 14.5f; line1 = "29° ACME"; line2 = "半角 14.5°"; break;
+                case 4: halfL = 30f; halfR = 3f; line1 = "锯齿 3° / 30°"; line2 = "单向受力牙型"; break;
+                default: halfL = 30f; halfR = 30f; line1 = "牙型角 60°"; line2 = "半角 30°"; break;
+            }
+            double rl = halfL * Math.PI / 180.0, rr = halfR * Math.PI / 180.0;
+            var pL = new PointF(ax - (float)(Math.Sin(rl) * rayLen), ay - (float)(Math.Cos(rl) * rayLen));
+            var pR = new PointF(ax + (float)(Math.Sin(rr) * rayLen), ay - (float)(Math.Cos(rr) * rayLen));
+            g.DrawLine(pen, ax, ay, pL.X, pL.Y);
+            g.DrawLine(pen, ax, ay, pR.X, pR.Y);
+            // 角度弧：从左侧射线扫到右侧射线（GDI 角度 0°=+x，顺时针为正）
+            g.DrawArc(pen, ax - arcR, ay - arcR, arcR * 2, arcR * 2, -90f - halfL, halfL + halfR);
+            g.DrawString(line1, fVal, bTxt, 120, 4);
+            g.DrawString(line2, fCn, bSub, 120, 24);
         }
 
         private static string Formula(ThreadSpec s)

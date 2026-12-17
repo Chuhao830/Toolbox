@@ -23,18 +23,13 @@ namespace Toolbox
         private Panel tapStd, tpRange, tpExtra;
         private Label lblTapStd, lblTapInfo, lblTapFoot, lblMinVal, lblMaxVal, lblMinLab, lblMaxLab;
         private TipBar _tip;
-        private Panel pnlMain, pnlInsert;
-        private ComboBox cbInsertType;
-        private TextBox txtInsertSearch;
-        private DataGridView insertGrid;
-        private Label insNote;
-        private Button _btnBack;
+        private Panel pnlMain;
 
         private List<ThreadSpec> _all = new List<ThreadSpec>();
         private List<ThreadSpec> _view = new List<ThreadSpec>();
         private ThreadSpec _cur;
-        private bool _insertMode;
         private int _lastCat = 0;
+        private readonly List<string> _cats = new List<string>();   // 下拉里的类别（已剔除钢丝螺套）
         private Bitmap _boltGray, _boltWhite;
 
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
@@ -56,9 +51,7 @@ namespace Toolbox
         private void BuildUi()
         {
             BuildMain();
-            BuildInsert();
             Controls.Add(pnlMain);
-            Controls.Add(pnlInsert);
         }
 
         // ================= 主查询视图 =================
@@ -89,9 +82,16 @@ namespace Toolbox
                 Left = 78, Top = 5, Width = 262, Height = 30, DropDownStyle = ComboBoxStyle.DropDownList,
                 Font = Theme.F(10.5f), FlatStyle = FlatStyle.Flat, IntegralHeight = false
             };
-            cbCat.Items.AddRange(ThreadData.Categories.ToArray());
+            // v1.5.29：钢丝螺套（牙套）已独立成主选项卡，这里不再出现该类别
+            _cats.Clear();
+            foreach (var c in ThreadData.Categories)
+            {
+                if (c.Contains("钢丝螺套")) continue;
+                _cats.Add(c);
+                cbCat.Items.Add(c);
+            }
             cbCat.SelectedIndex = 0;
-            cbCat.SelectedIndexChanged += (s, e) => { if (!_insertMode) LoadCategory(cbCat.SelectedIndex); };
+            cbCat.SelectedIndexChanged += (s, e) => LoadCategory(cbCat.SelectedIndex);
             headRight.Controls.Add(catLabel);
             headRight.Controls.Add(cbCat);
             head.Controls.Add(ico);
@@ -429,8 +429,11 @@ namespace Toolbox
             else if (!hasRange)
             {
                 tpExtra.Visible = true;
-                lblTapInfo.Text = "该规格无标准攻牙底孔数据，仅提供大 / 中 / 小径参考。";
-                tpExtra.Height = 40;
+                // v1.5.29：非公制规格已有按咬合率推算的 ISO 4H/5H/6H 最大底孔径，说明改为引导看下表
+                lblTapInfo.Text = string.IsNullOrEmpty(s.Drill6)
+                    ? "该规格无标准攻牙底孔数据，仅提供大 / 中 / 小径参考。"
+                    : "无厂商攻牙表数据；上表 4H/5H/6H 为按咬合率推算的最大底孔径（带 * 号），可据此选钻头。";
+                tpExtra.Height = string.IsNullOrEmpty(s.Drill6) ? 40 : 56;
             }
             else
             {
@@ -481,108 +484,12 @@ namespace Toolbox
             }
         }
 
-        // ================= 牙套视图（04） =================
-        private void BuildInsert()
-        {
-            pnlInsert = new Panel { Dock = DockStyle.Fill, Visible = false, BackColor = Color.White };
-
-            var bar = new Panel { Dock = DockStyle.Top, Height = 54, BackColor = Color.White };
-            var ico = new PictureBox { Left = 18, Top = 13, Width = 28, Height = 28, SizeMode = PictureBoxSizeMode.StretchImage, Image = Glyph.Make(GlyphKind.Coil, Theme.TealDark, 28, 1.7f) };
-            var t = new Label { Text = "钢丝螺套（牙套）规格与钻孔", Left = 54, Top = 13, AutoSize = true, Font = Theme.F(15f, FontStyle.Bold), ForeColor = Theme.Ink };
-            var l1 = new Label { Text = "牙套类型", Left = 430, Top = 12, Width = 64, Height = 30, AutoSize = false, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(9.6f), ForeColor = Theme.Sub };
-            cbInsertType = new ComboBox { Left = 498, Top = 12, Width = 150, Height = 30, DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(9.6f), FlatStyle = FlatStyle.Flat, IntegralHeight = false };
-            cbInsertType.Items.AddRange(new object[] { "全部", "公制粗牙", "公制细牙", "UNC", "UNF", "火星塞" });
-            cbInsertType.SelectedIndex = 0;
-            cbInsertType.SelectedIndexChanged += (s, e) => LoadInserts();
-            txtInsertSearch = new TextBox { Left = 660, Top = 12, Width = 190, Height = 30, Font = Theme.F(9.8f), BorderStyle = BorderStyle.FixedSingle };
-            SetCue(txtInsertSearch, "搜索规格，如 M6 / 1/4");
-            txtInsertSearch.TextChanged += (s, e) => LoadInserts();
-            _btnBack = new RoundButton { Text = "返回螺纹查询", Left = 862, Top = 11, Width = 120, Height = 32 };
-            Theme.StyleButton(_btnBack, false);
-            _btnBack.Click += (s, e) => CloseInsert();
-            bar.Controls.Add(ico); bar.Controls.Add(t); bar.Controls.Add(l1); bar.Controls.Add(cbInsertType);
-            bar.Controls.Add(txtInsertSearch); bar.Controls.Add(_btnBack);
-
-            var card = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(18, 4, 18, 8) };
-            // 牙套表外框统一 1px 浅灰（浅灰底+1px Padding，内部白底）
-            var inner = new Panel { Dock = DockStyle.Fill, BackColor = Theme.CardLine, Padding = new Padding(1) };
-
-            insNote = new Label { Dock = DockStyle.Bottom, Height = 52, BackColor = Color.FromArgb(0xFB, 0xFD, 0xFD), Font = Theme.F(8.6f), ForeColor = Theme.Sub, Padding = new Padding(12, 8, 12, 6), Text = ThreadData.StiNote };
-
-            insertGrid = new DataGridView
-            {
-                Dock = DockStyle.Fill, AllowUserToAddRows = false, ReadOnly = true,
-                RowHeadersVisible = false, BackgroundColor = Color.White, BorderStyle = BorderStyle.None,
-                GridColor = Theme.CellLine, CellBorderStyle = DataGridViewCellBorderStyle.Single,   // Arous 浅灰网格线
-                ColumnHeadersHeight = 34, RowTemplate = { Height = 30 }, EnableHeadersVisualStyles = false,
-                Font = Theme.F(9.2f), SelectionMode = DataGridViewSelectionMode.FullRowSelect, MultiSelect = false,
-                AllowUserToResizeRows = false, AllowUserToResizeColumns = false
-            };
-            string[] cols = { "类型", "规格", "STI 最小", "STI 最大", "适用钻头", "1D 圈数", "1.5D", "2D", "2.5D", "3D" };
-            foreach (var c in cols) insertGrid.Columns.Add(c, c);
-            insertGrid.Columns[0].Width = 90; insertGrid.Columns[1].Width = 120;
-            insertGrid.ColumnHeadersDefaultCellStyle.BackColor = Theme.Teal;
-            insertGrid.ColumnHeadersDefaultCellStyle.ForeColor = Color.White;
-            insertGrid.ColumnHeadersDefaultCellStyle.Font = Theme.F(9.2f, FontStyle.Bold);
-            insertGrid.ColumnHeadersDefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
-            insertGrid.DefaultCellStyle.SelectionBackColor = Theme.Teal;
-            insertGrid.DefaultCellStyle.SelectionForeColor = Color.White;
-            insertGrid.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(0xF5, 0xF9, 0xF9);
-            insertGrid.CellFormatting += (s, e) =>
-            {
-                if (e.RowIndex < 0) return;
-                if (e.ColumnIndex == 0) e.CellStyle.ForeColor = Theme.Sub;
-                if (e.ColumnIndex == 1) e.CellStyle.Font = Theme.F(9.6f, FontStyle.Bold);
-            };
-
-            inner.Controls.Add(insertGrid);
-            inner.Controls.Add(insNote);
-            card.Controls.Add(inner);
-            pnlInsert.Controls.Add(card);
-            pnlInsert.Controls.Add(bar);
-        }
-
-        private void OpenInsert()
-        {
-            _insertMode = true;
-            pnlMain.Visible = false;
-            pnlInsert.Visible = true;
-            pnlInsert.BringToFront();
-            LoadInserts();
-        }
-
-        private void CloseInsert()
-        {
-            _insertMode = false;
-            pnlInsert.Visible = false;
-            pnlMain.Visible = true;
-            pnlMain.BringToFront();
-            if (cbCat.SelectedIndex == 5) cbCat.SelectedIndex = _lastCat;
-            else LoadCategory(cbCat.SelectedIndex);
-        }
-
-        private void LoadInserts()
-        {
-            if (insertGrid == null) return;
-            insertGrid.Rows.Clear();
-            string filter = cbInsertType.SelectedItem as string;
-            string q = txtInsertSearch == null ? "" : txtInsertSearch.Text.Trim().ToLowerInvariant();
-            foreach (var r in ThreadData.Inserts())
-            {
-                if (filter != "全部" && r.Type != filter) continue;
-                if (!string.IsNullOrEmpty(q) && !(r.Designation ?? "").ToLowerInvariant().Contains(q) && !(r.Type ?? "").ToLowerInvariant().Contains(q)) continue;
-                insertGrid.Rows.Add(r.Type, r.Designation, Fmt(r.Min), Fmt(r.Max), Fmt(r.Drill),
-                    r.C1D, r.C15D, r.C2D, r.C25D, r.C3D);
-            }
-        }
-
         // ================= 数据加载 =================
         private void LoadCategory(int idx)
         {
-            if (idx < 0 || idx >= ThreadData.Categories.Count) return;
-            if (idx == 5) { OpenInsert(); return; }
+            if (idx < 0 || idx >= _cats.Count) return;
             _lastCat = idx;
-            _all = ThreadData.Build(ThreadData.Categories[idx]);
+            _all = ThreadData.Build(_cats[idx]);
             ApplyFilter();
         }
 
@@ -624,7 +531,10 @@ namespace Toolbox
             profile.Invalidate();
             FillDimTable(s);
             FillTapPanel(s);
-            lblNote.Text = "标准/说明：" + (s.Note ?? "");
+            string note = "标准/说明：" + (s.Note ?? "");
+            if ((s.Drill4 ?? "").Contains("*") || (s.Drill5 ?? "").Contains("*") || (s.Drill6 ?? "").Contains("*"))
+                note += "　＊带 * 的底孔径为按公制 ISO 咬合率（83% / 77.5% / 73.5%）推算的参考值。";
+            lblNote.Text = note;
         }
 
         private static string V(double? v) => v.HasValue ? Fmt(v.Value) : "–";
