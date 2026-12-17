@@ -786,7 +786,8 @@ jobs:
             $bakCfg4 = $null
             if ($hadCfg4) { $bakCfg4 = Get-Content $cfg4 -Raw }
             '{"RadiusMode":"round"}' | Set-Content -Path $cfg4 -Encoding UTF8
-            $env:NOM_DEBUG = (Join-Path (Get-Location) ".build/shots/nom_debug.txt")   # 公称尺寸框几何诊断（App 只在该变量存在时写日志）
+            $env:NOM_DEBUG = (Join-Path (Get-Location) ".build/shots/nom_debug.txt")
+            $env:BOLT_DEBUG = (Join-Path (Get-Location) ".build/shots/bolt_debug.txt")   # v1.5.22：表格宽度诊断   # 公称尺寸框几何诊断（App 只在该变量存在时写日志）
             $p4 = Start-Process -FilePath $exe -PassThru -ArgumentList "--shot-w=1266","--shot-h=833","--shot-tip"
             Start-Sleep -Seconds 16
             Save-Shot2 $p4 "u_00_tolerance"

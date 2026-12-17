@@ -55,6 +55,8 @@ namespace Toolbox
             new Row("M36",  "54.00", "54.46", "36.0", "27.0", "19.0", "84"),
         };
 
+        private static void Dbg(string msg) => BoltDbg.Log("[bolt] " + msg);
+
         private void BuildUi()
         {
             _tip = new TipBar
@@ -101,13 +103,22 @@ namespace Toolbox
             card.Controls.Add(scroll);
             card.Controls.Add(thinBar);
             thinBar.BringToFront();
-            // scroll 是 Dock.Fill，首次布局时 card.Resize 早于子控件定尺，必须跟着 scroll 自己变宽再铺一次，
-            // 否则表格按旧宽度算，右侧会空出一条（用户截图「右边缺失了」）。
-            scroll.ClientSizeChanged += (s, e) => _table.FitWidth(scroll.ClientSize.Width);
-            card.SizeChanged += (s, e) => _table.FitWidth(scroll.ClientSize.Width);
+            // 表格宽度只认卡片的内宽（card.ClientSize - 左右内边距），不再依赖 scroll 的 ClientSize：
+            // scroll 在 Dock 布局早期宽度还是旧值，且垂直滚动条出现时 ClientSize 会缩，都会让表格右缘空一条。
+            Action fit = () =>
+            {
+                int avail = Math.Max(0, card.ClientSize.Width - card.Padding.Horizontal);
+                _table.FitWidth(avail);
+                Dbg("fit avail=" + avail + " card=" + card.Width + " cardClient=" + card.ClientSize.Width +
+                    " scrollClient=" + scroll.ClientSize.Width + " table=" + _table.Width);
+            };
+            card.Layout += (s, e) => fit();
+            card.ClientSizeChanged += (s, e) => fit();
+            scroll.ClientSizeChanged += (s, e) => fit();
+            Resize += (s, e) => fit();
             card.Resize += (s, e) =>
             {
-                _table.FitWidth(scroll.ClientSize.Width);
+                fit();
                 thinBar.Bounds = new Rectangle(Math.Max(0, card.ClientSize.Width - thinBar.Width - 6), 8, thinBar.Width, Math.Max(0, card.ClientSize.Height - 16));
                 thinBar.BringToFront();
             };
@@ -125,6 +136,22 @@ namespace Toolbox
     /// 块与块之间留 3px 间隙、各自 1px 发丝边，不再有整表外框 / 通栏行；
     /// 小块的圆角实时读取 Theme.RadiusControl（直角 0 / 圆角 4），与卡片、按钮同源。
     /// </summary>
+    internal static class BoltDbg
+    {
+        private static readonly object Gate = new object();
+        /// <summary>仅当环境变量 BOLT_DEBUG 指向文件时写诊断日志（真机 CI 用，正常使用零开销）。</summary>
+        public static void Log(string msg)
+        {
+            try
+            {
+                string path = Environment.GetEnvironmentVariable("BOLT_DEBUG");
+                if (string.IsNullOrEmpty(path)) return;
+                lock (Gate) System.IO.File.AppendAllText(path, msg + Environment.NewLine);
+            }
+            catch { }
+        }
+    }
+
     internal class BoltTableBox : Control
     {
         private readonly BoltTab.Row[] _rows;
