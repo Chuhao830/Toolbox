@@ -23,6 +23,7 @@ namespace Toolbox
         private NominalField _nominalFieldLim;
         private BandMapBox _map;
         private Panel _float;
+        private RoundButton _copyBtn;
         private Label _lblNom, _lblLetter, _lblUp, _lblDn;
         private TipBar _tipLim;
 
@@ -258,7 +259,7 @@ namespace Toolbox
             _lblLetter = new Label { Font = new Font("Segoe UI", 18f, FontStyle.Bold, GraphicsUnit.Point), ForeColor = Theme.Ink, Text = "H6" };
             _lblUp = new Label { Font = new Font("Segoe UI", 17f, FontStyle.Bold, GraphicsUnit.Point), ForeColor = Theme.Ink, Text = "+0" };
             _lblDn = new Label { Font = new Font("Segoe UI", 17f, FontStyle.Bold, GraphicsUnit.Point), ForeColor = Theme.Ink, Text = "−0.022" };
-            var copyBtn = new RoundButton
+            var copyBtn = _copyBtn = new RoundButton
             {
                 Size = new Size(30, 30), Location = new Point(334, 27), FlatStyle = FlatStyle.Flat,
                 BackColor = Color.White, Cursor = Cursors.Hand, Text = "",
@@ -301,7 +302,7 @@ namespace Toolbox
 
                 // v1.5.2：结果整体右对齐到复制按钮左侧（原固定 nx=8 靠左，372 宽卡内右侧留白显偏左）
                 float contentW = szNom.Width + 10 + szLet.Width + 30 + devW;
-                float rightBound = 324f;   // 复制按钮位于 x=332，留 8px 间距
+                float rightBound = _float.Width - 48f;   // 复制按钮贴右缘（x = Width-38），留 8px 间距
                 float nx = Math.Max(8f, rightBound - contentW);
                 float ny = 10;
                 float baseY = ny + BaselineOffset(fNom);
@@ -325,13 +326,41 @@ namespace Toolbox
         }
 
         // 浮动结果定位到矩阵右下角（错落矩阵在该区域天然留白）；幂等，避免移动子控件触发重绘循环
+        /// <summary>按当前文本量出结果卡需要的宽度（9 位公称尺寸 + 代号 + 上下偏差 + 复制按钮），不小于 372。</summary>
+        private int MeasureFloatWidth()
+        {
+            if (_float == null) return 372;
+            using (var g = _float.CreateGraphics())
+            {
+                g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+                float nomW = g.MeasureString(_lblNom.Text, _lblNom.Font).Width;
+                float letW = g.MeasureString(_lblLetter.Text, _lblLetter.Font).Width;
+                float devW = Math.Max(g.MeasureString(_lblUp.Text, _lblUp.Font).Width,
+                                      g.MeasureString(_lblDn.Text, _lblDn.Font).Width);
+                float contentW = nomW + 10 + letW + 30 + devW;
+                int need = (int)Math.Ceiling(contentW) + 8 + 8 + 30 + 10;   // 左 8 + 内容 + 8 缝 + 按钮 30 + 右 10
+                return Math.Max(372, need);
+            }
+        }
+
         private void PositionFloat()
         {
             if (_float == null || _float.Parent == null) return;
             var host = _float.Parent;
             if (host.ClientSize.Width <= 0 || host.ClientSize.Height <= 0) return;
+            // v1.5.26：宽度随内容自适应（9 位公称尺寸会把偏差挤到卡片外面、压在复制按钮下）；
+            // 卡片变宽后整体向左让位，永远留在矩阵内、不贴窗口右缘。
+            int need = MeasureFloatWidth();
+            int maxW = Math.Max(372, host.ClientSize.Width - 24);
+            if (need > maxW) need = maxW;
+            if (_float.Width != need) _float.Width = need;
+            if (_copyBtn != null)
+            {
+                int cx = _float.Width - _copyBtn.Width - 8;
+                if (_copyBtn.Left != cx) _copyBtn.Left = cx;
+            }
             var loc = new Point(
-                host.ClientSize.Width - _float.Width - 4,
+                Math.Max(8, host.ClientSize.Width - _float.Width - 4),
                 host.ClientSize.Height - _float.Height - 6);
             if (_float.Location != loc) _float.Location = loc;
         }
@@ -492,6 +521,7 @@ namespace Toolbox
                 _tipLim.Text = $"通过计算 Φ{FmtNom(_nominal)} {b.Code} 得到{(_hole ? "孔" : "轴")}的上极限偏差：{FmtDevMm(b.Upper)}，下极限偏差：{FmtDevMm(b.Lower)}；最大尺寸：{Theme.FmtMm(b.Dmax)} mm，最小尺寸：{Theme.FmtMm(b.Dmin)} mm。点击网格中的公差带可联动结果。";
             }
             _tipLim.Invalidate();
+            PositionFloat();        // v1.5.26：文本变了先按新宽度重新定位，再重绘（否则长尺寸会溢出卡片）
             _float?.Invalidate();   // 结果卡改为自绘，文本更新后触发重绘
         }
 

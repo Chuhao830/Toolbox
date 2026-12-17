@@ -434,7 +434,7 @@ namespace Toolbox
     public class RoundButton : Button
     {
         public int Radius = -1;
-        public int EffectiveRadius => Radius < 0 ? Theme.RadiusControl : Radius;
+        public int EffectiveRadius => Radius < 0 ? (StyleMode == 2 ? Theme.RadiusPanel : Theme.RadiusControl) : Radius;
         /// <summary>0=自定义配色（沿用 BackColor/FlatAppearance）；1=主按钮；2=次要按钮（v1.5.16）。</summary>
         public int StyleMode = 0;
         private bool _hover;
@@ -475,11 +475,13 @@ namespace Toolbox
             }
             else if (StyleMode == 2)
             {
-                // 次要按钮：白底细边；悬停变浅底 + 深色边，按下实底白字——三种状态颜色都不一样
+                // 次要按钮（v1.5.26）：与卡片 / 未选中选项卡同一套「白底 + CardLine 发丝边 + Ink 深墨字」，
+                // 悬停只是极浅青底 + 加深边（同 TabButton 悬停），不再用主题色描边
+                // ——用户：设置页那几个按钮要跟卡片一个样式，整体格式统一。
                 if (!Enabled) { bg = Color.FromArgb(240, 241, 243); bc = Theme.CardLineStrong; bs = 1; _fg = Theme.Ink3; }
-                else if (_pressed) { bg = Theme.Teal; bc = Theme.TealDark; bs = 1; _fg = Color.White; }
-                else if (_hover) { bg = Theme.TealLight; bc = Theme.TealDark; bs = 1; _fg = Theme.TealDark; }
-                else { bg = Color.White; bc = Theme.Teal; bs = 1; _fg = Theme.TealDark; }
+                else if (_pressed) { bg = Theme.TealLl; bc = Theme.CardLineStrong; bs = 1; _fg = Theme.TealDark; }
+                else if (_hover) { bg = Color.FromArgb(0xF6, 0xFA, 0xF9); bc = Theme.CardLineStrong; bs = 1; _fg = Theme.Ink; }
+                else { bg = Color.White; bc = Theme.CardLine; bs = 1; _fg = Theme.Ink; }
             }
             else
             {

@@ -176,9 +176,11 @@ namespace Toolbox
             };
             var btnUpdate = new RoundButton { Text = "检查更新", Left = 18, Top = 250, Width = 110, Height = 32 };
             Theme.StyleButton(btnUpdate, false);
+            btnUpdate.Size = new Size(110, 30); btnUpdate.Top = 251;
             btnUpdate.Click += (s, e) => MessageBox.Show("当前版本 v" + ver + " 已是最新。\r\n版本链：v1.0.1 → v1.1.1 → v1.2.1 → v1.3.1 → v1.4.1 → v1.5.1 → v1.5.2 → v1.5.3 → v1.5.4 → v1.5.5 → v1.5.6 → v1.5.7 → v1.5.8 → v1.5.9 → v1.5.10（按发布递增）。", "检查更新", MessageBoxButtons.OK, MessageBoxIcon.Information);
             var btnRepo = new RoundButton { Text = "GitHub 仓库 / Release", Left = 138, Top = 250, Width = 170, Height = 32 };
-            Theme.StyleButton(btnRepo, true);
+            Theme.StyleButton(btnRepo, false);   // v1.5.26：与「检查更新」等按钮统一为白底发丝边（不再单独实底填充）
+            btnRepo.Size = new Size(170, 30); btnRepo.Top = 251;
             btnRepo.Click += (s, e) => TryOpen(AppConfig.Current.RepoUrl);
             aboutCard.Controls.Add(aboutName); aboutCard.Controls.Add(aboutTech); aboutCard.Controls.Add(aboutDesc);
             aboutCard.Controls.Add(basis); aboutCard.Controls.Add(btnUpdate); aboutCard.Controls.Add(btnRepo);
@@ -282,9 +284,10 @@ namespace Toolbox
                 Font = new Font("Consolas", 10f), TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(8, 0, 0, 0),
                 Text = path
             };
-            var btn = new RoundButton { Left = x + 290, Top = y - 1, Width = 96, Height = 26, Text = btnText, Anchor = AnchorStyles.Top | AnchorStyles.Right };
+            var btn = new RoundButton { Left = x + 290, Top = y - 2, Width = 96, Height = 30, Text = btnText, Anchor = AnchorStyles.Top | AnchorStyles.Right };
             Theme.StyleButton(btn, false);
-            btn.Font = Theme.F(10f, FontStyle.Bold);
+            btn.Size = new Size(96, 30);
+            btn.Font = Theme.F(10f);   // 与「检查更新」同字重（原加粗，四种按钮粗细不一致）
             btn.Click += (s, e) => onClick();
             var dd = new Label { Left = x + 26, Top = y + 28, Width = 360, Height = 20, AutoSize = false, Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right, Font = Theme.F(10f), ForeColor = Theme.Sub, Text = desc };
             card.Controls.Add(di); card.Controls.Add(nm); card.Controls.Add(pathBox); card.Controls.Add(btn); card.Controls.Add(dd);

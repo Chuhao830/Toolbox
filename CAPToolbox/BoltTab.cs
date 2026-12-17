@@ -284,9 +284,9 @@ namespace Toolbox
 
             // ---- 表头块：每列一块，块内两行（中文名 / 代号） ----
             using (var fcn = Theme.F(9.9f, FontStyle.Bold))
-            using (var fen = Theme.F(9.2f))
+            using (var fen = Theme.F(9.9f, FontStyle.Bold))   // v1.5.26：代号行加大加粗（用户：这排小字看不清）
             using (var bcn = new SolidBrush(Theme.Ink))
-            using (var ben = new SolidBrush(Theme.Sub))
+            using (var ben = new SolidBrush(Theme.Ink2))   // 代号行颜色略深于原 Sub
             {
                 for (int c = 0; c < _w.Length; c++)
                 {
@@ -294,7 +294,7 @@ namespace Toolbox
                     var r = new Rectangle(ColX(c), 0, cw, HeadCellH);
                     Block(g, r, Theme.ColHeadBg, Theme.CardLine, rad);
                     Center(g, HeadCn[c], fcn, bcn, new Rectangle(r.X, r.Y, r.Width, HeadCnH));
-                    Center(g, HeadEn[c], fen, ben, new Rectangle(r.X, r.Y + HeadCnH, r.Width, HeadCellH - HeadCnH));
+                    Center(g, HeadEn[c], fen, ben, new Rectangle(r.X, r.Y + HeadCnH - 1, r.Width, HeadCellH - HeadCnH + 1));
                 }
             }
 
