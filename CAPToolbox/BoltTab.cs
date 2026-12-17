@@ -131,10 +131,10 @@ namespace Toolbox
         private static readonly string[] HeadCn = { "规格", "头部直径", "头部直径", "头部厚度", "内六角对边", "内六角深度", "螺纹长度" };
         private static readonly string[] HeadEn = { "d1", "dk max 不滚花", "dk max 滚花", "k max", "s", "t min", "b（参考）" };
 
-        private const int Gap = 3;            // 块与块之间的缝
-        private const int HeadCellH = 52;     // 表头块高度（两行文字）
-        private const int RowCellH = 27;      // 数据块高度
-        private const int HeadCnH = 28;       // 表头块内：中文名行
+        private const int Gap = 2;            // 块与块之间的缝
+        private const int HeadCellH = 50;     // 表头块高度（两行文字）
+        private const int RowCellH = 25;      // 数据块高度
+        private const int HeadCnH = 26;       // 表头块内：中文名行
         private int _hover = -1;
 
         public BoltTableBox(BoltTab.Row[] rows)
