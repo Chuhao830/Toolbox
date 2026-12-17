@@ -84,9 +84,14 @@ namespace Toolbox
                 sw.Paint += (s, e) =>
                 {
                     e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                    e.Graphics.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
                     var tc = Color.FromArgb(AppConfig.Themes[idx].R, AppConfig.Themes[idx].G, AppConfig.Themes[idx].B);
+                    // v1.5.28（用户：所有圆改方形、R 角随主题）：色板由圆形改为方形色块，
+                    // 角半径读全局令牌（直角 0 / 圆角 3），与表格小块、按钮同一套半径
+                    var cell = new RectangleF(2.5f, 2.5f, 21, 21);
+                    using (var path = Glyph.RoundedRect(cell, Theme.RadiusSmall))
                     using (var b = new SolidBrush(tc))
-                        e.Graphics.FillEllipse(b, 2, 2, 22, 22);
+                        e.Graphics.FillPath(b, path);
                     bool sel = AppConfig.Current.Theme == AppConfig.Themes[idx].Key;
                     if (sel)
                     {

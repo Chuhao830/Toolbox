@@ -1747,9 +1747,15 @@ namespace Toolbox
             // 左对齐 + 零边距：进入编辑时数字像素位置不变，仅出现选区/光标。
             SyncEditBounds();
             _edit.Visible = true;
+            // v1.5.28（用户：选中色没跟随主题）：单行 TextBox 的选区底色由 Windows 系统高亮决定、无法改色，
+            // 进编辑时不再全选（那会出现一块系统蓝），改为「主题色实底 + 白字」的编辑态，
+            // 与主选项卡选中态同一套配色，光标落在末尾。
+            _edit.BackColor = Theme.Teal;
+            _edit.ForeColor = Color.White;
             _edit.BringToFront();
             _edit.Focus();
-            _edit.SelectAll();
+            _edit.SelectionStart = _edit.TextLength;
+            _edit.SelectionLength = 0;
         }
 
         /// <summary>按当前文本宽度同步编辑框 Bounds（左缘固定为 _valX，宽度跟随文本，避免与 mm 重叠）。</summary>
@@ -1786,6 +1792,8 @@ namespace Toolbox
             if (!_editing) return;
             _editing = false;
             _edit.Visible = false;
+            _edit.BackColor = Color.White;
+            _edit.ForeColor = Theme.Ink;
             Invalidate();
         }
 
@@ -1794,6 +1802,8 @@ namespace Toolbox
             _edit.Text = _beginText;
             _editing = false;
             _edit.Visible = false;
+            _edit.BackColor = Color.White;
+            _edit.ForeColor = Theme.Ink;
             Invalidate();
         }
     }
