@@ -1104,12 +1104,18 @@ namespace Toolbox
                         bool exists = ci >= startIdx && Array.IndexOf(row.Cells, letter) >= 0;
                         if (!exists) continue;
 
-                        // v1.5.10f（B 方案）：阶梯保留数据本身的样子——每行画到自己最后一个有配对的列，
-                        // 每格宽度恒定、右端必定落在整格竖线上，不拉长、不补空，也不做半格对齐。
-                        var cell = new RectangleF(RH + ci * _cw, ry, _cw, DH);
+                        // v1.5.11：每个格子卡片化——在格位内内缩 2.5px 画一张独立小卡（1px 细边 + R 角），
+                        // R 角取 Theme.RadiusSmall，直角态自动变 0，跟随设置切换。
+                        var slot = new RectangleF(RH + ci * _cw, ry, _cw, DH);
+                        const float CellGap = 2.5f;
+                        var cell = new RectangleF(slot.X + CellGap, slot.Y + CellGap,
+                                                  slot.Width - CellGap * 2, slot.Height - CellGap * 2);
                         bool pref = Array.IndexOf(row.Pref, letter) >= 0;
-                        g.FillRectangle(pref ? bGreen : bWhite, cell);
-                        g.DrawRectangle(pref ? penPref : penCell, cell.X, cell.Y, cell.Width, cell.Height);
+                        using (var cellPath = Glyph.RoundedRect(cell, Theme.RadiusSmall))
+                        {
+                            g.FillPath(pref ? bGreen : bWhite, cellPath);
+                            g.DrawPath(pref ? penPref : penCell, cellPath);
+                        }
 
                         string topCode, botCode;
                         if (BaseHole) { topCode = row.H; botCode = letter + row.G.ToString(CultureInfo.InvariantCulture); }
@@ -1118,22 +1124,22 @@ namespace Toolbox
                         var txtBrush = pref ? bWhiteTxt : bInk;
                         var loBrush = pref ? bWhiteTxt : bSub;
                         // 上代号（粗体，主色）
-                        g.DrawString(topCode, fNumB, txtBrush, new RectangleF(cell.X, cell.Y + 2, cell.Width, 16), sfC);
+                        g.DrawString(topCode, fNumB, txtBrush, new RectangleF(cell.X, cell.Y + 1, cell.Width, 16), sfC);
                         // 横线（78%）
                         float barX1 = cell.X + cell.Width * 0.11f, barX2 = cell.Right - cell.Width * 0.11f;
-                        float barY = cell.Y + DH / 2f;
+                        float barY = cell.Y + cell.Height / 2f;
                         g.DrawLine(pref ? penBarW : penBar, barX1, barY, barX2, barY);
                         // 下代号（常规，次级灰；优先格仍为白）
-                        g.DrawString(botCode, fNum, loBrush, new RectangleF(cell.X, cell.Y + DH - 18, cell.Width, 16), sfC);
+                        g.DrawString(botCode, fNum, loBrush, new RectangleF(cell.X, cell.Bottom - 18, cell.Width, 16), sfC);
 
                         if (ri == SelRow && ci == SelCol)
                         {
-                            var sel = new RectangleF(cell.X + 1.2f, cell.Y + 1.2f, cell.Width - 2.4f, cell.Height - 2.4f);
+                            var sel = cell;
                             using (var selPath = Glyph.RoundedRect(sel, Theme.RadiusSmall))
                                 g.DrawPath(penSel, selPath);
                         }
 
-                        _hit.Add(new RectangleF(ox + cell.X * scale, oy + cell.Y * scale, cell.Width * scale, cell.Height * scale));
+                        _hit.Add(new RectangleF(ox + slot.X * scale, oy + slot.Y * scale, slot.Width * scale, slot.Height * scale));
                         _hitRow.Add(ri); _hitCol.Add(ci);
                     }
                 }
