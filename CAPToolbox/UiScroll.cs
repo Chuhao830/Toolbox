@@ -241,6 +241,21 @@ namespace Toolbox
         public void BeginUpdate() { }
         public void EndUpdate() { Invalidate(); }
 
+        /// <summary>强制回到首行（ScrollTo(0) 在已为 0 时会提前 return，这里绕过）。</summary>
+        public void ScrollTop()
+        {
+            if (_scroll == 0) return;
+            _scroll = 0;
+            Invalidate();
+        }
+
+        protected override void OnSizeChanged(EventArgs e)
+        {
+            base.OnSizeChanged(e);
+            int max = Scrollable;
+            if (_scroll > max) { _scroll = max; Invalidate(); }
+        }
+
         public void ScrollTo(int y)
         {
             y = Math.Max(0, Math.Min(Scrollable, y));
@@ -253,6 +268,8 @@ namespace Toolbox
         public void EnsureVisible(int index)
         {
             if (index < 0) return;
+            // 布局尚未完成（视口高度 < 一行）时不要滚动：否则会按 1px 视口把列表误顶掉一行
+            if (!IsHandleCreated || ClientSize.Height < RowH) return;
             int top = index * RowH, bot = top + RowH;
             if (top < _scroll) ScrollTo(top);
             else if (bot > _scroll + ViewH) ScrollTo(bot - ViewH);

@@ -601,7 +601,7 @@ namespace Toolbox
             lblListFoot.Text = "共 " + _view.Count + " 条 · " + (cbCat.SelectedItem as string ?? "");
             if (_view.Count > 0)
             {
-                specList.TopIndex = 0;
+                specList.ScrollTop();
                 specList.SelectedIndex = 0;
                 ShowSpec(_view[0]);
             }
