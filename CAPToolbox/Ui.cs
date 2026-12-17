@@ -508,12 +508,14 @@ namespace Toolbox
             }
             else
             {
-                // v1.5.12：输入框盒高固定为“壳内高”，顶对齐 1。
-                // 原来取 _field.Height 再居中：该值随字体/DPI/BorderStyle 变化（BorderStyle=None 后
-                // 会被压成 20 左右），不同窗口宽度下重排到的值不同，导致同一版里有的行文字偏高、
-                // 有的行居中（用户截图中 L/W/H 三行数字明显贴顶）。固定盒高后字形位置只由壳高决定，
-                // 与控件默认高度无关，所有输入框上下位置完全一致。
-                _field.SetBounds(left, 1, w, innerH);
+                // v1.5.12：输入框位置写死 —— 顶部内缩 FieldTextTop(4)、盒高 = 壳内高 - 3。
+                // 单行 TextBox 的字是贴着客户区顶边画的（不随盒高垂直居中），所以“文字在壳里居中”
+                // 只能靠固定控件顶边实现：字形顶部 = 控件顶 + 5px（11pt/96DPI 实测），
+                // 顶边 4 → 字形墨迹中心正好落在壳中线上。
+                // 原来用 _field.Height 算居中：该值受 BorderStyle/DPI/重排时机影响（可能是 20、22、30），
+                // 同一版里有的行居中、有的行贴顶（用户截图 L/W/H 三行数字明显偏高就是这么来的）。
+                int h = Math.Max(1, innerH - 3);
+                _field.SetBounds(left, 4, w, h);
             }
             if (_cap != null)
                 _cap.SetBounds(Width - 1 - CapW, 1, CapW, innerH);
