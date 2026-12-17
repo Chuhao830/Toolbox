@@ -153,49 +153,20 @@ namespace Toolbox
         [DllImport("dwmapi.dll")]
         private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int val, int size);
 
-        [DllImport("gdi32.dll")]
-        private static extern IntPtr CreateRoundRectRgn(int l, int t, int r, int b, int w, int h);
-
         /// <summary>
-        /// v1.5.9 D7/D15：两态都灭掉系统圆角（DONOTROUND），避免与 DWM 8px 叠成双圆角；
-        /// 圆角态由程序自绘 6 裁剪 Region（与卡片统一），直角态清除 Region。不再按系统判断。
+        /// v1.5.9 D7/D15：窗口外框两态都交系统圆角（DWM），不做自绘 Region——
+        /// 实测 SetWindowRgn 会让窗口退回经典(非 DWM)标题栏，破坏 Fluent 观感，故废弃自绘方案。
+        /// square → DWMWCP_DONOTROUND（1）；round → DWMWCP_ROUND（2）。不再按系统判断。
         /// </summary>
         public static void ApplyWindowCorner(Form form, string radiusMode)
         {
             try
             {
-                int pref = 1; /* DWMWCP_DONOTROUND：两态都交给自绘 */
+                int pref = radiusMode == "round" ? 2 : 1;
                 int hr = DwmSetWindowAttribute(form.Handle, 33 /*DWMWA_WINDOW_CORNER_PREFERENCE*/, ref pref, sizeof(int));
-                DiagLog.Write("DWM 圆角偏好=1(自绘) hr=0x" + hr.ToString("X8"));
+                DiagLog.Write("DWM 圆角偏好=" + pref + " hr=0x" + hr.ToString("X8"));
             }
             catch (Exception ex) { DiagLog.Write("DWM 圆角设置失败(忽略): " + ex.Message); }
-            ApplyWindowRegion(form, radiusMode == "round" ? 6 : 0);
-        }
-
-        /// <summary>窗口外框自绘圆角：radius&gt;0 时用圆角 Region 裁剪窗体（硬边，不做 layered window）。</summary>
-        public static void ApplyWindowRegion(Form form, int radius)
-        {
-            try
-            {
-                if (form == null || form.Width <= 0 || form.Height <= 0) return;
-                if (radius <= 0)
-                {
-                    if (form.Region != null) { form.Region.Dispose(); form.Region = null; }
-                    return;
-                }
-                IntPtr hRgn = CreateRoundRectRgn(0, 0, form.Width + 1, form.Height + 1, radius * 2, radius * 2);
-                if (hRgn == IntPtr.Zero) return;
-                var rgn = Region.FromHrgn(hRgn);
-                if (form.Region != null) form.Region.Dispose();
-                form.Region = rgn;
-            }
-            catch (Exception ex) { DiagLog.Write("窗口圆角 Region 失败(忽略): " + ex.Message); }
-        }
-
-        /// <summary>窗体尺寸变化时按当前形态重算外框圆角（Region 不会自动跟随尺寸）。</summary>
-        public static void RefreshWindowRegion(Form form)
-        {
-            try { ApplyWindowRegion(form, CornerRadius > 0 ? 6 : 0); } catch { }
         }
 
         /// <summary>

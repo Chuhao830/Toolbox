@@ -118,6 +118,7 @@ namespace Toolbox
             if (Scrollable <= 0) return;
             if (!_thumb.Visible) { SyncThumb(); _thumb.Visible = true; _thumb.BringToFront(); }
             _alpha = MaxAlpha;
+            _idleTicks = 0;          // 每次滚动/悬停重新计时，避免上一轮残留导致立刻淡出
             _thumb.Invalidate();
             _timer.Stop();
             _timer.Start();
@@ -130,11 +131,11 @@ namespace Toolbox
             if (_thumb == null) return;
             if (_alpha >= MaxAlpha)
             {
-                if (++_idleTicks < 22) return;       // 约 900ms 静止后开始淡出
+                if (++_idleTicks < 40) return;       // 约 1.6s 静止后才开始淡出
                 _idleTicks = 0;
             }
             if (_drag) return;
-            _alpha = Math.Max(0, _alpha - 26);
+            _alpha = Math.Max(0, _alpha - 18);
             _thumb.Invalidate();
             if (_alpha <= 0)
             {

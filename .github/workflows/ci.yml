@@ -662,7 +662,10 @@ jobs:
                     [W32.Win32Mouse]::mouse_event(0x0800, 0, 0, $wdR, [System.IntPtr]::Zero)
                     Start-Sleep -Milliseconds 45
                   }
-                  Start-Sleep -Milliseconds 500
+                  Start-Sleep -Milliseconds 300
+                  # 把鼠标停在右缘 6px 悬浮细滚动条上（触发淡入），再截图取证
+                  [W32.Win32Mouse]::SetCursorPos([int]($rw.Right - 6), $wy) | Out-Null
+                  Start-Sleep -Milliseconds 400
                   Save-Shot2 $p3 "rd_03_settings_bottom"
                   Write-Host "round settings bottom shot saved (wheel at $wx,$wy)"
                 } else { Write-Host "round: settings tab not found" }
