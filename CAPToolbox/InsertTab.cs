@@ -127,6 +127,7 @@ namespace Toolbox
             _grid.DefaultCellStyle.SelectionForeColor = Color.White;
             _grid.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
             _grid.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(0xF5, 0xF9, 0xF9);
+            Theme.FlatHeaders(_grid);   // v1.5.30：表头自绘，去掉 DataGridView 的系统状态色高亮
             _grid.CellFormatting += (s, e) =>
             {
                 if (e.RowIndex < 0 || e.ColumnIndex < 0) return;

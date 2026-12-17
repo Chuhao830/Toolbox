@@ -895,6 +895,22 @@ jobs:
                   if (Shot-Tab $winU $tabUnit "u_31_unit") { Write-Host "user-size shot u_31_unit saved" }
                   else { Write-Host "user-size: unit tab not found" }
                 } catch { Write-Host ("unit tab shot failed: $_") }
+                # v1.5.30: 单位换算点下排某一行 → 验证「已复制」提示落到顶部标题区、不再压表格
+                try {
+                  if ($winU -ne $null) {
+                    $wrC = $winU.Current.BoundingRectangle
+                    [W32.Win32Mouse]::SetCursorPos([int]($wrC.Left + 250), [int]($wrC.Top + 486)) | Out-Null
+                    Start-Sleep -Milliseconds 350
+                    [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
+                    Start-Sleep -Milliseconds 80
+                    [W32.Win32Mouse]::mouse_event(0x0004,0,0,0,[System.IntPtr]::Zero)
+                    Start-Sleep -Milliseconds 700
+                    [W32.Win32Mouse]::SetCursorPos([int]($wrC.Left + 600), [int]($wrC.Top + 150)) | Out-Null
+                    Start-Sleep -Milliseconds 400
+                    Save-Shot2 $p4 "u_36_unit_copy_tip"
+                    Write-Host "user-size shot u_36_unit_copy_tip saved"
+                  }
+                } catch { Write-Host ("unit copy tip shot failed: $_") }
                 # v1.5.29: 钢丝螺套独立主选项卡
                 try {
                   if (-not ("W32.Win32Mouse" -as [type])) {

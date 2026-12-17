@@ -195,30 +195,42 @@ namespace Toolbox
         /// </summary>
         private static void DrawProfileAngle(Graphics g, Pen pen, Font f, Brush b, int prof)
         {
-            float vx, vy, ax, ay, bx, by, r;
-            string lab; RectangleF tr;
+            // 每条牙侧取「牙底侧一点 + 牙顶侧一点」，两条牙侧延长线的交点就是牙型角顶点；
+            // 圆弧以该顶点为圆心、半径小于牙侧长度，因此弧只落在 V 形空白里，
+            // 既不会压到 d2/D2 参考线，也不会穿出牙侧（v1.5.30，用户：角度要标到具体位置、文字不要和线条重叠）。
+            PointF lb, lt, rb, rt; float r; string lab; RectangleF tr;
             switch (prof)
             {
                 case 2:   // 梯形 30°（Tr）
-                    vx = 316; vy = 140; ax = 284; ay = 52; bx = 380; by = 52; r = 46;
-                    lab = "30°"; tr = new RectangleF(292, 64, 48, 18); break;
                 case 3:   // ACME 29°
-                    vx = 316; vy = 140; ax = 284; ay = 52; bx = 380; by = 52; r = 46;
-                    lab = "29°"; tr = new RectangleF(292, 64, 48, 18); break;
-                case 1:   // 惠氏 55°
-                    vx = 332; vy = 140; ax = 292; ay = 52; bx = 412; by = 52; r = 42;
-                    lab = "55°"; tr = new RectangleF(308, 64, 48, 18); break;
-                case 4:   // 锯齿：示意牙型不成比例，只标文字，不画弧
-                    TextAt(g, "锯齿 3° / 30°", f, b, 384, 64, 96, 18);
+                    lb = new PointF(316, 140); lt = new PointF(236, 52);
+                    rb = new PointF(348, 140); rt = new PointF(380, 52);
+                    r = 46; lab = (prof == 2) ? "30°" : "29°";
+                    tr = new RectangleF(300, 58, 48, 18); break;
+                case 4:   // 锯齿：牙型示意不成比例，只标文字不画弧
+                    TextAt(g, "锯齿 3° / 30°", f, b, 330, 66, 84, 18);
                     return;
+                case 1:   // 惠氏 55°
+                    lb = new PointF(332, 140); lt = new PointF(292, 52);
+                    rb = new PointF(372, 140); rt = new PointF(412, 52);
+                    r = 70; lab = "55°";
+                    tr = new RectangleF(332, 58, 40, 18); break;
                 default:  // 普通 60°
-                    vx = 332; vy = 140; ax = 292; ay = 52; bx = 412; by = 52; r = 42;
-                    lab = "60°"; tr = new RectangleF(308, 64, 48, 18); break;
+                    lb = new PointF(332, 140); lt = new PointF(292, 52);
+                    rb = new PointF(372, 140); rt = new PointF(412, 52);
+                    r = 70; lab = "60°";
+                    tr = new RectangleF(332, 58, 40, 18); break;
             }
-            double a1 = Math.Atan2(ay - vy, ax - vx) * 180.0 / Math.PI;   // 左牙侧方向
-            double a2 = Math.Atan2(by - vy, bx - vx) * 180.0 / Math.PI;   // 右牙侧方向
-            double sweep = a2 - a1;
-            g.DrawArc(pen, vx - r, vy - r, r * 2, r * 2, (float)a1, (float)sweep);
+            float x1 = lb.X, y1 = lb.Y, dx1 = lt.X - lb.X, dy1 = lt.Y - lb.Y;
+            float x2 = rb.X, y2 = rb.Y, dx2 = rt.X - rb.X, dy2 = rt.Y - rb.Y;
+            float den = dx1 * dy2 - dy1 * dx2;
+            if (Math.Abs(den) < 0.0001f) { TextAt(g, lab, f, b, (int)tr.X, (int)tr.Y, (int)tr.Width, (int)tr.Height); return; }
+            float tt = ((x2 - x1) * dy2 - (y2 - y1) * dx2) / den;
+            float ax = x1 + dx1 * tt, ay = y1 + dy1 * tt;
+            double a1 = Math.Atan2(lt.Y - ay, lt.X - ax) * 180.0 / Math.PI;
+            double a2 = Math.Atan2(rt.Y - ay, rt.X - ax) * 180.0 / Math.PI;
+            if (a2 < a1) { double sw = a1; a1 = a2; a2 = sw; }
+            g.DrawArc(pen, ax - r, ay - r, r * 2, r * 2, (float)a1, (float)(a2 - a1));
             TextAt(g, lab, f, b, (int)tr.X, (int)tr.Y, (int)tr.Width, (int)tr.Height);
         }
 

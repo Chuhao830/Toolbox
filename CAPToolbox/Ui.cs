@@ -116,6 +116,29 @@ namespace Toolbox
             }
         }
 
+        /// <summary>
+        /// v1.5.30：表格表头统一自绘。DataGridView 在表头会用自己的系统状态色（Windows 强调色 #0078D4）
+        /// 画「热区/排序」高亮，跟主题青撞色，是最典型的「两种填充色」——这里接管整行表头，
+        /// 统一成 ColHeadBg 底 + Ink2 粗字 + 底部发丝线，和全站其它表格一致。
+        /// </summary>
+        public static void FlatHeaders(DataGridView g)
+        {
+            if (g == null) return;
+            g.EnableHeadersVisualStyles = false;
+            g.CellPainting += (s, e) =>
+            {
+                if (e.RowIndex != -1 || e.ColumnIndex < 0 || e.Graphics == null) return;
+                var r = e.CellBounds;
+                using (var bg = new SolidBrush(ColHeadBg)) e.Graphics.FillRectangle(bg, r);
+                using (var ln = new Pen(CardLine))
+                    e.Graphics.DrawLine(ln, r.Left, r.Bottom - 1, r.Right - 1, r.Bottom - 1);
+                string txt = e.FormattedValue == null ? "" : e.FormattedValue.ToString();
+                TextRenderer.DrawText(e.Graphics, txt, F(9.6f, FontStyle.Bold), r, Ink2,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+                e.Handled = true;
+            };
+        }
+
         public static Panel Card()
         {
             return new Panel
