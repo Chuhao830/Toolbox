@@ -954,7 +954,9 @@ jobs:
                       Start-Sleep -Milliseconds 45
                     }
                     Start-Sleep -Milliseconds 500
-                    $condUpd = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, "检查更新")
+                    # 中文用码点构造：脚本里的中文字面量在 runner 上会变 mojibake，UIA 按名匹配会失败
+                    $btnUpdName = U 0x68C0,0x67E5,0x66F4,0x65B0
+                    $condUpd = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $btnUpdName)
                     $elUpd = $winT.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condUpd)
                     if ($elUpd -ne $null) {
                       $ru = $elUpd.Current.BoundingRectangle
@@ -962,7 +964,7 @@ jobs:
                       Start-Sleep -Milliseconds 700
                       Save-Shot2 $p4 "u_11_about_btn_hover"
                       Write-Host ("u: about button hover at " + [int]($ru.Left) + "," + [int]($ru.Top) + " size " + [int]($ru.Width))
-                    } else { Write-Host "u: 检查更新 button not found in UIA" }
+                    } else { Write-Host "u: update-btn not found in UIA" }
                   } catch { Write-Host "u: about hover failed (non-blocking): $_" }
                 } else {
                   [W32.Win32Mouse]::SetCursorPos(395, 387) | Out-Null
