@@ -32,6 +32,8 @@ namespace Toolbox
         public ThinScroll()
         {
             AutoScroll = true;
+            _timer = new Timer { Interval = 40 };
+            _timer.Tick += (s, e) => FadeStep();
             _thumb = new Panel { Width = TrackW, BackColor = BackColor, Visible = false };
             _thumb.Paint += (s, e) => PaintThumb(e);
             _thumb.MouseDown += ThumbDown;
@@ -39,9 +41,6 @@ namespace Toolbox
             _thumb.MouseUp += ThumbUp;
             _thumb.MouseEnter += (s, e) => ShowBar();
             Controls.Add(_thumb);
-
-            _timer = new Timer { Interval = 40 };
-            _timer.Tick += (s, e) => FadeStep();
         }
 
         /// <summary>切换直角 / 圆角后同步滑块半径（0=直角）。</summary>
@@ -99,7 +98,7 @@ namespace Toolbox
         /// <summary>把覆盖层钉在可视右缘（子控件坐标随滚动位移，需反向补偿）。</summary>
         private void SyncThumb()
         {
-            if (_thumb == null) return;
+            if (_thumb == null || _timer == null) return;
             bool need = Scrollable > 0;
             if (!need)
             {
@@ -128,6 +127,7 @@ namespace Toolbox
         private int _idleTicks;
         private void FadeStep()
         {
+            if (_thumb == null) return;
             if (_alpha >= MaxAlpha)
             {
                 if (++_idleTicks < 22) return;       // 约 900ms 静止后开始淡出
