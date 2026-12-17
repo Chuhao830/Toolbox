@@ -982,8 +982,11 @@ jobs:
                 # 切直角界面 → 公差页看图例色块是否 0 圆角
                 [void](Click-At $elSq)
                 Start-Sleep -Milliseconds 600
+                $limDev = U 0x6781,0x9650,0x504F,0x5DEE   # 极限偏差（公差页内的分段开关）
                 $winT = Get-Win4
-                [void](Shot-Tab $winT $tabTol "u_19_legend_square")
+                [void](Shot-Tab $winT $tabTol "u_19a_tol_landing")
+                $winT = Get-Win4
+                [void](Shot-Tab $winT $limDev "u_19_legend_square")
                 # 切回圆角界面 → 图例色块应回到 3px 圆角
                 $winT = Get-Win4
                 [void](Shot-Tab $winT $tabSet "u_18_settings_round_sel")
@@ -993,7 +996,9 @@ jobs:
                 Start-Sleep -Milliseconds 600
                 [W32.Win32Mouse]::SetCursorPos(700, 120) | Out-Null
                 $winT = Get-Win4
-                [void](Shot-Tab $winT $tabTol "u_17_legend_round")
+                [void](Shot-Tab $winT $tabTol "u_17a_tol_landing")
+                $winT = Get-Win4
+                [void](Shot-Tab $winT $limDev "u_17_legend_round")
                 Write-Host "u: v1.5.17 settings/legend shots done"
               } else { Write-Host "u: radius cards not found in UIA" }
             } catch { Write-Host "u: v1.5.17 settings/legend shots failed (non-blocking): $_" }
