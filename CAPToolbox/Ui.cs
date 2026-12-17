@@ -883,7 +883,9 @@ namespace Toolbox
                 // 这正是用户反复反馈“单位文字没有上下居中”的根因；这里用实测墨迹把每条字符串钉在盒子正中。
                 var ik = TextInk.Measure(sel, _cb.Font, Height);
                 int ty = (Height - ik.Height) / 2 - ik.Top;
-                var tr = new Rectangle(8, ty, Math.Max(6, Width - CapTextRight), ik.Height + 2);
+                // 矩形高度必须与测量时一致（TextRenderer 会按矩形高度加压、且会裁剪），
+                // 否则实测偏移对不上、小写字的下伸部（g 的尾巴）会被切掉。
+                var tr = new Rectangle(8, ty, Math.Max(6, Width - CapTextRight), Height);
                 TextRenderer.DrawText(g, sel, _cb.Font, tr, tf,
                     TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.SingleLine |
                     TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix |
