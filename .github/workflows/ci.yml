@@ -1085,6 +1085,17 @@ jobs:
                 }
               }
             } catch { Write-Host "u: theme live test failed (non-blocking): $_" }
+            # === v1.5.21：橙色主题下切到螺栓页悬停一行，验证「选中色跟随主题」===
+            try {
+              $winT = Get-Win4
+              if (Shot-Tab $winT $tabBolt "u_28_bolt_page_orange") {
+                [W32.Win32Mouse]::SetCursorPos(400, 430) | Out-Null
+                Start-Sleep -Milliseconds 900
+                Save-Shot2 $p4 "u_29_bolt_hover_orange"
+                Write-Host "u: bolt hover under orange theme done"
+              } else { Write-Host "u: bolt tab not found under orange theme" }
+            } catch { Write-Host "u: bolt orange shot failed (non-blocking): $_" }
+
             Stop-Process -Id $p4.Id -Force -ErrorAction SilentlyContinue
             if ($hadCfg4) { Set-Content -Path $cfg4 -Value $bakCfg4 -Encoding UTF8 } else { Remove-Item $cfg4 -Force -ErrorAction SilentlyContinue }
             Write-Host "USER-SIZE SMOKE DONE"

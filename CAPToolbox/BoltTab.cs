@@ -95,7 +95,7 @@ namespace Toolbox
             };
 
             var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Color.White };
-            var thinBar = new ScrollThinBar { Target = scroll };
+            var thinBar = new ScrollThinBar { Target = scroll, BackColor = Color.White };   // 底色跟卡片同白，避免露出一条灰带
             _table = new BoltTableBox(Data) { Left = 0, Top = 0 };
             scroll.Controls.Add(_table);
             card.Controls.Add(scroll);
@@ -131,10 +131,10 @@ namespace Toolbox
         private static readonly string[] HeadCn = { "规格", "头部直径", "头部直径", "头部厚度", "内六角对边", "内六角深度", "螺纹长度" };
         private static readonly string[] HeadEn = { "d1", "dk max 不滚花", "dk max 滚花", "k max", "s", "t min", "b（参考）" };
 
-        private const int Gap = 2;            // 块与块之间的缝
-        private const int HeadCellH = 50;     // 表头块高度（两行文字）
-        private const int RowCellH = 25;      // 数据块高度
-        private const int HeadCnH = 26;       // 表头块内：中文名行
+        private const int Gap = 5;            // 块与块之间的缝（横竖等距，行也断开）
+        private const int HeadCellH = 46;     // 表头块高度（两行文字）
+        private const int RowCellH = 22;      // 数据块高度
+        private const int HeadCnH = 24;       // 表头块内：中文名行
         private int _hover = -1;
 
         public BoltTableBox(BoltTab.Row[] rows)
@@ -240,7 +240,7 @@ namespace Toolbox
                     for (int c = 0; c < cells.Length; c++)
                     {
                         var rr = new Rectangle(ColX(c), RowY(i), _w[c], RowCellH);
-                        Block(g, rr, hot ? Theme.TealLl : Color.White, hot ? Theme.CardLineStrong : Theme.CardLine, rad);
+                        Block(g, rr, hot ? Theme.TealLight : Color.White, hot ? Theme.TealDark : Theme.CardLine, rad);
                         Center(g, cells[c], c == 0 ? fb : fr, c == 0 ? bb : br, rr);
                     }
                 }
