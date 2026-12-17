@@ -1003,15 +1003,16 @@ namespace Toolbox
             if (ox < 6) ox = 6;
             float oy = 8f;   // 顶部对齐，留白集中到底部（贴近 u10 原版）
             _scale = scale; _ox = ox; _oy = oy;
-            // v1.5.10：结果面板左缘严格落在 js 列左侧那条竖网格线上（原先 +12 留出 14px 白缝，
-            // 接缝处竖线断开、看着"错位没对齐"）；右缘距矩阵右边仍 8，纵向仍占 H9–H12 空白区。
-            float jsX = RH + 8 * _cw;
-            // v1.5.10b：把左缘吸附到"设备像素"上——矩阵是缩放绘制的，jsX 落在半像素时，
-            // 面板 1px 描边会和上面那条网格线的抗锯齿峰值错开 1~2px，看着就是"没对齐/压住"。
-            // 先算出该竖线在屏幕上的整数像素列，再反推回逻辑坐标，描边就必然和网格线同列。
-            float seamDev = (float)Math.Floor(ox + jsX * scale);
-            float jsXSnap = (seamDev + 0.5f - ox) / scale;
-            _resultRect = new RectangleF(jsXSnap, 246, tw - jsXSnap - 8, 208);
+            // v1.5.10d：结果面板整体右移，让开 js 这一整列格子，与矩阵最右列之间留 8px 白缝。
+            // （之前左缘压在 js 列左网格线上，等于骑在 js 列格子上，把左边的格子压住/盖住，
+            //   无论怎么调描边、抗锯齿都还是"压着"，所以怎么调都没用。）
+            float cardLeft = RH + 9 * _cw + 8;          // js 列右缘再让 8px
+            float rowTop = AH + CH + ZH + 3 * DH;       // 238：H9 行顶线
+            float cardTopDev = (float)Math.Floor(oy + rowTop * scale);
+            float cardBotDev = (float)Math.Floor(oy + TH * scale);
+            float cardTop = (cardTopDev + 0.5f - oy) / scale;
+            float cardBot = (cardBotDev + 0.5f - oy) / scale;
+            _resultRect = new RectangleF(cardLeft, cardTop, tw - cardLeft - 8, cardBot - cardTop);
             g.TranslateTransform(ox, oy);
             g.ScaleTransform(scale, scale);
 
