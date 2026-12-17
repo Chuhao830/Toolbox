@@ -310,8 +310,9 @@ namespace Toolbox
                 g.DrawString(_lblLetter.Text, fLet, b, lx, ly);
 
                 float dx = lx + szLet.Width + 30;
-                g.DrawString(_lblUp.Text, _lblUp.Font, b, dx, 12);
-                g.DrawString(_lblDn.Text, _lblDn.Font, b, dx, 40);
+                // v1.5.9：上/下偏差在 devW 列内右对齐（原两行都左对齐，"+0.022" 与 "0" 右缘参差）
+                g.DrawString(_lblUp.Text, _lblUp.Font, b, dx + (devW - szUp.Width), 12);
+                g.DrawString(_lblDn.Text, _lblDn.Font, b, dx + (devW - szDn.Width), 40);
             }
         }
 
