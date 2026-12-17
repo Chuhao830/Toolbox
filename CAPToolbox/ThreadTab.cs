@@ -90,6 +90,7 @@ namespace Toolbox
                 _cats.Add(c);
                 cbCat.Items.Add(c);
             }
+            Theme.FlatCombo(cbCat);   // v1.5.31：展开列表自绘，去系统强调蓝
             cbCat.SelectedIndex = 0;
             cbCat.SelectedIndexChanged += (s, e) => LoadCategory(cbCat.SelectedIndex);
             headRight.Controls.Add(catLabel);

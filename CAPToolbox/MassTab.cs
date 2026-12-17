@@ -103,7 +103,9 @@ namespace Toolbox
             // 材质 + 铅笔
             y = AddRow(left, y, "材 质：", GlyphKind.Cube, out var matHost);
             cbMat = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(10.5f), FlatStyle = FlatStyle.Flat };
-            foreach (var m in MaterialData.All) cbMat.Items.Add(m.Group + " ｜ " + m.Name + "（" + FmtD(m.Density) + "）");
+            // v1.5.31（用户：下拉框去掉所有的密度，太长了导致显示不全）：只留「组 ｜ 名称」，
+            // 密度仍由选中后自动填进密度框，信息不丢
+            foreach (var m in MaterialData.All) cbMat.Items.Add(m.Group + " ｜ " + m.Name);
             // 显式选中碳素钢（不依赖列表排序），此时事件尚未挂载，避免在密度框创建前触发
             int carbon = -1;
             for (int i = 0; i < MaterialData.All.Count; i++)

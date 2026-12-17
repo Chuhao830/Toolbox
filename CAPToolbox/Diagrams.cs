@@ -207,8 +207,16 @@ namespace Toolbox
                     rb = new PointF(348, 140); rt = new PointF(380, 52);
                     r = 40; lab = (prof == 2) ? "30°" : "29°";
                     tr = new RectangleF(300, 100, 48, 18); break;
-                case 4:   // 锯齿：牙型示意不成比例，只标文字不画弧
-                    TextAt(g, "锯齿 3° / 30°", f, b, 330, 66, 84, 18);
+                case 4:   // 锯齿：示意牙型不成比例，两条牙侧各标一处角（v1.5.31，用户：没有角度标注圆弧）
+                    using (var penGuide = new Pen(Color.Black, 1.0f) { DashStyle = DashStyle.Dash, DashPattern = new float[] { 4, 3 } })
+                    {
+                        g.DrawLine(penGuide, 200, 140, 200, 74);    // 陡牙侧的基准线（法线）
+                        g.DrawLine(penGuide, 300, 52, 300, 118);    // 缓牙侧的基准线
+                    }
+                    g.DrawArc(pen, 200 - 30, 140 - 30, 60, 60, -90f, 45.6f);   // 3°：陡牙侧与法线夹角
+                    g.DrawArc(pen, 300 - 30, 52 - 30, 60, 60, 74.7f, 15.3f);   // 30°：缓牙侧与法线夹角
+                    TextAt(g, "3°", f, b, 156, 72, 26, 16);
+                    TextAt(g, "30°", f, b, 322, 100, 34, 16);
                     return;
                 case 1:   // 惠氏 55°
                     lb = new PointF(332, 140); lt = new PointF(292, 52);
@@ -243,7 +251,8 @@ namespace Toolbox
             if (s.Profile == 3)
                 return "29° ACME 爱克姆：H = 0.5P；d2 = d − 0.5P";
             if (s.Profile == 4)
-                return "特殊/专用牙型（圆弧或非标），尺寸以对应标准表为准";
+                // v1.5.31（用户：错位遮挡）：拆两行短句，第二行不再压在 P 尺寸线上
+                return "特殊/专用牙型（圆弧或非标）\n尺寸以对应标准表为准";
             return "H = 0.86660 P\nH1 = 0.5412 P";
         }
 

@@ -103,13 +103,14 @@ namespace Toolbox
                 Font = Theme.F(9.8f), SelectionMode = DataGridViewSelectionMode.FullRowSelect, MultiSelect = false,
                 AllowUserToResizeRows = false, AllowUserToResizeColumns = false
             };
-            string[] cols = { "类型", "规格", "STI 最小", "STI 最大", "适用钻头", "1D 圈数", "1.5D", "2D", "2.5D", "3D" };
+            // v1.5.31（用户：整体移动到规格之后）：适用钻头紧跟规格，其余 STI/圈数列顺延
+            string[] cols = { "类型", "规格", "适用钻头", "STI 最小", "STI 最大", "1D 圈数", "1.5D", "2D", "2.5D", "3D" };
             foreach (var c in cols) _grid.Columns.Add(c, c);
             int[] widths = { 96, 140, 100, 100, 100, 92, 92, 92, 92, 92 };
             for (int i = 0; i < widths.Length && i < _grid.Columns.Count; i++) _grid.Columns[i].Width = widths[i];
             // v1.5.30（用户：去掉右侧多余项）：不再补空列，改成所有列按权重自适应撑满卡片宽度，
             // 既没有多余的空列，也不会在右侧留白条。
-            int[] weights = { 105, 150, 108, 108, 108, 100, 100, 100, 100, 100 };
+            int[] weights = { 102, 152, 108, 104, 104, 98, 98, 98, 98, 98 };
             _grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
             for (int i = 0; i < _grid.Columns.Count; i++)
             {
@@ -138,7 +139,7 @@ namespace Toolbox
                     e.CellStyle.Alignment = DataGridViewContentAlignment.MiddleLeft;
                     e.CellStyle.Padding = new Padding(10, 0, 0, 0);
                 }
-                if (e.ColumnIndex == 4) e.CellStyle.ForeColor = Theme.TealDark;
+                if (e.ColumnIndex == 2) e.CellStyle.ForeColor = Theme.TealDark;   // 适用钻头（v1.5.31 移到第 3 列）
             };
 
             inner.Controls.Add(_grid);
@@ -172,7 +173,7 @@ namespace Toolbox
                 if (!string.IsNullOrEmpty(q)
                     && !(r.Designation ?? "").ToLowerInvariant().Contains(q)
                     && !(r.Type ?? "").ToLowerInvariant().Contains(q)) continue;
-                _grid.Rows.Add(r.Type, r.Designation, Fmt(r.Min), Fmt(r.Max), Fmt(r.Drill),
+                _grid.Rows.Add(r.Type, r.Designation, Fmt(r.Drill), Fmt(r.Min), Fmt(r.Max),
                     r.C1D, r.C15D, r.C2D, r.C25D, r.C3D);
                 shown++;
             }

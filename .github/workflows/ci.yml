@@ -790,7 +790,7 @@ jobs:
             '{"RadiusMode":"round"}' | Set-Content -Path $cfg4 -Encoding UTF8
             $env:NOM_DEBUG = (Join-Path (Get-Location) ".build/shots/nom_debug.txt")
             $env:BOLT_DEBUG = (Join-Path (Get-Location) ".build/shots/bolt_debug.txt")   # v1.5.22：表格宽度诊断   # 公称尺寸框几何诊断（App 只在该变量存在时写日志）
-            $p4 = Start-Process -FilePath $exe -PassThru -ArgumentList "--shot-w=1266","--shot-h=833","--shot-tip"
+            $p4 = Start-Process -FilePath $exe -PassThru -ArgumentList "--shot-w=1266","--shot-h=833","--shot-tip","--shot-profiles=.build/shots"
             Start-Sleep -Seconds 16
             Save-Shot2 $p4 "u_00_tolerance"
             function Shot-Tab($win, $tabName, $file) {
@@ -924,6 +924,21 @@ jobs:
                   if (Shot-Tab $winU $tabThr "u_33_thread_diagram") { Write-Host "user-size shot u_33_thread_diagram saved" }
                   else { Write-Host "user-size: thread tab not found" }
                 } catch { Write-Host ("thread diagram shot failed: $_") }
+                # v1.5.31: 公差页「显示全部代号」——28 列全开时的格子可否看清
+                try {
+                  if ($winU -ne $null) {
+                    $wrA = $winU.Current.BoundingRectangle
+                    [W32.Win32Mouse]::SetCursorPos([int]($wrA.Left + 36), [int]($wrA.Top + 190)) | Out-Null
+                    Start-Sleep -Milliseconds 300
+                    [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
+                    Start-Sleep -Milliseconds 60
+                    [W32.Win32Mouse]::mouse_event(0x0004,0,0,0,[System.IntPtr]::Zero)
+                    Start-Sleep -Milliseconds 700
+                    [W32.Win32Mouse]::SetCursorPos([int]($wrA.Left + 600), [int]($wrA.Top + 120)) | Out-Null
+                    Start-Sleep -Milliseconds 300
+                    if (Shot-Tab $winU $tabTol "u_37_tol_showall") { Write-Host "user-size shot u_37_tol_showall saved" }
+                  }
+                } catch { Write-Host ("showall shot failed: $_") }
                 # v1.5.29: 质量页自定义材质弹窗（点「材质」右侧铅笔）
                 try {
                   if (Shot-Tab $winU $tabMass "u_34_mass") {

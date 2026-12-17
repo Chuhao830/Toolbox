@@ -140,7 +140,7 @@ namespace Toolbox
         private ComboBox _cbA, _cbB;
         private TipBar _tip;
         private Panel _conv, _paneA, _paneB;
-        private RoundButton _swap;
+        private SwapButton _swap;
 
         /// <summary>各分类的默认目标单位（英制侧）：长度 in、面积 in²、体积 gal、质量 lb、温度 °F、速度 mph、压力 psi。</summary>
         private static readonly int[] DefaultRight = { 4, 3, 6, 4, 1, 2, 4 };
@@ -212,8 +212,8 @@ namespace Toolbox
             _paneA = MakePane(_conv, "源数值（可直接改）", out _txtA, out _cbA);
             _paneB = MakePane(_conv, "目标数值（可直接改）", out _txtB, out _cbB);
             // v1.5.30（用户：这个框加大到同左右两侧等高，常用件、方便选择）：⇄ 拉成与两行等高的大按钮
-            _swap = new RoundButton { Text = "⇄", Width = 52, Height = 74, Font = new Font("Segoe UI Symbol", 19f) };
-            Theme.StyleButton(_swap, false);
+            // v1.5.31（用户：方格再加宽一些、中间双箭头加大并高清）：换成矢量自绘按钮，宽 68、与两行等高
+            _swap = new SwapButton { Width = 68, Height = 82 };
             _swap.Click += (s, e) => SwapUnits();
             _conv.Controls.Add(_swap);
             _conv.Resize += (s, e) => LayoutConv();
@@ -264,7 +264,8 @@ namespace Toolbox
             var fa = RoundInputs.WrapField(txt, new Rectangle(0, 20, 240, 36));
             cb = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
             Theme.StyleCombo(cb);
-            var fb = RoundInputs.WrapField(cb, new Rectangle(0, 64, 240, 30));
+            // v1.5.31（用户：单位格高度调高，和目标数值一样高）：单位选择框与上面数值框同高（36）
+            var fb = RoundInputs.WrapField(cb, new Rectangle(0, 66, 240, 36));
             pane.Controls.Add(lab); pane.Controls.Add(fa); pane.Controls.Add(fb);
             pane.Tag = new object[] { fa, fb, lab };
             host.Controls.Add(pane);
@@ -274,7 +275,7 @@ namespace Toolbox
         private void LayoutConv()
         {
             if (_conv == null || _paneA == null || _paneB == null) return;
-            const int mid = 112;
+            const int mid = 136;      // v1.5.31：给 68 宽的 ⇄ 留出左右边距
             int pw = Math.Max(150, (_conv.Width - mid) / 2);
             _paneA.Bounds = new Rectangle(0, 2, pw, 116);
             _paneB.Bounds = new Rectangle(Math.Max(0, _conv.Width - pw), 2, pw, 116);
@@ -287,7 +288,7 @@ namespace Toolbox
                 if (fa != null) { fa.Left = 0; fa.Width = pw - 4; }
                 if (fb != null) { fb.Left = 0; fb.Width = pw - 4; }
             }
-            if (_swap != null) _swap.Bounds = new Rectangle((_conv.Width - _swap.Width) / 2, 20, _swap.Width, 74);
+            if (_swap != null) _swap.Bounds = new Rectangle((_conv.Width - _swap.Width) / 2, 20, 68, 82);
         }
 
         // ---------------- 逻辑 ----------------

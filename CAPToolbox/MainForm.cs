@@ -16,10 +16,12 @@ namespace Toolbox
         private readonly int _shotHeight; // CI 截图钩子：>0 时强制窗口高度（超高窗口一屏截全设置页）；普通用户为 0
 
         private readonly bool _shotTip;
+        private readonly string _shotProfiles;
 
-        public MainForm(int shotWidth = 0, int shotHeight = 0, bool shotTip = false)
+        public MainForm(int shotWidth = 0, int shotHeight = 0, bool shotTip = false, string shotProfiles = null)
         {
             _shotTip = shotTip;
+            _shotProfiles = shotProfiles;
             _shotWidth = shotWidth;
             _shotHeight = shotHeight;
             string ver = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "1.2.1";
@@ -163,6 +165,7 @@ namespace Toolbox
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
+            if (!string.IsNullOrEmpty(_shotProfiles)) SaveProfileShots(_shotProfiles);
             if (_shotTip)
             {
                 // CI 专用：把提示条打成常驻，任何一张截图都能核对它在标题右侧的位置
@@ -196,6 +199,55 @@ namespace Toolbox
                 }));
             }
             catch { }
+        }
+
+        /// <summary>
+        /// CI 取证：把五种牙型（60°/55°/梯形/ACME/锯齿）各渲染一张 PNG。
+        /// 图是同一套绘制代码离屏画出来的，用于逐张核对角度标注与文字有没有压线。
+        /// </summary>
+        private void SaveProfileShots(string dir)
+        {
+            try
+            {
+                System.IO.Directory.CreateDirectory(dir);
+                var picks = new List<KeyValuePair<string, ThreadSpec>>();
+                var m = ThreadData.Build(ThreadData.Categories[0]);
+                if (m.Count > 0) picks.Add(new KeyValuePair<string, ThreadSpec>("p0_60", m[0]));
+                var wh = ThreadData.Build(ThreadData.Categories[2]);
+                if (wh.Count > 0) picks.Add(new KeyValuePair<string, ThreadSpec>("p1_55", wh[0]));
+                foreach (var sp in ThreadData.Build(ThreadData.Categories[4]))
+                {
+                    string tag = sp.Profile == 2 ? "p2_tr" : sp.Profile == 3 ? "p3_acme" : sp.Profile == 4 ? "p4_saw" : null;
+                    if (tag == null) continue;
+                    bool has = false;
+                    foreach (var kv in picks) if (kv.Key == tag) has = true;
+                    if (!has) picks.Add(new KeyValuePair<string, ThreadSpec>(tag, sp));
+                }
+                foreach (var kv in picks)
+                {
+                    var box = new ThreadProfileBox { Spec = kv.Value, Size = new Size(920, 300) };
+                    using (var host = new Form
+                    {
+                        FormBorderStyle = FormBorderStyle.None, ShowInTaskbar = false,
+                        StartPosition = FormStartPosition.Manual, Location = new Point(-4000, -4000),
+                        Size = new Size(920, 300), BackColor = Color.White
+                    })
+                    {
+                        host.Controls.Add(box);
+                        host.Show();
+                        Application.DoEvents();
+                        using (var bmp = new Bitmap(920, 300))
+                        {
+                            box.DrawToBitmap(bmp, new Rectangle(0, 0, 920, 300));
+                            bmp.Save(System.IO.Path.Combine(dir, kv.Key + ".png"), System.Drawing.Imaging.ImageFormat.Png);
+                        }
+                        host.Hide();
+                        host.Controls.Remove(box);
+                    }
+                    box.Dispose();
+                }
+            }
+            catch (Exception ex) { DiagLog.Write("牙型取证图失败: " + ex.Message); }
         }
 
         private void SelectTab(int idx)

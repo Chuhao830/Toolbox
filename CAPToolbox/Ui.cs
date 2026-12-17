@@ -79,6 +79,29 @@ namespace Toolbox
             c.ForeColor = Ink;
             c.DropDownStyle = ComboBoxStyle.DropDownList;
             c.Height = 30;
+            FlatCombo(c);
+        }
+
+        /// <summary>
+        /// v1.5.31：下拉列表项自绘。ComboBox 展开后的选中项是系统强调色（#0078D4）实底，
+        /// 和主题青撞成「两种填充色」——统一改成主题色块 + 白字，未选中白底 + 墨字。
+        /// </summary>
+        public static void FlatCombo(ComboBox c)
+        {
+            if (c == null) return;
+            c.DrawMode = DrawMode.OwnerDrawFixed;
+            c.ItemHeight = 24;
+            c.DrawItem += (s, e) =>
+            {
+                if (e.Index < 0 || e.Graphics == null) return;
+                bool sel = (e.State & DrawItemState.Selected) != 0;
+                using (var bg = new SolidBrush(sel ? Teal : Color.White))
+                    e.Graphics.FillRectangle(bg, e.Bounds);
+                string txt = c.Items[e.Index] == null ? "" : c.Items[e.Index].ToString();
+                var r = new Rectangle(e.Bounds.X + 8, e.Bounds.Y, Math.Max(10, e.Bounds.Width - 14), e.Bounds.Height);
+                TextRenderer.DrawText(e.Graphics, txt, F(9.8f), r, sel ? Color.White : Ink,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            };
         }
 
         public static void StyleText(TextBox t)
@@ -563,9 +586,66 @@ namespace Toolbox
             }
             else if (hasTxt)
             {
-                using (var b = new SolidBrush(fg))
-                using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
-                    g.DrawString(Text, Font, b, new RectangleF(0, 0, Width, Height), sf);
+                // v1.5.31（用户：这些字体和其他的不一样、发虚）：按钮文字从 GDI+ DrawString
+                // 改成 TextRenderer（GDI+ClearType 网格对齐），与标签、表格文字同一套渲染，不再发虚
+                TextRenderer.DrawText(g, Text, Font, new Rectangle(0, 0, Width, Height), fg,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+            }
+        }
+    }
+
+    /// <summary>
+    /// v1.5.31：单位换算的 ⇄ 双向切换按钮。原来是字体符号（Segoe UI Symbol 的 ⇄），
+    /// 放大后笔画细、糊，且方框只能跟着字号走。改为矢量自绘：圆角方框 + 两支实心箭头，
+    /// 任意尺寸都清晰，悬停走主题浅青。
+    /// </summary>
+    public class SwapButton : Control
+    {
+        private bool _hover, _pressed;
+        public SwapButton()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
+                     ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            Cursor = Cursors.Hand;
+            BackColor = Color.White;
+        }
+        protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); _hover = true; Invalidate(); }
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); _hover = false; _pressed = false; Invalidate(); }
+        protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); _pressed = true; Invalidate(); }
+        protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); _pressed = false; Invalidate(); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+            using (var b0 = new SolidBrush(Parent != null ? Parent.BackColor : Color.White)) g.FillRectangle(b0, ClientRectangle);
+
+            var rect = new RectangleF(0.5f, 0.5f, Math.Max(0, Width - 1), Math.Max(0, Height - 1));
+            using (var path = Glyph.RoundedRect(rect, Theme.RadiusControl))
+            {
+                Color bg = _pressed ? Theme.Teal : _hover ? Theme.TealLight : Color.White;
+                Color bc = (_pressed || _hover) ? Theme.TealDark : Theme.CardLine;
+                using (var bb = new SolidBrush(bg)) g.FillPath(bb, path);
+                using (var pp = new Pen(bc, 1f)) g.DrawPath(pp, path);
+            }
+
+            Color fg = _pressed ? Color.White : (_hover ? Theme.TealDark : Theme.Teal);
+            float pad = Math.Max(8f, Width * 0.16f);
+            float x1 = pad, x2 = Width - pad;
+            float midY = Height / 2f;
+            float gap = Math.Min(11f, Height * 0.13f);
+            float top = midY - gap, bot = midY + gap;
+            const float headL = 9f, headW = 5.2f;
+            using (var pen = new Pen(fg, 2.2f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+            {
+                g.DrawLine(pen, x1, top, x2 - headL + 1.5f, top);   // 上行：→
+                g.DrawLine(pen, x2, bot, x1 + headL - 1.5f, bot);   // 下行：←
+            }
+            using (var nb = new SolidBrush(fg))
+            {
+                g.FillPolygon(nb, new[] { new PointF(x2, top), new PointF(x2 - headL, top - headW), new PointF(x2 - headL, top + headW) });
+                g.FillPolygon(nb, new[] { new PointF(x1, bot), new PointF(x1 + headL, bot - headW), new PointF(x1 + headL, bot + headW) });
             }
         }
     }
@@ -881,6 +961,7 @@ namespace Toolbox
             {
                 cb.FlatStyle = FlatStyle.Flat;
                 cb.IntegralHeight = false;      // 不解除则 Height 被 ItemHeight 压回 ~24
+                Theme.FlatCombo(cb);            // v1.5.31：列表项自绘，去掉系统强调蓝
             }
         }
 

@@ -38,12 +38,12 @@ namespace Toolbox
             var canvas = new Panel { Left = 0, Top = 0, BackColor = Theme.PageBg };
 
             var title = new Label { Text = "设置", Left = 28, Top = 12, AutoSize = true, Font = Theme.F(16f, FontStyle.Bold), ForeColor = Theme.Ink };
-            var sub = new Label { Text = "界面外观、便携数据存储与版本信息；偏好仅保存在程序目录，不写入系统盘或注册表。", Left = 28, Top = 42, AutoSize = true, Font = Theme.F(10f), ForeColor = Theme.Sub };
+            var sub = new Label { Text = "外观、数据位置与版本信息。偏好随程序目录保存，不写系统盘、不写注册表。", Left = 28, Top = 42, AutoSize = true, Font = Theme.F(10f), ForeColor = Theme.Sub };
             canvas.Controls.Add(title); canvas.Controls.Add(sub);
 
             // 左列：界面外观卡
             var leftCol = new Panel { Left = 28, Top = 66, Width = 620, Height = 560, BackColor = Theme.PageBg };
-            var appearance = MakeCard(leftCol, 0, 0, 620, 300, "界面外观", "窗口与控件的圆角风格：直角 / 圆角两态手动切换，切换后立即生效。", GlyphKind.Gear);
+            var appearance = MakeCard(leftCol, 0, 0, 620, 300, "界面外观", "直角 / 圆角两态，切换后立即生效。", GlyphKind.Gear);
 
             // 两个圆角选项（v1.5.9 去掉「跟随系统」）
             string[] keys = { "square", "round" };
@@ -113,12 +113,12 @@ namespace Toolbox
             appearance.Controls.Add(_lblCurTheme);
 
             // 托盘开关卡（单列布局下位于外观卡下方，y 由 LayoutSettings 统一重排）
-            var trayCard = MakeCard(leftCol, 0, 272, 620, 122, "关闭按钮行为（系统托盘）", "点窗口右上角 X 不退出，最小化到托盘后台运行。", GlyphKind.Info);
+            var trayCard = MakeCard(leftCol, 0, 272, 620, 122, "关闭按钮行为", "点 X 不退出，最小化到托盘继续运行。", GlyphKind.Info);
             _chkTray = new RoundCheckBox
             {
                 Left = 20, Top = 66, Width = 560, Height = 26,
                 Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right,
-                Text = "点 X 时最小化到系统托盘（不彻底关闭）；右键托盘图标可退出",
+                Text = "点 X 最小化到托盘，不退出程序",
                 Font = Theme.F(10f), Checked = AppConfig.Current.MinimizeToTray
             };
             _chkTray.CheckedChanged += (s, e) =>
@@ -130,16 +130,16 @@ namespace Toolbox
             {
                 Left = 20, Top = 98, Width = 560, Height = 20, AutoSize = false,
                 Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right,
-                Text = "「—」最小化按钮只到任务栏（不进托盘）；点 X 静默最小化到托盘，不弹提示。",
+                Text = "「—」只最小化到任务栏；右键托盘图标可退出。",
                 Font = Theme.F(10f), ForeColor = Theme.Sub
             };
             trayCard.Controls.Add(_chkTray); trayCard.Controls.Add(trayNote);
 
             // 右列：数据便携 + 关于
             var rightCol = new Panel { Left = 664, Top = 82, Width = 420, Height = 560, BackColor = Theme.PageBg };
-            var dataCard = MakeCard(rightCol, 0, 0, 420, 210, "数据与便携", "绿色便携：拷贝整个文件夹即可迁移，不写系统盘、不写注册表。", GlyphKind.Folder);
+            var dataCard = MakeCard(rightCol, 0, 0, 420, 210, "数据与便携", "拷贝整个文件夹即可迁移，不写系统盘、不写注册表。", GlyphKind.Folder);
 
-            AddDataRow(dataCard, 18, 62, "数据目录", ".\\data\\", "材料库、自定义密度、螺纹补充数据", "打开文件夹", () =>
+            AddDataRow(dataCard, 18, 62, "数据目录", ".\\data\\", "材料库、自定义密度、螺纹数据", "打开文件夹", () =>
             {
                 if (AppConfig.IsSingleFile)
                 {
@@ -150,7 +150,7 @@ namespace Toolbox
                 AppConfig.EnsureDataDir();
                 TryOpen(AppConfig.DataDir);
             });
-            AddDataRow(dataCard, 18, 128, "配置文件", ".\\config.json", "界面圆角、主题色、托盘等偏好（自动保存）", "恢复默认", () =>
+            AddDataRow(dataCard, 18, 128, "配置文件", ".\\config.json", "圆角、主题色、托盘等偏好，自动保存", "恢复默认", () =>
             {
                 if (MessageBox.Show("确定恢复全部设置为默认值吗？（圆角=直角界面、主题=青绿、托盘=开）", "恢复默认",
                         MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
@@ -176,13 +176,13 @@ namespace Toolbox
             string ver = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "1.2.1";
             var aboutName = new Label { Left = 82, Top = 56, AutoSize = true, Font = Theme.F(13f, FontStyle.Bold), ForeColor = Theme.Ink, Text = "工具箱  v" + ver };
             var aboutTech = new Label { Left = 82, Top = 84, AutoSize = true, Font = Theme.F(10f), ForeColor = Theme.TealDark, Text = "内部技术名 Toolbox（程序集 / 命名空间）" };
-            var aboutDesc = new Label { Left = 18, Top = 118, Width = 384, Height = 38, AutoSize = false, Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right, Font = Theme.F(10f), ForeColor = Theme.Sub, Text = "界面参照 CAPToolbox 原版风格，补全原版缺失的螺纹底孔与材料数据。" };
+            var aboutDesc = new Label { Left = 18, Top = 118, Width = 384, Height = 38, AutoSize = false, Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right, Font = Theme.F(10f), ForeColor = Theme.Sub, Text = "参照 CAPToolbox 原版界面，补全螺纹底孔与材料数据。" };
             var basis = new Label
             {
                 Left = 18, Top = 156, Width = 384, Height = 84, AutoSize = false,
                 Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right,
                 Font = Theme.F(10f), ForeColor = Theme.Sub,
-                Text = "数据依据：GB/T 1800.1-2020、GB/T 196/197、ISO 965、螺丝攻牙钻孔径对照表、GB/T 24425、ASME B1.1/B1.20.1 等；结果仅供工程参考，关键尺寸以正式标准为准。"
+                Text = "数据依据：GB/T 1800.1-2020、GB/T 196/197、ISO 965、攻牙钻孔径对照表、GB/T 24425、ASME B1.1/B1.20.1；结果仅供工程参考。"
             };
             var btnUpdate = new RoundButton { Text = "检查更新", Left = 18, Top = 250, Width = 110, Height = 32 };
             Theme.StyleButton(btnUpdate, false);
@@ -300,7 +300,7 @@ namespace Toolbox
             var btn = new RoundButton { Left = x + 290, Top = y - 2, Width = 96, Height = 30, Text = btnText, Anchor = AnchorStyles.Top | AnchorStyles.Right };
             Theme.StyleButton(btn, false);
             btn.Size = new Size(96, 30);
-            btn.Font = Theme.F(10f);   // 与「检查更新」同字重（原加粗，四种按钮粗细不一致）
+            btn.Font = Theme.F(9.5f);   // v1.5.31（用户：这些字体和其他的不一样、发虚）：与全站按钮统一字号
             btn.Click += (s, e) => onClick();
             var dd = new Label { Left = x + 26, Top = y + 28, Width = 360, Height = 20, AutoSize = false, Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right, Font = Theme.F(10f), ForeColor = Theme.Sub, Text = desc };
             card.Controls.Add(di); card.Controls.Add(nm); card.Controls.Add(pathBox); card.Controls.Add(btn); card.Controls.Add(dd);

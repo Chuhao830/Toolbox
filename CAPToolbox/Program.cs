@@ -72,6 +72,7 @@ namespace Toolbox
             // CI 截图钩子：--shot-w=1366 强制主窗口宽度、--shot-h=1400 强制高度（仅自动化截图用，普通用户不传，零影响）
             int shotW = 0, shotH = 0;
             bool shotTip = false;   // CI 钩子：--shot-tip 让“已复制”提示常驻，便于截图核对位置
+            string shotProfiles = null;   // CI 钩子：--shot-profiles=<dir> 把各牙型示意图离屏渲染成 PNG（核对标注用）
             if (args != null)
             {
                 foreach (var a in args)
@@ -85,13 +86,15 @@ namespace Toolbox
                         shotH = h;
                     else if (a.Equals("--shot-tip", StringComparison.OrdinalIgnoreCase))
                         shotTip = true;
+                    else if (a.StartsWith("--shot-profiles=", StringComparison.OrdinalIgnoreCase))
+                        shotProfiles = a.Substring("--shot-profiles=".Length).Trim('"');
                 }
             }
 
             try
             {
                 DiagLog.Write("正在创建主窗口 MainForm ...");
-                using (var form = new MainForm(shotW, shotH, shotTip))
+                using (var form = new MainForm(shotW, shotH, shotTip, shotProfiles))
                 {
                     DiagLog.Write("MainForm 创建成功，进入消息循环。");
                     Application.Run(form);
