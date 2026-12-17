@@ -81,9 +81,11 @@ namespace Toolbox
             var sub = new Label
             {
                 Text = "GB/T 70.1—2008 / DIN 912　·　单位 mm　·　共 19 种规格 M1.6 – M36",
-                Left = 190, Top = 13, AutoSize = true, Font = Theme.F(10f), ForeColor = Theme.Sub
+                Left = 200, Top = 13, AutoSize = true, Font = Theme.F(10f), ForeColor = Theme.Sub
             };
             head.Controls.Add(ico); head.Controls.Add(title); head.Controls.Add(sub);
+            // 副标题紧贴标题右缘（不写死 Left，避免不同 DPI / 字号下压字）
+            head.Layout += (s2, e2) => { sub.Left = 38 + title.Width + 16; };
 
             // ---- 表格卡片 ----
             var card = new RoundPanel
@@ -101,6 +103,7 @@ namespace Toolbox
             thinBar.BringToFront();
             card.Resize += (s, e) =>
             {
+                _table.FitWidth(scroll.ClientSize.Width - 1);
                 thinBar.Bounds = new Rectangle(Math.Max(0, card.ClientSize.Width - thinBar.Width - 6), 8, thinBar.Width, Math.Max(0, card.ClientSize.Height - 16));
                 thinBar.BringToFront();
             };
@@ -120,8 +123,9 @@ namespace Toolbox
     internal class BoltTableBox : Control
     {
         private readonly BoltTab.Row[] _rows;
-        // 列宽（合计 1058）：规格 / 螺距 / dk max 不滚花 / dk max 滚花 / dk min / k max / s / e min / t min / b
-        private static readonly int[] W = { 92, 78, 106, 100, 92, 100, 96, 100, 106, 118 };
+        // 列宽权重（最小宽度）：规格 / 螺距 / dk max 不滚花 / dk max 滚花 / dk min / k max / s / e min / t min / b
+        private static readonly int[] WMin = { 92, 76, 104, 96, 88, 108, 100, 104, 112, 132 };
+        private int[] _w = (int[])WMin.Clone();
         private static readonly string[] Head1 = { "规格 d", "螺距 P", "头部直径 dk max", "", "dk min", "头部厚度 k max", "内六角对边 s", "六角对角 e min", "内六角深度 t min", "螺纹长度 b（参考）" };
         private static readonly string[] Head2 = { "", "", "不滚花", "滚花", "", "", "", "", "", "" };
 
@@ -138,16 +142,29 @@ namespace Toolbox
             Height = HeadTop + HeadBot + _rows.Length * RowH + 1;
         }
 
-        private static int TotalW
+        private int TotalW
         {
-            get { int w = 0; foreach (int x in W) w += x; return w; }
+            get { int w = 0; foreach (int x in _w) w += x; return w; }
         }
 
         private int ColX(int i)
         {
             int x = 0;
-            for (int k = 0; k < i; k++) x += W[k];
+            for (int k = 0; k < i; k++) x += _w[k];
             return x;
+        }
+
+        /// <summary>按可用宽度铺满：不足最小宽时保持最小宽（外层出现横向滚动），富余按权重等比分配。</summary>
+        public void FitWidth(int avail)
+        {
+            int sum = 0; foreach (int x in WMin) sum += x;
+            int extra = Math.Max(0, avail - sum);
+            for (int i = 0; i < WMin.Length; i++)
+                _w[i] = WMin[i] + extra * WMin[i] / sum;
+            int total = 0; foreach (int x in _w) total += x;
+            Width = total;
+            Height = HeadTop + HeadBot + _rows.Length * RowH + 1;
+            Invalidate();
         }
 
         protected override void OnMouseMove(MouseEventArgs e)
@@ -207,10 +224,12 @@ namespace Toolbox
                 }
             }
 
-            // ---- 竖向分隔线 ----
+            // ---- 横 / 竖向发丝分隔线（规格表全网格感） ----
             using (var p = new Pen(Theme.CellLine, 1f))
             {
-                for (int c = 1; c < W.Length; c++)
+                for (int i = 1; i < _rows.Length; i++)
+                    g.DrawLine(p, 1, rowsTop + i * RowH - 0.5f, TotalW - 1, rowsTop + i * RowH - 0.5f);
+                for (int c = 1; c < _w.Length; c++)
                 {
                     float x = ColX(c) - 0.5f;
                     g.DrawLine(p, x, 0, x, rowsTop + bodyH);
@@ -224,18 +243,18 @@ namespace Toolbox
             using (var bh2 = new SolidBrush(Theme.Sub))
             {
                 // 第一行：col2..4 合并为「头部直径 dk max」，其余列纵向跨两行
-                var merge = new Rectangle(ColX(2), 0, W[2] + W[3], HeadTop);
+                var merge = new Rectangle(ColX(2), 0, _w[2] + _w[3], HeadTop);
                 Center(g, Head1[2], fh, bh, merge);
-                for (int c = 0; c < W.Length; c++)
+                for (int c = 0; c < _w.Length; c++)
                 {
                     if (c >= 2 && c <= 3) continue;
-                    var rect = new Rectangle(ColX(c), 0, W[c], rowsTop);
-                    if (c == 4) rect = new Rectangle(ColX(c), 0, W[c], rowsTop);
+                    var rect = new Rectangle(ColX(c), 0, _w[c], rowsTop);
+                    if (c == 4) rect = new Rectangle(ColX(c), 0, _w[c], rowsTop);
                     Center(g, Head1[c], fh, bh, rect);
                 }
                 // 第二行：不滚花 / 滚花
-                Center(g, Head2[2], fh2, bh2, new Rectangle(ColX(2), HeadTop, W[2], HeadBot));
-                Center(g, Head2[3], fh2, bh2, new Rectangle(ColX(3), HeadTop, W[3], HeadBot));
+                Center(g, Head2[2], fh2, bh2, new Rectangle(ColX(2), HeadTop, _w[2], HeadBot));
+                Center(g, Head2[3], fh2, bh2, new Rectangle(ColX(3), HeadTop, _w[3], HeadBot));
                 // dk min 在第一行已居中跨两行，第二行留空
             }
 
@@ -252,7 +271,7 @@ namespace Toolbox
                     string[] cells = { r.D, r.P, r.DkMax, r.DkKnurl, r.DkMin, r.K, r.S, r.E, r.T, r.B };
                     for (int c = 0; c < cells.Length; c++)
                     {
-                        var rect = new Rectangle(ColX(c), y, W[c], RowH);
+                        var rect = new Rectangle(ColX(c), y, _w[c], RowH);
                         Center(g, cells[c], c == 0 ? fb : fr, c == 0 ? bb : br, rect);
                     }
                 }
