@@ -275,6 +275,9 @@ namespace Toolbox
         {
             var g = e.Graphics;
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            // v1.5.10：PixelOffsetMode.Half 让 1px 边线正好落在一个像素上——
+            // 否则抗锯齿会把描边摊到相邻两列，浅灰看着 1px、选中青绿看着 2px，就是"粗细不一致"。
+            g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;   // 描述小字清晰不发虚
             bool sel = AppConfig.Current.RadiusMode == (string)opt.Tag;
             var rect = new RectangleF(0.5f, 0.5f, opt.Width - 1, opt.Height - 1);

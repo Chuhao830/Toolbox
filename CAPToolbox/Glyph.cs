@@ -298,6 +298,22 @@ namespace Toolbox
             }
         }
 
+        /// <summary>左两角为直角的圆角矩形（v1.5.10：配合结果卡与矩阵接缝处要保持一条笔直竖线）。</summary>
+        public static GraphicsPath RoundedRectLeftFlat(RectangleF r, float radius)
+        {
+            var path = new GraphicsPath();
+            float rad = Math.Max(0f, Math.Min(radius, Math.Min(r.Width, r.Height) / 2f));
+            if (rad <= 0.01f) { path.AddRectangle(r); return path; }
+            float d = rad * 2;
+            path.AddLine(r.X, r.Y, r.Right - rad, r.Y);
+            path.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+            path.AddLine(r.Right, r.Bottom - rad, r.Right, r.Bottom - rad);
+            path.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+            path.AddLine(r.Right - rad, r.Bottom, r.X, r.Bottom);
+            path.CloseFigure();
+            return path;
+        }
+
         public static GraphicsPath RoundedRect(Rectangle r, int radius)
             => RoundedRect(new RectangleF(r.X, r.Y, r.Width, r.Height), radius);
 

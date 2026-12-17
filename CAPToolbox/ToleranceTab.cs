@@ -1147,7 +1147,9 @@ namespace Toolbox
             var rc = _resultRect;
 
             // —— 面板背景：浅底 + 1px 细边 + 圆角（逻辑半径 10，随矩阵缩放）——
-            using (var panelPath = Glyph.RoundedRect(new RectangleF(rc.X, rc.Y, rc.Width, rc.Height), Theme.RadiusPanel))
+            // v1.5.10：左侧两角做直角——接缝处（矩阵 js 列左边界）必须是一条从上贯到下的笔直竖线，
+            // 圆角会在接缝上下各留一个 6px 的缺口，看起来就像"错位"。
+            using (var panelPath = Glyph.RoundedRectLeftFlat(new RectangleF(rc.X, rc.Y, rc.Width, rc.Height), Theme.RadiusPanel))
             using (var bPanel = new SolidBrush(Theme.ResultBg))
             using (var pPanel = new Pen(Theme.ResultLine, 1f))
             {
