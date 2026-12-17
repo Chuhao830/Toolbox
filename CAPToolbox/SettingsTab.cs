@@ -168,7 +168,7 @@ namespace Toolbox
             };
             var btnUpdate = new RoundButton { Text = "检查更新", Left = 18, Top = 250, Width = 110, Height = 32 };
             Theme.StyleButton(btnUpdate, false);
-            btnUpdate.Click += (s, e) => MessageBox.Show("当前版本 v" + ver + " 已是最新。\r\n版本链：v1.0.1 → v1.1.1 → v1.2.1 → v1.3.1 → v1.4.1 → v1.5.1 → v1.5.2 → v1.5.3 → v1.5.4 → v1.5.5 → v1.5.6 → v1.5.7 → v1.5.8（按发布递增）。", "检查更新", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            btnUpdate.Click += (s, e) => MessageBox.Show("当前版本 v" + ver + " 已是最新。\r\n版本链：v1.0.1 → v1.1.1 → v1.2.1 → v1.3.1 → v1.4.1 → v1.5.1 → v1.5.2 → v1.5.3 → v1.5.4 → v1.5.5 → v1.5.6 → v1.5.7 → v1.5.8 → v1.5.9（按发布递增）。", "检查更新", MessageBoxButtons.OK, MessageBoxIcon.Information);
             var btnRepo = new RoundButton { Text = "GitHub 仓库 / Release", Left = 138, Top = 250, Width = 170, Height = 32 };
             Theme.StyleButton(btnRepo, true);
             btnRepo.Click += (s, e) => TryOpen(AppConfig.Current.RepoUrl);
