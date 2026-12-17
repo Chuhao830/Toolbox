@@ -802,6 +802,32 @@ jobs:
               }
               return $false
             }
+            # === v1.5.15 ①：10 位公称尺寸（6999999999）编辑态/空闲态，看 mm 是否被输入框盖住 ===
+            try {
+              if (-not ("W32.Win32Mouse" -as [type])) {
+                Add-Type -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, uint d, System.IntPtr e);' -Name Win32Mouse -Namespace W32
+              }
+              Start-Sleep -Milliseconds 400
+              [W32.Win32Mouse]::SetCursorPos(681, 155) | Out-Null
+              Start-Sleep -Milliseconds 250
+              [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
+              Start-Sleep -Milliseconds 60
+              [W32.Win32Mouse]::mouse_event(0x0004,0,0,0,[System.IntPtr]::Zero)
+              Start-Sleep -Milliseconds 500
+              Add-Type -AssemblyName System.Windows.Forms
+              [System.Windows.Forms.SendKeys]::SendWait("^a")
+              Start-Sleep -Milliseconds 120
+              [System.Windows.Forms.SendKeys]::SendWait("6999999999")
+              Start-Sleep -Milliseconds 800
+              Save-Shot2 $p4 "u_04_nom10_edit"
+              $wrN10 = $p4.MainWindowHandle
+              Start-Sleep -Milliseconds 100
+              [W32.Win32Mouse]::SetCursorPos(220, 14) | Out-Null
+              Start-Sleep -Milliseconds 800
+              Save-Shot2 $p4 "u_05_nom10_idle"
+              Write-Host "u: 10-digit nominal shots done"
+            } catch { Write-Host "u: nom10 shots failed (non-blocking): $_" }
+
             try {
               $rootU = [System.Windows.Automation.AutomationElement]::RootElement
               $pidU = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $p4.Id)
@@ -815,6 +841,26 @@ jobs:
                 }
               }
             } catch { Write-Host "user-size UIA failed (non-blocking): $_" }
+
+            # === v1.5.15 ②：设置页点橙色色板，验证主题立即生效（不重启、进程不退出）===
+            try {
+              $rootT = [System.Windows.Automation.AutomationElement]::RootElement
+              $pidT = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $p4.Id)
+              $winT = $rootT.FindFirst([System.Windows.Automation.TreeScope]::Children, $pidT)
+              if ($winT -ne $null) {
+                $okT = Shot-Tab $winT $tabSet "u_06_settings_before_theme"
+                Write-Host ("u: settings before theme = " + $okT)
+                $condO = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, "theme_orange")
+                $elO = $winT.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condO)
+                if ($elO -ne $null) {
+                  $elO.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                  Start-Sleep -Seconds 2
+                  Save-Shot2 $p4 "u_07_theme_orange"
+                  $alive = -not $p4.HasExited
+                  Write-Host ("u: theme switched to orange, process alive = " + $alive + " (title still v1.5.15 = 不重启)")
+                } else { Write-Host "u: theme_orange swatch not found" }
+              }
+            } catch { Write-Host "u: theme live test failed (non-blocking): $_" }
             Stop-Process -Id $p4.Id -Force -ErrorAction SilentlyContinue
             if ($hadCfg4) { Set-Content -Path $cfg4 -Value $bakCfg4 -Encoding UTF8 } else { Remove-Item $cfg4 -Force -ErrorAction SilentlyContinue }
             Write-Host "USER-SIZE SMOKE DONE"

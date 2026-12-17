@@ -8,9 +8,9 @@ namespace Toolbox
 {
     public class MainForm : Form
     {
-        private readonly TabBar _tabStrip;
-        private readonly UserControl[] _pages;
-        private readonly NotifyIcon _tray;
+        private TabBar _tabStrip;
+        private UserControl[] _pages;
+        private NotifyIcon _tray;
         private bool _reallyExit;
         private readonly int _shotWidth;   // CI 截图钩子：>0 时强制窗口宽度；普通用户为 0，零影响
         private readonly int _shotHeight; // CI 截图钩子：>0 时强制窗口高度（超高窗口一屏截全设置页）；普通用户为 0
@@ -47,6 +47,16 @@ namespace Toolbox
             BackColor = Theme.PageBg;
             try { Icon = Glyph.MakeAppIcon(Theme.Teal); } catch { }
 
+            BuildUi();
+        }
+
+
+        /// <summary>
+        /// v1.5.15：整窗 UI 构建（构造函数与「主题色热切换」共用同一份代码，
+        /// 保证重建后的控件树与启动时逐像素一致，不会出现只改了一半的颜色）。
+        /// </summary>
+        private void BuildUi()
+        {
             // 顶部渐变头
             var header = new HeaderPanel
             {
@@ -64,6 +74,7 @@ namespace Toolbox
                 new SettingsTab { Dock = DockStyle.Fill }
             };
             ((SettingsTab)_pages[3]).AppearanceChanged += OnAppearanceChanged;
+            ((SettingsTab)_pages[3]).ThemeChanged += ReloadForTheme;   // v1.5.15：主题色立即生效
 
             // 标签条（4 张独立 Arous 卡片式 Tab，UIA 可逐页切换）
             string[] names = { "公差查询", "螺纹查询", "质量计算", "设置" };
@@ -98,6 +109,32 @@ namespace Toolbox
             Controls.Add(header);
 
             SelectTab(0);
+        }
+
+        /// <summary>
+        /// 主题色热切换：拆掉整棵控件树、按新配色重建，保留当前标签页与窗口几何。
+        /// 不做 Application.Restart（用户要求「改完立即生效，不用重启」）。
+        /// </summary>
+        public void ReloadForTheme()
+        {
+            int idx = _tabStrip != null ? _tabStrip.SelectedIndex : 0;
+            SuspendLayout();
+            var olds = new System.Collections.Generic.List<Control>();
+            foreach (Control c in Controls) olds.Add(c);
+            Controls.Clear();
+            if (_tray != null)
+            {
+                try { _tray.Visible = false; _tray.Dispose(); } catch { }
+                _tray = null;
+            }
+            foreach (var c in olds) { try { c.Dispose(); } catch { } }
+            BuildUi();
+            if (idx > 0) SelectTab(idx);
+            try { Theme.ApplyWindowCorner(this, AppConfig.Current.EffectiveRadius); } catch { }
+            try { Theme.ApplyRadius(this); } catch { }
+            ResumeLayout(true);
+            Invalidate(true);
+            Update();
         }
 
         protected override void OnLoad(EventArgs e)
@@ -195,18 +232,7 @@ namespace Toolbox
             {
                 e.Cancel = true;
                 Hide();
-                if (AppConfig.Current.ShowTrayHint)
-                {
-                    AppConfig.Current.ShowTrayHint = false;
-                    AppConfig.Current.Save();
-                    try
-                    {
-                        _tray.ShowBalloonTip(3500, "工具箱仍在后台运行",
-                            "已最小化到系统托盘。双击托盘图标恢复窗口；右键托盘图标可「退出工具箱」。",
-                            ToolTipIcon.Info);
-                    }
-                    catch { }
-                }
+                // v1.5.15：用户要求「首次点 × 后不要在任务栏弹窗提示」——直接静默最小化到托盘
                 return;
             }
             try { if (_tray != null) _tray.Visible = false; } catch { }

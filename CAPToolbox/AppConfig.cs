@@ -14,7 +14,7 @@ namespace Toolbox
         public string RadiusMode { get; set; } = "square";   // v1.5.9 起两态手动互换：square（直角）/ round（圆角），不再有 auto
         public string Theme { get; set; } = "teal";        // teal / blue / green / orange / gray
         public bool MinimizeToTray { get; set; } = true;   // 方案 B：X 最小化到托盘
-        public bool ShowTrayHint { get; set; } = true;      // 首次点 X 弹气泡
+        public bool ShowTrayHint { get; set; } = false;     // v1.5.15 起不再弹气泡（字段保留兼容旧配置）
         public string RepoUrl { get; set; } = "https://github.com/Chuhao830/Toolbox";
 
         private static readonly JsonSerializerOptions JsonOpt = new JsonSerializerOptions

@@ -66,7 +66,8 @@ namespace Toolbox
                 {
                     Left = 84 + i * 38, Top = 174, Width = 26, Height = 26,
                     BackColor = Color.White,
-                    Cursor = Cursors.Hand, Tag = AppConfig.Themes[i].Key
+                    Cursor = Cursors.Hand, Tag = AppConfig.Themes[i].Key,
+                    Name = "theme_" + AppConfig.Themes[i].Key
                 };
                 sw.Paint += (s, e) =>
                 {
@@ -77,10 +78,7 @@ namespace Toolbox
                     bool sel = AppConfig.Current.Theme == AppConfig.Themes[idx].Key;
                     if (sel)
                     {
-                        // v1.5.14：原来用 10pt 字体画“✓”，在 22px 圆里又细又糊（用户反馈“勾太模糊”）。
-                        // 改为矢量勾：2px 白线 + 圆头线帽 + 内圈 1px 半透明白环，任何底色上都清楚。
-                        using (var ring = new Pen(Color.FromArgb(0x59, 0xFF, 0xFF, 0xFF), 1f))
-                            e.Graphics.DrawEllipse(ring, 4.5f, 4.5f, 17f, 17f);
+                        // v1.5.15：去掉勾外面那圈小白环（用户说多余），只留一根 2px 白色圆头勾。
                         using (var tick = new Pen(Color.White, 2f) { StartCap = System.Drawing.Drawing2D.LineCap.Round, EndCap = System.Drawing.Drawing2D.LineCap.Round, LineJoin = System.Drawing.Drawing2D.LineJoin.Round })
                             e.Graphics.DrawLines(tick, new[]
                             {
@@ -115,7 +113,7 @@ namespace Toolbox
             {
                 Left = 20, Top = 98, Width = 560, Height = 20, AutoSize = false,
                 Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right,
-                Text = "「—」最小化按钮仍只到任务栏；首次点 X 会弹出气泡提示。",
+                Text = "「—」最小化按钮只到任务栏（不进托盘）；点 X 静默最小化到托盘，不弹提示。",
                 Font = Theme.F(10f), ForeColor = Theme.Sub
             };
             trayCard.Controls.Add(_chkTray); trayCard.Controls.Add(trayNote);
@@ -338,6 +336,9 @@ namespace Toolbox
             }
         }
 
+        /// <summary>主题色变更（v1.5.15）：MainForm 收到后整窗重建，立即生效。</summary>
+        public event Action ThemeChanged;
+
         private void SelectRadius(string mode)
         {
             if (AppConfig.Current.RadiusMode == mode) return;
@@ -352,13 +353,11 @@ namespace Toolbox
             if (AppConfig.Current.Theme == key) return;
             AppConfig.Current.Theme = key;
             AppConfig.Current.Save();
+            // v1.5.15：主题色改完立即整窗重建，不再要求重启（用户：改完要不用重启 立即生效）
+            Theme.ApplyTheme(key);
+            ThemeChanged?.Invoke();
+            _lblCurTheme.Text = "当前：" + ThemeName(AppConfig.Current.Theme);
             foreach (var s in _swatches) s.Invalidate();
-            _lblCurTheme.Text = "已保存，重启后完全生效（当前为 " + ThemeName(AppConfig.Current.Theme) + "）";
-            if (MessageBox.Show("主题色已保存。是否立即重启工具箱以应用新主题？", "主题色",
-                    MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
-            {
-                Application.Restart();
-            }
         }
 
         private static string ThemeName(string key)

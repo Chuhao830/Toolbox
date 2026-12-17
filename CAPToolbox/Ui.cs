@@ -774,6 +774,63 @@ namespace Toolbox
     }
 
     /// <summary>
+    /// 文字墨迹测量（v1.5.15）：GDI 的 TextRenderer 只能给出「行盒高度」（含上下行距），
+    /// 拿它做居中对小写字（mm / cm）会天然偏低 1–2px，这就是「单位框的字一直没上下居中」的根因。
+    /// 这里把字符串画进一张临时位图，扫描真实墨迹的上下边界并缓存，按墨迹几何居中——
+    /// 每根字符串都在自己的盒子里像素级居中，不再受字体上下行距影响。
+    /// </summary>
+    internal static class TextInk
+    {
+        internal struct Box
+        {
+            public int Top;     // 墨迹相对「行盒顶部」的偏移
+            public int Height;  // 墨迹高度
+            public int Width;   // 墨迹宽度
+        }
+
+        private static readonly System.Collections.Generic.Dictionary<string, Box> _cache =
+            new System.Collections.Generic.Dictionary<string, Box>();
+
+        public static Box Measure(string text, Font f)
+        {
+            if (string.IsNullOrEmpty(text)) return new Box { Top = 0, Height = 0, Width = 0 };
+            string key = text + "|" + f.FontFamily.Name + "|" + f.SizeInPoints.ToString("0.##") + "|" + (int)f.Style;
+            Box b;
+            if (_cache.TryGetValue(key, out b)) return b;
+
+            int lineH = Math.Max(8, TextRenderer.MeasureText(text, f).Height);
+            int w = Math.Max(8, TextRenderer.MeasureText(text, f).Width + 2);
+            int top = 0, bottom = lineH - 1, right = 0;
+            using (var bmp = new Bitmap(w, lineH + 4))
+            {
+                using (var g = Graphics.FromImage(bmp))
+                {
+                    g.Clear(Color.White);
+                    TextRenderer.DrawText(g, text, f, new Rectangle(0, 0, w, lineH + 4), Color.Black,
+                        TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.NoPadding |
+                        TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+                }
+                int first = -1, last = -1, lastX = 0;
+                for (int y = 0; y < bmp.Height; y++)
+                {
+                    bool hit = false;
+                    for (int x = 0; x < bmp.Width; x++)
+                    {
+                        var c = bmp.GetPixel(x, y);
+                        if (c.R < 160 && c.G < 160 && c.B < 160) { hit = true; if (x > lastX) lastX = x; }
+                    }
+                    if (hit) { if (first < 0) first = y; last = y; }
+                }
+                if (first < 0) { first = 0; last = lineH - 1; }
+                top = first; bottom = last; right = lastX;
+            }
+            b = new Box { Top = top, Height = bottom - top + 1, Width = right + 1 };
+            _cache[key] = b;
+            return b;
+        }
+    }
+
+    /// <summary>
     /// 下拉框右侧箭头覆盖层：原生 ComboBox 的箭头块是系统绘制的浅灰方块（方角、无法设圆角），
     /// 这里用一层白底覆盖层把它盖住，改画与全站一致的细箭头；点击覆盖层直接展开下拉。
     /// </summary>
@@ -818,9 +875,13 @@ namespace Toolbox
             if (sel.Length > 0)
             {
                 Color tf = en ? Theme.Ink : Theme.CardLineStrong;
-                var tr = new Rectangle(8, 0, Math.Max(6, Width - CapTextRight), Height);
+                // v1.5.15：按「墨迹上下边界」居中（不是按行盒）。mm/cm 这类小写字若按行盒居中会偏低 1–2px，
+                // 这正是用户反复反馈“单位文字没有上下居中”的根因；这里用实测墨迹把每条字符串钉在盒子正中。
+                var ik = TextInk.Measure(sel, _cb.Font);
+                int ty = (Height - ik.Height) / 2 - ik.Top;
+                var tr = new Rectangle(8, ty, Math.Max(6, Width - CapTextRight), ik.Height + 2);
                 TextRenderer.DrawText(g, sel, _cb.Font, tr, tf,
-                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
+                    TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.SingleLine |
                     TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix |
                     TextFormatFlags.EndEllipsis);
             }

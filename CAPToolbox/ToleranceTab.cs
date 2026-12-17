@@ -160,11 +160,13 @@ namespace Toolbox
         // 顶部条右侧：切换器在第一行最右、图例在第二行最右（随宽度右对齐）
         private void LayoutTopBar(Panel topBar)
         {
+            // v1.5.15：右端不再贴死容器边缘。-2 时右对齐内容恰好压在控件边界上，
+            // GDI 会把最后一个字的右笔画裁掉（用户截图“右边显示不全 被遮挡了”），改为留 10px 右缝。
             if (_swLim != null)
-                _swLim.Location = new Point(topBar.ClientSize.Width - _swLim.Width - 2, 3);
+                _swLim.Location = new Point(topBar.ClientSize.Width - _swLim.Width - 10, 3);
             var legend = topBar.Controls.OfType<LegendBox>().FirstOrDefault();
             if (legend != null)
-                legend.Location = new Point(topBar.ClientSize.Width - legend.Width - 2, 38);
+                legend.Location = new Point(topBar.ClientSize.Width - legend.Width - 10, 38);
         }
 
         private void BuildParams(Panel bar)
@@ -673,7 +675,7 @@ namespace Toolbox
                 int w1 = TextRenderer.MeasureText(g, _items[1], fOff).Width + 12;
                 const int gap = 14, sepW = 12;
                 int totalW = w0 + gap + sepW + gap + w1;
-                int x = Width - totalW;
+                int x = Width - totalW - 2;   // v1.5.15：右侧留 2px，末字不被控件边界裁边
                 _btns[0].Bounds = new Rectangle(x, 0, w0, Height);
                 x += w0 + gap;
                 _sepX = x + sepW / 2;
@@ -754,10 +756,11 @@ namespace Toolbox
             using (var bg = new SolidBrush(Theme.Green))
             {
                 var s1 = "常用公差带"; var s2 = "优先选用公差带";
-                var w1 = g.MeasureString(s1, f).Width;
-                var w2 = g.MeasureString(s2, f).Width;
-                float gap = 18, box = 15, ib = 6;
-                float total = box + ib + w1 + gap + box + ib + w2;
+                // v1.5.15：按墨迹宽 + 4px 余量算，右端再留 4px，保证最后一个字（“带”）完整不被裁边
+                var w1 = (float)TextRenderer.MeasureText(g, s1, f, Size.Empty, TextFormatFlags.NoPadding).Width;
+                var w2 = (float)TextRenderer.MeasureText(g, s2, f, Size.Empty, TextFormatFlags.NoPadding).Width;
+                float gap = 18, box = 15, ib = 6, rightPad = 4;
+                float total = box + ib + w1 + gap + box + ib + w2 + rightPad;
                 float x = Width - total;
                 float y = (Height - box) / 2;
                 using (var lp = Glyph.RoundedRect(new RectangleF(x, y, box, box), Theme.RadiusSmall))
@@ -1477,7 +1480,7 @@ namespace Toolbox
                 w += TextRenderer.MeasureText("公称尺寸", fLab).Width;
                 w += 12;
                 w += ValueInkWidth() + 6;
-                w += 8;
+                w += 10;                                          // 数值右缘到 mm 的固定缝（与 OnPaint 一致）
                 w += TextRenderer.MeasureText("mm", fUnit).Width;
                 // 右端再留 8px 呼吸，长数字（7–9 位）时 mm 也不会贴住或压到数字
                 w += 8;
@@ -1549,7 +1552,12 @@ namespace Toolbox
                     using (var pen = new Pen(Theme.CardLineStrong, 1.4f))
                         g.DrawLine(pen, x - 1, lineY, x + _valW + 1, lineY);
                 }
-                x += _valW + 8;
+                // v1.5.15：编辑态下输入框是压在自绘文字上的真实窗口，它的右缘可能比测量墨迹更靠右，
+                // mm 若还按墨迹宽落位就会被输入框白底盖掉半个字（用户截图“第一个 m 被遮挡”）。
+                // 这里取「墨迹右缘」与「输入框右缘」的较大值，再留 10px 固定缝。
+                float valRight = x + _valW;
+                if (_editing) valRight = Math.Max(valRight, _edit.Right);
+                x = valRight + 10;
 
                 // 单位 mm
                 DrawCentered(g, "mm", fUnit, Theme.Ink2, x, rowH);
@@ -1596,7 +1604,7 @@ namespace Toolbox
         private void SyncEditBounds()
         {
             // v1.5.14：编辑框宽度按「整串/逐字取大」+10，边打字边撑开，7–9 位不会露出半截
-            int valW = ValueInkWidth() + 4;
+            int valW = ValueInkWidth() + 8;
             int x = (int)Math.Round(_valX) + EditDx;
             // 单行 TextBox 设 Height=30 会被系统按字体首选高度钳到约 20px（CI 实测），若 Top=0 则
             // 文字贴行盒顶部、比 OnPaint 的 VerticalCenter 自绘数字高约 5px，进入编辑瞬间数字上跳、
