@@ -844,6 +844,20 @@ jobs:
 
             # === v1.5.16 ①：下拉列表选中高亮是否跟随主题（点开 查询类型 组合框）===
             try {
+              # 先切回「公差查询」标签（上一步停在质量页，否则下面的坐标全错位）
+              $rootB = [System.Windows.Automation.AutomationElement]::RootElement
+              $pidB = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $p4.Id)
+              $winB = $rootB.FindFirst([System.Windows.Automation.TreeScope]::Children, $pidB)
+              if ($winB -ne $null) {
+                $cB = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $tabTol)
+                foreach ($eB in $winB.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cB)) {
+                  $rB = $eB.Current.BoundingRectangle
+                  if ((-not $eB.Current.IsOffscreen) -and $rB.Width -gt 0) {
+                    $eB.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); break
+                  }
+                }
+              }
+              Start-Sleep -Seconds 2
               [W32.Win32Mouse]::SetCursorPos(100, 157) | Out-Null
               Start-Sleep -Milliseconds 250
               [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
