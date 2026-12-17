@@ -158,7 +158,7 @@ namespace Toolbox
             string ver = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "1.2.1";
             var aboutName = new Label { Left = 82, Top = 56, AutoSize = true, Font = Theme.F(13f, FontStyle.Bold), ForeColor = Theme.Ink, Text = "工具箱  v" + ver };
             var aboutTech = new Label { Left = 82, Top = 84, AutoSize = true, Font = Theme.F(10f), ForeColor = Theme.TealDark, Text = "内部技术名 Toolbox（程序集 / 命名空间）" };
-            var aboutDesc = new Label { Left = 18, Top = 118, Width = 384, Height = 34, AutoSize = false, Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right, Font = Theme.F(10f), ForeColor = Theme.Sub, Text = "界面参照 CAPToolbox 原版风格，补全原版缺失的螺纹底孔与材料数据。" };
+            var aboutDesc = new Label { Left = 18, Top = 118, Width = 384, Height = 38, AutoSize = false, Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right, Font = Theme.F(10f), ForeColor = Theme.Sub, Text = "界面参照 CAPToolbox 原版风格，补全原版缺失的螺纹底孔与材料数据。" };
             var basis = new Label
             {
                 Left = 18, Top = 156, Width = 384, Height = 84, AutoSize = false,
@@ -243,7 +243,12 @@ namespace Toolbox
             card.Controls.Add(ico); card.Controls.Add(t);
             if (!string.IsNullOrEmpty(desc))
             {
-                var d = new Label { Left = 16, Top = 36, Width = w - 32, Height = 20, AutoSize = false, Font = Theme.F(10f), ForeColor = Theme.Sub, Text = desc };
+                var d = new Label
+                {
+                    Left = 16, Top = 36, Width = w - 32, Height = 20, AutoSize = false,
+                    Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right,
+                    Font = Theme.F(10f), ForeColor = Theme.Sub, Text = desc
+                };
                 card.Controls.Add(d);
             }
             parent.Controls.Add(card);
@@ -253,10 +258,10 @@ namespace Toolbox
         private void AddDataRow(Control card, int x, int y, string name, string path, string desc, string btnText, Action onClick)
         {
             var di = new PictureBox { Left = x, Top = y + 2, Width = 20, Height = 20, SizeMode = PictureBoxSizeMode.StretchImage, Image = Glyph.Make(GlyphKind.Folder, Theme.TealDark, 20, 1.7f) };
-            var nm = new Label { Left = x + 26, Top = y + 3, Width = 64, Font = Theme.F(10f, FontStyle.Bold), ForeColor = Theme.Ink, Text = name };
+            var nm = new Label { Left = x + 26, Top = y + 3, Width = 78, Font = Theme.F(10f, FontStyle.Bold), ForeColor = Theme.Ink, Text = name };
             var pathBox = new Label
             {
-                Left = x + 92, Top = y, Width = 190, Height = 24,
+                Left = x + 106, Top = y, Width = 178, Height = 24,
                 Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right,
                 BackColor = Theme.HeadBg, ForeColor = Theme.TealDark,
                 Font = new Font("Consolas", 10f), TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(8, 0, 0, 0),
