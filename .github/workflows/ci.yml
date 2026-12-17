@@ -252,6 +252,23 @@ jobs:
                     Save-Shot $t.f
                     Write-Host "clicked tab -> $($t.f)"
 
+                    if ($t.f -eq "tab3_mass") {
+                      # === v1.5.12 识别框边打边生效：用 UIA 写入尺寸串，不按回车，看 L/W/H 是否立即变化 ===
+                      try {
+                        $specCond2 = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::AutomationIdProperty, "SpecBox")
+                        $specEl = $mainWin.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $specCond2)
+                        if ($specEl -ne $null) {
+                          $vp = $specEl.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
+                          $vp.SetValue("23*236*268")
+                          Start-Sleep -Milliseconds 900
+                          Save-Shot "mass_live_spec"
+                          Write-Host "spec live-typed shot saved"
+                          $vp.SetValue("")
+                          Start-Sleep -Milliseconds 300
+                        } else { Write-Host "WARN SpecBox not found" }
+                      } catch { Write-Host "spec live check failed (non-blocking): $_" }
+                    }
+
                     # Tolerance tab: switch to the fit sub-page (ModeSwitch is a real Button now) and capture it.
                     # Two ModeSwitch instances exist (one per sub-page); pick the visible one.
                     if ($t.f -eq "tab1_tolerance") {
@@ -279,6 +296,25 @@ jobs:
                         Start-Sleep -Milliseconds 700
                         Save-Shot "nom_idle2"
                         Write-Host "nominal idle2 shot after blur"
+
+                        # === v1.5.12 长数字裁切检查：点进数值框后直接键入 6 位数，看是否被右边界裁掉 ===
+                        try {
+                          [W32.Win32Mouse]::SetCursorPos($nx, $ny) | Out-Null
+                          Start-Sleep -Milliseconds 250
+                          [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
+                          Start-Sleep -Milliseconds 60
+                          [W32.Win32Mouse]::mouse_event(0x0004,0,0,0,[System.IntPtr]::Zero)
+                          Start-Sleep -Milliseconds 500
+                          Add-Type -AssemblyName System.Windows.Forms
+                          [System.Windows.Forms.SendKeys]::SendWait("399969")
+                          Start-Sleep -Milliseconds 700
+                          Save-Shot "nom_long_edit"
+                          $wrL = $mainWin.Current.BoundingRectangle
+                          [W32.Win32Mouse]::SetCursorPos([int]($wrL.Left + 220), [int]($wrL.Top + 14)) | Out-Null
+                          Start-Sleep -Milliseconds 800
+                          Save-Shot "nom_long_idle"
+                          Write-Host "nominal long-number shots done"
+                        } catch { Write-Host "nominal long check failed (non-blocking): $_" }
                       } catch { Write-Host "nominal jump check failed (non-blocking): $_" }
 
                       try {

@@ -1445,6 +1445,10 @@ namespace Toolbox
             _edit.TextChanged += (s, e) =>
             {
                 if (_editing) SyncEditBounds();   // 输入时编辑框宽度跟随文本，避免与右侧 mm 重叠
+                // v1.5.12：控件自身宽度也随文字重算，否则长数字（如 399969）会被控件右边界裁掉、
+                // 后面的 mm 被顶出可见区。宽度按"铅笔+标签+数值+mm"重新量。
+                int w = MeasureWidth();
+                if (w != Width) Width = w;
                 Invalidate();                       // 重算 mm/下划线随新数值宽度移动
                 Changed?.Invoke(this, EventArgs.Empty);
             };

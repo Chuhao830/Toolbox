@@ -508,9 +508,16 @@ namespace Toolbox
             }
             else
             {
-                int h = _field.Height;
+                // v1.5.12：文本框按字体墨迹高度定盒高再居中——原来是把控件盒居中，
+                // 但单行 TextBox 字形贴盒顶画，看着文字偏上；按字体行高 + 4 收盒后，
+                // 再把盒子上移 1px 抵消 TextBox 自带的顶部留白，视觉上落在正中。
+                int glyphH = 14;
+                try { glyphH = _field.Font.Height; } catch { }
+                int h = glyphH + 4;
                 if (h <= 0 || h > innerH) h = innerH;
-                _field.SetBounds(left, 1 + (innerH - h) / 2, w, h);
+                int top = 1 + (innerH - h + 1) / 2 - 1;
+                if (top < 1) top = 1;
+                _field.SetBounds(left, top, w, h);
             }
             if (_cap != null)
                 _cap.SetBounds(Width - 1 - CapW, 1, CapW, innerH);
