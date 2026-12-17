@@ -1116,18 +1116,12 @@ namespace Toolbox
                     {
                         string letter = FitLetters[ci];
                         bool exists = ci >= startIdx && Array.IndexOf(row.Cells, letter) >= 0;
-                        if (!exists)
-                        {
-                            // 空白占位格：只画边框，让该行与其它行等长
-                            if (ci > lastIdx && ci <= fillTo)
-                            {
-                                var blank = new RectangleF(RH + ci * _cw, ry, _cw, DH);
-                                g.DrawRectangle(penCell, blank.X, blank.Y, blank.Width, blank.Height);
-                            }
-                            continue;
-                        }
+                        if (!exists) continue;
 
                         var cell = new RectangleF(RH + ci * _cw, ry, _cw, DH);
+                        // 该行最后那一格向右拉长，直到与其它行收在同一条竖线上
+                        if (ci == lastIdx && fillTo > lastIdx)
+                            cell.Width = RH + (fillTo + 1) * _cw - cell.X;
                         bool pref = Array.IndexOf(row.Pref, letter) >= 0;
                         g.FillRectangle(pref ? bGreen : bWhite, cell);
                         g.DrawRectangle(pref ? penPref : penCell, cell.X, cell.Y, cell.Width, cell.Height);
