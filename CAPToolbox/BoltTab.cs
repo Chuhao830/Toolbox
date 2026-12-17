@@ -128,7 +128,7 @@ namespace Toolbox
         private int[] _w = (int[])WMin.Clone();
 
         private static readonly string[] HeadCn = { "规格", "头部直径", "头部直径", "头部厚度", "内六角对边", "内六角深度", "螺纹长度" };
-        private static readonly string[] HeadEn = { "d1", "dk max　不滚花", "dk max　滚花", "k max", "s", "t min", "b（参考）" };
+        private static readonly string[] HeadEn = { "d1", "dk max 不滚花", "dk max 滚花", "k max", "s", "t min", "b（参考）" };
 
         private const int HeadCnH = 28, HeadEnH = 24, RowH = 27;
         private int _hover = -1;
