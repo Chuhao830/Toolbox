@@ -167,8 +167,13 @@ namespace Toolbox
             {
                 // CI 专用：把提示条打成常驻，任何一张截图都能核对它在标题右侧的位置
                 var tt = new System.Windows.Forms.Timer { Interval = 800 };
+                int shown = 0;
                 tt.Tick += (s2, e2) =>
+                {
+                    // 只在前几秒常驻（开局截图能核对位置）；之后停掉，避免盖掉真实复制提示（v1.5.30）
+                    if (++shown > 6) { tt.Stop(); tt.Dispose(); return; }
                     HeaderPanel.ShowTipGlobal("已复制：Φ100 H6：上偏差 +0.022，下偏差 0；最大 100.022 mm，最小 100.000 mm");
+                };
                 tt.Start();
             }
             if (_shotWidth <= 0) return;

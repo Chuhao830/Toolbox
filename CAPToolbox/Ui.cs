@@ -153,7 +153,17 @@ namespace Toolbox
         {
             try
             {
-                Clipboard.SetText(text);
+                // 剪贴板被别的进程占用时 SetText 会抛异常（CI 截图机、办公软件常见），
+                // 重试几次再放弃，避免“点了没反应”（v1.5.30）
+                for (int i = 0; ; i++)
+                {
+                    try { Clipboard.SetText(text); break; }
+                    catch (System.Runtime.InteropServices.ExternalException)
+                    {
+                        if (i >= 4) throw;
+                        System.Threading.Thread.Sleep(40);
+                    }
+                }
                 // v1.5.13：优先在顶端标题右侧提示，不压内容区。v1.5.14：这里不再砍到 40 字——
                 // 头条右侧有整条空白可用，砍字会让“…”出现在明明放得下的地方。
                 // 粘贴内容保持完整；仅在“提示条”里去掉末尾的「（依据 GB/T …）」长串，尽量不出现省略号。

@@ -205,21 +205,21 @@ namespace Toolbox
                 case 3:   // ACME 29°
                     lb = new PointF(316, 140); lt = new PointF(236, 52);
                     rb = new PointF(348, 140); rt = new PointF(380, 52);
-                    r = 46; lab = (prof == 2) ? "30°" : "29°";
-                    tr = new RectangleF(300, 58, 48, 18); break;
+                    r = 40; lab = (prof == 2) ? "30°" : "29°";
+                    tr = new RectangleF(300, 100, 48, 18); break;
                 case 4:   // 锯齿：牙型示意不成比例，只标文字不画弧
                     TextAt(g, "锯齿 3° / 30°", f, b, 330, 66, 84, 18);
                     return;
                 case 1:   // 惠氏 55°
                     lb = new PointF(332, 140); lt = new PointF(292, 52);
                     rb = new PointF(372, 140); rt = new PointF(412, 52);
-                    r = 70; lab = "55°";
-                    tr = new RectangleF(332, 58, 40, 18); break;
+                    r = 54; lab = "55°";
+                    tr = new RectangleF(332, 102, 40, 18); break;
                 default:  // 普通 60°
                     lb = new PointF(332, 140); lt = new PointF(292, 52);
                     rb = new PointF(372, 140); rt = new PointF(412, 52);
-                    r = 70; lab = "60°";
-                    tr = new RectangleF(332, 58, 40, 18); break;
+                    r = 54; lab = "60°";
+                    tr = new RectangleF(332, 102, 40, 18); break;
             }
             float x1 = lb.X, y1 = lb.Y, dx1 = lt.X - lb.X, dy1 = lt.Y - lb.Y;
             float x2 = rb.X, y2 = rb.Y, dx2 = rt.X - rb.X, dy2 = rt.Y - rb.Y;
