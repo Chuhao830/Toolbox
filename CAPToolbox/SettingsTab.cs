@@ -32,9 +32,14 @@ namespace Toolbox
             var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Theme.PageBg };
             var thinBar = new ScrollThinBar { Target = scroll };   // v1.5.9：右缘悬浮细滚动条（独立覆盖层，不随内容滚动）
 
+            // v1.5.27：所有内容放进一个 canvas，滚动只移动 canvas 自身。
+            // 原来直接把卡片挂在 AutoScroll 面板下，一旦「滚动状态下又执行 LayoutSettings」，
+            // WinForms 会把已偏移的 Location 当成原始坐标，滚回顶部后内容整体下移、上方留一大片空白。
+            var canvas = new Panel { Left = 0, Top = 0, BackColor = Theme.PageBg };
+
             var title = new Label { Text = "设置", Left = 28, Top = 12, AutoSize = true, Font = Theme.F(16f, FontStyle.Bold), ForeColor = Theme.Ink };
             var sub = new Label { Text = "界面外观、便携数据存储与版本信息；偏好仅保存在程序目录，不写入系统盘或注册表。", Left = 28, Top = 42, AutoSize = true, Font = Theme.F(10f), ForeColor = Theme.Sub };
-            scroll.Controls.Add(title); scroll.Controls.Add(sub);
+            canvas.Controls.Add(title); canvas.Controls.Add(sub);
 
             // 左列：界面外观卡
             var leftCol = new Panel { Left = 28, Top = 66, Width = 620, Height = 560, BackColor = Theme.PageBg };
@@ -185,8 +190,9 @@ namespace Toolbox
             aboutCard.Controls.Add(aboutName); aboutCard.Controls.Add(aboutTech); aboutCard.Controls.Add(aboutDesc);
             aboutCard.Controls.Add(basis); aboutCard.Controls.Add(btnUpdate); aboutCard.Controls.Add(btnRepo);
 
-            scroll.Controls.Add(leftCol);
-            scroll.Controls.Add(rightCol);
+            canvas.Controls.Add(leftCol);
+            canvas.Controls.Add(rightCol);
+            scroll.Controls.Add(canvas);
 
             // v1.5.4：按用户要求改为「单一整体」单列布局——外观 → 托盘 → 数据 → 关于 纵向排列，
             // 原右列（数据/关于）移到左列下方；宽屏列宽封顶 780 避免卡片过宽，窄屏自适应。
@@ -239,7 +245,9 @@ namespace Toolbox
                     _radiusOpts[i].Size = new Size(optW, optH);
                 }
 
-                scroll.AutoScrollMinSize = new Size(0, cardsY + LeftH + GAP + RightH + M);
+                int totalH = cardsY + LeftH + GAP + RightH + M;
+                if (canvas.Width != W || canvas.Height != totalH) canvas.Size = new Size(W, totalH);
+                scroll.AutoScrollMinSize = new Size(0, totalH);
                 thinBar.Bounds = new Rectangle(Math.Max(0, ClientSize.Width - thinBar.Width), 0, thinBar.Width, ClientSize.Height);
                 thinBar.BringToFront();
             }
@@ -255,9 +263,9 @@ namespace Toolbox
         {
             // v1.5.3：统一为 RoundPanel 圆角黑框白卡片（与螺纹/质量页一致），替代原直角系统边框
             var card = new RoundPanel { Left = x, Top = y, Width = w, Height = h, BackColor = Color.White, FillColor = Color.White, BorderColor = Theme.CardLine, Radius = -1 };
-            var ico = new PictureBox { Left = 14, Top = 12, Width = 20, Height = 20, SizeMode = PictureBoxSizeMode.StretchImage, Image = Glyph.Make(icon, Theme.TealDark, 20, 1.7f) };
-            var t = new Label { Left = 40, Top = 10, AutoSize = true, Font = Theme.F(10.5f, FontStyle.Bold), ForeColor = Theme.Ink, Text = title };
-            card.Controls.Add(ico); card.Controls.Add(t);
+            // v1.5.27：去掉卡片标题前的小图标（用户：图标多余），标题左移到 16，与下方描述同一条左缘
+            var t = new Label { Left = 16, Top = 11, AutoSize = true, Font = Theme.F(10.5f, FontStyle.Bold), ForeColor = Theme.Ink, Text = title };
+            card.Controls.Add(t);
             if (!string.IsNullOrEmpty(desc))
             {
                 var d = new Label
@@ -310,13 +318,14 @@ namespace Toolbox
                 g.FillRectangle(b0, opt.ClientRectangle);
             using (var path = Glyph.RoundedRect(rect, Theme.RadiusPanel))
             {
-                using (var br = new SolidBrush(sel ? Theme.TealLl : (_radiusHover[idx] ? Color.FromArgb(0xF6, 0xFA, 0xF9) : Color.White)))
+                // v1.5.27（用户：选中时色块填充、同主选项卡）：选中 = 主题色实底块，未选中/悬停仍是白卡与极浅青
+                using (var br = new SolidBrush(sel ? Theme.Teal : (_radiusHover[idx] ? Color.FromArgb(0xF6, 0xFA, 0xF9) : Color.White)))
                     g.FillPath(br, path);
                 // v1.5.10：笔宽统一 1px（1.4 在奇数坐标会落成 2px，两张卡的"分界线"看着一粗一细）；
                 // 选中只靠颜色 + 浅底区分，粗细永远一致。
                 // v1.5.17（用户：跟主页选项卡一样处理才统一）：未选中 = 白底 + Theme.CardLine 发丝边，
                 // 悬停 = 极浅青底 #F6FAF9 + CardLineStrong，与 TabButton 的两态配色完全同源。
-                Color border = sel ? Theme.Teal : (_radiusHover[idx] ? Theme.CardLineStrong : Theme.CardLine);
+                Color border = sel ? Theme.TealDark : (_radiusHover[idx] ? Theme.CardLineStrong : Theme.CardLine);
                 using (var pen = new Pen(border, 1f))
                     g.DrawPath(pen, path);
             }
@@ -326,10 +335,10 @@ namespace Toolbox
             {
                 var badge = new RectangleF(opt.Width - 52 - 10, 10, 52, 18);
                 using (var bp = Glyph.RoundedRect(badge, Theme.RadiusSmall))
-                using (var br = new SolidBrush(Theme.Teal))
+                using (var br = new SolidBrush(sel ? Color.White : Theme.Teal))   // 选中时卡片已是主题色实底，徽标反白
                     g.FillPath(br, bp);
                 using (var f = Theme.F(7.8f, FontStyle.Bold))
-                using (var fb = new SolidBrush(Color.White))
+                using (var fb = new SolidBrush(sel ? Theme.TealDark : Color.White))
                 {
                     var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
                     g.DrawString("默认", f, fb, badge, sf);
@@ -339,10 +348,10 @@ namespace Toolbox
             string[] names = { "直角界面", "圆角界面" };
             string[] descs = { "全部锐角：窗口、卡片、按钮、表格、进度条统一 0 圆角", "Fluent 卡片：卡片 6px、控件 4px，窗口外框同步 6px 圆角" };
             using (var tf = Theme.F(10.6f, FontStyle.Bold))
-            using (var tb = new SolidBrush(sel ? Theme.TealDark : Theme.Ink))
+            using (var tb = new SolidBrush(sel ? Color.White : Theme.Ink))
                 g.DrawString(names[idx], tf, tb, 12, 11);
             using (var df = Theme.F(9.2f))
-            using (var db = new SolidBrush(Theme.Sub))
+            using (var db = new SolidBrush(sel ? Color.FromArgb(0xEC, 0xFF, 0xFF, 0xFF) : Theme.Sub))
             {
                 var sf = new StringFormat { Trimming = StringTrimming.EllipsisCharacter };
                 g.DrawString(descs[idx], df, db, new RectangleF(12, 38, opt.Width - 24, 50), sf);

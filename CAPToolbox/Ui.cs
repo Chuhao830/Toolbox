@@ -479,8 +479,9 @@ namespace Toolbox
                 // 悬停只是极浅青底 + 加深边（同 TabButton 悬停），不再用主题色描边
                 // ——用户：设置页那几个按钮要跟卡片一个样式，整体格式统一。
                 if (!Enabled) { bg = Color.FromArgb(240, 241, 243); bc = Theme.CardLineStrong; bs = 1; _fg = Theme.Ink3; }
-                else if (_pressed) { bg = Theme.TealLl; bc = Theme.CardLineStrong; bs = 1; _fg = Theme.TealDark; }
-                else if (_hover) { bg = Color.FromArgb(0xF6, 0xFA, 0xF9); bc = Theme.CardLineStrong; bs = 1; _fg = Theme.Ink; }
+                // 悬停/按下走同一套「主题色色块」：悬停浅青实底，按下主题色实底白字（与主选项卡选中同一配色）
+                else if (_pressed) { bg = Theme.Teal; bc = Theme.TealDark; bs = 1; _fg = Color.White; }
+                else if (_hover) { bg = Theme.TealLight; bc = Theme.TealDark; bs = 1; _fg = Theme.TealDark; }
                 else { bg = Color.White; bc = Theme.CardLine; bs = 1; _fg = Theme.Ink; }
             }
             else

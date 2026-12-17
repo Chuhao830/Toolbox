@@ -270,6 +270,7 @@ namespace Toolbox
             copyBtn.Click += (s, e) => CopyLimit();
             _float.Controls.Add(copyBtn);
             _float.Paint += FloatPaint;
+            if (_map != null) _map.ReserveBottom = _float.Height + 12;   // 矩阵让出右下结果卡的位置，不再压住字母格
         }
 
         // 结果卡自绘：公称尺寸 + 代号（基线对齐）+ 上下偏差（左对齐），全黑轻量
@@ -825,6 +826,8 @@ namespace Toolbox
         private const float CW = 40, CH = 28, GX = 6, GY = 6;
         private float _totalW, _totalH;
         public bool ShowAllColumns;
+        /// <summary>右下浮动结果卡占用的高度：矩阵缩放时先让出这块，保证最下一排格子不被遮挡（v1.5.27）。</summary>
+        public int ReserveBottom;
         private readonly List<RectangleF> _hit = new List<RectangleF>();
         private readonly List<string> _hitCode = new List<string>();
 
@@ -872,7 +875,8 @@ namespace Toolbox
             _hit.Clear(); _hitCode.Clear();
 
             // 矩阵用满 topBar 以下区域：宽度受限时左对齐铺满，高度方向顶部对齐（右下留白给浮动结果）
-            float scale = Math.Min((Width - 16) / _totalW, (Height - 16) / _totalH);
+            float availH = Math.Max(80, Height - 16 - ReserveBottom);
+            float scale = Math.Min((Width - 16) / _totalW, availH / _totalH);
             if (scale <= 0.5f) scale = 0.5f;
             if (scale > 1.2f) scale = 1.2f;
             float ox = (_totalW * scale >= Width - 20) ? 8f : (Width - _totalW * scale) / 2f;
