@@ -71,6 +71,7 @@ namespace Toolbox
 
             // CI 截图钩子：--shot-w=1366 强制主窗口宽度、--shot-h=1400 强制高度（仅自动化截图用，普通用户不传，零影响）
             int shotW = 0, shotH = 0;
+            bool shotTip = false;   // CI 钩子：--shot-tip 让“已复制”提示常驻，便于截图核对位置
             if (args != null)
             {
                 foreach (var a in args)
@@ -82,13 +83,15 @@ namespace Toolbox
                     else if (a.StartsWith("--shot-h=", StringComparison.OrdinalIgnoreCase) &&
                         int.TryParse(a.Substring("--shot-h=".Length), out int h) && h >= 700 && h <= 2400)
                         shotH = h;
+                    else if (a.Equals("--shot-tip", StringComparison.OrdinalIgnoreCase))
+                        shotTip = true;
                 }
             }
 
             try
             {
                 DiagLog.Write("正在创建主窗口 MainForm ...");
-                using (var form = new MainForm(shotW, shotH))
+                using (var form = new MainForm(shotW, shotH, shotTip))
                 {
                     DiagLog.Write("MainForm 创建成功，进入消息循环。");
                     Application.Run(form);

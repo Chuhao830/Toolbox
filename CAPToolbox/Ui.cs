@@ -128,6 +128,8 @@ namespace Toolbox
             try
             {
                 Clipboard.SetText(text);
+                string shortText = "已复制：" + (text.Length > 40 ? text.Substring(0, 40) + "…" : text);
+                if (HeaderPanel.ShowTipGlobal(shortText)) return;   // v1.5.13：优先在顶端标题右侧提示，不压内容区
                 var tip = new ToolTip();
                 tip.Show("已复制：" + (text.Length > 40 ? text.Substring(0, 40) + "…" : text), owner, 0, 0, 1200);
                 var t = new Timer { Interval = 1200 };
@@ -234,8 +236,57 @@ namespace Toolbox
     {
         public string Title { get; set; }
         public string Sub { get; set; }
+
+        // v1.5.13：全局“已复制”提示改到标题右侧的空白区（原来用 ToolTip 弹在内容区左上角，
+        // 会压住第一张卡片的顶部）。提示单行、左侧固定距标题 18px、超长省略，3.5s 后 0.5s 淡出。
+        private static HeaderPanel _inst;
+        private string _tipText;
+        private long _tipStartMs = long.MinValue;
+        private const int TipHoldMs = 3500;
+        private const int TipFadeMs = 500;
+        private readonly System.Windows.Forms.Timer _tipTimer;
+
+        /// <summary>把提示打到当前窗口的头条（没有头条时返回 false，由调用方回退）。</summary>
+        public static bool ShowTipGlobal(string text)
+        {
+            var h = _inst;
+            if (h == null || h.IsDisposed) return false;
+            h.ShowTip(text);
+            return true;
+        }
+
+        public void ShowTip(string text)
+        {
+            _tipText = text ?? "";
+            _tipStartMs = Environment.TickCount64;
+            _tipTimer.Stop();
+            _tipTimer.Start();
+            Invalidate();
+        }
+
+        private float TipAlpha()
+        {
+            if (string.IsNullOrEmpty(_tipText)) return 0f;
+            long e = Environment.TickCount64 - _tipStartMs;
+            if (e <= TipHoldMs) return 1f;
+            if (e >= TipHoldMs + TipFadeMs) return 0f;
+            return 1f - (e - TipHoldMs) / (float)TipFadeMs;
+        }
+
         public HeaderPanel()
         {
+            _inst = this;
+            _tipTimer = new System.Windows.Forms.Timer { Interval = 60 };
+            _tipTimer.Tick += (s, e) =>
+            {
+                float a = TipAlpha();
+                if (a <= 0f)
+                {
+                    _tipTimer.Stop();
+                    _tipText = null;
+                }
+                Invalidate();
+            };
             DoubleBuffered = true;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true);
             BackColor = Theme.PageBg;   // v1.5.5：与 TabBar/内容区同色，去掉通栏底线，顶部一体化
@@ -264,6 +315,33 @@ namespace Toolbox
                 using (var f = Theme.F(8.6f))
                 using (var b = new SolidBrush(Theme.Sub))
                     g.DrawString(Sub, f, b, 20, 32);
+            }
+
+            // 标题右侧“已复制”提示：与标题同一基线、单行、超长省略
+            float ta = TipAlpha();
+            if (ta > 0.01f && !string.IsNullOrEmpty(_tipText))
+            {
+                int titleW;
+                using (var ft = Theme.F(15f, FontStyle.Bold))
+                    titleW = TextRenderer.MeasureText(Title ?? "", ft).Width;
+                float tx = 18 + titleW + 18;
+                Color c = Theme.Teal;
+                var blended = Color.FromArgb(
+                    255,
+                    (int)(Theme.PageBg.R + (c.R - Theme.PageBg.R) * ta),
+                    (int)(Theme.PageBg.G + (c.G - Theme.PageBg.G) * ta),
+                    (int)(Theme.PageBg.B + (c.B - Theme.PageBg.B) * ta));
+                using (var f = Theme.F(10f))
+                using (var b = new SolidBrush(blended))
+                {
+                    var sf = new StringFormat
+                    {
+                        LineAlignment = StringAlignment.Center,
+                        Trimming = StringTrimming.EllipsisCharacter,
+                        FormatFlags = StringFormatFlags.NoWrap
+                    };
+                    g.DrawString(_tipText, f, b, new RectangleF(tx, 0, Math.Max(20, Width - tx - 18), Height), sf);
+                }
             }
             base.OnPaint(e);
         }
@@ -518,7 +596,7 @@ namespace Toolbox
                 _field.SetBounds(left, 4, w, h);
             }
             if (_cap != null)
-                _cap.SetBounds(Width - 1 - CapW, 1, CapW, innerH);
+                _cap.SetBounds(1, 1, Math.Max(1, Width - 2), innerH);   // v1.5.13：整框覆盖，自绘文字+箭头
         }
 
         protected override void OnResize(EventArgs e)
@@ -697,6 +775,8 @@ namespace Toolbox
         private readonly ComboBox _cb;
         private bool _hover;
         private bool _down;
+        /// <summary>右侧留给箭头的宽度（文字区右缘 = Width - CapTextRight）。</summary>
+        private const int CapTextRight = 26;
 
         public ComboCap(ComboBox cb)
         {
@@ -708,6 +788,8 @@ namespace Toolbox
             if (cb != null)
             {
                 cb.EnabledChanged += (s, e) => Invalidate();
+                cb.SelectedIndexChanged += (s, e) => Invalidate();   // 选中项变化→重画自绘文字
+                cb.TextChanged += (s, e) => Invalidate();
                 cb.DropDown += (s, e) => { _down = true; Invalidate(); };
                 cb.DropDownClosed += (s, e) => { _down = false; Invalidate(); };
             }
@@ -722,7 +804,21 @@ namespace Toolbox
 
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.PixelOffsetMode = PixelOffsetMode.Half;
-            float cx = Width / 2f + 0.5f;
+            // v1.5.13：盖子改为覆盖整个下拉框（不再只盖箭头），选中项文字由这里自绘，
+            // 从而能精确垂直居中——原生 ComboBox 的字是系统画的，固定偏上 1–3px，改布局无法纠正。
+            string sel = _cb == null ? "" : (_cb.GetItemText(_cb.SelectedItem) ?? "");
+            if (sel.Length == 0 && _cb != null) sel = _cb.Text;
+            if (sel.Length > 0)
+            {
+                Color tf = en ? Theme.Ink : Theme.CardLineStrong;
+                var tr = new Rectangle(8, 0, Math.Max(6, Width - CapTextRight), Height);
+                TextRenderer.DrawText(g, sel, _cb.Font, tr, tf,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
+                    TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix |
+                    TextFormatFlags.EndEllipsis);
+            }
+
+            float cx = Width - 13f + 0.5f;
             float cy = Height / 2f + 0.5f;
             Color c = !en ? Theme.CardLineStrong : (_hover || _down ? Theme.TealDark : Theme.Ink3);
             using (var p = new Pen(c, 1.5f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })

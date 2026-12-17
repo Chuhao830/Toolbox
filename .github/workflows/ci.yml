@@ -122,7 +122,7 @@ jobs:
           Write-Host ("screen env=" + $env:SHOT_SCREEN_W + "x" + $env:SHOT_SCREEN_H)
           if ($scr.Height -ge 1060) { $winH = 1000 } else { $winH = 1400 }
           Write-Host ("window target=" + $winW + "x" + $winH)
-          $p = Start-Process -FilePath $exe -PassThru -ArgumentList "--shot-w=$winW","--shot-h=$winH"
+          $p = Start-Process -FilePath $exe -PassThru -ArgumentList "--shot-w=$winW","--shot-h=$winH","--shot-tip"
           try {
             $cl = (Get-CimInstance Win32_Process -Filter "ProcessId=$($p.Id)" -ErrorAction Stop).CommandLine
             Write-Host "LAUNCHED CMDLINE: $cl"
@@ -558,7 +558,7 @@ jobs:
             $bakCfg = $null
             if ($hadCfg) { $bakCfg = Get-Content $cfg2 -Raw }
             '{"RadiusMode":"square"}' | Set-Content -Path $cfg2 -Encoding UTF8
-            $p2 = Start-Process -FilePath $exe -PassThru -ArgumentList "--shot-w=$winW","--shot-h=$winH"
+            $p2 = Start-Process -FilePath $exe -PassThru -ArgumentList "--shot-w=$winW","--shot-h=$winH","--shot-tip"
             Start-Sleep -Seconds 16
             function Save-Shot2($proc, $name) {
               try {
@@ -674,7 +674,7 @@ jobs:
             $bakCfg3 = $null
             if ($hadCfg3) { $bakCfg3 = Get-Content $cfg3 -Raw }
             '{"RadiusMode":"round"}' | Set-Content -Path $cfg3 -Encoding UTF8
-            $p3 = Start-Process -FilePath $exe -PassThru -ArgumentList "--shot-w=$winW","--shot-h=$winH"
+            $p3 = Start-Process -FilePath $exe -PassThru -ArgumentList "--shot-w=$winW","--shot-h=$winH","--shot-tip"
             Start-Sleep -Seconds 16
             Save-Shot2 $p3 "rd_00_tolerance"
             # 圆角态：螺纹查询 / 质量计算 两页（补齐"各大页面两套截图"）

@@ -15,8 +15,11 @@ namespace Toolbox
         private readonly int _shotWidth;   // CI 截图钩子：>0 时强制窗口宽度；普通用户为 0，零影响
         private readonly int _shotHeight; // CI 截图钩子：>0 时强制窗口高度（超高窗口一屏截全设置页）；普通用户为 0
 
-        public MainForm(int shotWidth = 0, int shotHeight = 0)
+        private readonly bool _shotTip;
+
+        public MainForm(int shotWidth = 0, int shotHeight = 0, bool shotTip = false)
         {
+            _shotTip = shotTip;
             _shotWidth = shotWidth;
             _shotHeight = shotHeight;
             string ver = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "1.2.1";
@@ -120,6 +123,14 @@ namespace Toolbox
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
+            if (_shotTip)
+            {
+                // CI 专用：把提示条打成常驻，任何一张截图都能核对它在标题右侧的位置
+                var tt = new System.Windows.Forms.Timer { Interval = 800 };
+                tt.Tick += (s2, e2) =>
+                    HeaderPanel.ShowTipGlobal("已复制：Φ60 H7 的上极限偏差 +0.030，下极限偏差 0.000；最大尺寸 60.030 mm");
+                tt.Start();
+            }
             if (_shotWidth <= 0) return;
             // 窗口首次显示后再强制一次，覆盖显示过程中可能的最大化/尺寸重置（仅 CI 截图模式，普通用户不进入）
             try
@@ -366,8 +377,8 @@ namespace Toolbox
             using (var g = CreateGraphics())
             {
                 var sz = TextRenderer.MeasureText(g, text, Font);
-                // v1.5.9 卡片内边距：左 14 + 圆点 18 + 间距 8 + 文字 + 右 16
-                PreferredWidth = sz.Width + 56;
+                // v1.5.13 用户要求去掉 1/2/3/4 数字与圆点：左右对称 16px 内边距，文字居中
+                PreferredWidth = sz.Width + 32;
             }
         }
 
@@ -409,43 +420,19 @@ namespace Toolbox
                 using (var bp = new Pen(border, 1f)) g.DrawPath(bp, path);
             }
 
-            // ===== 步骤圆点 + 数字 =====
-            int cy = Height / 2;
-            int dot = 18;
-            int dx = 14;
-            var dotRect = new Rectangle(dx, cy - dot / 2, dot, dot);
-            if (Active)
-            {
-                // 选中：青绿实底 + 白数字
-                using (var db = new SolidBrush(Theme.Teal))
-                    g.FillEllipse(db, dotRect);
-                using (var nf = Theme.F(9f, FontStyle.Bold))
-                using (var nb = new SolidBrush(Color.White))
-                {
-                    var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-                    g.DrawString(Num.ToString(), nf, nb, dotRect, sf);
-                }
-            }
-            else
-            {
-                // 未选中：浅灰实底圆点 + 深灰数字（白卡上清晰，且不抢选中青绿焦点）
-                using (var db = new SolidBrush(Theme.Line))
-                    g.FillEllipse(db, dotRect);
-                using (var nf = Theme.F(9f, FontStyle.Bold))
-                using (var nb = new SolidBrush(TabInactiveText))
-                {
-                    var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-                    g.DrawString(Num.ToString(), nf, nb, dotRect, sf);
-                }
-            }
-
-            // ===== 文字：选中青绿粗体，未选中深灰常规 =====
+            // ===== 文字：选中青绿粗体，未选中深灰常规（v1.5.13 去掉数字与圆点后水平居中） =====
             Color tc = Active ? Theme.TealDark : TabInactiveText;
             using (var tf = Theme.F(10.5f, Active ? FontStyle.Bold : FontStyle.Regular))
             using (var tb = new SolidBrush(tc))
             {
-                var tr = new RectangleF(dx + dot + 8, 0, Width - dx - dot - 24, Height);
-                var sf = new StringFormat { LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap };
+                var tr = new RectangleF(8, 0, Width - 16, Height);
+                var sf = new StringFormat
+                {
+                    Alignment = StringAlignment.Center,
+                    LineAlignment = StringAlignment.Center,
+                    Trimming = StringTrimming.EllipsisCharacter,
+                    FormatFlags = StringFormatFlags.NoWrap
+                };
                 g.DrawString(Text, tf, tb, tr, sf);
             }
         }

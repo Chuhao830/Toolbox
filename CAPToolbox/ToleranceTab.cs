@@ -1475,7 +1475,9 @@ namespace Toolbox
                 w += TextRenderer.MeasureText(string.IsNullOrEmpty(_edit.Text) ? "100" : _edit.Text, fVal).Width;
                 w += 8;
                 w += TextRenderer.MeasureText("mm", fUnit).Width;
-                w += 4;
+                // v1.5.13：再加 12px 余量（用户反馈 7 位数仍见“遮挡”）。GDI 在 ClearType 下的
+                // 实际墨迹宽会比 MeasureText 大 1–3px/字符，长串累计后正好压到 mm 上。
+                w += 16;
                 return w;
             }
         }

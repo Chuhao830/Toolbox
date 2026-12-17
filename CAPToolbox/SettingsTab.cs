@@ -30,12 +30,12 @@ namespace Toolbox
             var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Theme.PageBg };
             var thinBar = new ScrollThinBar { Target = scroll };   // v1.5.9：右缘悬浮细滚动条（独立覆盖层，不随内容滚动）
 
-            var title = new Label { Text = "设置", Left = 28, Top = 18, AutoSize = true, Font = Theme.F(16f, FontStyle.Bold), ForeColor = Theme.Ink };
-            var sub = new Label { Text = "界面外观、便携数据存储与版本信息；偏好仅保存在程序目录，不写入系统盘或注册表。", Left = 28, Top = 50, AutoSize = true, Font = Theme.F(9.2f), ForeColor = Theme.Sub };
+            var title = new Label { Text = "设置", Left = 28, Top = 12, AutoSize = true, Font = Theme.F(16f, FontStyle.Bold), ForeColor = Theme.Ink };
+            var sub = new Label { Text = "界面外观、便携数据存储与版本信息；偏好仅保存在程序目录，不写入系统盘或注册表。", Left = 28, Top = 42, AutoSize = true, Font = Theme.F(10f), ForeColor = Theme.Sub };
             scroll.Controls.Add(title); scroll.Controls.Add(sub);
 
             // 左列：界面外观卡
-            var leftCol = new Panel { Left = 28, Top = 82, Width = 620, Height = 560, BackColor = Theme.PageBg };
+            var leftCol = new Panel { Left = 28, Top = 66, Width = 620, Height = 560, BackColor = Theme.PageBg };
             var appearance = MakeCard(leftCol, 0, 0, 620, 300, "界面外观", "窗口与控件的圆角风格：直角 / 圆角两态手动切换，切换后立即生效。", GlyphKind.Gear);
 
             // 两个圆角选项（v1.5.9 去掉「跟随系统」）
@@ -56,7 +56,7 @@ namespace Toolbox
 
 
             // 主题色（v1.5.9：系统判定卡删除后上移到 y=178）
-            var themeLab = new Label { Text = "主题色", Left = 18, Top = 178, AutoSize = true, Font = Theme.F(9.6f, FontStyle.Bold), ForeColor = Theme.Ink };
+            var themeLab = new Label { Text = "主题色", Left = 18, Top = 178, AutoSize = true, Font = Theme.F(10f, FontStyle.Bold), ForeColor = Theme.Ink };
             appearance.Controls.Add(themeLab);
             for (int i = 0; i < AppConfig.Themes.Length; i++)
             {
@@ -91,7 +91,7 @@ namespace Toolbox
                 _swatches[i] = sw;
                 appearance.Controls.Add(sw);
             }
-            _lblCurTheme = new Label { Left = 280, Top = 178, AutoSize = true, Font = Theme.F(8.8f), ForeColor = Theme.Sub };
+            _lblCurTheme = new Label { Left = 280, Top = 178, AutoSize = true, Font = Theme.F(10f), ForeColor = Theme.Sub };
             appearance.Controls.Add(_lblCurTheme);
 
             // 托盘开关卡（单列布局下位于外观卡下方，y 由 LayoutSettings 统一重排）
@@ -101,7 +101,7 @@ namespace Toolbox
                 Left = 20, Top = 66, Width = 560, Height = 26,
                 Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right,
                 Text = "点 X 时最小化到系统托盘（不彻底关闭）；右键托盘图标可退出",
-                Font = Theme.F(9.6f), Checked = AppConfig.Current.MinimizeToTray
+                Font = Theme.F(10f), Checked = AppConfig.Current.MinimizeToTray
             };
             _chkTray.CheckedChanged += (s, e) =>
             {
@@ -113,7 +113,7 @@ namespace Toolbox
                 Left = 20, Top = 98, Width = 560, Height = 20, AutoSize = false,
                 Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right,
                 Text = "「—」最小化按钮仍只到任务栏；首次点 X 会弹出气泡提示。",
-                Font = Theme.F(8.8f), ForeColor = Theme.Sub
+                Font = Theme.F(10f), ForeColor = Theme.Sub
             };
             trayCard.Controls.Add(_chkTray); trayCard.Controls.Add(trayNote);
 
@@ -157,13 +157,13 @@ namespace Toolbox
             aboutCard.Controls.Add(logo);
             string ver = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "1.2.1";
             var aboutName = new Label { Left = 82, Top = 56, AutoSize = true, Font = Theme.F(13f, FontStyle.Bold), ForeColor = Theme.Ink, Text = "工具箱  v" + ver };
-            var aboutTech = new Label { Left = 82, Top = 84, AutoSize = true, Font = Theme.F(8.8f), ForeColor = Theme.TealDark, Text = "内部技术名 Toolbox（程序集 / 命名空间）" };
-            var aboutDesc = new Label { Left = 18, Top = 118, Width = 384, Height = 34, AutoSize = false, Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right, Font = Theme.F(9.0f), ForeColor = Theme.Sub, Text = "界面参照 CAPToolbox 原版风格，补全原版缺失的螺纹底孔与材料数据。" };
+            var aboutTech = new Label { Left = 82, Top = 84, AutoSize = true, Font = Theme.F(10f), ForeColor = Theme.TealDark, Text = "内部技术名 Toolbox（程序集 / 命名空间）" };
+            var aboutDesc = new Label { Left = 18, Top = 118, Width = 384, Height = 34, AutoSize = false, Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right, Font = Theme.F(10f), ForeColor = Theme.Sub, Text = "界面参照 CAPToolbox 原版风格，补全原版缺失的螺纹底孔与材料数据。" };
             var basis = new Label
             {
                 Left = 18, Top = 156, Width = 384, Height = 84, AutoSize = false,
                 Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right,
-                Font = Theme.F(8.8f), ForeColor = Theme.Sub,
+                Font = Theme.F(10f), ForeColor = Theme.Sub,
                 Text = "数据依据：GB/T 1800.1-2020、GB/T 196/197、ISO 965、螺丝攻牙钻孔径对照表、GB/T 24425、ASME B1.1/B1.20.1 等；结果仅供工程参考，关键尺寸以正式标准为准。"
             };
             var btnUpdate = new RoundButton { Text = "检查更新", Left = 18, Top = 250, Width = 110, Height = 32 };
@@ -201,13 +201,13 @@ namespace Toolbox
                 title.Left = colX;
                 sub.Left = colX;
 
-                leftCol.Location = new Point(colX, 82);
+                leftCol.Location = new Point(colX, 66);
                 leftCol.Size = new Size(colW, LeftH);
                 appearance.Size = new Size(colW, AppH);
                 trayCard.Location = new Point(0, TrayY);
                 trayCard.Size = new Size(colW, TrayH);
 
-                rightCol.Location = new Point(colX, 82 + LeftH + GAP);
+                rightCol.Location = new Point(colX, 66 + LeftH + GAP);
                 rightCol.Size = new Size(colW, RightH);
                 dataCard.Size = new Size(colW, DataH);
                 aboutCard.Location = new Point(0, AboutY);
@@ -222,7 +222,7 @@ namespace Toolbox
                     _radiusOpts[i].Size = new Size(optW, optH);
                 }
 
-                scroll.AutoScrollMinSize = new Size(0, 82 + LeftH + GAP + RightH + M);
+                scroll.AutoScrollMinSize = new Size(0, 66 + LeftH + GAP + RightH + M);
                 thinBar.Bounds = new Rectangle(Math.Max(0, ClientSize.Width - thinBar.Width), 0, thinBar.Width, ClientSize.Height);
                 thinBar.BringToFront();
             }
@@ -243,7 +243,7 @@ namespace Toolbox
             card.Controls.Add(ico); card.Controls.Add(t);
             if (!string.IsNullOrEmpty(desc))
             {
-                var d = new Label { Left = 16, Top = 36, Width = w - 32, Height = 18, AutoSize = false, Font = Theme.F(8.8f), ForeColor = Theme.Sub, Text = desc };
+                var d = new Label { Left = 16, Top = 36, Width = w - 32, Height = 20, AutoSize = false, Font = Theme.F(10f), ForeColor = Theme.Sub, Text = desc };
                 card.Controls.Add(d);
             }
             parent.Controls.Add(card);
@@ -253,20 +253,20 @@ namespace Toolbox
         private void AddDataRow(Control card, int x, int y, string name, string path, string desc, string btnText, Action onClick)
         {
             var di = new PictureBox { Left = x, Top = y + 2, Width = 20, Height = 20, SizeMode = PictureBoxSizeMode.StretchImage, Image = Glyph.Make(GlyphKind.Folder, Theme.TealDark, 20, 1.7f) };
-            var nm = new Label { Left = x + 26, Top = y + 3, Width = 64, Font = Theme.F(9.2f, FontStyle.Bold), ForeColor = Theme.Ink, Text = name };
+            var nm = new Label { Left = x + 26, Top = y + 3, Width = 64, Font = Theme.F(10f, FontStyle.Bold), ForeColor = Theme.Ink, Text = name };
             var pathBox = new Label
             {
                 Left = x + 92, Top = y, Width = 190, Height = 24,
                 Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right,
                 BackColor = Theme.HeadBg, ForeColor = Theme.TealDark,
-                Font = new Font("Consolas", 9f), TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(8, 0, 0, 0),
+                Font = new Font("Consolas", 10f), TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(8, 0, 0, 0),
                 Text = path
             };
             var btn = new RoundButton { Left = x + 290, Top = y - 1, Width = 96, Height = 26, Text = btnText, Anchor = AnchorStyles.Top | AnchorStyles.Right };
             Theme.StyleButton(btn, false);
-            btn.Font = Theme.F(8.6f, FontStyle.Bold);
+            btn.Font = Theme.F(10f, FontStyle.Bold);
             btn.Click += (s, e) => onClick();
-            var dd = new Label { Left = x + 26, Top = y + 28, Width = 360, Height = 18, AutoSize = false, Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right, Font = Theme.F(8.8f), ForeColor = Theme.Sub, Text = desc };
+            var dd = new Label { Left = x + 26, Top = y + 28, Width = 360, Height = 20, AutoSize = false, Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right, Font = Theme.F(10f), ForeColor = Theme.Sub, Text = desc };
             card.Controls.Add(di); card.Controls.Add(nm); card.Controls.Add(pathBox); card.Controls.Add(btn); card.Controls.Add(dd);
         }
 
