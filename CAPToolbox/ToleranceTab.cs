@@ -1003,16 +1003,14 @@ namespace Toolbox
             if (ox < 6) ox = 6;
             float oy = 8f;   // 顶部对齐，留白集中到底部（贴近 u10 原版）
             _scale = scale; _ox = ox; _oy = oy;
-            // v1.5.10d：结果面板整体右移，让开 js 这一整列格子，与矩阵最右列之间留 8px 白缝。
-            // （之前左缘压在 js 列左网格线上，等于骑在 js 列格子上，把左边的格子压住/盖住，
-            //   无论怎么调描边、抗锯齿都还是"压着"，所以怎么调都没用。）
-            float cardLeft = RH + 9 * _cw + 20;         // js 列右缘再让 20（≈10 设备像素）白缝
+            // v1.5.10e：结果面板整体右移让开 js 整列格子，四边统一留 10 个逻辑像素的白缝，
+            // 上端不再贴着上面那排格子（之前上边缘正好压在 H9 行线上、把上面的格子压住）。
             float rowTop = AH + CH + ZH + 3 * DH;       // 238：H9 行顶线
-            float cardTopDev = (float)Math.Floor(oy + rowTop * scale);
-            float cardBotDev = (float)Math.Floor(oy + TH * scale);
-            float cardTop = (cardTopDev + 0.5f - oy) / scale;
-            float cardBot = (cardBotDev + 0.5f - oy) / scale;
-            _resultRect = new RectangleF(cardLeft, cardTop, tw - cardLeft - 8, cardBot - cardTop);
+            const float FitGap = 10f;
+            float cardLeft = Math.Min(RH + 9 * _cw + FitGap, tw - 200f);
+            float cardTop = Math.Min(rowTop + FitGap, TH - 120f);
+            _resultRect = new RectangleF(cardLeft, cardTop,
+                                         tw - FitGap - cardLeft, TH - FitGap - cardTop);
             g.TranslateTransform(ox, oy);
             g.ScaleTransform(scale, scale);
 
@@ -1100,11 +1098,34 @@ namespace Toolbox
                     int startIdx = Array.IndexOf(FitLetters, row.Start);
                     int hGrade = int.Parse(row.H.Substring(1), CultureInfo.InvariantCulture);
 
+                    // v1.5.10e（A 方案）：每行数据格之后的空白补成空格子，让各行右端收在同一条竖线上，
+                    // 不再呈阶梯参差；贴着结果卡的那几行补到卡片左侧白缝处，避免钻到卡下面。
+                    int lastIdx = -1;
+                    for (int k = 0; k < row.Cells.Length; k++)
+                    {
+                        int idx = Array.IndexOf(FitLetters, row.Cells[k]);
+                        if (idx > lastIdx) lastIdx = idx;
+                    }
+                    bool besideCard = ry + DH > _resultRect.Top + 0.5f && ry < _resultRect.Bottom - 0.5f;
+                    int fillTo = 18;
+                    if (besideCard)
+                        fillTo = (int)Math.Floor((_resultRect.X - 10f - RH) / _cw) - 1;
+                    if (fillTo < lastIdx) fillTo = lastIdx;
+
                     for (int ci = 0; ci < 19; ci++)
                     {
                         string letter = FitLetters[ci];
                         bool exists = ci >= startIdx && Array.IndexOf(row.Cells, letter) >= 0;
-                        if (!exists) continue;
+                        if (!exists)
+                        {
+                            // 空白占位格：只画边框，让该行与其它行等长
+                            if (ci > lastIdx && ci <= fillTo)
+                            {
+                                var blank = new RectangleF(RH + ci * _cw, ry, _cw, DH);
+                                g.DrawRectangle(penCell, blank.X, blank.Y, blank.Width, blank.Height);
+                            }
+                            continue;
+                        }
 
                         var cell = new RectangleF(RH + ci * _cw, ry, _cw, DH);
                         bool pref = Array.IndexOf(row.Pref, letter) >= 0;
@@ -1157,7 +1178,7 @@ namespace Toolbox
             // 圆角会在接缝上下各留一个 6px 的缺口，看起来就像"错位"。
             var seamState = g.PixelOffsetMode;
             g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;   // 描边压在单像素列上，不做双向模糊
-            using (var panelPath = Glyph.RoundedRectLeftFlat(new RectangleF(rc.X, rc.Y, rc.Width, rc.Height), Theme.RadiusPanel))
+            using (var panelPath = Glyph.RoundedRect(new RectangleF(rc.X, rc.Y, rc.Width, rc.Height), Theme.RadiusPanel))
             using (var bPanel = new SolidBrush(Theme.ResultBg))
             using (var pPanel = new Pen(Theme.ResultLine, 1f))
             {
