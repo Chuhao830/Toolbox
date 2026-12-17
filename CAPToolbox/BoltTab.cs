@@ -167,6 +167,7 @@ namespace Toolbox
         private const int RowCellH = 22;      // 数据块高度
         private const int HeadCnH = 24;       // 表头块内：中文名行
         private static readonly Color TabHoverFill = Color.FromArgb(0xF6, 0xFA, 0xF9);   // 与未选中 Tab 的悬停底色同一色值
+        private int _dbgPaint;
         private int _hoverRow = -1, _hoverCol = -1;   // 悬停：只加深该格描边
         private int _selRow = -1, _selCol = -1;       // 选中：单格，配色与主选项卡选中态一致
 
@@ -271,6 +272,11 @@ namespace Toolbox
             g.Clear(Color.White);
 
             int rad = Theme.RadiusControl;   // 直角 0 / 圆角 4
+            int stretch = Width - TotalW;    // 控件若被外层改窄/改宽，差值补到最后一列，右缘永远贴控件右边
+            if (_dbgPaint++ < 30)
+                BoltDbg.Log("[paint] w=" + Width + " total=" + TotalW + " parent=" + (Parent == null ? -1 : Parent.ClientSize.Width) +
+                            " me=" + Bounds.X + "," + Bounds.Y + "," + Bounds.Width + "," + Bounds.Height + " parentBounds=" +
+                            (Parent == null ? "" : Parent.Bounds.ToString()));
 
             // ---- 表头块：每列一块，块内两行（中文名 / 代号） ----
             using (var fcn = Theme.F(9.9f, FontStyle.Bold))
@@ -280,7 +286,8 @@ namespace Toolbox
             {
                 for (int c = 0; c < _w.Length; c++)
                 {
-                    var r = new Rectangle(ColX(c), 0, _w[c], HeadCellH);
+                    int cw = c == _w.Length - 1 ? _w[c] + stretch : _w[c];
+                    var r = new Rectangle(ColX(c), 0, cw, HeadCellH);
                     Block(g, r, Theme.ColHeadBg, Theme.CardLine, rad);
                     Center(g, HeadCn[c], fcn, bcn, new Rectangle(r.X, r.Y, r.Width, HeadCnH));
                     Center(g, HeadEn[c], fen, ben, new Rectangle(r.X, r.Y + HeadCnH, r.Width, HeadCellH - HeadCnH));
@@ -302,7 +309,8 @@ namespace Toolbox
                         string[] cells = { row.D, row.DkMax, row.DkKnurl, row.K, row.S, row.T, row.B };
                         for (int c = 0; c < cells.Length; c++)
                         {
-                            var rr = new Rectangle(ColX(c), RowY(i), _w[c], RowCellH);
+                            int cw = c == cells.Length - 1 ? _w[c] + stretch : _w[c];
+                            var rr = new Rectangle(ColX(c), RowY(i), cw, RowCellH);
                             bool selected = i == _selRow && c == _selCol;
                             bool hover = i == _hoverRow && c == _hoverCol;
 
