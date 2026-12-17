@@ -107,6 +107,13 @@ namespace Toolbox
             foreach (var c in cols) _grid.Columns.Add(c, c);
             int[] widths = { 96, 140, 100, 100, 100, 92, 92, 92, 92, 92 };
             for (int i = 0; i < widths.Length && i < _grid.Columns.Count; i++) _grid.Columns[i].Width = widths[i];
+            // v1.5.29：末尾补一列自适应填充，避免表格右侧留出白色空条（列宽总量小于卡片宽时）
+            _grid.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                HeaderText = "", Name = "spacer", ReadOnly = true, MinimumWidth = 8,
+                AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
+                SortMode = DataGridViewColumnSortMode.NotSortable
+            });
             _grid.ColumnHeadersDefaultCellStyle.BackColor = Theme.Teal;
             _grid.ColumnHeadersDefaultCellStyle.ForeColor = Color.White;
             _grid.ColumnHeadersDefaultCellStyle.Font = Theme.F(9.6f, FontStyle.Bold);

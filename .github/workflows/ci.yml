@@ -912,7 +912,7 @@ jobs:
                 try {
                   if (Shot-Tab $winU $tabMass "u_34_mass") {
                     $wrM = $winU.Current.BoundingRectangle
-                    [W32.Win32Mouse]::SetCursorPos([int]($wrM.Left + 447), [int]($wrM.Top + 305)) | Out-Null
+                    [W32.Win32Mouse]::SetCursorPos([int]($wrM.Left + 468), [int]($wrM.Top + 310)) | Out-Null
                     Start-Sleep -Milliseconds 350
                     [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
                     Start-Sleep -Milliseconds 80

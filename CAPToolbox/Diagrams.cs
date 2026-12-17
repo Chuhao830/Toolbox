@@ -193,7 +193,7 @@ namespace Toolbox
         /// <summary>顶部空白带的牙型角示意：顶点 + 两条牙侧射线 + 角度弧 + 两行说明（不压在轮廓线 / 参考线上）。</summary>
         private static void DrawAngleGlyph(Graphics g, Pen pen, Font fVal, Brush bTxt, Font fCn, Brush bSub, int prof)
         {
-            const float ax = 96f, ay = 46f, rayLen = 33f, arcR = 20f;
+            const float ax = 96f, ay = 46f, rayLen = 36f, arcR = 27f;
             float halfL, halfR;
             string line1, line2;
             switch (prof)

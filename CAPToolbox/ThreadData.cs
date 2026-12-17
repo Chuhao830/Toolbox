@@ -311,27 +311,26 @@ namespace Toolbox
                     }
                 }
 
+                double? dd1 = s.Minor;
+                double h = s.Major.HasValue && dd1.HasValue ? s.Major.Value - dd1.Value : 0;
+                // v1.5.29（用户：数据缺失，各种型号数据补全）：
+                // 先按咬合率模型给一组参考值（带 *），再用 ISO 标准表值逐列覆盖。
+                // 这样任何“公制 60°/55° 系列”都不会再出现「–」，标准值优先、缺的列由参考值顶上。
+                if ((s.Profile == 0 || s.Profile == 1) && s.Major.HasValue && dd1.HasValue && h > 0)
+                {
+                    double d = s.Major.Value;
+                    double m4 = Math.Round(d - 0.83 * h, 2);
+                    double m5 = Math.Round(d - 0.775 * h, 2);
+                    double m6 = Math.Round(d - 0.735 * h, 2);
+                    if (m4 > 0) { s.Drill4 = F2(m4) + "*"; s.Pct4 = Pct(s.Major, s.Minor, m4, h); }
+                    if (m5 > 0) { s.Drill5 = F2(m5) + "*"; s.Pct5 = Pct(s.Major, s.Minor, m5, h); }
+                    if (m6 > 0) { s.Drill6 = F2(m6) + "*"; s.Pct6 = Pct(s.Major, s.Minor, m6, h); }
+                }
                 if (s.Category == Categories[0] && IsoTap.TryGetValue(key, out var iso))
                 {
-                    double? d1 = s.Minor;
-                    double h = s.Major.HasValue && d1.HasValue ? s.Major.Value - d1.Value : 0;
-                    if (iso.d4 > 0) { s.Drill4 = F2(iso.d4); s.Pct4 = Pct(s.Major, d1, iso.d4, h); }
-                    if (iso.d5 > 0) { s.Drill5 = F2(iso.d5); s.Pct5 = Pct(s.Major, d1, iso.d5, h); }
-                    if (iso.d6 > 0) { s.Drill6 = F2(iso.d6); s.Pct6 = Pct(s.Major, d1, iso.d6, h); }
-                }
-                else if ((s.Profile == 0 || s.Profile == 1) && s.Major.HasValue && s.Minor.HasValue
-                         && s.Major.Value > s.Minor.Value)
-                {
-                    // v1.5.29（用户：数据缺失，各种型号数据补全）：非公制 M 的规格没有 ISO 攻牙表，
-                    // 按公制表的咬合率模型反推 4H / 5H / 6H 最大底孔径（83% / 77.5% / 73.5% 牙高），
-                    // 结果带 * 号，界面注明为“按咬合率推算的参考值”，不与标准表值混淆。
-                    double d = s.Major.Value, h = d - s.Minor.Value;
-                    double d4 = Math.Round(d - 0.83 * h, 2);
-                    double d5 = Math.Round(d - 0.775 * h, 2);
-                    double d6 = Math.Round(d - 0.735 * h, 2);
-                    if (d4 > 0) { s.Drill4 = F2(d4) + "*"; s.Pct4 = Pct(s.Major, s.Minor, d4, h); }
-                    if (d5 > 0) { s.Drill5 = F2(d5) + "*"; s.Pct5 = Pct(s.Major, s.Minor, d5, h); }
-                    if (d6 > 0) { s.Drill6 = F2(d6) + "*"; s.Pct6 = Pct(s.Major, s.Minor, d6, h); }
+                    if (iso.d4 > 0) { s.Drill4 = F2(iso.d4); s.Pct4 = Pct(s.Major, dd1, iso.d4, h); }
+                    if (iso.d5 > 0) { s.Drill5 = F2(iso.d5); s.Pct5 = Pct(s.Major, dd1, iso.d5, h); }
+                    if (iso.d6 > 0) { s.Drill6 = F2(iso.d6); s.Pct6 = Pct(s.Major, dd1, iso.d6, h); }
                 }
             }
         }
