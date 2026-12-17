@@ -134,15 +134,14 @@ namespace Toolbox
             return new[] { len, area, vol, mass, temp, speed, press };
         }
 
-        /// <summary>换算值格式化：常规用定点 6 位小数，极大 / 极小时改用科学计数，去掉尾部多余的 0。</summary>
+        /// <summary>换算值格式化：常规量级用定点小数（最多 9 位，去尾 0），极大 / 极小时才用科学计数。</summary>
         internal static string Fmt(double v)
         {
             if (double.IsNaN(v) || double.IsInfinity(v)) return "—";
-            if (v == 0) return "0";
+            if (Math.Abs(v) < 1e-12) return "0";
             double a = Math.Abs(v);
-            string s = (a >= 1e6 || a < 1e-4) ? v.ToString("0.######E+0", CultureInfo.InvariantCulture)
-                                              : v.ToString("0.######", CultureInfo.InvariantCulture);
-            return s;
+            return (a >= 1e7 || a < 1e-6) ? v.ToString("0.######E+0", CultureInfo.InvariantCulture)
+                                          : v.ToString("0.#########", CultureInfo.InvariantCulture);
         }
 
         // ---------------- 界面 ----------------
@@ -395,8 +394,8 @@ namespace Toolbox
             int avail = Math.Max(300, Width);
             switch (i)
             {
-                case 0: return Math.Max(150, (int)(avail * 0.34));
-                case 1: return Math.Max(110, (int)(avail * 0.18));
+                case 0: return Math.Max(150, (int)(avail * 0.32));
+                case 1: return Math.Max(90, (int)(avail * 0.14));
                 default: return Math.Max(120, avail - ColW(0) - ColW(1) - 2 * Gap);
             }
         }
