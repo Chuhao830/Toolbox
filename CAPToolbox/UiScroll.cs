@@ -7,8 +7,9 @@ using System.Windows.Forms;
 namespace Toolbox
 {
     /// <summary>
-    /// 悬浮细滚动条容器（v1.5.9）：隐藏系统 17px 滚动条，改为右缘 6px 圆角悬浮细条，
-    /// 滚动或悬停时淡入、静止约 900ms 后淡出；支持拖拽滑块，滚轮沿用 Panel 原生行为。
+    /// 悬浮细滚动条容器（v1.5.9）：隐藏系统 17px 滚动条，改为右缘内缩 6px 的 6px 圆角细条，
+    /// 滚动或悬停时淡入、静止约 1.6s 后淡出；支持拖拽滑块，滚轮沿用 Panel 原生行为。
+    /// 注意：WinForms 的 AutoScroll 滚轮滚动不会稳定触发 OnScroll，滑块位置改由 40ms 计时器持续校正。
     /// 用法：new ThinScroll { Dock = DockStyle.Fill, AutoScroll = true, BackColor = ... }
     /// </summary>
     public class ThinScroll : Panel
@@ -21,11 +22,13 @@ namespace Toolbox
         private const int ThumbW = 6;
         private const int ThumbRadius = 3;    // 与 RadiusSmall 同档
         private const int MinThumbH = 36;
+        private const int EdgeInset = 6;      // 距窗口右缘内缩 6px
         private const int MaxAlpha = 170;
 
         private readonly Panel _thumb;
         private readonly Timer _timer;
         private int _alpha;
+        private int _idleTicks;
         private bool _drag;
         private int _dragStartY, _dragStartVal;
 
@@ -34,8 +37,7 @@ namespace Toolbox
             AutoScroll = true;
             _timer = new Timer { Interval = 40 };
             _timer.Tick += (s, e) => FadeStep();
-            _thumb = new Panel { Width = 24, BackColor = Color.Red, Visible = true };
-            DiagLog.Write("[ThinScroll] ctor ok");
+            _thumb = new Panel { Width = TrackW, BackColor = BackColor, Visible = false };
             _thumb.Paint += (s, e) => PaintThumb(e);
             _thumb.MouseDown += ThumbDown;
             _thumb.MouseMove += ThumbMove;
@@ -61,27 +63,19 @@ namespace Toolbox
         {
             base.OnLayout(levent);
             HideNativeBar();
-            SyncThumb();
+            PinThumb();
         }
 
         protected override void OnResize(EventArgs e)
         {
             base.OnResize(e);
-            SyncThumb();
-        }
-
-        protected override void OnScroll(ScrollEventArgs se)
-        {
-            base.OnScroll(se);
-            HideNativeBar();
-            SyncThumb();
-            ShowBar();
+            PinThumb();
         }
 
         protected override void OnMouseWheel(MouseEventArgs e)
         {
             base.OnMouseWheel(e);
-            SyncThumb();
+            PinThumb();
             ShowBar();
         }
 
@@ -97,45 +91,47 @@ namespace Toolbox
         private int ThumbH => Math.Max(MinThumbH, (int)Math.Round(TrackLen * (double)ViewH / ContentH));
 
         /// <summary>把覆盖层钉在可视右缘（子控件坐标随滚动位移，需反向补偿）。</summary>
-        private void SyncThumb()
+        private void PinThumb()
         {
-            if (_thumb == null || _timer == null) return;
-            bool need = true;   // DIAG
-            if (!need)
+            if (_thumb == null) return;
+            if (Scrollable <= 0)
             {
                 _thumb.Visible = false;
-                _timer.Stop();
-                _alpha = 0;
                 return;
             }
-            _thumb.Left = Math.Max(0, ClientSize.Width - 34);
-            _thumb.Top = 0;
-            _thumb.Height = 240;
-            _thumb.Invalidate();
+            int left = Math.Max(0, ClientSize.Width - TrackW - EdgeInset);
+            int top = -AutoScrollPosition.Y;
+            if (_thumb.Left != left) _thumb.Left = left;
+            if (_thumb.Top != top) _thumb.Top = top;
+            if (_thumb.Height != ViewH) _thumb.Height = ViewH;
         }
 
         private void ShowBar()
         {
             if (Scrollable <= 0) return;
-            if (!_thumb.Visible) { SyncThumb(); _thumb.Visible = true; _thumb.BringToFront(); }
+            PinThumb();
+            if (!_thumb.Visible)
+            {
+                _thumb.Visible = true;
+                _thumb.BringToFront();
+            }
             _alpha = MaxAlpha;
-            _idleTicks = 0;          // 每次滚动/悬停重新计时，避免上一轮残留导致立刻淡出
+            _idleTicks = 0;
             _thumb.Invalidate();
             _timer.Stop();
             _timer.Start();
         }
 
-        // 淡出：每 tick 递减，滚轮/拖拽期间由 ShowBar 重置 alpha
-        private int _idleTicks;
         private void FadeStep()
         {
             if (_thumb == null) return;
+            PinThumb();                        // 每 tick 校正位置：滚轮滚动时也能即时跟住
+            if (_drag) { _alpha = MaxAlpha; _idleTicks = 0; _thumb.Invalidate(); return; }
             if (_alpha >= MaxAlpha)
             {
-                if (++_idleTicks < 40) return;       // 约 1.6s 静止后才开始淡出
+                if (++_idleTicks < 40) return;  // 约 1.6s 静止后才开始淡出
                 _idleTicks = 0;
             }
-            if (_drag) return;
             _alpha = Math.Max(0, _alpha - 18);
             _thumb.Invalidate();
             if (_alpha <= 0)
@@ -148,7 +144,7 @@ namespace Toolbox
         private void PaintThumb(PaintEventArgs e)
         {
             var g = e.Graphics;
-            _alpha = 170;
+            if (_alpha <= 0 || Scrollable <= 0) return;
 
             int h = ThumbH;
             int span = Math.Max(1, TrackLen - h);
@@ -158,7 +154,7 @@ namespace Toolbox
             var rect = new RectangleF(2, pos + 4, ThumbW, h);
             int r = Theme.CornerRadius > 0 ? ThumbRadius : 0;
 
-            g.SmoothingMode = Theme.CornerRadius > 0 ? SmoothingMode.AntiAlias : SmoothingMode.None;
+            g.SmoothingMode = r > 0 ? SmoothingMode.AntiAlias : SmoothingMode.None;
             using (var path = r > 0 ? Glyph.RoundedRect(rect, r) : RectPath(rect))
             using (var b = new SolidBrush(Color.FromArgb(_alpha, 0x60, 0x66, 0x6E)))
                 g.FillPath(b, path);
@@ -189,7 +185,7 @@ namespace Toolbox
             int val = _dragStartVal + (int)Math.Round(Scrollable * (double)dy / span);
             val = Math.Max(0, Math.Min(Scrollable, val));
             AutoScrollPosition = new Point(0, val);
-            SyncThumb();
+            PinThumb();
             ShowBar();
         }
 
