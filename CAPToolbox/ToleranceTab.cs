@@ -1254,11 +1254,18 @@ namespace Toolbox
 
                 float dy = (contentH - devH) / 2f;
                 float lineY = dy;
-                g.DrawString(hu, fDev, bInk, x, lineY); lineY += devLineH;
-                g.DrawString(hl, fDev, bInk, x, lineY); lineY += devLineH + 2;
+                // v1.5.9：偏差列一律右对齐（原左对齐导致 "+0.022" 与 "0" 右缘不齐，视觉发虚）
+                Action<string, float> devLine = (txt, y) =>
+                {
+                    if (string.IsNullOrEmpty(txt)) return;
+                    float tw = g.MeasureString(txt, fDev).Width;
+                    g.DrawString(txt, fDev, bInk, x + Math.Max(0, devW - tw), y);
+                };
+                devLine(hu, lineY); lineY += devLineH;
+                devLine(hl, lineY); lineY += devLineH + 2;
                 g.DrawLine(penBar2, x, lineY, x + devW, lineY); lineY += 1.5f + 2;
-                g.DrawString(su, fDev, bInk, x, lineY); lineY += devLineH;
-                g.DrawString(sl, fDev, bInk, x, lineY);
+                devLine(su, lineY); lineY += devLineH;
+                devLine(sl, lineY);
                 x += devW + gap;
 
                 float cy = (contentH - clearH) / 2f;
