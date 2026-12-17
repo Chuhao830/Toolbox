@@ -27,7 +27,8 @@ namespace Toolbox
 
         private void BuildUi()
         {
-            var scroll = new ThinScroll { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Theme.PageBg };
+            var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Theme.PageBg };
+            var thinBar = new ScrollThinBar { Target = scroll };   // v1.5.9：右缘悬浮细滚动条（独立覆盖层，不随内容滚动）
 
             var title = new Label { Text = "设置", Left = 28, Top = 18, AutoSize = true, Font = Theme.F(16f, FontStyle.Bold), ForeColor = Theme.Ink };
             var sub = new Label { Text = "界面外观、便携数据存储与版本信息；偏好仅保存在程序目录，不写入系统盘或注册表。", Left = 28, Top = 50, AutoSize = true, Font = Theme.F(9.2f), ForeColor = Theme.Sub };
@@ -222,9 +223,14 @@ namespace Toolbox
                 }
 
                 scroll.AutoScrollMinSize = new Size(0, 82 + LeftH + GAP + RightH + M);
+                thinBar.Bounds = new Rectangle(Math.Max(0, ClientSize.Width - thinBar.Width), 0, thinBar.Width, ClientSize.Height);
+                thinBar.BringToFront();
             }
             scroll.Resize += (s, e) => LayoutSettings();
             Controls.Add(scroll);
+            Controls.Add(thinBar);
+            thinBar.BringToFront();
+            Resize += (s, e) => LayoutSettings();
             LayoutSettings();
         }
 

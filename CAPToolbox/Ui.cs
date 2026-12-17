@@ -206,7 +206,7 @@ namespace Toolbox
                 else if (c is RoundFrame rf) rf.RefreshRadius();
                 else if (c is RoundButton rb) rb.RefreshRadius();
                 else if (c is RoundCheckBox rc) rc.RefreshRadius();
-                else if (c is ThinScroll ts) ts.RefreshRadius();
+                else if (c is ScrollThinBar sb) sb.RefreshRadius();
             }
             catch { }
         }
