@@ -117,8 +117,9 @@ namespace Toolbox
     }
 
     /// <summary>
-    /// 规格表：两行表头（中文名 / 代号），每格独立成块、全网格发丝线；斑马行 + 行悬停高亮。
-    /// 外框圆角实时读取 Theme.CornerRadius（直角 0 / 圆角 6），与卡片、按钮同源。
+    /// 规格表：每个单元格都是独立小块（表头一块带「中文名 / 代号」两行，数据一格一块），
+    /// 块与块之间留 3px 间隙、各自 1px 发丝边，不再有整表外框 / 通栏行；
+    /// 小块的圆角实时读取 Theme.RadiusControl（直角 0 / 圆角 4），与卡片、按钮同源。
     /// </summary>
     internal class BoltTableBox : Control
     {
@@ -130,7 +131,10 @@ namespace Toolbox
         private static readonly string[] HeadCn = { "规格", "头部直径", "头部直径", "头部厚度", "内六角对边", "内六角深度", "螺纹长度" };
         private static readonly string[] HeadEn = { "d1", "dk max 不滚花", "dk max 滚花", "k max", "s", "t min", "b（参考）" };
 
-        private const int HeadCnH = 28, HeadEnH = 24, RowH = 27;
+        private const int Gap = 3;            // 块与块之间的缝
+        private const int HeadCellH = 52;     // 表头块高度（两行文字）
+        private const int RowCellH = 27;      // 数据块高度
+        private const int HeadCnH = 28;       // 表头块内：中文名行
         private int _hover = -1;
 
         public BoltTableBox(BoltTab.Row[] rows)
@@ -143,20 +147,21 @@ namespace Toolbox
             Height = TotalH;
         }
 
-        private int HeadH => HeadCnH + HeadEnH;
-        private int TotalH => HeadH + _rows.Length * RowH + 1;
+        private int TotalH => HeadCellH + Gap + _rows.Length * RowCellH + (_rows.Length - 1) * Gap;
 
         private int TotalW
         {
-            get { int w = 0; foreach (int x in _w) w += x; return w; }
+            get { int w = Gap * (_w.Length - 1); foreach (int x in _w) w += x; return w; }
         }
 
         private int ColX(int i)
         {
             int x = 0;
-            for (int k = 0; k < i; k++) x += _w[k];
+            for (int k = 0; k < i; k++) x += _w[k] + Gap;
             return x;
         }
+
+        private int RowY(int i) => HeadCellH + Gap + i * (RowCellH + Gap);
 
         /// <summary>设置页切直角 / 圆角后调用：半径在 OnPaint 实时读取，仅需重绘。</summary>
         public void RefreshRadius()
@@ -168,7 +173,7 @@ namespace Toolbox
         public void FitWidth(int avail)
         {
             int sum = 0; foreach (int x in WMin) sum += x;
-            int extra = Math.Max(0, avail - sum);
+            int extra = Math.Max(0, avail - sum - Gap * (WMin.Length - 1));
             for (int i = 0; i < WMin.Length; i++)
                 _w[i] = WMin[i] + extra * WMin[i] / sum;
             Width = TotalW;
@@ -191,8 +196,8 @@ namespace Toolbox
 
         private int RowAt(int y)
         {
-            if (y < HeadH) return -1;
-            int i = (y - HeadH) / RowH;
+            if (y < HeadCellH + Gap) return -1;
+            int i = (y - HeadCellH - Gap) / (RowCellH + Gap);
             return i >= 0 && i < _rows.Length ? i : -1;
         }
 
@@ -202,81 +207,67 @@ namespace Toolbox
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.PixelOffsetMode = PixelOffsetMode.Half;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
-
-            int W = TotalW, H = TotalH;
             g.Clear(Color.White);
 
-            int r = Theme.CornerRadius;   // 直角 0 / 圆角 6，与卡片同源
-            var frame = new RectangleF(0.5f, 0.5f, Math.Max(0, W - 1), Math.Max(0, H - 1));
-            using (var outer = r > 0 ? BandMapBox.RoundRect(frame, r) : null)
+            int rad = Theme.RadiusControl;   // 直角 0 / 圆角 4
+
+            // ---- 表头块：每列一块，块内两行（中文名 / 代号） ----
+            using (var fcn = Theme.F(9.9f, FontStyle.Bold))
+            using (var fen = Theme.F(9.2f))
+            using (var bcn = new SolidBrush(Theme.Ink))
+            using (var ben = new SolidBrush(Theme.Sub))
             {
-                // 内容裁剪进外框形状：圆角时表头底色 / 斑马行的四角被弧线裁掉，不会溢出
-                var oldClip = g.Clip;
-                if (outer != null) g.SetClip(outer, CombineMode.Intersect);
+                for (int c = 0; c < _w.Length; c++)
+                {
+                    var r = new Rectangle(ColX(c), 0, _w[c], HeadCellH);
+                    Block(g, r, Theme.ColHeadBg, Theme.CardLine, rad);
+                    Center(g, HeadCn[c], fcn, bcn, new Rectangle(r.X, r.Y, r.Width, HeadCnH));
+                    Center(g, HeadEn[c], fen, ben, new Rectangle(r.X, r.Y + HeadCnH, r.Width, HeadCellH - HeadCnH));
+                }
+            }
 
-                using (var hb = new SolidBrush(Theme.ColHeadBg))
-                    g.FillRectangle(hb, 0, 0, W, HeadH);
-
+            // ---- 数据块：一格一块；悬停整行一起上浅青底 ----
+            using (var fb = Theme.F(10.2f, FontStyle.Bold))
+            using (var fr = Theme.F(10.2f))
+            using (var bb = new SolidBrush(Theme.Ink))
+            using (var br = new SolidBrush(Theme.Ink2))
+            {
                 for (int i = 0; i < _rows.Length; i++)
                 {
-                    var rr = new Rectangle(1, HeadH + i * RowH, W - 2, RowH);
-                    if (i == _hover)
+                    var row = _rows[i];
+                    bool hot = i == _hover;
+                    string[] cells = { row.D, row.DkMax, row.DkKnurl, row.K, row.S, row.T, row.B };
+                    for (int c = 0; c < cells.Length; c++)
                     {
-                        using (var b = new SolidBrush(Theme.TealLl)) g.FillRectangle(b, rr);
-                    }
-                    else if (i % 2 == 1)
-                    {
-                        using (var b = new SolidBrush(Color.FromArgb(0xFA, 0xFB, 0xFB))) g.FillRectangle(b, rr);
-                    }
-                }
-
-                // ---- 全网格发丝线（表头每格独立成块） ----
-                using (var p = new Pen(Theme.CellLine, 1f))
-                {
-                    g.DrawLine(p, 0, HeadCnH - 0.5f, W, HeadCnH - 0.5f);        // 表头两行之间
-                    g.DrawLine(p, 0, HeadH - 0.5f, W, HeadH - 0.5f);            // 表头与表体之间
-                    for (int i = 1; i < _rows.Length; i++)
-                        g.DrawLine(p, 0, HeadH + i * RowH - 0.5f, W, HeadH + i * RowH - 0.5f);
-                    for (int c = 1; c < _w.Length; c++)
-                        g.DrawLine(p, ColX(c) - 0.5f, 0, ColX(c) - 0.5f, H);
-                }
-
-                // ---- 表头文字：上行中文名（粗）、下行代号 ----
-                using (var fcn = Theme.F(9.9f, FontStyle.Bold))
-                using (var fen = Theme.F(9.2f))
-                using (var bcn = new SolidBrush(Theme.Ink))
-                using (var ben = new SolidBrush(Theme.Sub))
-                {
-                    for (int c = 0; c < _w.Length; c++)
-                    {
-                        Center(g, HeadCn[c], fcn, bcn, new Rectangle(ColX(c), 0, _w[c], HeadCnH));
-                        Center(g, HeadEn[c], fen, ben, new Rectangle(ColX(c), HeadCnH, _w[c], HeadEnH));
+                        var rr = new Rectangle(ColX(c), RowY(i), _w[c], RowCellH);
+                        Block(g, rr, hot ? Theme.TealLl : Color.White, hot ? Theme.CardLineStrong : Theme.CardLine, rad);
+                        Center(g, cells[c], c == 0 ? fb : fr, c == 0 ? bb : br, rr);
                     }
                 }
+            }
+        }
 
-                // ---- 数据行 ----
-                using (var fb = Theme.F(10.2f, FontStyle.Bold))
-                using (var fr = Theme.F(10.2f))
-                using (var bb = new SolidBrush(Theme.Ink))
-                using (var br = new SolidBrush(Theme.Ink2))
+        /// <summary>一个独立小块：发丝边 + 纯色底，圆角随全局开关（直角时退化为 1px 方框）。</summary>
+        private static void Block(Graphics g, Rectangle r, Color fill, Color line, int radius)
+        {
+            var rect = new RectangleF(r.X + 0.5f, r.Y + 0.5f, Math.Max(0, r.Width - 1), Math.Max(0, r.Height - 1));
+            if (radius > 0)
+            {
+                using (var path = BandMapBox.RoundRect(rect, Math.Min(radius, Math.Min(rect.Width, rect.Height) / 2f)))
+                using (var b = new SolidBrush(fill))
+                using (var p = new Pen(line, 1f))
                 {
-                    for (int i = 0; i < _rows.Length; i++)
-                    {
-                        var row = _rows[i];
-                        int y = HeadH + i * RowH;
-                        string[] cells = { row.D, row.DkMax, row.DkKnurl, row.K, row.S, row.T, row.B };
-                        for (int c = 0; c < cells.Length; c++)
-                            Center(g, cells[c], c == 0 ? fb : fr, c == 0 ? bb : br, new Rectangle(ColX(c), y, _w[c], RowH));
-                    }
+                    g.FillPath(b, path);
+                    g.DrawPath(p, path);
                 }
-
-                g.Clip = oldClip;
-
-                // ---- 外框：1px 发丝边，圆角跟随全局开关 ----
-                using (var p = new Pen(Theme.CardLineStrong, 1f))
+            }
+            else
+            {
+                using (var b = new SolidBrush(fill))
+                using (var p = new Pen(line, 1f))
                 {
-                    if (outer != null) g.DrawPath(p, outer);
-                    else g.DrawRectangle(p, frame.X, frame.Y, frame.Width, frame.Height);
+                    g.FillRectangle(b, rect);
+                    g.DrawRectangle(p, rect.X, rect.Y, rect.Width, rect.Height);
                 }
             }
         }
