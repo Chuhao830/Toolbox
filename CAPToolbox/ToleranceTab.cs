@@ -1006,7 +1006,7 @@ namespace Toolbox
             // v1.5.10d：结果面板整体右移，让开 js 这一整列格子，与矩阵最右列之间留 8px 白缝。
             // （之前左缘压在 js 列左网格线上，等于骑在 js 列格子上，把左边的格子压住/盖住，
             //   无论怎么调描边、抗锯齿都还是"压着"，所以怎么调都没用。）
-            float cardLeft = RH + 9 * _cw + 8;          // js 列右缘再让 8px
+            float cardLeft = RH + 9 * _cw + 20;         // js 列右缘再让 20（≈10 设备像素）白缝
             float rowTop = AH + CH + ZH + 3 * DH;       // 238：H9 行顶线
             float cardTopDev = (float)Math.Floor(oy + rowTop * scale);
             float cardBotDev = (float)Math.Floor(oy + TH * scale);
