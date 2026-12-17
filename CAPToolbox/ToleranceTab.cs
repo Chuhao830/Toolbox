@@ -1432,6 +1432,11 @@ namespace Toolbox
         // 现在两态用同一套常量布局，宽度计算把它们全部算进去，编辑/空闲位置完全一致。
         private const int EditOverhang = 4;
         private const int UnitGap = 12;
+        // v1.5.17：单行输入框在「文字刚超过客户区」那一刻会横向滚动，而且这个滚动量是**粘住的**——
+        // 之后再把框加宽也不会自己回到 0（CI 实测：框加到墨迹+36 宽，首字符偏移依旧 -6）。
+        // 所以除了留 8px 余量，每次摆好框都要用 EM_SETSEL(0,0) 把滚动量顶回 0，再恢复光标。
+        private const int EditScrollPad = 8;
+        private const int EM_SETSEL = 0x00B1;
         // v1.5.17：编辑框真实宽度（含探针补量）。OnPaint 的 mm 落点、MeasureWidth、SyncEditBounds
         // 三处必须用同一个数，否则 mm 会被输入框压住或反过来留出假缝。
         private int _boxW;
@@ -1548,10 +1553,12 @@ namespace Toolbox
             int w = BoxBaseWidth();
             if (!_edit.IsHandleCreated || _edit.TextLength == 0) { _boxW = w; return w; }
             int x = Math.Max(0, (int)Math.Round(_valX));
+            int selStart = _edit.SelectionStart, selLen = _edit.SelectionLength;
             for (int i = 0; i < 4; i++)
             {
                 _edit.Bounds = new Rectangle(x, 0, w, EditHeight);
-                int dx = _edit.GetPositionFromCharIndex(0).X;   // 横向滚动时首字符偏移为负
+                ResetHScroll(selStart, selLen);          // 滚动量粘住，必须先顶回 0 再量
+                int dx = _edit.GetPositionFromCharIndex(0).X;
                 if (dx >= 0) break;
                 w += -dx + 2;
             }
@@ -1559,10 +1566,21 @@ namespace Toolbox
             return w;
         }
 
-        /// <summary>编辑框基准宽度：墨迹宽与控件自排宽的较大者 + 固定外扩。</summary>
+        /// <summary>把单行输入框的横向滚动量顶回 0：EM_SETSEL(0,0) 强制回到左端，再恢复原光标/选区。</summary>
+        private void ResetHScroll(int selStart, int selLen)
+        {
+            if (!_edit.IsHandleCreated) return;
+            SendMessage(_edit.Handle, EM_SETSEL, (IntPtr)0, (IntPtr)0);
+            if (selStart < 0) selStart = 0;
+            if (selStart > _edit.TextLength) selStart = _edit.TextLength;
+            if (selStart + selLen > _edit.TextLength) selLen = _edit.TextLength - selStart;
+            SendMessage(_edit.Handle, EM_SETSEL, (IntPtr)selStart, (IntPtr)(selStart + selLen));
+        }
+
+        /// <summary>编辑框基准宽度：墨迹宽与控件自排宽的较大者 + 固定外扩 + 滚动余量。</summary>
         private int BoxBaseWidth()
         {
-            return Math.Max(Math.Max((int)Math.Ceiling(_valW), ValueInkWidth()), EditSelfWidth(_edit.Text)) + EditOverhang;
+            return Math.Max(Math.Max((int)Math.Ceiling(_valW), ValueInkWidth()), EditSelfWidth(_edit.Text)) + EditOverhang + EditScrollPad;
         }
 
         /// <summary>当前编辑框宽度（未算过时按基准宽兜底，保证 OnPaint/MeasureWidth 永不为 0）。</summary>
@@ -1721,6 +1739,7 @@ namespace Toolbox
             }
             int top = (EditHeight - realH) / 2;
             _edit.Bounds = new Rectangle(x, top, valW, realH);
+            ResetHScroll(_edit.SelectionStart, _edit.SelectionLength);
             Dbg("text=" + _edit.Text + " valX=" + _valX.ToString("F1") + " box=" + _boxW
                 + " ink=" + ValueInkWidth() + " self=" + EditSelfWidth(_edit.Text)
                 + " pos0=" + _edit.GetPositionFromCharIndex(0).X
