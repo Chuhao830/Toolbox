@@ -111,7 +111,7 @@ namespace Toolbox
             };
 
             var searchBar = new Panel { Dock = DockStyle.Top, Height = 44, BackColor = Color.White, Padding = new Padding(0, 4, 0, 8) };
-            txtSearch = new TextBox { Dock = DockStyle.Fill, Font = Theme.F(10.5f), BorderStyle = BorderStyle.FixedSingle };
+            txtSearch = new PlainBox { Dock = DockStyle.Fill, Font = Theme.F(10.5f), BorderStyle = BorderStyle.FixedSingle };
             SetCue(txtSearch, "搜索规格，如 M3 / G1/2 / E5");
             txtSearch.TextChanged += (s, e) => ApplyFilter();
             searchBar.Controls.Add(txtSearch);

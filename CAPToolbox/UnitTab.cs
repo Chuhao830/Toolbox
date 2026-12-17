@@ -211,7 +211,8 @@ namespace Toolbox
             _conv = new Panel { Dock = DockStyle.Top, Height = 126, BackColor = Color.White };
             _paneA = MakePane(_conv, "源数值（可直接改）", out _txtA, out _cbA);
             _paneB = MakePane(_conv, "目标数值（可直接改）", out _txtB, out _cbB);
-            _swap = new RoundButton { Text = "⇄", Width = 42, Height = 34, Font = new Font("Segoe UI Symbol", 13f) };
+            // v1.5.30（用户：这个框加大到同左右两侧等高，常用件、方便选择）：⇄ 拉成与两行等高的大按钮
+            _swap = new RoundButton { Text = "⇄", Width = 52, Height = 74, Font = new Font("Segoe UI Symbol", 19f) };
             Theme.StyleButton(_swap, false);
             _swap.Click += (s, e) => SwapUnits();
             _conv.Controls.Add(_swap);
@@ -255,7 +256,7 @@ namespace Toolbox
         {
             var pane = new Panel { BackColor = Color.White };
             var lab = new Label { Text = caption, Left = 2, Top = 0, AutoSize = true, Font = Theme.F(9.3f, FontStyle.Bold), ForeColor = Theme.Sub };
-            txt = new TextBox
+            txt = new PlainBox
             {
                 BorderStyle = BorderStyle.None, Font = new Font("Segoe UI", 15f, FontStyle.Bold),
                 TextAlign = HorizontalAlignment.Left, BackColor = Color.White, ForeColor = Theme.Ink
@@ -286,7 +287,7 @@ namespace Toolbox
                 if (fa != null) { fa.Left = 0; fa.Width = pw - 4; }
                 if (fb != null) { fb.Left = 0; fb.Width = pw - 4; }
             }
-            if (_swap != null) _swap.Location = new Point((_conv.Width - _swap.Width) / 2, 44);
+            if (_swap != null) _swap.Bounds = new Rectangle((_conv.Width - _swap.Width) / 2, 20, _swap.Width, 74);
         }
 
         // ---------------- 逻辑 ----------------
@@ -493,7 +494,7 @@ namespace Toolbox
         public event Action<int> RowClicked;
         private int _copiedTick;
 
-        private const int Gap = 5, HeadH = 40, RowH = 30;
+        private const int Gap = 5, HeadH = 36, RowH = 36;   // v1.5.30：与上排输入框同高（36），上下协调
 
         public List<Cell> Cells
         {
@@ -578,15 +579,6 @@ namespace Toolbox
                 }
             }
 
-            if (!string.IsNullOrEmpty(_copied) && Environment.TickCount - _copiedTick < 1600)
-            {
-                using (var f = Theme.F(9.6f))
-                {
-                    var sz = TextRenderer.MeasureText(g, _copied, f, Size.Empty, TextFormatFlags.NoPadding);
-                    var r = new Rectangle(Math.Max(0, Width - sz.Width - 6), HeadH + 4, sz.Width, 18);
-                    TextRenderer.DrawText(g, _copied, f, r, Theme.TealDark, TextFormatFlags.NoPadding);
-                }
-            }
         }
 
         private void Block(Graphics g, Rectangle r, Color fill, Color line, int radius)
@@ -620,13 +612,9 @@ namespace Toolbox
             RowClicked?.Invoke(idx);
             try
             {
-                Clipboard.SetText(_cells[idx].Val);
-                _copied = "已复制 " + _cells[idx].Val;
-                _copiedTick = Environment.TickCount;
-                Invalidate();
-                var t = new Timer { Interval = 1700 };
-                t.Tick += (s, ev) => { t.Stop(); t.Dispose(); _copied = null; Invalidate(); };
-                t.Start();
+                // v1.5.30（用户：提示词遮挡，换到顶部“工具箱”三个字后面，统一位置）：
+                // 不再在表格右上角自绘提示，统一走全局头条提示
+                Theme.CopyText(_cells[idx].Val, this);
             }
             catch { }
             var rc = RowClicked;

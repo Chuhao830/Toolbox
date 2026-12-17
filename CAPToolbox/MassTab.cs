@@ -137,7 +137,7 @@ namespace Toolbox
 
             // 密度 + 单位
             y = AddRow(left, y, "密 度：", GlyphKind.Grid, out var denHost);
-            txtDensity = new TextBox { Left = 0, Top = 3, Width = 193, Height = 30, Text = "7.85", Font = Theme.F(11f), BorderStyle = BorderStyle.FixedSingle };
+            txtDensity = new PlainBox { Left = 0, Top = 3, Width = 193, Height = 30, Text = "7.85", Font = Theme.F(11f), BorderStyle = BorderStyle.FixedSingle };
             cbDenUnit = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(10.5f), FlatStyle = FlatStyle.Flat };
             cbDenUnit.Items.AddRange(new object[] { "g/cm³", "kg/m³" });
             cbDenUnit.SelectedIndex = 0;
@@ -148,14 +148,14 @@ namespace Toolbox
 
             // 数量（输入框与密度/单价同宽 193，单位“件”对齐到单位列 x197/宽104，所有“输入框+单位”行右缘统一）
             y = AddRow(left, y, "数 量：", GlyphKind.Database, out var qtyHost);
-            txtQty = new TextBox { Left = 0, Top = 3, Width = 193, Height = 30, Text = "1", Font = Theme.F(11f), BorderStyle = BorderStyle.FixedSingle };
+            txtQty = new PlainBox { Left = 0, Top = 3, Width = 193, Height = 30, Text = "1", Font = Theme.F(11f), BorderStyle = BorderStyle.FixedSingle };
             var qtyUnit = new Label { Left = 197, Top = 3, Width = 104, Height = 30, Text = "件", TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(11f), ForeColor = Theme.Ink };
             txtQty.TextChanged += (s, e) => Recalc();
             qtyHost.Controls.Add(RoundInputs.WrapField(txtQty, new Rectangle(0, 3, 193, 30))); qtyHost.Controls.Add(qtyUnit);
 
             // 单价 + 单位
             y = AddRow(left, y, "单 价：", GlyphKind.Tag, out var priceHost);
-            txtPrice = new TextBox { Left = 0, Top = 3, Width = 193, Height = 30, Text = "8.50", Font = Theme.F(11f), BorderStyle = BorderStyle.FixedSingle };
+            txtPrice = new PlainBox { Left = 0, Top = 3, Width = 193, Height = 30, Text = "8.50", Font = Theme.F(11f), BorderStyle = BorderStyle.FixedSingle };
             cbPriceUnit = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(10.5f), FlatStyle = FlatStyle.Flat };
             cbPriceUnit.Items.AddRange(new object[] { "元/kg", "元/件" });
             cbPriceUnit.SelectedIndex = 0;
@@ -167,7 +167,7 @@ namespace Toolbox
             // 识别（效果图无按钮，输入框占满，回车识别）
             y += 2;
             y = AddRow(left, y, "识 别：", GlyphKind.Search, out var specHost);
-            txtSpec = new TextBox { Left = 0, Top = 3, Width = 301, Height = 30, Font = Theme.F(10.5f), BorderStyle = BorderStyle.FixedSingle };
+            txtSpec = new PlainBox { Left = 0, Top = 3, Width = 301, Height = 30, Font = Theme.F(10.5f), BorderStyle = BorderStyle.FixedSingle };
             SetCue(txtSpec, "输入尺寸自动识别，如：200*135*20");
             txtSpec.Name = "SpecBox";   // UIA AutomationId，供 CI 自动验证边打边识别
             txtSpec.KeyDown += (s, e) => { if (e.KeyCode == System.Windows.Forms.Keys.Enter) ParseSpec(true); };
@@ -310,7 +310,7 @@ namespace Toolbox
                 // dimHost 位于 left 卡片 x26：ico 0→绝对26、lab 34→60、tb 123→149，与 AddRow 固定行同列。
                 // 输入框宽 193（右缘绝对 342），单位下拉 320→绝对346、宽104→右缘450，与密度/单价行完全同网格。
                 var lab = new Label { Left = 34, Top = top + 3, Width = 78, Height = 30, Text = names[i], Font = Theme.F(12f), ForeColor = Theme.Ink, TextAlign = ContentAlignment.MiddleLeft };
-                var tb = new TextBox { Left = 123, Top = top + 3, Width = 193, Height = 30, Text = defs[i], Font = Theme.F(11f), BorderStyle = BorderStyle.FixedSingle };
+                var tb = new PlainBox { Left = 123, Top = top + 3, Width = 193, Height = 30, Text = defs[i], Font = Theme.F(11f), BorderStyle = BorderStyle.FixedSingle };
                 var cb = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(10.5f), FlatStyle = FlatStyle.Flat };
                 cb.Items.AddRange(UnitNames);
                 cb.SelectedIndex = 0;
@@ -547,11 +547,11 @@ namespace Toolbox
             };
 
             var l1 = new Label { Text = "名 称", Left = 20, Top = 84, Width = 56, Height = 30, TextAlign = ContentAlignment.MiddleLeft, ForeColor = Theme.Sub };
-            _tbName = new TextBox { Text = name ?? "", Font = Theme.F(10.5f), BorderStyle = BorderStyle.FixedSingle };
+            _tbName = new PlainBox { Text = name ?? "", Font = Theme.F(10.5f), BorderStyle = BorderStyle.FixedSingle };
             var f1 = RoundInputs.WrapField(_tbName, new Rectangle(80, 84, 274, 30));
 
             var l2 = new Label { Text = "密 度", Left = 20, Top = 122, Width = 56, Height = 30, TextAlign = ContentAlignment.MiddleLeft, ForeColor = Theme.Sub };
-            _tbDen = new TextBox
+            _tbDen = new PlainBox
             {
                 Text = density > 0 ? density.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) : "7.85",
                 Font = Theme.F(10.5f), BorderStyle = BorderStyle.FixedSingle

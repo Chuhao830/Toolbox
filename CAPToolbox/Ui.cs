@@ -731,6 +731,65 @@ namespace Toolbox
         }
     }
 
+    /// <summary>
+    /// v1.5.30：自绘输入域统一用它——「无系统蓝选区」的单行输入框。
+    /// WinForms 单行 TextBox 的选区底色取自系统 Highlight，程序无法更改（Win32 限制），
+    /// 与「主题色是唯一高亮」的规范冲突：一旦拖选/双击选词，就出现主题色 + 系统蓝两种填充。
+    /// 这里直接禁用原生选区（拖选 / 双击 / Ctrl+A / Shift+方向 均不产生选区），
+    /// 由「进入输入域后首键覆盖」承担原来“全选再输入”的习惯，编辑态只保留主题色一种填充。
+    /// </summary>
+    internal class PlainBox : TextBox
+    {
+        private bool _fresh;
+        private string _freshText;
+
+        public PlainBox()
+        {
+            BorderStyle = BorderStyle.None;   // 外框由 RoundFrame 统一提供
+        }
+
+        protected override void OnEnter(EventArgs e)
+        {
+            base.OnEnter(e);
+            _fresh = TextLength > 0;
+            _freshText = Text;
+            SelectionStart = TextLength;
+            SelectionLength = 0;
+        }
+
+        protected override void OnLeave(EventArgs e)
+        {
+            _fresh = false;
+            base.OnLeave(e);
+        }
+
+        protected override void OnKeyPress(KeyPressEventArgs e)
+        {
+            if (_fresh && e.KeyChar >= ' ')
+            {
+                _fresh = false;
+                if (Text == _freshText) { Text = ""; SelectionStart = 0; }
+            }
+            base.OnKeyPress(e);
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            const int WM_LBUTTONDBLCLK = 0x0203, WM_MOUSEMOVE = 0x0200, WM_KEYDOWN = 0x0100;
+            if (m.Msg == WM_LBUTTONDBLCLK) return;
+            if (m.Msg == WM_MOUSEMOVE && (ModifierKeys & Keys.LButton) != 0) return;
+            if (m.Msg == WM_KEYDOWN)
+            {
+                int key = m.WParam.ToInt32();
+                bool shift = (ModifierKeys & Keys.Shift) != 0;
+                bool ctrl = (ModifierKeys & Keys.Control) != 0;
+                if (ctrl && key == 0x41) return;                                  // Ctrl+A
+                if (shift && (key == 0x25 || key == 0x26 || key == 0x27 || key == 0x28 || key == 0x24 || key == 0x23)) return;
+            }
+            base.WndProc(ref m);
+        }
+    }
+
     /// <summary>递归把页面内所有 TextBox/ComboBox/NumericUpDown 就地包进圆角 RoundFrame（绝对定位与 Dock 均支持）。</summary>
     public static class RoundInputs
     {

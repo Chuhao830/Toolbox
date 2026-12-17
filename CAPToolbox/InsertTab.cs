@@ -67,7 +67,7 @@ namespace Toolbox
             _cbType.Items.AddRange(new object[] { "全部", "公制粗牙", "公制细牙", "UNC", "UNF", "火星塞" });
             _cbType.SelectedIndex = 0;
             _cbType.SelectedIndexChanged += (s, e) => LoadRows();
-            _txt = new TextBox { Left = 232, Top = 5, Width = 238, Height = 30, Font = Theme.F(10.5f), BorderStyle = BorderStyle.FixedSingle };
+            _txt = new PlainBox { Left = 232, Top = 5, Width = 238, Height = 30, Font = Theme.F(10.5f), BorderStyle = BorderStyle.FixedSingle };
             SetCue(_txt, "搜索规格，如 M6 / 1/4");
             _txt.TextChanged += (s, e) => LoadRows();
             headRight.Controls.Add(l1);
@@ -107,15 +107,20 @@ namespace Toolbox
             foreach (var c in cols) _grid.Columns.Add(c, c);
             int[] widths = { 96, 140, 100, 100, 100, 92, 92, 92, 92, 92 };
             for (int i = 0; i < widths.Length && i < _grid.Columns.Count; i++) _grid.Columns[i].Width = widths[i];
-            // v1.5.29：末尾补一列自适应填充，避免表格右侧留出白色空条（列宽总量小于卡片宽时）
-            _grid.Columns.Add(new DataGridViewTextBoxColumn
+            // v1.5.30（用户：去掉右侧多余项）：不再补空列，改成所有列按权重自适应撑满卡片宽度，
+            // 既没有多余的空列，也不会在右侧留白条。
+            int[] weights = { 105, 150, 108, 108, 108, 100, 100, 100, 100, 100 };
+            _grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+            for (int i = 0; i < _grid.Columns.Count; i++)
             {
-                HeaderText = "", Name = "spacer", ReadOnly = true, MinimumWidth = 8,
-                AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
-                SortMode = DataGridViewColumnSortMode.NotSortable
-            });
-            _grid.ColumnHeadersDefaultCellStyle.BackColor = Theme.Teal;
-            _grid.ColumnHeadersDefaultCellStyle.ForeColor = Color.White;
+                _grid.Columns[i].AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+                _grid.Columns[i].FillWeight = i < weights.Length ? weights[i] : 100;
+                _grid.Columns[i].MinimumWidth = 60;
+            }
+            // v1.5.30（用户：做 Fluent 卡片样式、严格遵守整体规范）：表头与全站表格一致——浅灰底 + 次级墨色字，
+            // 不再整条主题色实底（其它页面的表头都是 ColHeadBg，这里跟齐）
+            _grid.ColumnHeadersDefaultCellStyle.BackColor = Theme.ColHeadBg;
+            _grid.ColumnHeadersDefaultCellStyle.ForeColor = Theme.Ink2;
             _grid.ColumnHeadersDefaultCellStyle.Font = Theme.F(9.6f, FontStyle.Bold);
             _grid.ColumnHeadersDefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
             _grid.DefaultCellStyle.SelectionBackColor = Theme.Teal;

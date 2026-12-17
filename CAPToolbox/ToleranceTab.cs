@@ -124,7 +124,6 @@ namespace Toolbox
             BuildFloat();
             _map.Controls.Add(_float);
             _map.OverlayLayout = PositionFloat;
-            _map.OverlayControl = _float;   // v1.5.29：矩阵放大时逐格避让右下结果卡
             mainCard.Controls.Add(_map);
 
             // 选项卡：两行参数（查询类型/基本偏差/公差等级/公称尺寸 + 显示全部代号），右侧视图切换与图例
@@ -355,7 +354,9 @@ namespace Toolbox
             int need = MeasureFloatWidth();
             int maxW = Math.Max(372, host.ClientSize.Width - 24);
             if (need > maxW) need = maxW;
-            if (_float.Width != need) _float.Width = need;
+            var old = _float.Bounds;                       // v1.5.30：记下旧位置，搬走后让矩阵把那块重画
+            bool moved = false;
+            if (_float.Width != need) { _float.Width = need; moved = true; }
             if (_copyBtn != null)
             {
                 int cx = _float.Width - _copyBtn.Width - 8;
@@ -364,7 +365,10 @@ namespace Toolbox
             var loc = new Point(
                 Math.Max(8, host.ClientSize.Width - _float.Width - 4),
                 host.ClientSize.Height - _float.Height - 6);
-            if (_float.Location != loc) _float.Location = loc;
+            if (_float.Location != loc) { _float.Location = loc; moved = true; }
+            // 结果卡是矩阵的子控件：搬动/改宽后必须把它的旧矩形交还给父级重绘，
+            // 否则首次布局那一次留下的白块会一直挂在那儿（用户：新开时有残影）。
+            if (moved) host.Invalidate(old, false);
         }
 
         // ===================== 配合公差视图 =====================
@@ -827,10 +831,8 @@ namespace Toolbox
         private const float CW = 40, CH = 28, GX = 6, GY = 6;
         private float _totalW, _totalH;
         public bool ShowAllColumns;
-        /// <summary>右下浮动结果卡占用的高度（历史字段，v1.5.29 起改用逐格相交检测，不再整条让位）。</summary>
+        /// <summary>右下浮动结果卡占用的固定高度：矩阵按它预留底边（与卡片宽度无关，v1.5.30 起）。</summary>
         public int ReserveBottom;
-        /// <summary>需要避让的浮动控件（右下结果卡）：矩阵缩放时逐格检测，绝不让格子压到它。</summary>
-        public Control OverlayControl;
         private readonly List<RectangleF> _hit = new List<RectangleF>();
         private readonly List<string> _hitCode = new List<string>();
 
@@ -877,23 +879,17 @@ namespace Toolbox
             g.Clear(BackColor);
             _hit.Clear(); _hitCode.Clear();
 
-            // v1.5.29（用户：卡片部分整体扩大一点，注意不要遮挡数值区域）：
-            // 不再「整条底边预留高度」把矩阵整体上抬，而是从最大可用缩放往下试算，
-            // 直到没有任何格子与右下结果卡相交 —— 矩阵因此能吃满剩余高度，格子整体放大。
-            float maxScale = Math.Min((Width - 16) / _totalW, (Height - 12) / _totalH);
+            // v1.5.30（用户：框起位整体往上移、就有空间整体扩大一点、不要随着结果页变化）：
+            // 矩阵大小只由自身可用区域决定，不再逐格避让右下结果卡——
+            // 结果卡宽度随公称尺寸长短变化，避让会让整块矩阵时大时小，很乱。
+            // 现在按「固定预留底边（结果卡高度）」+「顶部 2px 起排」计算，矩阵整体上移、宽度吃满、尺寸恒定。
+            float availH = Math.Max(120, Height - 10 - ReserveBottom);
+            float maxScale = Math.Min((Width - 16) / _totalW, availH / _totalH);
             if (maxScale > 1.6f) maxScale = 1.6f;
             float scale = Math.Max(0.5f, maxScale);
-            float ox = 8f;
-            float oy = 6f;
-            var avoid = OverlayControl != null ? OverlayControl.Bounds : Rectangle.Empty;
-            for (int step = 0; step < 70; step++)
-            {
-                ox = (_totalW * scale >= Width - 20) ? 8f : (Width - _totalW * scale) / 2f;
-                if (ox < 6) ox = 6;
-                if (!HitsOverlay(scale, ox, oy, avoid)) break;
-                scale -= 0.02f;
-                if (scale <= 0.5f) { scale = 0.5f; break; }
-            }
+            float ox = (_totalW * scale >= Width - 20) ? 8f : (Width - _totalW * scale) / 2f;
+            if (ox < 6) ox = 6;
+            float oy = 2f;
 
             g.TranslateTransform(ox, oy);
             g.ScaleTransform(scale, scale);
@@ -946,27 +942,6 @@ namespace Toolbox
 
             // 矩阵绘制完成后，按当前真实尺寸校正浮动结果卡位置（_float 是本子控件，层级在矩阵之上）
             OverlayLayout?.Invoke();
-        }
-
-        /// <summary>某一缩放/偏移下，是否有格子与右下结果卡（含 6px 间隙）相交。</summary>
-        private bool HitsOverlay(float s, float ox, float oy, Rectangle avoid)
-        {
-            if (avoid.IsEmpty) return false;
-            var ar = Rectangle.Inflate(avoid, 6, 6);
-            var arF = new RectangleF(ar.X, ar.Y, ar.Width, ar.Height);
-            int x = 0;
-            foreach (var c in ActiveCols())
-            {
-                x += c.Gap;
-                for (int gr = c.G0; gr <= c.G1; gr++)
-                {
-                    int top = (gr - 1) * (int)(CH + GY);
-                    var r = new RectangleF(ox + x * s, oy + top * s, CW * s, CH * s);
-                    if (r.IntersectsWith(arF)) return true;
-                }
-                x += (int)(CW + GX);
-            }
-            return false;
         }
 
         protected override void OnMouseDown(MouseEventArgs e)
@@ -1555,7 +1530,7 @@ namespace Toolbox
             BackColor = Color.White;
             Cursor = Cursors.IBeam;
 
-            _edit = new TextBox
+            _edit = new PlainBox
             {
                 BorderStyle = BorderStyle.None,
                 Font = Theme.F(12f, FontStyle.Bold),
