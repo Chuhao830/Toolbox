@@ -1438,6 +1438,12 @@ namespace Toolbox
 
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern IntPtr GetDC(IntPtr hWnd);
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern int ReleaseDC(IntPtr hWnd, IntPtr hDC);
+        [System.Runtime.InteropServices.DllImport("gdi32.dll")]
+        private static extern bool GetTextExtentPoint32(IntPtr hdc, string s, int c, out Size sz);
         private const int EM_SETMARGINS = 0x00D3;
         private const int EC_LEFTMARGIN = 1;
         private const int EC_RIGHTMARGIN = 2;
@@ -1467,12 +1473,12 @@ namespace Toolbox
                 SendMessage(_edit.Handle, EM_SETMARGINS, (IntPtr)(EC_LEFTMARGIN | EC_RIGHTMARGIN), IntPtr.Zero);
             _edit.TextChanged += (s, e) =>
             {
-                _boxW = ProbeBoxWidth();          // v1.5.17：先按控件自己排出的文字宽定框宽（含光标余量）
-                if (_editing) SyncEditBounds();   // 输入时编辑框宽度跟随文本，避免与右侧 mm 重叠
-                // v1.5.12：控件自身宽度也随文字重算，否则长数字（如 399969）会被控件右边界裁掉、
-                // 后面的 mm 被顶出可见区。宽度按"铅笔+标签+数值+mm"重新量。
+                // v1.5.17：顺序很重要——先按控件自排宽度量出框宽，再撑开控件自身宽度，
+                // 最后才摆编辑框；否则框会被旧控件宽度裁一刀（首字被切的另一半原因）。
+                _boxW = ProbeBoxWidth();
                 int w = MeasureWidth();
                 if (w != Width) Width = w;
+                if (_editing) SyncEditBounds();   // 输入时编辑框宽度跟随文本，避免与右侧 mm 重叠
                 Invalidate();                       // 重算 mm/下划线随新数值宽度移动
                 Changed?.Invoke(this, EventArgs.Empty);
             };
@@ -1488,14 +1494,30 @@ namespace Toolbox
         }
 
         /// <summary>
-        /// v1.5.17：编辑框宽度探针。TextRenderer 量的墨迹宽与输入框（GDI Edit 控件）自己排出来的
-        /// 文字宽会差几像素，再加上尾部光标 1px，一旦超宽单行输入框就横向滚动、把第一个字推出左边界
-        /// （用户截图：值 666666 首位只剩半个 6，空闲态自绘反而正常）。
-        /// 不再靠常量猜：按基准宽摆好框，直接问控件"第 0 个字符是否还在 x>=0"，被挤出去多少补多少，最多 4 轮。
+        /// v1.5.17：按「输入框自己的 DC」量文字宽——这才是 Edit 控件内部真正的排版宽度。
+        /// TextRenderer 量的墨迹宽比它窄（实测 6 位数字差 6px），宽度只按墨迹给的后果是：
+        /// 单行输入框认为装不下，横向滚动，把第一个字推出左边界（用户截图：666666 首位只剩右半截）。
+        /// </summary>
+        private int EditSelfWidth(string text)
+        {
+            if (!_edit.IsHandleCreated || string.IsNullOrEmpty(text)) return 0;
+            IntPtr hdc = GetDC(_edit.Handle);
+            if (hdc == IntPtr.Zero) return 0;
+            try
+            {
+                Size sz;
+                return GetTextExtentPoint32(hdc, text, text.Length, out sz) ? sz.Width : 0;
+            }
+            finally { ReleaseDC(_edit.Handle, hdc); }
+        }
+
+        /// <summary>
+        /// v1.5.17：把框按基准宽摆好，问控件「第 0 个字符是否还在客户区 x>=0」。
+        /// 被横向滚动挤出去多少就补多少（兜底，最多 4 轮），并把最终宽度记进 _boxW 供 mm 落点复用。
         /// </summary>
         private int ProbeBoxWidth()
         {
-            int w = Math.Max((int)Math.Ceiling(_valW), ValueInkWidth()) + EditOverhang;
+            int w = BoxBaseWidth();
             if (!_edit.IsHandleCreated || _edit.TextLength == 0) { _boxW = w; return w; }
             int x = Math.Max(0, (int)Math.Round(_valX));
             for (int i = 0; i < 4; i++)
@@ -1509,10 +1531,16 @@ namespace Toolbox
             return w;
         }
 
+        /// <summary>编辑框基准宽度：墨迹宽与控件自排宽的较大者 + 固定外扩。</summary>
+        private int BoxBaseWidth()
+        {
+            return Math.Max(Math.Max((int)Math.Ceiling(_valW), ValueInkWidth()), EditSelfWidth(_edit.Text)) + EditOverhang;
+        }
+
         /// <summary>当前编辑框宽度（未算过时按基准宽兜底，保证 OnPaint/MeasureWidth 永不为 0）。</summary>
         private int BoxWidth()
         {
-            if (_boxW <= 0) _boxW = Math.Max((int)Math.Ceiling(_valW), ValueInkWidth()) + EditOverhang;
+            if (_boxW <= 0) _boxW = BoxBaseWidth();
             return _boxW;
         }
 
@@ -1649,7 +1677,7 @@ namespace Toolbox
         {
             // v1.5.16：编辑框宽度 = 墨迹宽 + EditOverhang（与 OnPaint/MeasureWidth 同一常量），
             // 右侧 mm 的落点据此确定，长数字边打字边撑开也不会压到单位
-            int valW = ProbeBoxWidth();          // v1.5.17：宽度带探针补量，首字不再被横向滚动推出框外
+            int valW = ProbeBoxWidth();          // v1.5.17：按控件自排宽 + 探针补量，首字不再被横向滚动推出框外
             int x = (int)Math.Round(_valX) + EditDx;
             // 单行 TextBox 设 Height=30 会被系统按字体首选高度钳到约 20px（CI 实测），若 Top=0 则
             // 文字贴行盒顶部、比 OnPaint 的 VerticalCenter 自绘数字高约 5px，进入编辑瞬间数字上跳、

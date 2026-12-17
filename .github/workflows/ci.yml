@@ -1003,26 +1003,36 @@ jobs:
             } catch { Write-Host "u: theme live test failed (non-blocking): $_" }
             # === v1.5.17 ②③：选项卡未选中发丝边 + 悬停；图例色块半径跟随直角/圆角 ===
             try {
-              # 本段自持窗口句柄，避免上游 try 内赋值失败时连坐
-              $rootV = [System.Windows.Automation.AutomationElement]::RootElement
-              $pidV = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $p4.Id)
-              $winT = $rootV.FindFirst([System.Windows.Automation.TreeScope]::Children, $pidV)
-              # 先把主题从橙点回青，保证截图对比口径一致
-              $condTl = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, "theme_teal")
-              $elTl = $winT.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condTl)
-              if ($elTl -ne $null) {
-                $rl = $elTl.Current.BoundingRectangle
-                [W32.Win32Mouse]::SetCursorPos([int]($rl.Left + $rl.Width / 2), [int]($rl.Top + $rl.Height / 2)) | Out-Null
-                Start-Sleep -Milliseconds 250
+              function Get-Win4 {
+                $rootV = [System.Windows.Automation.AutomationElement]::RootElement
+                $pidV = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $p4.Id)
+                $rootV.FindFirst([System.Windows.Automation.TreeScope]::Children, $pidV)
+              }
+              function Click-El($el) {
+                if ($null -eq $el) { return $false }
+                $r = $el.Current.BoundingRectangle
+                [W32.Win32Mouse]::SetCursorPos([int]($r.Left + $r.Width / 2), [int]($r.Top + $r.Height / 2)) | Out-Null
+                Start-Sleep -Milliseconds 300
                 [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
                 Start-Sleep -Milliseconds 60
                 [W32.Win32Mouse]::mouse_event(0x0004,0,0,0,[System.IntPtr]::Zero)
                 Start-Sleep -Seconds 2
+                return $true
               }
-              $condRn = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, "radius_round")
-              $condSq = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, "radius_square")
-              $elRn = $winT.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condRn)
-              $elSq = $winT.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condSq)
+              function Find-ByName($win, $name) {
+                if ($null -eq $win) { return $null }
+                $cd = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $name)
+                $win.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cd)
+              }
+              # 切主题会整窗重建 → UIA 元素全部失效，之后每次都要重新取窗口句柄
+              $winT = Get-Win4
+              $elTl = Find-ByName $winT "theme_teal"
+              if ($elTl -ne $null) { [void](Click-El $elTl) }
+              Start-Sleep -Milliseconds 600
+              $winT = Get-Win4
+              [void](Shot-Tab $winT $tabSet "u_14_settings_teal")
+              $winT = Get-Win4
+              $elRn = Find-ByName $winT "radius_round"
               if ($elRn -ne $null) {
                 $rr = $elRn.Current.BoundingRectangle
                 $rcx = [int]($rr.Left + $rr.Width / 2); $rcy = [int]($rr.Top + $rr.Height / 2)
@@ -1030,33 +1040,26 @@ jobs:
                 [W32.Win32Mouse]::SetCursorPos($rcx, $rcy) | Out-Null
                 Start-Sleep -Milliseconds 700
                 Save-Shot2 $p4 "u_15_opt_unsel_hover"
-                # 移到空白处：未选中卡应回到白底 + 发丝边（与主页选项卡同款）
-                [W32.Win32Mouse]::SetCursorPos(220, 14) | Out-Null
+                # 移开：未选中卡回到白底 + 发丝边（与主页选项卡同款）
+                [W32.Win32Mouse]::SetCursorPos(700, 120) | Out-Null
                 Start-Sleep -Milliseconds 700
                 Save-Shot2 $p4 "u_16_opt_unsel_idle"
-                # 切到圆角界面，回公差页看图例色块是否变成圆角
-                [W32.Win32Mouse]::SetCursorPos($rcx, $rcy) | Out-Null
-                Start-Sleep -Milliseconds 250
-                [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
-                Start-Sleep -Milliseconds 60
-                [W32.Win32Mouse]::mouse_event(0x0004,0,0,0,[System.IntPtr]::Zero)
-                Start-Sleep -Seconds 2
-                [W32.Win32Mouse]::SetCursorPos(220, 14) | Out-Null
+                # 切到圆角界面，回公差页看图例色块是否变圆角
+                [void](Click-El $elRn)
+                $winT = Get-Win4
                 $okR = Shot-Tab $winT $tabTol "u_17_legend_round"
                 Write-Host ("u: legend round shot = " + $okR)
                 # 切回直角界面，图例色块应回到 0 圆角（与其余控件一致）
-                $okS2 = Shot-Tab $winT $tabSet "u_18_settings_round_sel"
-                if ($elSq -ne $null) {
-                  $rq = $elSq.Current.BoundingRectangle
-                  [W32.Win32Mouse]::SetCursorPos([int]($rq.Left + $rq.Width / 2), [int]($rq.Top + $rq.Height / 2)) | Out-Null
-                  Start-Sleep -Milliseconds 250
-                  [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
-                  Start-Sleep -Milliseconds 60
-                  [W32.Win32Mouse]::mouse_event(0x0004,0,0,0,[System.IntPtr]::Zero)
-                  Start-Sleep -Seconds 2
-                }
-                [W32.Win32Mouse]::SetCursorPos(220, 14) | Out-Null
+                $winT = Get-Win4
+                [void](Shot-Tab $winT $tabSet "u_18_settings_round_sel")
+                $winT = Get-Win4
+                $elSq = Find-ByName $winT "radius_square"
+                [void](Click-El $elSq)
+                Start-Sleep -Milliseconds 500
+                [W32.Win32Mouse]::SetCursorPos(700, 120) | Out-Null
+                Start-Sleep -Milliseconds 400
                 Save-Shot2 $p4 "u_19_settings_square_sel"
+                $winT = Get-Win4
                 $okS3 = Shot-Tab $winT $tabTol "u_20_legend_square"
                 Write-Host ("u: legend square shot = " + $okS3)
               } else { Write-Host "u: radius_round card not found in UIA" }
