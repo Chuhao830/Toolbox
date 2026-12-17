@@ -842,6 +842,57 @@ jobs:
               }
             } catch { Write-Host "user-size UIA failed (non-blocking): $_" }
 
+            # === v1.5.16 ①：下拉列表选中高亮是否跟随主题（点开 查询类型 组合框）===
+            try {
+              [W32.Win32Mouse]::SetCursorPos(100, 157) | Out-Null
+              Start-Sleep -Milliseconds 250
+              [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
+              Start-Sleep -Milliseconds 60
+              [W32.Win32Mouse]::mouse_event(0x0004,0,0,0,[System.IntPtr]::Zero)
+              Start-Sleep -Milliseconds 900
+              Save-Shot2 $p4 "u_06_combo_open"
+              [System.Windows.Forms.SendKeys]::SendWait("{ESC}")
+              Start-Sleep -Milliseconds 400
+              Write-Host "u: combo dropdown shot done"
+            } catch { Write-Host "u: combo shot failed (non-blocking): $_" }
+
+            # === v1.5.16 ②：配合公差页公称尺寸 100 mm 是否还被输入框遮挡 ===
+            try {
+              $rootF = [System.Windows.Automation.AutomationElement]::RootElement
+              $pidF = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $p4.Id)
+              $winF = $rootF.FindFirst([System.Windows.Automation.TreeScope]::Children, $pidF)
+              $okF = $false
+              if ($winF -ne $null) {
+                $cF = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $tabFit)
+                $elsF = $winF.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cF)
+                foreach ($eF in $elsF) {
+                  $rF = $eF.Current.BoundingRectangle
+                  if ((-not $eF.Current.IsOffscreen) -and $rF.Width -gt 0) {
+                    $eF.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                    $okF = $true; break
+                  }
+                }
+              }
+              Start-Sleep -Seconds 2
+              Save-Shot2 $p4 "u_02_fit_page"
+              Write-Host ("u: fit page opened = " + $okF)
+              [W32.Win32Mouse]::SetCursorPos(392, 158) | Out-Null
+              Start-Sleep -Milliseconds 250
+              [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
+              Start-Sleep -Milliseconds 60
+              [W32.Win32Mouse]::mouse_event(0x0004,0,0,0,[System.IntPtr]::Zero)
+              Start-Sleep -Milliseconds 500
+              [System.Windows.Forms.SendKeys]::SendWait("^a")
+              Start-Sleep -Milliseconds 120
+              [System.Windows.Forms.SendKeys]::SendWait("100")
+              Start-Sleep -Milliseconds 700
+              Save-Shot2 $p4 "u_08_fit_nom_edit"
+              [W32.Win32Mouse]::SetCursorPos(220, 14) | Out-Null
+              Start-Sleep -Milliseconds 700
+              Save-Shot2 $p4 "u_09_fit_nom_idle"
+              Write-Host "u: fit nominal shots done"
+            } catch { Write-Host "u: fit nominal failed (non-blocking): $_" }
+
             # === v1.5.15 ②：设置页点橙色色板，验证主题立即生效（不重启、进程不退出）===
             try {
               $rootT = [System.Windows.Automation.AutomationElement]::RootElement
@@ -866,6 +917,13 @@ jobs:
                   Save-Shot2 $p4 "u_07_theme_orange"
                   $alive = -not $p4.HasExited
                   Write-Host ("u: theme switched to orange, process alive = " + $alive + " (title still v1.5.15 = 不重启)")
+                  # 悬停次要按钮：验证描边/底色三态颜色不同且跟随主题
+                  try {
+                    [W32.Win32Mouse]::SetCursorPos(1000, 645) | Out-Null
+                    Start-Sleep -Milliseconds 700
+                    Save-Shot2 $p4 "u_10_btn_hover_orange"
+                    Write-Host "u: button hover shot done"
+                  } catch { Write-Host "u: hover shot failed (non-blocking): $_" }
                 } else {
                   [W32.Win32Mouse]::SetCursorPos(395, 387) | Out-Null
                   Start-Sleep -Milliseconds 300

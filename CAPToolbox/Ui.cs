@@ -91,6 +91,9 @@ namespace Toolbox
 
         public static void StyleButton(Button b, bool primary = false)
         {
+            // v1.5.16：样式标记交给 RoundButton 自己按 Theme 现取颜色（原实现把 Teal 存进
+            // FlatAppearance 就固定住了，主题换色后按钮描边/悬停色不跟随）。
+            if (b is RoundButton rb0) rb0.StyleMode = primary ? 1 : 2;
             b.FlatStyle = FlatStyle.Flat;
             b.Font = F(9.5f, primary ? FontStyle.Bold : FontStyle.Regular);
             b.Cursor = Cursors.Hand;
@@ -432,7 +435,11 @@ namespace Toolbox
     {
         public int Radius = -1;
         public int EffectiveRadius => Radius < 0 ? Theme.RadiusControl : Radius;
+        /// <summary>0=自定义配色（沿用 BackColor/FlatAppearance）；1=主按钮；2=次要按钮（v1.5.16）。</summary>
+        public int StyleMode = 0;
         private bool _hover;
+        private bool _pressed;
+        private Color _fg = Color.Empty;
         public RoundButton()
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
@@ -444,7 +451,11 @@ namespace Toolbox
         }
         public void RefreshRadius() { Invalidate(); }
         protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); _hover = true; Invalidate(); }
-        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); _hover = false; Invalidate(); }
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); _hover = false; _pressed = false; Invalidate(); }
+        protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); _pressed = true; Invalidate(); }
+        protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); _pressed = false; Invalidate(); }
+        protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
+        protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
         protected override void OnEnabledChanged(EventArgs e) { base.OnEnabledChanged(e); Invalidate(); }
         protected override void OnPaint(PaintEventArgs e)
         {
@@ -453,19 +464,41 @@ namespace Toolbox
             g.PixelOffsetMode = PixelOffsetMode.Half;
             int r = EffectiveRadius;
             var rect = new RectangleF(0.5f, 0.5f, Math.Max(0, Width - 1), Math.Max(0, Height - 1));
-            Color bg = BackColor;
-            if (!Enabled) bg = Color.FromArgb(240, 241, 243);
-            else if (_hover && FlatAppearance.MouseOverBackColor != Color.Empty) bg = FlatAppearance.MouseOverBackColor;
+            Color bg, bc; int bs;
+            _fg = ForeColor;
+            if (StyleMode == 1)
+            {
+                // 主按钮：实底主题色，悬停/按下加深
+                bg = !Enabled ? Color.FromArgb(240, 241, 243) : (_hover || _pressed) ? Theme.TealDark : Theme.Teal;
+                bc = bg; bs = 0;
+                _fg = Enabled ? Color.White : Theme.Ink3;
+            }
+            else if (StyleMode == 2)
+            {
+                // 次要按钮：白底细边；悬停变浅底 + 深色边，按下实底白字——三种状态颜色都不一样
+                if (!Enabled) { bg = Color.FromArgb(240, 241, 243); bc = Theme.CardLineStrong; bs = 1; _fg = Theme.Ink3; }
+                else if (_pressed) { bg = Theme.Teal; bc = Theme.TealDark; bs = 1; _fg = Color.White; }
+                else if (_hover) { bg = Theme.TealLight; bc = Theme.TealDark; bs = 1; _fg = Theme.TealDark; }
+                else { bg = Color.White; bc = Theme.Teal; bs = 1; _fg = Theme.TealDark; }
+            }
+            else
+            {
+                bg = BackColor;
+                if (!Enabled) bg = Color.FromArgb(240, 241, 243);
+                else if (_hover && FlatAppearance.MouseOverBackColor != Color.Empty) bg = FlatAppearance.MouseOverBackColor;
+                bc = Enabled ? FlatAppearance.BorderColor : Theme.CardLineStrong;
+                bs = FlatAppearance.BorderSize;
+                if (!Enabled) _fg = Theme.Ink3;
+            }
             Color corner = Parent != null && Parent.BackColor != Color.Transparent ? Parent.BackColor : bg;
             using (var b0 = new SolidBrush(corner)) g.FillRectangle(b0, ClientRectangle);
             using (var path = Glyph.RoundedRect(rect, r))
             {
                 using (var bb = new SolidBrush(bg))
                     g.FillPath(bb, path);
-                if (FlatAppearance.BorderSize > 0)
+                if (bs > 0)
                 {
-                    Color bc = Enabled ? FlatAppearance.BorderColor : Theme.CardLineStrong;
-                    using (var p = new Pen(bc, FlatAppearance.BorderSize))
+                    using (var p = new Pen(bc, bs))
                         g.DrawPath(p, path);
                 }
             }
@@ -475,7 +508,7 @@ namespace Toolbox
         {
             bool hasImg = Image != null;
             bool hasTxt = !string.IsNullOrEmpty(Text);
-            Color fg = Enabled ? ForeColor : Theme.Ink3;
+            Color fg = _fg != Color.Empty ? _fg : (Enabled ? ForeColor : Theme.Ink3);
             if (hasImg && hasTxt)
             {
                 const int gap = 6;
@@ -574,11 +607,36 @@ namespace Toolbox
             _isCombo = isCombo;
             if (isCombo)
             {
-                _cap = new ComboCap((ComboBox)field);
+                var cb = (ComboBox)field;
+                // v1.5.16：弹出列表的选中高亮是系统蓝（不跟主题）。改成自绘项目，
+                // 选中项用 Theme.Teal 实底 + 白字，与标签选中态、按钮同一套语言。
+                if (cb.DrawMode == DrawMode.Normal)
+                {
+                    cb.DrawMode = DrawMode.OwnerDrawFixed;
+                    if (cb.ItemHeight < 20) cb.ItemHeight = 22;
+                    cb.DrawItem += DrawComboItem;
+                }
+                _cap = new ComboCap(cb);
                 Controls.Add(_cap);
                 Controls.SetChildIndex(_cap, 0);   // 盖在原生控件之上
             }
             DoLayout();
+        }
+
+        /// <summary>自绘下拉项目：选中态跟随主题色（v1.5.16）。</summary>
+        private static void DrawComboItem(object sender, DrawItemEventArgs e)
+        {
+            var cb = sender as ComboBox;
+            if (cb == null) return;
+            bool sel = (e.State & DrawItemState.Selected) != 0 && (e.State & DrawItemState.ComboBoxEdit) == 0;
+            using (var bgB = new SolidBrush(sel ? Theme.Teal : Color.White))
+                e.Graphics.FillRectangle(bgB, e.Bounds);
+            string txt = e.Index >= 0 && e.Index < cb.Items.Count ? cb.GetItemText(cb.Items[e.Index]) : cb.Text;
+            if (string.IsNullOrEmpty(txt)) return;
+            var r = new Rectangle(e.Bounds.X + 8, e.Bounds.Y, Math.Max(4, e.Bounds.Width - 10), e.Bounds.Height);
+            TextRenderer.DrawText(e.Graphics, txt, cb.Font, r, sel ? Color.White : Theme.Ink,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
+                TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
         }
 
         private void DoLayout()
