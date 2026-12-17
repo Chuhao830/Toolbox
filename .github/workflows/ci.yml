@@ -785,6 +785,7 @@ jobs:
             $bakCfg4 = $null
             if ($hadCfg4) { $bakCfg4 = Get-Content $cfg4 -Raw }
             '{"RadiusMode":"round"}' | Set-Content -Path $cfg4 -Encoding UTF8
+            $env:NOM_DEBUG = (Join-Path (Get-Location) ".build/shots/nom_debug.txt")   # 公称尺寸框几何诊断（App 只在该变量存在时写日志）
             $p4 = Start-Process -FilePath $exe -PassThru -ArgumentList "--shot-w=1266","--shot-h=833","--shot-tip"
             Start-Sleep -Seconds 16
             Save-Shot2 $p4 "u_00_tolerance"
@@ -840,9 +841,15 @@ jobs:
               Add-Type -AssemblyName System.Windows.Forms
               [System.Windows.Forms.SendKeys]::SendWait("^a")
               Start-Sleep -Milliseconds 120
-              [System.Windows.Forms.SendKeys]::SendWait("666666")
-              Start-Sleep -Milliseconds 800
+              [System.Windows.Forms.SendKeys]::SendWait("666")
+              Start-Sleep -Milliseconds 700
+              Save-Shot2 $p4 "u_21_nom_3digits_edit"
+              [System.Windows.Forms.SendKeys]::SendWait("666")
+              Start-Sleep -Milliseconds 700
               Save-Shot2 $p4 "u_12_nom_6digits_edit"
+              [System.Windows.Forms.SendKeys]::SendWait("6666")
+              Start-Sleep -Milliseconds 700
+              Save-Shot2 $p4 "u_22_nom_10digits_edit"
               [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
               Start-Sleep -Milliseconds 400
               [W32.Win32Mouse]::SetCursorPos(220, 14) | Out-Null
@@ -1030,6 +1037,16 @@ jobs:
               if ($elTl -ne $null) { [void](Click-El $elTl) }
               Start-Sleep -Milliseconds 600
               $winT = Get-Win4
+              # 上一步滚过设置页底部，先滚回顶部，否则选项卡在可视区外、按矩形点会点空
+              $wbT = $winT.Current.BoundingRectangle
+              [W32.Win32Mouse]::SetCursorPos([int]($wbT.Left + $wbT.Width / 2), [int]($wbT.Top + 260)) | Out-Null
+              Start-Sleep -Milliseconds 200
+              $wu = [BitConverter]::ToUInt32([BitConverter]::GetBytes([int32](120)), 0)
+              for ($i = 0; $i -lt 30; $i++) {
+                [W32.Win32Mouse]::mouse_event(0x0800, 0, 0, $wu, [System.IntPtr]::Zero)
+                Start-Sleep -Milliseconds 35
+              }
+              Start-Sleep -Milliseconds 600
               [void](Shot-Tab $winT $tabSet "u_14_settings_teal")
               $winT = Get-Win4
               $elRn = Find-ByName $winT "radius_round"

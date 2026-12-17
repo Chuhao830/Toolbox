@@ -1444,6 +1444,34 @@ namespace Toolbox
         private static extern int ReleaseDC(IntPtr hWnd, IntPtr hDC);
         [System.Runtime.InteropServices.DllImport("gdi32.dll")]
         private static extern bool GetTextExtentPoint32(IntPtr hdc, string s, int c, out Size sz);
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool GetScrollInfo(IntPtr hWnd, int bar, ref SCROLLINFO si);
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+        private struct SCROLLINFO { public uint cbSize; public uint fMask; public int nMin, nMax; public uint nPage; public int nPos, nTrackPos; }
+        private const int SB_HORZ = 0, SIF_RANGE = 1, SIF_PAGE = 0x10;
+
+        /// <summary>诊断日志：仅当环境变量 NOM_DEBUG 指向文件时写入（CI 取证用，正常运行时零开销）。</summary>
+        private static void Dbg(string s)
+        {
+            try
+            {
+                string path = Environment.GetEnvironmentVariable("NOM_DEBUG");
+                if (string.IsNullOrEmpty(path)) return;
+                System.IO.File.AppendAllText(path, DateTime.Now.ToString("HH:mm:ss.fff") + "  " + s + "\r\n");
+            }
+            catch { }
+        }
+
+        /// <summary>单行输入框是否已被横向滚动（nMax 超过 nPage 即文字比客户区宽）。</summary>
+        private string ScrollDbg()
+        {
+            if (!_edit.IsHandleCreated) return "no-handle";
+            var si = new SCROLLINFO();
+            si.cbSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf(typeof(SCROLLINFO));
+            si.fMask = SIF_RANGE | SIF_PAGE;
+            bool ok = GetScrollInfo(_edit.Handle, SB_HORZ, ref si);
+            return (ok ? "nMax=" + si.nMax + " nPage=" + si.nPage + " nPos=" + si.nPos : "nofinfo");
+        }
         private const int EM_SETMARGINS = 0x00D3;
         private const int EC_LEFTMARGIN = 1;
         private const int EC_RIGHTMARGIN = 2;
@@ -1693,6 +1721,11 @@ namespace Toolbox
             }
             int top = (EditHeight - realH) / 2;
             _edit.Bounds = new Rectangle(x, top, valW, realH);
+            Dbg("text=" + _edit.Text + " valX=" + _valX.ToString("F1") + " box=" + _boxW
+                + " ink=" + ValueInkWidth() + " self=" + EditSelfWidth(_edit.Text)
+                + " pos0=" + _edit.GetPositionFromCharIndex(0).X
+                + " client=" + _edit.ClientSize.Width + "x" + _edit.ClientSize.Height
+                + " " + ScrollDbg());
         }
 
         private void Commit()
