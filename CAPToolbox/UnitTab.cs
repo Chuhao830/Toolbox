@@ -134,14 +134,18 @@ namespace Toolbox
             return new[] { len, area, vol, mass, temp, speed, press };
         }
 
-        /// <summary>换算值格式化：常规量级用定点小数（最多 9 位，去尾 0），极大 / 极小时才用科学计数。</summary>
+        /// <summary>换算值格式化：按有效位给足小数（约 7 位有效数字，最多 12 位小数，去尾 0）；
+        /// 只有极大 / 极小（≥1e9 或 &lt;1e-12）才用科学计数。</summary>
         internal static string Fmt(double v)
         {
             if (double.IsNaN(v) || double.IsInfinity(v)) return "—";
-            if (Math.Abs(v) < 1e-12) return "0";
             double a = Math.Abs(v);
-            return (a >= 1e7 || a < 1e-9) ? v.ToString("0.######E+0", CultureInfo.InvariantCulture)
-                                          : v.ToString("0.#########", CultureInfo.InvariantCulture);
+            if (a < 1e-12) return "0";
+            if (a >= 1e9) return v.ToString("0.######E+0", CultureInfo.InvariantCulture);
+            int dec = 7 - (int)Math.Floor(Math.Log10(a)) - 1;
+            if (dec < 0) dec = 0;
+            if (dec > 12) dec = 12;
+            return v.ToString(dec <= 0 ? "0" : "0." + new string('#', dec), CultureInfo.InvariantCulture);
         }
 
         // ---------------- 界面 ----------------
