@@ -306,6 +306,8 @@ jobs:
                           [W32.Win32Mouse]::mouse_event(0x0004,0,0,0,[System.IntPtr]::Zero)
                           Start-Sleep -Milliseconds 500
                           Add-Type -AssemblyName System.Windows.Forms
+                          [System.Windows.Forms.SendKeys]::SendWait("^a")
+                          Start-Sleep -Milliseconds 120
                           [System.Windows.Forms.SendKeys]::SendWait("399969")
                           Start-Sleep -Milliseconds 700
                           Save-Shot "nom_long_edit"
