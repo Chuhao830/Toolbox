@@ -777,6 +777,49 @@ jobs:
             Write-Host "ROUND-MODE SMOKE DONE"
           } catch { Write-Host "round-mode block failed (non-blocking): $_" }
 
+          # === v1.5.14：用户真实窗口尺寸 1266x833 复跑（用户截图就是这个尺寸，逐像素对照用）===
+          try {
+            $folder4 = (Resolve-Path ".build/folder").Path
+            $cfg4 = Join-Path $folder4 "config.json"
+            $hadCfg4 = Test-Path $cfg4
+            $bakCfg4 = $null
+            if ($hadCfg4) { $bakCfg4 = Get-Content $cfg4 -Raw }
+            '{"RadiusMode":"round"}' | Set-Content -Path $cfg4 -Encoding UTF8
+            $p4 = Start-Process -FilePath $exe -PassThru -ArgumentList "--shot-w=1266","--shot-h=833","--shot-tip"
+            Start-Sleep -Seconds 16
+            Save-Shot2 $p4 "u_00_tolerance"
+            function Shot-Tab($win, $tabName, $file) {
+              $c = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $tabName)
+              $els = $win.FindAll([System.Windows.Automation.TreeScope]::Descendants, $c)
+              foreach ($e in $els) {
+                $r = $e.Current.BoundingRectangle
+                if ((-not $e.Current.IsOffscreen) -and $r.Width -gt 0 -and $r.Height -gt 0) {
+                  $e.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                  Start-Sleep -Seconds 2
+                  Save-Shot2 $script:p4 $file
+                  return $true
+                }
+              }
+              return $false
+            }
+            try {
+              $rootU = [System.Windows.Automation.AutomationElement]::RootElement
+              $pidU = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $p4.Id)
+              $winU = $rootU.FindFirst([System.Windows.Automation.TreeScope]::Children, $pidU)
+              if ($winU -ne $null) {
+                foreach ($pair in @(@{ n = $tabSet; f = "u_01_settings" }, @{ n = $tabMass; f = "u_11_mass" }, @{ n = $tabFit; f = "u_02_fit" })) {
+                  try {
+                    if (Shot-Tab $winU $pair.n $pair.f) { Write-Host ("user-size shot " + $pair.f + " saved") }
+                    else { Write-Host ("user-size: tab not found " + $pair.n) }
+                  } catch { Write-Host ("user-size shot failed " + $pair.f + " : $_") }
+                }
+              }
+            } catch { Write-Host "user-size UIA failed (non-blocking): $_" }
+            Stop-Process -Id $p4.Id -Force -ErrorAction SilentlyContinue
+            if ($hadCfg4) { Set-Content -Path $cfg4 -Value $bakCfg4 -Encoding UTF8 } else { Remove-Item $cfg4 -Force -ErrorAction SilentlyContinue }
+            Write-Host "USER-SIZE SMOKE DONE"
+          } catch { Write-Host "user-size block failed (non-blocking): $_" }
+
       - name: 上传启动截图
         if: always()
         uses: actions/upload-artifact@v4

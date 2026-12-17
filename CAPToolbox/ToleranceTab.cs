@@ -1125,10 +1125,14 @@ namespace Toolbox
                         var loBrush = pref ? bWhiteTxt : bSub;
                         // 上代号（粗体，主色）
                         g.DrawString(topCode, fNumB, txtBrush, new RectangleF(cell.X, cell.Y + 1, cell.Width, 16), sfC);
-                        // 横线（78%）
-                        float barX1 = cell.X + cell.Width * 0.11f, barX2 = cell.Right - cell.Width * 0.11f;
-                        float barY = cell.Y + cell.Height / 2f;
-                        g.DrawLine(pref ? penBarW : penBar, barX1, barY, barX2, barY);
+                        // 横线：v1.5.14 修「线条大小不一」——原来按 cell 宽 78% + 小数 y 用 Pen 画，
+                        // 每个格子落在不同亚像素相位，有的 1px 实、有的 2px 虚，绿格里 0xCC 白更“胖”。
+                        // 改为：长度固定左右各内缩 9px，粗细锁死 1 个设备像素（先对齐像素栅格再 FillRectangle），
+                        // 颜色统一（绿格纯白、灰格 Ink3），所有格子完全一致。
+                        float barX1 = cell.X + 9f, barX2 = cell.Right - 9f;
+                        float barDevY = (float)Math.Round((cell.Y + cell.Height / 2f) * scale) / scale;
+                        using (var barBrush = new SolidBrush(pref ? Color.White : Theme.Ink3))
+                            g.FillRectangle(barBrush, barX1, barDevY, barX2 - barX1, 1f / scale);
                         // 下代号（常规，次级灰；优先格仍为白）
                         g.DrawString(botCode, fNum, loBrush, new RectangleF(cell.X, cell.Bottom - 18, cell.Width, 16), sfC);
 
@@ -1472,13 +1476,32 @@ namespace Toolbox
                 int w = 16 + 8;                                   // 铅笔 + 间距
                 w += TextRenderer.MeasureText("公称尺寸", fLab).Width;
                 w += 12;
-                w += TextRenderer.MeasureText(string.IsNullOrEmpty(_edit.Text) ? "100" : _edit.Text, fVal).Width;
+                w += ValueInkWidth() + 6;
                 w += 8;
                 w += TextRenderer.MeasureText("mm", fUnit).Width;
-                // v1.5.13：再加 12px 余量（用户反馈 7 位数仍见“遮挡”）。GDI 在 ClearType 下的
-                // 实际墨迹宽会比 MeasureText 大 1–3px/字符，长串累计后正好压到 mm 上。
-                w += 16;
+                // 右端再留 8px 呼吸，长数字（7–9 位）时 mm 也不会贴住或压到数字
+                w += 8;
                 return w;
+            }
+        }
+
+        /// <summary>
+        /// 数值墨迹宽度。v1.5.14：改成「整串量 + 逐字量取大」再 +6 冗余——GDI 在 ClearType 下
+        /// 逐字步进累计会比整串 MeasureText 宽，7 位以上正好把末位顶到框外（用户截图 3669366 只露出 3669）。
+        /// 逐字累加能覆盖这种舍入差，取两者最大值最稳。
+        /// </summary>
+        private int ValueInkWidth()
+        {
+            string val = string.IsNullOrEmpty(_edit.Text) ? "100" : _edit.Text;
+            using (var fVal = Theme.F(12f, FontStyle.Bold))
+            {
+                int whole = TextRenderer.MeasureText(val, fVal, Size.Empty, NoPad).Width;
+                int perChar = 0;
+                foreach (char ch in val)
+                {
+                    perChar += TextRenderer.MeasureText(ch.ToString(), fVal, Size.Empty, NoPad).Width;
+                }
+                return Math.Max(whole, perChar);
             }
         }
 
@@ -1511,7 +1534,8 @@ namespace Toolbox
                 string val = string.IsNullOrEmpty(_edit.Text) ? "100" : _edit.Text;
                 var szVal = TextRenderer.MeasureText(g, val, fVal, Size.Empty, NoPad);
                 _valX = x;
-                _valW = szVal.Width;
+                // v1.5.14：mm 的落点用「整串/逐字取大」的墨迹宽，长串下 mm 不会压到末位数字
+                _valW = Math.Max(szVal.Width, ValueInkWidth());
                 _valueRect = new RectangleF(x - 3, 0, _valW + 6, rowH);
 
                 // 非编辑态才自绘数值与下划线；编辑态由同位置 TextBox 接管（白底盖住，避免重影/穿线）。
@@ -1571,12 +1595,8 @@ namespace Toolbox
         /// <summary>按当前文本宽度同步编辑框 Bounds（左缘固定为 _valX，宽度跟随文本，避免与 mm 重叠）。</summary>
         private void SyncEditBounds()
         {
-            int valW;
-            using (var fVal = Theme.F(12f, FontStyle.Bold))
-            {
-                string val = string.IsNullOrEmpty(_edit.Text) ? "100" : _edit.Text;
-                valW = TextRenderer.MeasureText(val, fVal, Size.Empty, NoPad).Width;
-            }
+            // v1.5.14：编辑框宽度按「整串/逐字取大」+10，边打字边撑开，7–9 位不会露出半截
+            int valW = ValueInkWidth() + 4;
             int x = (int)Math.Round(_valX) + EditDx;
             // 单行 TextBox 设 Height=30 会被系统按字体首选高度钳到约 20px（CI 实测），若 Top=0 则
             // 文字贴行盒顶部、比 OnPaint 的 VerticalCenter 自绘数字高约 5px，进入编辑瞬间数字上跳、

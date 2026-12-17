@@ -128,7 +128,7 @@ namespace Toolbox
                 // CI 专用：把提示条打成常驻，任何一张截图都能核对它在标题右侧的位置
                 var tt = new System.Windows.Forms.Timer { Interval = 800 };
                 tt.Tick += (s2, e2) =>
-                    HeaderPanel.ShowTipGlobal("已复制：Φ60 H7 的上极限偏差 +0.030，下极限偏差 0.000；最大尺寸 60.030 mm");
+                    HeaderPanel.ShowTipGlobal("已复制：Φ100 H6：上偏差 +0.022，下偏差 0；最大 100.022 mm，最小 100.000 mm");
                 tt.Start();
             }
             if (_shotWidth <= 0) return;
@@ -400,8 +400,9 @@ namespace Toolbox
             Color fill, border;
             if (Active)
             {
-                fill = Theme.TealLl;                                                        // 选中：浅青底
-                border = Color.FromArgb(0x80, Theme.Teal.R, Theme.Teal.G, Theme.Teal.B);    // 青绿描边
+                // v1.5.14（用户选 A 方案）：选中态整块填充主题深青、白字，与未选中白卡形成块面级差异
+                fill = Theme.Teal;
+                border = Theme.TealDark;
             }
             else if (_hover)
             {
@@ -420,8 +421,8 @@ namespace Toolbox
                 using (var bp = new Pen(border, 1f)) g.DrawPath(bp, path);
             }
 
-            // ===== 文字：选中青绿粗体，未选中深灰常规（v1.5.13 去掉数字与圆点后水平居中） =====
-            Color tc = Active ? Theme.TealDark : TabInactiveText;
+            // ===== 文字：选中＝白字粗体（压在深青实底上），未选中＝深灰常规（v1.5.13 去掉数字与圆点后水平居中） =====
+            Color tc = Active ? Color.White : TabInactiveText;
             using (var tf = Theme.F(10.5f, Active ? FontStyle.Bold : FontStyle.Regular))
             using (var tb = new SolidBrush(tc))
             {

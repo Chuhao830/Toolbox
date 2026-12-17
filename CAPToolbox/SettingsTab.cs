@@ -77,14 +77,17 @@ namespace Toolbox
                     bool sel = AppConfig.Current.Theme == AppConfig.Themes[idx].Key;
                     if (sel)
                     {
-                        using (var pen = new Pen(Theme.Teal, 2.2f))
-                            e.Graphics.DrawEllipse(pen, 1.5f, 1.5f, 23f, 23f);
-                        using (var f = Theme.F(10f, FontStyle.Bold))
-                        using (var fb = new SolidBrush(Color.White))
-                        {
-                            var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-                            e.Graphics.DrawString("✓", f, fb, new RectangleF(2, 2, 22, 22), sf);
-                        }
+                        // v1.5.14：原来用 10pt 字体画“✓”，在 22px 圆里又细又糊（用户反馈“勾太模糊”）。
+                        // 改为矢量勾：2px 白线 + 圆头线帽 + 内圈 1px 半透明白环，任何底色上都清楚。
+                        using (var ring = new Pen(Color.FromArgb(0x59, 0xFF, 0xFF, 0xFF), 1f))
+                            e.Graphics.DrawEllipse(ring, 4.5f, 4.5f, 17f, 17f);
+                        using (var tick = new Pen(Color.White, 2f) { StartCap = System.Drawing.Drawing2D.LineCap.Round, EndCap = System.Drawing.Drawing2D.LineCap.Round, LineJoin = System.Drawing.Drawing2D.LineJoin.Round })
+                            e.Graphics.DrawLines(tick, new[]
+                            {
+                                new PointF(8.4f, 13.2f),
+                                new PointF(11.6f, 16.4f),
+                                new PointF(17.6f, 9.4f)
+                            });
                     }
                 };
                 sw.Click += (s, e) => SelectTheme(AppConfig.Themes[idx].Key);
@@ -201,13 +204,20 @@ namespace Toolbox
                 title.Left = colX;
                 sub.Left = colX;
 
-                leftCol.Location = new Point(colX, 66);
+                // v1.5.14：首卡 y 不再写死 66，改成「副标题底部 + GAP」的顺序布局——
+                // 原来 66 与副标题实际底部只差 3px（几乎贴住），而任何字号/DPI 变化都会把它顶成一片空白。
+                // 现在标题→首卡的间距和卡片之间的间距是同一个 GAP，永久一致。
+                title.Top = 12;
+                sub.Top = title.Bottom + 2;
+                int cardsY = sub.Bottom + GAP;
+
+                leftCol.Location = new Point(colX, cardsY);
                 leftCol.Size = new Size(colW, LeftH);
                 appearance.Size = new Size(colW, AppH);
                 trayCard.Location = new Point(0, TrayY);
                 trayCard.Size = new Size(colW, TrayH);
 
-                rightCol.Location = new Point(colX, 66 + LeftH + GAP);
+                rightCol.Location = new Point(colX, cardsY + LeftH + GAP);
                 rightCol.Size = new Size(colW, RightH);
                 dataCard.Size = new Size(colW, DataH);
                 aboutCard.Location = new Point(0, AboutY);
@@ -222,7 +232,7 @@ namespace Toolbox
                     _radiusOpts[i].Size = new Size(optW, optH);
                 }
 
-                scroll.AutoScrollMinSize = new Size(0, 66 + LeftH + GAP + RightH + M);
+                scroll.AutoScrollMinSize = new Size(0, cardsY + LeftH + GAP + RightH + M);
                 thinBar.Bounds = new Rectangle(Math.Max(0, ClientSize.Width - thinBar.Width), 0, thinBar.Width, ClientSize.Height);
                 thinBar.BringToFront();
             }

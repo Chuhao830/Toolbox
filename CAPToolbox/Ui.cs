@@ -128,10 +128,14 @@ namespace Toolbox
             try
             {
                 Clipboard.SetText(text);
+                // v1.5.13：优先在顶端标题右侧提示，不压内容区。v1.5.14：这里不再砍到 40 字——
+                // 头条右侧有整条空白可用，砍字会让“…”出现在明明放得下的地方。
+                // 粘贴内容保持完整；仅在“提示条”里去掉末尾的「（依据 GB/T …）」长串，尽量不出现省略号。
+                string shown = System.Text.RegularExpressions.Regex.Replace(text, @"\s*（依据[^）]*）\s*$", "");
+                if (HeaderPanel.ShowTipGlobal("已复制：" + shown)) return;
                 string shortText = "已复制：" + (text.Length > 40 ? text.Substring(0, 40) + "…" : text);
-                if (HeaderPanel.ShowTipGlobal(shortText)) return;   // v1.5.13：优先在顶端标题右侧提示，不压内容区
                 var tip = new ToolTip();
-                tip.Show("已复制：" + (text.Length > 40 ? text.Substring(0, 40) + "…" : text), owner, 0, 0, 1200);
+                tip.Show(shortText, owner, 0, 0, 1200);
                 var t = new Timer { Interval = 1200 };
                 t.Tick += (s, e) => { tip.Hide(owner); t.Stop(); t.Dispose(); tip.Dispose(); };
                 t.Start();
@@ -324,8 +328,11 @@ namespace Toolbox
                 int titleW;
                 using (var ft = Theme.F(15f, FontStyle.Bold))
                     titleW = TextRenderer.MeasureText(Title ?? "", ft).Width;
-                float tx = 18 + titleW + 18;
-                Color c = Theme.Teal;
+                // v1.5.14：用户要求“改黑色字、右边还有大量空间就尽量多显示”——
+                // 起点仍紧贴标题右侧 14px，右端一直放到窗口内边距 14px，正文用正文黑（Theme.Ink）而非主题青。
+                float tx = 18 + titleW + 14;
+                const int TipRightPad = 14;
+                Color c = Theme.Ink;
                 var blended = Color.FromArgb(
                     255,
                     (int)(Theme.PageBg.R + (c.R - Theme.PageBg.R) * ta),
@@ -340,7 +347,7 @@ namespace Toolbox
                         Trimming = StringTrimming.EllipsisCharacter,
                         FormatFlags = StringFormatFlags.NoWrap
                     };
-                    g.DrawString(_tipText, f, b, new RectangleF(tx, 0, Math.Max(20, Width - tx - 18), Height), sf);
+                    g.DrawString(_tipText, f, b, new RectangleF(tx, 0, Math.Max(20, Width - tx - TipRightPad), Height), sf);
                 }
             }
             base.OnPaint(e);
