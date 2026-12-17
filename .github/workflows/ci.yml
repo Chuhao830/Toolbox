@@ -616,6 +616,31 @@ jobs:
             $p3 = Start-Process -FilePath $exe -PassThru -ArgumentList "--shot-w=$winW","--shot-h=$winH"
             Start-Sleep -Seconds 16
             Save-Shot2 $p3 "rd_00_tolerance"
+            # 圆角态：螺纹查询 / 质量计算 两页（补齐"各大页面两套截图"）
+            try {
+              $rootRT = [System.Windows.Automation.AutomationElement]::RootElement
+              $pidRT = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $p3.Id)
+              $winRT = $rootRT.FindFirst([System.Windows.Automation.TreeScope]::Children, $pidRT)
+              if ($winRT -ne $null) {
+                foreach ($pair in @(@{ n = $tabThr; f = "rd_10_thread" }, @{ n = $tabMass; f = "rd_11_mass" })) {
+                  try {
+                    $condT = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $pair.n)
+                    $elsT = $winRT.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condT)
+                    $elT = $null
+                    foreach ($eT in $elsT) {
+                      $rrT = $eT.Current.BoundingRectangle
+                      if ((-not $eT.Current.IsOffscreen) -and $rrT.Width -gt 0 -and $rrT.Height -gt 0) { $elT = $eT; break }
+                    }
+                    if ($elT -ne $null) {
+                      $elT.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                      Start-Sleep -Seconds 2
+                      Save-Shot2 $p3 $pair.f
+                      Write-Host ("round tab shot " + $pair.f + " saved")
+                    }
+                  } catch { Write-Host ("round tab shot failed " + $pair.f + " : $_") }
+                }
+              }
+            } catch { Write-Host "round tabs UIA failed (non-blocking): $_" }
             $rootR = [System.Windows.Automation.AutomationElement]::RootElement
             $pidR = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $p3.Id)
             $winR = $rootR.FindFirst([System.Windows.Automation.TreeScope]::Children, $pidR)

@@ -97,7 +97,6 @@ namespace Toolbox
         private int ThumbH => Math.Max(MinThumbH, (int)Math.Round(TrackLen * (double)ViewH / ContentH));
 
         /// <summary>把覆盖层钉在可视右缘（子控件坐标随滚动位移，需反向补偿）。</summary>
-        private int _syncLogCount;
         private void SyncThumb()
         {
             if (_thumb == null || _timer == null) return;
@@ -109,17 +108,14 @@ namespace Toolbox
                 _alpha = 0;
                 return;
             }
-            _thumb.Left = Math.Max(0, ClientSize.Width - TrackW);
+            _thumb.Left = Math.Max(0, ClientSize.Width - TrackW - 6);   // 距右缘内缩 6px，悬浮感更强、不被边框吃掉
             _thumb.Top = -AutoScrollPosition.Y;      // 抵消滚动位移 → 视觉固定在右侧
             _thumb.Height = ViewH;
             _thumb.Invalidate();
-            if (_syncLogCount++ < 12)
-                DiagLog.Write("[ThinScroll] sync L=" + _thumb.Left + " T=" + _thumb.Top + " H=" + _thumb.Height + " alpha=" + _alpha + " vis=" + _thumb.Visible);
         }
 
         private void ShowBar()
         {
-            DiagLog.Write("[ThinScroll] ShowBar scrollable=" + Scrollable + " visible=" + _thumb.Visible);
             if (Scrollable <= 0) return;
             if (!_thumb.Visible) { SyncThumb(); _thumb.Visible = true; _thumb.BringToFront(); }
             _alpha = MaxAlpha;
@@ -149,7 +145,6 @@ namespace Toolbox
             }
         }
 
-        private int _paintLogCount;
         private void PaintThumb(PaintEventArgs e)
         {
             var g = e.Graphics;
@@ -160,8 +155,6 @@ namespace Toolbox
             int pos = (int)Math.Round(span * (-AutoScrollPosition.Y / (double)Scrollable));
             pos = Math.Max(0, Math.Min(span, pos));
 
-            if (_paintLogCount++ < 6)
-                DiagLog.Write("[ThinScroll] paint alpha=" + _alpha + " pos=" + pos + " h=" + h + " W=" + Width);
             var rect = new RectangleF(2, pos + 4, ThumbW, h);
             int r = Theme.CornerRadius > 0 ? ThumbRadius : 0;
 
