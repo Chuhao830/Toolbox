@@ -647,6 +647,17 @@ jobs:
             # 圆角态：配合页
             try {
               if ($winR -ne $null) {
+                # 先切回公差页（上面已切到螺纹/质量页截图），否则配合页开关不可见
+                try {
+                  $tolCondR = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $tabTol)
+                  $tolElsR = $winR.FindAll([System.Windows.Automation.TreeScope]::Descendants, $tolCondR)
+                  foreach ($te in $tolElsR) {
+                    $tr = $te.Current.BoundingRectangle
+                    if ((-not $te.Current.IsOffscreen) -and $tr.Width -gt 0 -and $tr.Height -gt 0) {
+                      $te.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep -Seconds 2; break
+                    }
+                  }
+                } catch { Write-Host "round back-to-tolerance failed: $_" }
                 $fitCondR = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $tabFit)
                 $fitElsR = $winR.FindAll([System.Windows.Automation.TreeScope]::Descendants, $fitCondR)
                 $fitElR = $null
