@@ -24,7 +24,7 @@ namespace Toolbox
         public static Color Line2 = Color.FromArgb(0xE9, 0xEE, 0xF0);
         // v1.5.3：Arous 风格卡片化 token——灰底 + 白卡 + 1px 中性细边 + 12px 圆角 + 充足留白
         public static Color PageBg = Color.FromArgb(0xF3, 0xF3, 0xF3);    // 窗口灰底（Arous window-bg）
-        public static Color CardLine = Color.FromArgb(0xE6, 0xE7, 0xEA);  // 卡片 1px 细边
+        public static Color CardLine = Color.FromArgb(0xEC, 0xEC, 0xEC);  // 卡片 1px 细边（v1.5.9 D4：由 E6E7EA 减淡到 Fluent 发丝边 ≈rgba(0,0,0,0.075)）
         public static Color CardLineStrong = Color.FromArgb(0xD4, 0xD6, 0xDB); // 分隔线 / 输入下划线
         public static Color Ink2 = Color.FromArgb(0x5B, 0x5F, 0x6D);       // 次级文字
         public static Color Ink3 = Color.FromArgb(0x8E, 0x92, 0xA0);      // 弱化文字 / 图标
@@ -153,23 +153,55 @@ namespace Toolbox
         [DllImport("dwmapi.dll")]
         private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int val, int size);
 
-        /// <summary>Win11 系统级窗口圆角；Win10 调用无效（忽略返回值）。mode: 0默认 1直角 2圆角。</summary>
+        [DllImport("gdi32.dll")]
+        private static extern IntPtr CreateRoundRectRgn(int l, int t, int r, int b, int w, int h);
+
+        /// <summary>
+        /// v1.5.9 D7/D15：两态都灭掉系统圆角（DONOTROUND），避免与 DWM 8px 叠成双圆角；
+        /// 圆角态由程序自绘 6 裁剪 Region（与卡片统一），直角态清除 Region。不再按系统判断。
+        /// </summary>
         public static void ApplyWindowCorner(Form form, string radiusMode)
         {
             try
             {
-                int pref = radiusMode == "square" ? 1 : radiusMode == "round" ? 2 : 0;
+                int pref = 1; /* DWMWCP_DONOTROUND：两态都交给自绘 */
                 int hr = DwmSetWindowAttribute(form.Handle, 33 /*DWMWA_WINDOW_CORNER_PREFERENCE*/, ref pref, sizeof(int));
-                DiagLog.Write("DWM 圆角偏好=" + pref + " hr=0x" + hr.ToString("X8"));
+                DiagLog.Write("DWM 圆角偏好=1(自绘) hr=0x" + hr.ToString("X8"));
             }
             catch (Exception ex) { DiagLog.Write("DWM 圆角设置失败(忽略): " + ex.Message); }
+            ApplyWindowRegion(form, radiusMode == "round" ? 6 : 0);
+        }
+
+        /// <summary>窗口外框自绘圆角：radius&gt;0 时用圆角 Region 裁剪窗体（硬边，不做 layered window）。</summary>
+        public static void ApplyWindowRegion(Form form, int radius)
+        {
+            try
+            {
+                if (form == null || form.Width <= 0 || form.Height <= 0) return;
+                if (radius <= 0)
+                {
+                    if (form.Region != null) { form.Region.Dispose(); form.Region = null; }
+                    return;
+                }
+                IntPtr hRgn = CreateRoundRectRgn(0, 0, form.Width + 1, form.Height + 1, radius * 2, radius * 2);
+                if (hRgn == IntPtr.Zero) return;
+                var rgn = Region.FromHrgn(hRgn);
+                if (form.Region != null) form.Region.Dispose();
+                form.Region = rgn;
+            }
+            catch (Exception ex) { DiagLog.Write("窗口圆角 Region 失败(忽略): " + ex.Message); }
+        }
+
+        /// <summary>窗体尺寸变化时按当前形态重算外框圆角（Region 不会自动跟随尺寸）。</summary>
+        public static void RefreshWindowRegion(Form form)
+        {
+            try { ApplyWindowRegion(form, CornerRadius > 0 ? 6 : 0); } catch { }
         }
 
         /// <summary>
-        /// 全局圆角基准半径（px）。v1.5.4 由 12 调整为更克制精致的 6：
-        /// round=6（圆角界面 / Win11 跟随）；square=0（直角界面 / Win10 跟随）；
-        /// auto 由 AppConfig.EffectiveRadius 按系统判定（Win11=round，Win10=square）。
-        /// 所有控件半径只允许从本属性与下方 Radius* 派生，禁止再写死 9f/10f/4f/6f。
+        /// 全局圆角基准半径（px）：单一令牌，v1.5.9 起只有两态——
+        /// round（圆角界面）=6、square（直角界面）=0；所有控件半径只允许从本属性与下方 Radius* 派生，
+        /// 禁止再写死 9f/10f/4f/6f，也禁止为直角另做一套分支（那正是历史遗漏的根源）。
         /// </summary>
         public static int CornerRadius
         {
@@ -180,10 +212,10 @@ namespace Toolbox
             }
         }
 
-        // 语义化派生半径：圆角态按层级等比缩小，直角态全部为 0（与全局基准联动）。
-        public static int RadiusCard    => CornerRadius;                                   // 6 主卡片 / 大容器 / 窗口内卡
-        public static int RadiusPanel   => CornerRadius > 0 ? Math.Max(0, CornerRadius - 1) : 0; // 5 结果面板 / 提示条 / 选项卡
-        public static int RadiusControl => CornerRadius > 0 ? Math.Max(0, CornerRadius - 2) : 0; // 4 按钮 / 输入框 / 下拉 / 分段
+        // 语义化派生半径（D12–D17）：圆角态卡片 6 / 面板 5 / 控件 4 / 小件 3；直角态全部为 0（与全局基准联动）。
+        public static int RadiusCard    => CornerRadius;                                   // 6 主卡片 / 表格外框（D12）/ 窗口内卡
+        public static int RadiusPanel   => CornerRadius > 0 ? Math.Max(0, CornerRadius - 1) : 0; // 5 结果面板 / 选项卡
+        public static int RadiusControl => CornerRadius > 0 ? Math.Max(0, CornerRadius - 2) : 0; // 4 按钮 / 输入框 / 下拉 / 分段 / 提示条（D13）/ 进度条（D14）
         public static int RadiusSmall   => CornerRadius > 0 ? Math.Max(0, CornerRadius - 3) : 0; // 3 色块 / 复选框 / 小图标钮 / 矩阵格
 
         /// <summary>设置切换后递归刷新整棵控件树：所有自绘控件按新半径重绘，实现直角/圆角实时生效。</summary>
@@ -203,6 +235,7 @@ namespace Toolbox
                 else if (c is RoundFrame rf) rf.RefreshRadius();
                 else if (c is RoundButton rb) rb.RefreshRadius();
                 else if (c is RoundCheckBox rc) rc.RefreshRadius();
+                else if (c is ThinScroll ts) ts.RefreshRadius();
             }
             catch { }
         }
@@ -292,7 +325,7 @@ namespace Toolbox
                 using (var b0 = new SolidBrush(corner))
                     g.FillRectangle(b0, ClientRectangle);
                 var rect = new RectangleF(0.5f, 0.5f, Math.Max(0, Width - 1), Math.Max(0, Height - 1));
-                using (var path = Glyph.RoundedRect(rect, Theme.RadiusPanel))
+                using (var path = Glyph.RoundedRect(rect, Theme.RadiusControl))
                 using (var b = new SolidBrush(Theme.TipBg))
                 using (var p = new Pen(Theme.TipLine, 1f))
                 {

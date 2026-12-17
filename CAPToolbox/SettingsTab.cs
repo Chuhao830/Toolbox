@@ -7,16 +7,15 @@ using System.Windows.Forms;
 
 namespace Toolbox
 {
-    /// <summary>设置（定稿效果图 06）：界面外观（圆角跟随系统/直角/圆角 + 主题色 + 托盘开关）、数据便携、关于。</summary>
+    /// <summary>设置（v1.5.9）：界面外观（直角 / 圆角两态手动切换，去掉跟随系统 + 主题色）、托盘开关、数据便携、关于。</summary>
     public class SettingsTab : UserControl
     {
         public event Action AppearanceChanged;
 
-        private readonly Panel[] _radiusOpts = new Panel[3];
-        private readonly Label[] _radiusTitles = new Label[3];
+        private readonly Panel[] _radiusOpts = new Panel[2];   // v1.5.9：只有直角 / 圆角两态（去掉跟随系统）
         private readonly Panel[] _swatches = new Panel[5];
         private CheckBox _chkTray;
-        private Label _lblSysNote, _lblCurTheme;
+        private Label _lblCurTheme;
 
         public SettingsTab()
         {
@@ -28,7 +27,7 @@ namespace Toolbox
 
         private void BuildUi()
         {
-            var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Theme.PageBg };
+            var scroll = new ThinScroll { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Theme.PageBg };
 
             var title = new Label { Text = "设置", Left = 28, Top = 18, AutoSize = true, Font = Theme.F(16f, FontStyle.Bold), ForeColor = Theme.Ink };
             var sub = new Label { Text = "界面外观、便携数据存储与版本信息；偏好仅保存在程序目录，不写入系统盘或注册表。", Left = 28, Top = 50, AutoSize = true, Font = Theme.F(9.2f), ForeColor = Theme.Sub };
@@ -36,13 +35,11 @@ namespace Toolbox
 
             // 左列：界面外观卡
             var leftCol = new Panel { Left = 28, Top = 82, Width = 620, Height = 560, BackColor = Theme.PageBg };
-            var appearance = MakeCard(leftCol, 0, 0, 620, 300, "界面外观", "窗口与控件的圆角风格，默认「跟随系统」，也可手动强制指定。", GlyphKind.Gear);
+            var appearance = MakeCard(leftCol, 0, 0, 620, 300, "界面外观", "窗口与控件的圆角风格：直角 / 圆角两态手动切换，切换后立即生效。", GlyphKind.Gear);
 
-            // 三个圆角选项
-            string[] keys = { "auto", "square", "round" };
-            string[] names = { "跟随系统", "直角界面", "圆角界面" };
-            string[] descs = { "自动识别 Windows：Win10 直角，Win11 圆角", "窗口、按钮、表格、卡片统一直角", "Win11 风格圆角；Win10 下由系统/控件自绘" };
-            for (int i = 0; i < 3; i++)
+            // 两个圆角选项（v1.5.9 去掉「跟随系统」）
+            string[] keys = { "square", "round" };
+            for (int i = 0; i < 2; i++)
             {
                 int idx = i;
                 var opt = new Panel
@@ -56,36 +53,9 @@ namespace Toolbox
                 appearance.Controls.Add(opt);
             }
 
-            // v1.5.4：系统判定改为「一行摘要常驻 + 详情按需查看」（原两行长说明常驻冗余）；圆角容器跟随全局
-            var sysNoteCard = new RoundPanel
-            {
-                Left = 18, Top = 160, Width = 584, Height = 40,
-                Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right,
-                FillColor = Theme.HeadBg, BorderColor = Theme.CardLineStrong, Radius = -1,
-                Padding = new Padding(12, 0, 8, 0)
-            };
-            _lblSysNote = new Label
-            {
-                Dock = DockStyle.Fill, AutoSize = false,
-                BackColor = Theme.HeadBg, ForeColor = Theme.Ink,
-                Font = Theme.F(9.0f), BorderStyle = BorderStyle.None,
-                TextAlign = ContentAlignment.MiddleLeft,
-                Padding = new Padding(0, 0, 58, 0)   // 给右侧「详情」按钮留位
-            };
-            var btnSysDetail = new RoundButton
-            {
-                Text = "详情", Left = 524, Top = 7, Width = 52, Height = 26,
-                Anchor = AnchorStyles.Top | AnchorStyles.Right,
-                Font = Theme.F(8.8f, FontStyle.Bold)
-            };
-            Theme.StyleButton(btnSysDetail, false);
-            btnSysDetail.Click += (s, e) => MessageBox.Show(BuildSysNoteDetail(), "跟随系统判定", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            sysNoteCard.Controls.Add(_lblSysNote);
-            sysNoteCard.Controls.Add(btnSysDetail);
-            appearance.Controls.Add(sysNoteCard);
 
-            // 主题色（系统判定卡收紧为单行后上移）
-            var themeLab = new Label { Text = "主题色", Left = 18, Top = 214, AutoSize = true, Font = Theme.F(9.6f, FontStyle.Bold), ForeColor = Theme.Ink };
+            // 主题色（v1.5.9：系统判定卡删除后上移到 y=178）
+            var themeLab = new Label { Text = "主题色", Left = 18, Top = 178, AutoSize = true, Font = Theme.F(9.6f, FontStyle.Bold), ForeColor = Theme.Ink };
             appearance.Controls.Add(themeLab);
             for (int i = 0; i < AppConfig.Themes.Length; i++)
             {
@@ -93,7 +63,7 @@ namespace Toolbox
                 // v1.5.4：色板改圆形（Panel 白底与卡片融合，Paint 自绘圆；原 Panel 矩形背景把圆盖成直角方块）
                 var sw = new Panel
                 {
-                    Left = 84 + i * 38, Top = 210, Width = 26, Height = 26,
+                    Left = 84 + i * 38, Top = 174, Width = 26, Height = 26,
                     BackColor = Color.White,
                     Cursor = Cursors.Hand, Tag = AppConfig.Themes[i].Key
                 };
@@ -120,7 +90,7 @@ namespace Toolbox
                 _swatches[i] = sw;
                 appearance.Controls.Add(sw);
             }
-            _lblCurTheme = new Label { Left = 280, Top = 214, AutoSize = true, Font = Theme.F(8.8f), ForeColor = Theme.Sub };
+            _lblCurTheme = new Label { Left = 280, Top = 178, AutoSize = true, Font = Theme.F(8.8f), ForeColor = Theme.Sub };
             appearance.Controls.Add(_lblCurTheme);
 
             // 托盘开关卡（单列布局下位于外观卡下方，y 由 LayoutSettings 统一重排）
@@ -163,7 +133,7 @@ namespace Toolbox
             });
             AddDataRow(dataCard, 18, 128, "配置文件", ".\\config.json", "界面圆角、主题色、托盘等偏好（自动保存）", "恢复默认", () =>
             {
-                if (MessageBox.Show("确定恢复全部设置为默认值吗？（圆角=跟随系统、主题=青绿、托盘=开）", "恢复默认",
+                if (MessageBox.Show("确定恢复全部设置为默认值吗？（圆角=直角界面、主题=青绿、托盘=开）", "恢复默认",
                         MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
                 {
                     AppConfig.Current = new AppConfig();
@@ -214,10 +184,10 @@ namespace Toolbox
             {
                 int W = scroll.ClientSize.Width;
                 const int M = 28, GAP = 16;
-                const int AppH = 256;    // 外观卡（系统判定收紧为单行后）
-                const int TrayY = 272;   // 托盘卡在 leftCol 内的 y（AppH + GAP）
+                const int AppH = 216;    // 外观卡（v1.5.9：两选项 + 主题色，无系统判定行）
+                const int TrayY = 232;   // 托盘卡在 leftCol 内的 y（AppH + GAP）
                 const int TrayH = 122;
-                const int LeftH = TrayY + TrayH;                 // 394
+                const int LeftH = TrayY + TrayH;                 // 354
                 const int DataH = 210;
                 const int AboutY = 226;
                 const int AboutH = 316;
@@ -242,9 +212,9 @@ namespace Toolbox
                 aboutCard.Location = new Point(0, AboutY);
                 aboutCard.Size = new Size(colW, AboutH);
 
-                // 三个模式选项卡等宽填满外观卡（原固定 184 宽，卡片加宽后右侧留白）
+                // 两个形态选项卡等宽填满外观卡（v1.5.9：去掉跟随系统后为两列）
                 const int optPad = 18, optGap = 12, optTop = 60, optH = 92;
-                int optW = (colW - 2 * optPad - 2 * optGap) / 3;
+                int optW = (colW - 2 * optPad - optGap) / 2;
                 for (int i = 0; i < _radiusOpts.Length; i++)
                 {
                     _radiusOpts[i].Location = new Point(optPad + i * (optW + optGap), optTop);
@@ -330,8 +300,8 @@ namespace Toolbox
                 }
             }
 
-            string[] names = { "跟随系统", "直角界面", "圆角界面" };
-            string[] descs = { "自动识别：Win10 直角，Win11 圆角", "窗口、按钮、表格统一直角", "Win11 风格圆角；Win10 控件自绘" };
+            string[] names = { "直角界面", "圆角界面" };
+            string[] descs = { "全部锐角：窗口、卡片、按钮、表格、进度条统一 0 圆角", "Fluent 卡片：卡片 6px、控件 4px，窗口外框同步 6px 圆角" };
             using (var tf = Theme.F(10.6f, FontStyle.Bold))
             using (var tb = new SolidBrush(sel ? Theme.TealDark : Theme.Ink))
                 g.DrawString(names[idx], tf, tb, 12, 11);
@@ -345,11 +315,11 @@ namespace Toolbox
 
         private void SelectRadius(string mode)
         {
+            if (AppConfig.Current.RadiusMode == mode) return;
             AppConfig.Current.RadiusMode = mode;
             AppConfig.Current.Save();
             foreach (var p in _radiusOpts) p.Invalidate();
-            UpdateSysNote();
-            AppearanceChanged?.Invoke();
+            AppearanceChanged?.Invoke();   // MainForm：窗口外框 Region + 整棵控件树按新半径立即重绘（D11）
         }
 
         private void SelectTheme(string key)
@@ -372,45 +342,11 @@ namespace Toolbox
             return key;
         }
 
-        private void UpdateSysNote()
-        {
-            bool win11 = AppConfig.IsWin11;
-            string eff = AppConfig.Current.EffectiveRadius;
-            string mode = AppConfig.Current.RadiusMode;
-            // v1.5.5：手动选择后不再误显“跟随系统”；常驻一行摘要，完整判定规则收进「详情」弹窗。
-            if (mode == "square")
-                _lblSysNote.Text = "手动指定：直角界面（当前生效：直角）";
-            else if (mode == "round")
-                _lblSysNote.Text = "手动指定：圆角界面（当前生效：圆角）";
-            else
-                _lblSysNote.Text = "跟随系统：" + (win11 ? "Windows 11" : "Windows 10/更早") +
-                                    "（Build " + AppConfig.WindowsBuild + "）→ " + (eff == "round" ? "圆角" : "直角");
-        }
-
-        private static string BuildSysNoteDetail()
-        {
-            bool win11 = AppConfig.IsWin11;
-            string eff = AppConfig.Current.EffectiveRadius;
-            string mode = AppConfig.Current.RadiusMode;
-            string modeText = mode == "auto" ? "跟随系统（自动识别）"
-                            : mode == "square" ? "手动指定：直角界面"
-                            : "手动指定：圆角界面";
-            return
-                "当前模式：" + modeText + "\r\n" +
-                "当前系统：" + (win11 ? "Windows 11" : "Windows 10/更早") + "（Build " + AppConfig.WindowsBuild + "）\r\n" +
-                "实际生效：" + (eff == "round" ? "圆角" : "直角") + "\r\n\r\n" +
-                "跟随系统判定规则：\r\n" +
-                "· Windows 10（内部版本 10240–21999）→ 直角 UI\r\n" +
-                "· Windows 11（内部版本 ≥ 22000）→ 圆角 UI\r\n\r\n" +
-                "手动选择「直角界面 / 圆角界面」后写入便携配置，重启保持。";
-        }
-
         private void LoadState()
         {
             foreach (var p in _radiusOpts) p.Invalidate();
             foreach (var s in _swatches) s.Invalidate();
             _lblCurTheme.Text = "当前：" + ThemeName(AppConfig.Current.Theme);
-            UpdateSysNote();
         }
 
         private static void TryOpen(string path)

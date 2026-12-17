@@ -117,6 +117,12 @@ namespace Toolbox
             try { Theme.ApplyRadius(this); } catch { }
         }
 
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            try { Theme.RefreshWindowRegion(this); } catch { }
+        }
+
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);

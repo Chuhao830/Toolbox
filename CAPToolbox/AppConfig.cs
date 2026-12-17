@@ -11,7 +11,7 @@ namespace Toolbox
     /// </summary>
     public class AppConfig
     {
-        public string RadiusMode { get; set; } = "auto";   // auto / square / round
+        public string RadiusMode { get; set; } = "square";   // v1.5.9 起两态手动互换：square（直角）/ round（圆角），不再有 auto
         public string Theme { get; set; } = "teal";        // teal / blue / green / orange / gray
         public bool MinimizeToTray { get; set; } = true;   // 方案 B：X 最小化到托盘
         public bool ShowTrayHint { get; set; } = true;      // 首次点 X 弹气泡
@@ -117,15 +117,10 @@ namespace Toolbox
 
         public static bool IsWin11 => WindowsBuild >= 22000;
 
-        /// <summary>实际生效的圆角：auto 时 Win11 圆角、Win10 直角；square/round 强制。</summary>
+        /// <summary>实际生效的圆角：v1.5.9 起只有两态手动切换，square=直角、round=圆角（旧配置里的 auto 一律按直角处理）。</summary>
         public string EffectiveRadius
         {
-            get
-            {
-                if (RadiusMode == "square") return "square";
-                if (RadiusMode == "round") return "round";
-                return IsWin11 ? "round" : "square";
-            }
+            get { return RadiusMode == "round" ? "round" : "square"; }
         }
 
         // 主题色板（与效果图一致）
