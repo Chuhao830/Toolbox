@@ -140,7 +140,7 @@ namespace Toolbox
             if (double.IsNaN(v) || double.IsInfinity(v)) return "—";
             if (Math.Abs(v) < 1e-12) return "0";
             double a = Math.Abs(v);
-            return (a >= 1e7 || a < 1e-6) ? v.ToString("0.######E+0", CultureInfo.InvariantCulture)
+            return (a >= 1e7 || a < 1e-9) ? v.ToString("0.######E+0", CultureInfo.InvariantCulture)
                                           : v.ToString("0.#########", CultureInfo.InvariantCulture);
         }
 
