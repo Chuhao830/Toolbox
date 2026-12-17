@@ -152,9 +152,9 @@ namespace Toolbox
                 DrawAngleGlyph(g, penAng, f135, bText, fCn, bSub, prof);
 
                 // 内 / 外螺纹标识：移到轮廓带外侧，用短线引出，彻底避开牙型线与 P 尺寸线
-                g.DrawLine(penDim, 700, 22, 656, 52);       // 指向外螺纹牙顶（避开 d=D 尺寸箭头）
+                g.DrawLine(penDim, 700, 22, 590, 52);       // 指向外螺纹牙顶（避开 d=D 尺寸箭头）
                 TextAt(g, "外螺纹", fCn, bSub, 690, 2, 62, 18);
-                g.DrawLine(penDim, 700, 206, 596, 200);     // 指向内螺纹牙顶（下方虚线带）
+                g.DrawLine(penDim, 700, 206, 590, 200);     // 指向内螺纹牙顶（下方虚线带）
                 TextAt(g, "内螺纹", fCn, bSub, 690, 206, 62, 18);
 
                 // 锥管螺纹（R/Rc/Rp/NPT/PT）：顶部补画 1:16 锥度示意，随规格联动
