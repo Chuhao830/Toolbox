@@ -15,7 +15,7 @@ namespace Toolbox
     {
         private ComboBox cbCat;
         private TextBox txtSearch;
-        private ListBox specList;
+        private SmoothList specList;
         private ThreadProfileBox profile;
         private TableLayoutPanel dimTlp;
         private Label[,] _dimCells;   // v1.5.2：尺寸表固定单元格缓存，切换规格只改 Text，避免 Clear/重建整块闪烁
@@ -122,14 +122,12 @@ namespace Toolbox
             listFoot.Controls.Add(lblListFoot);
             listFoot.Controls.Add(ext);
 
-            specList = new ListBox
+            specList = new SmoothList
             {
-                Dock = DockStyle.Fill, BorderStyle = BorderStyle.None,
-                Font = Theme.F(11.5f), IntegralHeight = false,
-                DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = 45,
-                SelectionMode = SelectionMode.One, BackColor = Color.White
+                Dock = DockStyle.Fill,
+                Font = Theme.F(11.5f), RowH = 45, BackColor = Color.White
             };
-            specList.DrawItem += SpecListDraw;
+            specList.RowPaint = SpecRowPaint;
             specList.SelectedIndexChanged += (s, e) =>
             {
                 EnsureVisible();
@@ -189,11 +187,7 @@ namespace Toolbox
         private void EnsureVisible()
         {
             if (specList == null || specList.SelectedIndex < 0) return;
-            int idx = specList.SelectedIndex;
-            int visible = Math.Max(1, specList.ClientSize.Height / specList.ItemHeight);
-            int top = specList.TopIndex;
-            if (idx < top) specList.TopIndex = idx;
-            else if (idx >= top + visible) specList.TopIndex = idx - visible + 1;
+            specList.EnsureVisible(specList.SelectedIndex);
         }
 
         // 尺寸表（5 行 × 4 列，TableLayoutPanel）
@@ -451,39 +445,39 @@ namespace Toolbox
                 : "2 级牙钻孔径范围；标准径即推荐麻花钻直径，数据来自螺丝攻牙钻孔径对照表。";
         }
 
-        // 列表自绘：螺栓图标 + 规格，选中青绿实心白字（强对比）
-        private void SpecListDraw(object sender, DrawItemEventArgs e)
+        // 列表自绘：螺栓图标 + 规格；选中青绿圆角块（抗锯齿）、悬停浅灰块，四角与卡片同规格
+        private void SpecRowPaint(int index, Graphics g, Rectangle bounds, bool sel, bool hover)
         {
-            if (e.Index < 0) return;
-            var lb = (ListBox)sender;
-            var sp = _view[e.Index];
-            bool sel = (e.State & DrawItemState.Selected) == DrawItemState.Selected;
+            if (index < 0 || index >= _view.Count) return;
+            var sp = _view[index];
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
+
+            // 行块统一左右各内缩 4px（与卡片 6px 圆角、10px 内边距呼应，左右对称、四角一致）
+            var rr = new RectangleF(bounds.X + 4, bounds.Y + 2, bounds.Width - 8, bounds.Height - 4);
+            int radius = Theme.RadiusControl;
             if (sel)
             {
-                // v1.5.4：选中项改为内缩圆角块（原整行直角实心）
-                var rr = new RectangleF(e.Bounds.X + 4, e.Bounds.Y + 2, e.Bounds.Width - 8, e.Bounds.Height - 4);
-                using (var path = Glyph.RoundedRect(rr, Theme.RadiusSmall))
+                using (var path = Glyph.RoundedRect(rr, radius))
                 using (var bg = new SolidBrush(Theme.Teal))
-                    e.Graphics.FillPath(bg, path);
+                    g.FillPath(bg, path);
             }
             else
             {
-                using (var bg = new SolidBrush(Color.White))
-                    e.Graphics.FillRectangle(bg, e.Bounds);
+                using (var path = Glyph.RoundedRect(rr, radius))
+                using (var bg = new SolidBrush(hover ? Color.FromArgb(0xF3, 0xF7, 0xF6) : Color.White))
+                    g.FillPath(bg, path);
+                using (var pen = new Pen(Theme.CellLine, 1))   // 浅灰分隔线（两端内缩，不顶到圆角）
+                    g.DrawLine(pen, bounds.X + 14, bounds.Bottom - 1, bounds.Right - 14, bounds.Bottom - 1);
             }
             Color fg = sel ? Color.White : Color.FromArgb(0x3A, 0x44, 0x4B);
             var icon = sel ? _boltWhite : _boltGray;
-            e.Graphics.DrawImage(icon, e.Bounds.X + 14, e.Bounds.Y + (e.Bounds.Height - 22) / 2, 22, 22);
+            g.DrawImage(icon, bounds.X + 14, bounds.Y + (bounds.Height - 22) / 2, 22, 22);
             using (var f = Theme.F(11.5f, sel ? FontStyle.Bold : FontStyle.Regular))
             using (var b = new SolidBrush(fg))
             {
                 var sf = new StringFormat { LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter };
-                e.Graphics.DrawString(sp.Designation, f, b, new RectangleF(e.Bounds.X + 47, e.Bounds.Y, e.Bounds.Width - 54, e.Bounds.Height), sf);
-            }
-            if (!sel)
-            {
-                using (var pen = new Pen(Theme.CellLine, 1))   // Arous 浅灰分隔线
-                    e.Graphics.DrawLine(pen, e.Bounds.X + 14, e.Bounds.Bottom - 1, e.Bounds.Right - 14, e.Bounds.Bottom - 1);
+                g.DrawString(sp.Designation, f, b, new RectangleF(bounds.X + 47, bounds.Y, bounds.Width - 62, bounds.Height), sf);
             }
         }
 

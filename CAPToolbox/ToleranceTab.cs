@@ -176,7 +176,7 @@ namespace Toolbox
                 Left = 0, Top = 3, Width = 150, Height = 30,
                 DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat,
                 IntegralHeight = false,   // v1.5.6：禁止系统按 ItemHeight 压缩 30 高，保证与标签同中线
-                Font = Theme.F(11f, FontStyle.Bold), ForeColor = Theme.TealDark
+                Font = Theme.F(10.5f), ForeColor = Theme.Ink   // v1.5.10：字号/字重与其他筛选控件统一（原 11pt 粗体明显偏大）
             };
             _cbQType.Items.AddRange(new object[] { "轴偏差查询", "孔偏差查询" });
             _cbQType.SelectedIndex = 1;   // v1.5.2：默认孔偏差查询
@@ -1003,9 +1003,10 @@ namespace Toolbox
             if (ox < 6) ox = 6;
             float oy = 8f;   // 顶部对齐，留白集中到底部（贴近 u10 原版）
             _scale = scale; _ox = ox; _oy = oy;
-            // 结果面板随 js 列（index8）右移：左缘=js 左缘+12，右缘距矩阵右边 8，纵向仍占 H9–H12 空白区。
+            // v1.5.10：结果面板左缘严格落在 js 列左侧那条竖网格线上（原先 +12 留出 14px 白缝，
+            // 接缝处竖线断开、看着"错位没对齐"）；右缘距矩阵右边仍 8，纵向仍占 H9–H12 空白区。
             float jsX = RH + 8 * _cw;
-            _resultRect = new RectangleF(jsX + 12, 246, tw - jsX - 20, 208);
+            _resultRect = new RectangleF(jsX, 246, tw - jsX - 8, 208);
             g.TranslateTransform(ox, oy);
             g.ScaleTransform(scale, scale);
 

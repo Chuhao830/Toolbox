@@ -473,6 +473,54 @@ namespace Toolbox
         public Color FillColor = Color.White;
         public int BorderSize = 1;
         public int EffectiveRadius => Radius < 0 ? Theme.RadiusControl : Radius;
+
+        // v1.5.10：外壳统一负责子控件定位（文本左内边距 7、上下 1、右侧 2），
+        // 下拉框右端伸到壳内右缘、由 ComboCap 盖住系统灰底箭头块并改画细箭头。
+        public const int FieldH = 30;
+        public const int CapW = 26;
+        public const int TextInset = 7;
+        private Control _field;
+        private bool _isCombo;
+        private ComboCap _cap;
+
+        public void AttachField(Control field, bool isCombo)
+        {
+            _field = field;
+            _isCombo = isCombo;
+            if (isCombo)
+            {
+                _cap = new ComboCap((ComboBox)field);
+                Controls.Add(_cap);
+                Controls.SetChildIndex(_cap, 0);   // 盖在原生控件之上
+            }
+            DoLayout();
+        }
+
+        private void DoLayout()
+        {
+            if (_field == null) return;
+            int innerH = Math.Max(1, Height - 2);
+            int left = _isCombo ? 5 : TextInset;
+            int w = Math.Max(1, Width - left - 2);
+            if (_isCombo)
+            {
+                _field.SetBounds(left, 1, w, innerH);   // 右侧延伸到壳边缘，箭头块由 ComboCap 覆盖
+            }
+            else
+            {
+                int h = _field.Height;
+                if (h <= 0 || h > innerH) h = innerH;
+                _field.SetBounds(left, 1 + (innerH - h) / 2, w, h);
+            }
+            if (_cap != null)
+                _cap.SetBounds(Width - 1 - CapW, 1, CapW, innerH);
+        }
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            DoLayout();
+        }
         public RoundFrame()
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
@@ -493,7 +541,7 @@ namespace Toolbox
             int px = r >= 3 ? 2 : 1;
             Padding = new Padding(px, 1, px, 1);
         }
-        public void RefreshRadius() { SyncPadding(); Invalidate(); }
+        public void RefreshRadius() { SyncPadding(); DoLayout(); Invalidate(); }
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
@@ -532,14 +580,57 @@ namespace Toolbox
             Collect(root, list);
             foreach (var c in list) Wrap(c);
         }
+
         private static void Collect(Control c, System.Collections.Generic.List<Control> list)
         {
             if (c == null) return;
             if (c is RoundFrame) return;                              // 已包裹，内部不再处理
+            if (c is ComboCap) return;
             if (c.GetType().Name == "NominalField") return;           // 公称尺寸自绘控件内部编辑框有精确基线，跳过
             if (c is TextBox || c is ComboBox || c is NumericUpDown) { list.Add(c); return; }
             foreach (Control ch in c.Controls) Collect(ch, list);
         }
+
+        /// <summary>按给定矩形直接建壳（质量页等需要精确网格的行用它，避免"按中心补齐"造成 2px 漂移）。</summary>
+        /// <summary>下拉框的系统最小高度（字号越大越高），壳高不足时按它抬壳，避免 HWND 压掉外框底边。</summary>
+        private static int NeedH(Control c, int designH)
+        {
+            int h = Math.Max(designH, RoundFrame.FieldH);
+            var cb = c as ComboBox;
+            if (cb != null)
+            {
+                try { if (cb.PreferredHeight + 2 > h) h = cb.PreferredHeight + 2; } catch { }
+            }
+            return h;
+        }
+
+        public static RoundFrame WrapField(Control c, Rectangle rect)
+        {
+            var frame = new RoundFrame
+            {
+                Location = rect.Location,
+                Size = new Size(rect.Width, NeedH(c, rect.Height))
+            };
+            Prepare(c);
+            frame.Controls.Add(c);
+            frame.AttachField(c, c is ComboBox);
+            return frame;
+        }
+
+        private static void Prepare(Control c)
+        {
+            c.Dock = DockStyle.None;
+            c.Margin = new Padding(0);
+            if (c is TextBox tb) tb.BorderStyle = BorderStyle.None;
+            else if (c is NumericUpDown nud) nud.BorderStyle = BorderStyle.None;
+            var cb = c as ComboBox;
+            if (cb != null)
+            {
+                cb.FlatStyle = FlatStyle.Flat;
+                cb.IntegralHeight = false;      // 不解除则 Height 被 ItemHeight 压回 ~24
+            }
+        }
+
         private static void Wrap(Control c)
         {
             try
@@ -547,87 +638,93 @@ namespace Toolbox
                 if (c.Parent == null || c.Parent is RoundFrame) return;
                 var parent = c.Parent;
                 int idx = parent.Controls.GetChildIndex(c);
+                Prepare(c);
 
-                // v1.5.6：必须先解除 ComboBox 的 IntegralHeight 约束，再调整高度。默认 true 时
-                // SetBoundsCore 会把显式 Height=30 按 ItemHeight 压回约 24（只改高度、Top 不变），
-                // 若先补高再解除，补高会被立即压回，frame 复制到被污染的矮尺寸，下拉文字因此比标签偏高。
-                ComboBox cb0 = c as ComboBox;
-                if (cb0 != null)
-                {
-                    try { cb0.FlatStyle = FlatStyle.Flat; cb0.IntegralHeight = false; } catch { }
-                }
-
-                // 统一标准高度 30。绝对定位的矮控件补齐到 30：普通控件按原垂直中心补齐；
-                // ComboBox 被系统压缩时 Top 仍是设计值（压缩只改高度），直接补高并保持 Top，
-                // 避免按被污染的中心重算导致整框上移（v1.5.6 公差筛选行对齐修复）。
-                const int StdH = 30;
+                int stdH = RoundFrame.FieldH;
                 bool absolute = c.Dock == DockStyle.None;
-                if (absolute && c.Height < StdH)
+                RoundFrame frame;
+                if (absolute)
                 {
-                    if (cb0 != null)
-                    {
-                        c.Height = StdH;
-                    }
-                    else
-                    {
-                        int centerY = c.Top + c.Height / 2;
-                        c.Height = StdH;
-                        c.Top = centerY - StdH / 2;
-                    }
-                }
-                if (c is TextBox tb) tb.BorderStyle = BorderStyle.None;
-                else if (c is NumericUpDown nud) nud.BorderStyle = BorderStyle.None;
-
-                // v1.5.7：绝对定位控件的外框高度强制标准 30。ComboBox 在句柄创建/字体时序下
-                // 即使 IntegralHeight=false 也可能把 Height 压回 ItemHeight 高度（约 27~28），
-                // frame 若直接复制 c.Size 会变矮；内部 ComboBox 作为 HWND 子控件又会溢出，
-                // 盖住外框底边（真机/CI 像素均见底边直线段缺失，只剩左右竖边与圆角外缘）。
-                int frameW = c.Width;
-                int frameH = absolute ? Math.Max(c.Height, StdH) : c.Height;
-                var frame = new RoundFrame
-                {
-                    Dock = c.Dock,
-                    Anchor = c.Anchor,
-                    Margin = c.Margin,
-                    Location = c.Location,
-                    Size = new Size(frameW, frameH)
-                };
-
-                if (absolute && cb0 != null)
-                {
-                    // 绝对定位下拉框：显式内缩到 frame 显示区（不用 Dock=Fill），保证 ComboBox 窗口
-                    // 严格位于外框边框内侧。Padding 为非对称（左右 2 保圆角、上下 1 保底边），
-                    // 故垂直可用高 = frameH-2 = 28，恰好等于 10.5pt 字体的 PreferredHeight(28)，
-                    // 不会被系统钳制溢出；combo 底部止于 frame 内 y28，外框底边 y29 完整可见。
-                    int pl = frame.Padding.Left, pt = frame.Padding.Top;
-                    int pr = frame.Padding.Right, pb = frame.Padding.Bottom;
-                    c.Dock = DockStyle.None;
-                    c.Margin = new Padding(0);
-                    int availH = Math.Max(1, frameH - pt - pb);
-                    c.Size = new Size(Math.Max(1, frameW - pl - pr), availH);
-                    int realH = c.Height;   // 系统可能把小于 PreferredHeight 的高度抬到 prefH
-                    if (realH > availH)
-                    {
-                        // 高 DPI/大字体下 prefH 更大：加高 frame 容纳，并上移保持与原控件同中线
-                        int extra = realH - availH;
-                        frame.Height = frameH + extra;
-                        frame.Top -= extra / 2;
-                        availH = realH;
-                    }
-                    c.Location = new Point(pl, pt);
-                    c.Size = new Size(Math.Max(1, frameW - pl - pr), availH);
+                    // 绝对定位：保持设计 Top（控件高度可能被系统压到 23~28），壳高统一 30
+                    frame = WrapField(c, new Rectangle(c.Left, c.Top, c.Width, Math.Max(c.Height, stdH)));
                 }
                 else
                 {
-                    c.Dock = DockStyle.Fill;
-                    c.Margin = new Padding(0);
+                    var dock = c.Dock;
+                    frame = new RoundFrame
+                    {
+                        Dock = dock,
+                        Anchor = c.Anchor,
+                        Margin = c.Margin,
+                        Size = new Size(c.Width, NeedH(c, Math.Max(c.Height, stdH)))
+                    };
+                    frame.Controls.Add(c);
+                    frame.AttachField(c, c is ComboBox);
                 }
+
                 parent.Controls.Remove(c);
-                frame.Controls.Add(c);
                 parent.Controls.Add(frame);
                 parent.Controls.SetChildIndex(frame, idx);
             }
             catch { }
+        }
+    }
+
+    /// <summary>
+    /// 下拉框右侧箭头覆盖层：原生 ComboBox 的箭头块是系统绘制的浅灰方块（方角、无法设圆角），
+    /// 这里用一层白底覆盖层把它盖住，改画与全站一致的细箭头；点击覆盖层直接展开下拉。
+    /// </summary>
+    public class ComboCap : Control
+    {
+        private readonly ComboBox _cb;
+        private bool _hover;
+        private bool _down;
+
+        public ComboCap(ComboBox cb)
+        {
+            _cb = cb;
+            Cursor = Cursors.Hand;
+            BackColor = Color.White;
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
+                     ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            if (cb != null)
+            {
+                cb.EnabledChanged += (s, e) => Invalidate();
+                cb.DropDown += (s, e) => { _down = true; Invalidate(); };
+                cb.DropDownClosed += (s, e) => { _down = false; Invalidate(); };
+            }
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            bool en = _cb != null && _cb.Enabled;
+            using (var b = new SolidBrush(_hover && en ? Color.FromArgb(0xF4, 0xF7, 0xF7) : Color.White))
+                g.FillRectangle(b, ClientRectangle);
+
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+            float cx = Width / 2f + 0.5f;
+            float cy = Height / 2f + 0.5f;
+            Color c = !en ? Theme.CardLineStrong : (_hover || _down ? Theme.TealDark : Theme.Ink3);
+            using (var p = new Pen(c, 1.5f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+                g.DrawLines(p, new[]
+                {
+                    new PointF(cx - 3.5f, cy - 1.8f),
+                    new PointF(cx, cy + 1.8f),
+                    new PointF(cx + 3.5f, cy - 1.8f)
+                });
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); _hover = true; Invalidate(); }
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); _hover = false; Invalidate(); }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            if (_cb == null || !_cb.Enabled) return;
+            _cb.Focus();
+            _cb.DroppedDown = true;
         }
     }
 }

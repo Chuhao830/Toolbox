@@ -600,6 +600,29 @@ jobs:
                 } else { Write-Host "square: settings tab not found" }
               }
             } catch { Write-Host "square UIA failed (non-blocking): $_" }
+            # v1.5.10：直角态也补螺纹 / 质量两页（核对输入框外壳、下拉箭头覆盖层、列表四角与细滚动条）
+            try {
+              $rootSQ = [System.Windows.Automation.AutomationElement]::RootElement
+              $pidSQ = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $p2.Id)
+              $winSQ = $rootSQ.FindFirst([System.Windows.Automation.TreeScope]::Children, $pidSQ)
+              if ($winSQ -ne $null) {
+                foreach ($pairSQ in @(@{ n = $tabThr; f = "sq_10_thread" }, @{ n = $tabMass; f = "sq_11_mass" })) {
+                  $cSQ = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $pairSQ.n)
+                  $elsSQ = $winSQ.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cSQ)
+                  $elSQ = $null
+                  foreach ($eSQ in $elsSQ) {
+                    $rSQ = $eSQ.Current.BoundingRectangle
+                    if ((-not $eSQ.Current.IsOffscreen) -and $rSQ.Width -gt 0 -and $rSQ.Height -gt 0) { $elSQ = $eSQ; break }
+                  }
+                  if ($elSQ -ne $null) {
+                    $elSQ.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                    Start-Sleep -Seconds 2
+                    Save-Shot2 $p2 $pairSQ.f
+                    Write-Host ("square shot " + $pairSQ.f + " saved")
+                  } else { Write-Host ("square: tab not found " + $pairSQ.n) }
+                }
+              }
+            } catch { Write-Host "square thread/mass UIA failed (non-blocking): $_" }
             Stop-Process -Id $p2.Id -Force -ErrorAction SilentlyContinue
             if ($hadCfg) { Set-Content -Path $cfg2 -Value $bakCfg -Encoding UTF8 } else { Remove-Item $cfg2 -Force -ErrorAction SilentlyContinue }
             Write-Host "SQUARE-MODE SMOKE DONE"

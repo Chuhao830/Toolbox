@@ -89,7 +89,7 @@ namespace Toolbox
             cbShape.Items.AddRange(ShapeNames);
             cbShape.SelectedIndex = 0;
             cbShape.SelectedIndexChanged += (s, e) => { _shape = cbShape.SelectedIndex; diagram.Shape = _shape; RebuildDimRows(); Recalc(); };
-            shapeHost.Controls.Add(WrapCombo(cbShape, 0, 3, 301, 30));
+            shapeHost.Controls.Add(RoundInputs.WrapField(cbShape, new Rectangle(0, 3, 301, 30)));
 
             // 材质 + 铅笔
             y = AddRow(left, y, "材 质：", GlyphKind.Cube, out var matHost);
@@ -123,7 +123,7 @@ namespace Toolbox
                 cbMat.Focus();
                 Theme.CopyText("可直接在材质框输入自定义名称，密度在下方填写", this);
             };
-            matHost.Controls.Add(WrapCombo(cbMat, 0, 3, 262, 30)); matHost.Controls.Add(btnCustomMat);
+            matHost.Controls.Add(RoundInputs.WrapField(cbMat, new Rectangle(0, 3, 262, 30))); matHost.Controls.Add(btnCustomMat);
 
             // 密度 + 单位
             y = AddRow(left, y, "密 度：", GlyphKind.Grid, out var denHost);
@@ -133,14 +133,15 @@ namespace Toolbox
             cbDenUnit.SelectedIndex = 0;
             cbDenUnit.SelectedIndexChanged += (s, e) => Recalc();
             txtDensity.TextChanged += (s, e) => Recalc();
-            denHost.Controls.Add(txtDensity); denHost.Controls.Add(WrapCombo(cbDenUnit, 197, 3, 104, 30));
+            denHost.Controls.Add(RoundInputs.WrapField(txtDensity, new Rectangle(0, 3, 193, 30)));
+            denHost.Controls.Add(RoundInputs.WrapField(cbDenUnit, new Rectangle(197, 3, 104, 30)));
 
             // 数量（输入框与密度/单价同宽 193，单位“件”对齐到单位列 x197/宽104，所有“输入框+单位”行右缘统一）
             y = AddRow(left, y, "数 量：", GlyphKind.Database, out var qtyHost);
             txtQty = new TextBox { Left = 0, Top = 3, Width = 193, Height = 30, Text = "1", Font = Theme.F(11f), BorderStyle = BorderStyle.FixedSingle };
             var qtyUnit = new Label { Left = 197, Top = 3, Width = 104, Height = 30, Text = "件", TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(11f), ForeColor = Theme.Ink };
             txtQty.TextChanged += (s, e) => Recalc();
-            qtyHost.Controls.Add(txtQty); qtyHost.Controls.Add(qtyUnit);
+            qtyHost.Controls.Add(RoundInputs.WrapField(txtQty, new Rectangle(0, 3, 193, 30))); qtyHost.Controls.Add(qtyUnit);
 
             // 单价 + 单位
             y = AddRow(left, y, "单 价：", GlyphKind.Tag, out var priceHost);
@@ -150,7 +151,8 @@ namespace Toolbox
             cbPriceUnit.SelectedIndex = 0;
             cbPriceUnit.SelectedIndexChanged += (s, e) => Recalc();
             txtPrice.TextChanged += (s, e) => Recalc();
-            priceHost.Controls.Add(txtPrice); priceHost.Controls.Add(WrapCombo(cbPriceUnit, 197, 3, 104, 30));
+            priceHost.Controls.Add(RoundInputs.WrapField(txtPrice, new Rectangle(0, 3, 193, 30)));
+            priceHost.Controls.Add(RoundInputs.WrapField(cbPriceUnit, new Rectangle(197, 3, 104, 30)));
 
             // 识别（效果图无按钮，输入框占满，回车识别）
             y += 2;
@@ -158,7 +160,7 @@ namespace Toolbox
             txtSpec = new TextBox { Left = 0, Top = 3, Width = 301, Height = 30, Font = Theme.F(10.5f), BorderStyle = BorderStyle.FixedSingle };
             SetCue(txtSpec, "输入尺寸自动识别，如：200*135*20");
             txtSpec.KeyDown += (s, e) => { if (e.KeyCode == System.Windows.Forms.Keys.Enter) ParseSpec(true); };
-            specHost.Controls.Add(txtSpec);
+            specHost.Controls.Add(RoundInputs.WrapField(txtSpec, new Rectangle(0, 3, 301, 30)));
 
             // 动态尺寸行
             y += 10;
@@ -273,23 +275,6 @@ namespace Toolbox
             return y + 48;
         }
 
-        // FlatStyle.Flat 的 ComboBox 不绘制编辑区外框（只剩右侧箭头块），与 TextBox.FixedSingle 的 1px 深灰框不协调。
-        // 用 1px 深灰 Panel 作边框容器、Combo 填满内部，使质量页所有下拉与输入框边框完全统一（颜色取 TextBox 实测边框 Theme.Ink）。
-        private static Panel WrapCombo(ComboBox cb, int left, int top, int width, int height)
-        {
-            // v1.5.4：容器改用 RoundFrame，圆角半径跟随全局（原直角 Panel 写死）
-            var wrap = new RoundFrame
-            {
-                Left = left, Top = top, Width = width, Height = height,
-                BorderColor = Theme.CardLineStrong, FillColor = Color.White
-            };
-            cb.Dock = DockStyle.Fill;
-            cb.FlatStyle = FlatStyle.Flat;
-            cb.BackColor = Color.White;
-            wrap.Controls.Add(cb);
-            return wrap;
-        }
-
         // ---------------- 动态尺寸行 ----------------
         private void RebuildDimRows()
         {
@@ -316,11 +301,12 @@ namespace Toolbox
                 cb.SelectedIndex = 0;
                 tb.TextChanged += (s, e) => Recalc();
                 cb.SelectedIndexChanged += (s, e) => Recalc();
-                dimHost.Controls.Add(ico); dimHost.Controls.Add(lab); dimHost.Controls.Add(tb); dimHost.Controls.Add(WrapCombo(cb, 320, top + 3, 104, 30));
+                dimHost.Controls.Add(ico); dimHost.Controls.Add(lab);
+                dimHost.Controls.Add(RoundInputs.WrapField(tb, new Rectangle(123, top + 3, 193, 30)));
+                dimHost.Controls.Add(RoundInputs.WrapField(cb, new Rectangle(320, top + 3, 104, 30)));
                 _dimBoxes.Add(tb); _dimUnits.Add(cb);
             }
             dimHost.Height = names.Length * 48 + 4;
-            RoundInputs.Apply(dimHost);   // 动态尺寸行的裸 TextBox 也包进圆角容器（下拉已在 RoundFrame 内会跳过）
         }
 
         // ---------------- 尺寸串识别 ----------------

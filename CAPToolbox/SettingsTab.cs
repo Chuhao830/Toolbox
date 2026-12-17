@@ -168,7 +168,7 @@ namespace Toolbox
             };
             var btnUpdate = new RoundButton { Text = "检查更新", Left = 18, Top = 250, Width = 110, Height = 32 };
             Theme.StyleButton(btnUpdate, false);
-            btnUpdate.Click += (s, e) => MessageBox.Show("当前版本 v" + ver + " 已是最新。\r\n版本链：v1.0.1 → v1.1.1 → v1.2.1 → v1.3.1 → v1.4.1 → v1.5.1 → v1.5.2 → v1.5.3 → v1.5.4 → v1.5.5 → v1.5.6 → v1.5.7 → v1.5.8 → v1.5.9（按发布递增）。", "检查更新", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            btnUpdate.Click += (s, e) => MessageBox.Show("当前版本 v" + ver + " 已是最新。\r\n版本链：v1.0.1 → v1.1.1 → v1.2.1 → v1.3.1 → v1.4.1 → v1.5.1 → v1.5.2 → v1.5.3 → v1.5.4 → v1.5.5 → v1.5.6 → v1.5.7 → v1.5.8 → v1.5.9 → v1.5.10（按发布递增）。", "检查更新", MessageBoxButtons.OK, MessageBoxIcon.Information);
             var btnRepo = new RoundButton { Text = "GitHub 仓库 / Release", Left = 138, Top = 250, Width = 170, Height = 32 };
             Theme.StyleButton(btnRepo, true);
             btnRepo.Click += (s, e) => TryOpen(AppConfig.Current.RepoUrl);
@@ -286,15 +286,16 @@ namespace Toolbox
             {
                 using (var br = new SolidBrush(sel ? Theme.TealLl : Color.White))
                     g.FillPath(br, path);
-                // v1.5.5：选中/未选中笔宽统一为 1.4（原 1.8/1.3 造成“粗细不一”），选中只靠颜色+浅底区分
-                using (var pen = new Pen(sel ? Theme.Teal : Theme.Line, 1.4f))
+                // v1.5.10：笔宽统一 1px（1.4 在奇数坐标会落成 2px，两张卡的"分界线"看着一粗一细）；
+                // 选中只靠颜色 + 浅底区分，粗细永远一致。
+                using (var pen = new Pen(sel ? Theme.Teal : Theme.Line, 1f))
                     g.DrawPath(pen, path);
             }
 
-            // 默认徽标（圆角小徽标，贴选项卡右上角）
+            // 默认徽标（圆角小徽标，v1.5.10：由"压在边框上"改为完整落在卡内，避免把上边框顶断）
             if (idx == 0)
             {
-                var badge = new RectangleF(opt.Width - 52, 0, 52, 18);
+                var badge = new RectangleF(opt.Width - 52 - 10, 10, 52, 18);
                 using (var bp = Glyph.RoundedRect(badge, Theme.RadiusSmall))
                 using (var br = new SolidBrush(Theme.Teal))
                     g.FillPath(br, bp);
