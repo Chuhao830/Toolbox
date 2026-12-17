@@ -728,16 +728,28 @@ namespace Toolbox
                     new PointF(cx + 3.5f, cy - 1.8f)
                 });
 
-            // v1.5.11：本控件压在圆角外壳右端，白底会把外壳的右边框和右侧两个 R 角盖掉，
-            // 这里把外壳边框按同样几何补画一遍，右侧圆角不再"断口缺一块"。
+            // v1.5.11：本控件压在圆角外壳右端，白底会把外壳右边框和右侧两个 R 角盖掉，
+            // 这里用外壳的同一几何在本控件坐标系里补画一遍（不做变换，靠控件自身裁剪），
+            // 右侧圆角就不会"断口、中间缺一块"。
             var rf = Parent as RoundFrame;
-            if (rf != null)
+            if (rf != null && rf.Width > 0 && rf.Height > 0)
             {
-                var st = g.Save();
-                g.TranslateTransform(-Left, -Top);
-                g.SetClip(new RectangleF(-Left, -Top, rf.Width, rf.Height));
-                rf.PaintFieldBorder(g);
-                g.Restore(st);
+                float fx = -Left, fy = -Top;
+                var frect = new RectangleF(fx + 0.5f, fy + 0.5f,
+                                           Math.Max(0, rf.Width - 1), Math.Max(0, rf.Height - 1));
+                int fr = rf.EffectiveRadius;
+                using (var pen = new Pen(rf.BorderColor, Math.Max(1, rf.BorderSize)))
+                {
+                    if (fr <= 0)
+                    {
+                        g.DrawLine(pen, fx + rf.Width - 0.5f, fy + 1, fx + rf.Width - 0.5f, fy + rf.Height - 1);
+                    }
+                    else
+                    {
+                        using (var path = Glyph.RoundedRect(frect, fr))
+                            g.DrawPath(pen, path);
+                    }
+                }
             }
         }
 
