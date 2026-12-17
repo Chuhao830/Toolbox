@@ -107,21 +107,25 @@ namespace Toolbox
             // scroll 在 Dock 布局早期宽度还是旧值，且垂直滚动条出现时 ClientSize 会缩，都会让表格右缘空一条。
             Action fit = () =>
             {
-                int avail = Math.Max(0, card.ClientSize.Width - card.Padding.Horizontal);
-                _table.FitWidth(avail);
-                Dbg("fit avail=" + avail + " card=" + card.Width + " cardClient=" + card.ClientSize.Width +
-                    " scrollClient=" + scroll.ClientSize.Width + " table=" + _table.Width);
+                int innerW = Math.Max(0, card.ClientSize.Width - card.Padding.Horizontal);
+                int innerH = Math.Max(0, card.ClientSize.Height - card.Padding.Vertical);
+                // 细滚动条是覆盖层，常驻会把表格最后一列盖掉 8px（用户截图「右边缺失了」的真因）：
+                // 只有表格确实放不下（窗口被拉矮）时才出现，并从表格宽度里让出一条 20px 的槽位。
+                bool needBar = _table.Height > innerH;
+                thinBar.Visible = needBar;
+                _table.FitWidth(innerW - (needBar ? 20 : 0));
+                thinBar.Bounds = new Rectangle(Math.Max(0, card.ClientSize.Width - card.Padding.Right - thinBar.Width),
+                                               card.Padding.Top, thinBar.Width,
+                                               Math.Max(0, card.ClientSize.Height - card.Padding.Vertical));
+                if (needBar) thinBar.BringToFront();
+                Dbg("fit innerW=" + innerW + " tableW=" + _table.Width + " needBar=" + needBar +
+                    " cardClient=" + card.ClientSize.Width + " scrollClient=" + scroll.ClientSize.Width);
             };
             card.Layout += (s, e) => fit();
             card.ClientSizeChanged += (s, e) => fit();
             scroll.ClientSizeChanged += (s, e) => fit();
             Resize += (s, e) => fit();
-            card.Resize += (s, e) =>
-            {
-                fit();
-                thinBar.Bounds = new Rectangle(Math.Max(0, card.ClientSize.Width - thinBar.Width - 6), 8, thinBar.Width, Math.Max(0, card.ClientSize.Height - 16));
-                thinBar.BringToFront();
-            };
+            card.Resize += (s, e) => fit();
 
             // 停靠顺序：Fill 先加，Top 后加
             wrap.Controls.Add(card);
