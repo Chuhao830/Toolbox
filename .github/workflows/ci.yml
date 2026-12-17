@@ -901,8 +901,11 @@ jobs:
               [System.Windows.Forms.SendKeys]::SendWait("100")
               Start-Sleep -Milliseconds 700
               Save-Shot2 $p4 "u_08_fit_nom_edit"
-              [W32.Win32Mouse]::SetCursorPos(220, 14) | Out-Null
-              Start-Sleep -Milliseconds 700
+              # 回车提交（不靠点标题模糊：无边框窗口点标题不一定抢走焦点，会截到闪烁光标）
+              [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
+              Start-Sleep -Milliseconds 400
+              [W32.Win32Mouse]::SetCursorPos(600, 120) | Out-Null
+              Start-Sleep -Milliseconds 500
               Save-Shot2 $p4 "u_09_fit_nom_idle"
               Write-Host "u: fit nominal shots done"
             } catch { Write-Host "u: fit nominal failed (non-blocking): $_" }
@@ -938,6 +941,29 @@ jobs:
                     Save-Shot2 $p4 "u_10_btn_hover_orange"
                     Write-Host "u: button hover shot done"
                   } catch { Write-Host "u: hover shot failed (non-blocking): $_" }
+
+                  # 滚到设置页底部，悬停「检查更新」次要按钮，验证描边/底色跟随主题（v1.5.16 第 4 项）
+                  try {
+                    $wb = $winT.Current.BoundingRectangle
+                    $wx2 = [int]($wb.Left + $wb.Width / 2); $wy2 = [int]($wb.Top + $wb.Height / 2)
+                    [W32.Win32Mouse]::SetCursorPos($wx2, $wy2) | Out-Null
+                    Start-Sleep -Milliseconds 300
+                    $wd2 = [BitConverter]::ToUInt32([BitConverter]::GetBytes([int32](-120)), 0)
+                    for ($i = 0; $i -lt 26; $i++) {
+                      [W32.Win32Mouse]::mouse_event(0x0800, 0, 0, $wd2, [System.IntPtr]::Zero)
+                      Start-Sleep -Milliseconds 45
+                    }
+                    Start-Sleep -Milliseconds 500
+                    $condUpd = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, "检查更新")
+                    $elUpd = $winT.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condUpd)
+                    if ($elUpd -ne $null) {
+                      $ru = $elUpd.Current.BoundingRectangle
+                      [W32.Win32Mouse]::SetCursorPos([int]($ru.Left + $ru.Width / 2), [int]($ru.Top + $ru.Height / 2)) | Out-Null
+                      Start-Sleep -Milliseconds 700
+                      Save-Shot2 $p4 "u_11_about_btn_hover"
+                      Write-Host ("u: about button hover at " + [int]($ru.Left) + "," + [int]($ru.Top) + " size " + [int]($ru.Width))
+                    } else { Write-Host "u: 检查更新 button not found in UIA" }
+                  } catch { Write-Host "u: about hover failed (non-blocking): $_" }
                 } else {
                   [W32.Win32Mouse]::SetCursorPos(395, 387) | Out-Null
                   Start-Sleep -Milliseconds 300
