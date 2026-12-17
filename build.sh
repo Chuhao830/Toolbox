@@ -11,7 +11,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJ="$ROOT/CAPToolbox"
-VER=1.5.17
+VER=1.5.18
 NAME="工具箱_v${VER}"
 
 export PATH="$HOME/.dotnet:$PATH"

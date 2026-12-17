@@ -194,6 +194,7 @@ jobs:
           $tabTol  = U 0x516C,0x5DEE,0x67E5,0x8BE2
           $tabThr  = U 0x87BA,0x7EB9,0x67E5,0x8BE2
           $tabMass = U 0x8D28,0x91CF,0x8BA1,0x7B97
+          $tabBolt = U 0x87BA,0x6813,0x67E5,0x8BE2   # v1.5.18 new tab
           $tabSet  = U 0x8BBE,0x7F6E
           $tabFit  = U 0x914D,0x5408,0x516C,0x5DEE   # fit sub-page inside tolerance tab (ModeSwitch)
 
@@ -869,6 +870,15 @@ jobs:
                     else { Write-Host ("user-size: tab not found " + $pair.n) }
                   } catch { Write-Host ("user-size shot failed " + $pair.f + " : $_") }
                 }
+                # v1.5.18: new bolt tab (round mode, user window size) + row hover
+                try {
+                  if (Shot-Tab $winU $tabBolt "u_23_bolt_round") {
+                    Write-Host "user-size shot u_23_bolt_round saved"
+                    [W32.Win32Mouse]::SetCursorPos(300, 430) | Out-Null
+                    Start-Sleep -Milliseconds 700
+                    Save-Shot2 $p4 "u_24_bolt_row_hover"
+                  } else { Write-Host "user-size: bolt tab not found" }
+                } catch { Write-Host ("bolt tab shot failed: $_") }
               }
             } catch { Write-Host "user-size UIA failed (non-blocking): $_" }
 
@@ -987,6 +997,8 @@ jobs:
                 [void](Shot-Tab $winT $tabTol "u_19a_tol_landing")
                 $winT = Get-Win4
                 [void](Shot-Tab $winT $limDev "u_19_legend_square")
+                $winT = Get-Win4
+                [void](Shot-Tab $winT $tabBolt "u_25_bolt_square")
                 # 切回圆角界面 → 图例色块应回到 3px 圆角
                 $winT = Get-Win4
                 [void](Shot-Tab $winT $tabSet "u_18_settings_round_sel")
@@ -999,6 +1011,8 @@ jobs:
                 [void](Shot-Tab $winT $tabTol "u_17a_tol_landing")
                 $winT = Get-Win4
                 [void](Shot-Tab $winT $limDev "u_17_legend_round")
+                $winT = Get-Win4
+                [void](Shot-Tab $winT $tabBolt "u_26_bolt_round_full")
                 Write-Host "u: v1.5.17 settings/legend shots done"
               } else { Write-Host "u: radius cards not found in UIA" }
             } catch { Write-Host "u: v1.5.17 settings/legend shots failed (non-blocking): $_" }
