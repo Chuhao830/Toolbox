@@ -1532,7 +1532,7 @@ namespace Toolbox
                     {
                         e.Handled = true;
                         e.SuppressKeyPress = true;
-                        CardDropDown.Toggle(cb, Parent != null ? Math.Max(Parent.Width, 120) : 120);
+                        CardDropDown.Toggle(cb, Parent != null ? Parent.Width : cb.Width);
                     }
                 };
             }
@@ -1612,7 +1612,7 @@ namespace Toolbox
             if (_cb == null || !_cb.Enabled) return;
             _cb.Focus();
             // v1.5.36（用户：下拉要有卡片感、去掉系统蓝边）：改弹自绘卡片面板，不再用系统下拉窗
-            CardDropDown.Toggle(_cb, Parent != null ? Math.Max(Parent.Width, 120) : Math.Max(Width, 120));
+            CardDropDown.Toggle(_cb, Parent != null ? Parent.Width : Width);
         }
     }
 }

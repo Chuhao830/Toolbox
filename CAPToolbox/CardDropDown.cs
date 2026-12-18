@@ -41,7 +41,7 @@ namespace Toolbox
         private CardDropDown(ComboBox cb, int width)
         {
             _cb = cb;
-            _w = Math.Max(120, HostWidth(cb, width));
+            _w = Math.Max(88, HostWidth(cb, width));   // v1.5.38：不再用 120 兜底，卡片宽度严格等于外壳，左右两条边都对齐
             _rows = Math.Min(MaxRows, cb.Items.Count);
             AutoScaleMode = AutoScaleMode.None;   // v1.5.38：不允许按字体/DPI 再缩放，否则 Region 与窗口不等宽、右边界被裁
             FormBorderStyle = FormBorderStyle.None;
