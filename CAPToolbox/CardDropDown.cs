@@ -65,11 +65,15 @@ namespace Toolbox
         {
             using (var path = Glyph.RoundedRect(new RectangleF(0, 0, ClientSize.Width, ClientSize.Height), Theme.RadiusControl))
                 Region = new Region(path);
-            var anchor = new Point(_cb.PointToScreen(Point.Empty).X, _cb.PointToScreen(new Point(0, _cb.Height)).Y);
+            // 卡片与下拉外壳左右对齐（原生 ComboBox 在外壳里有 4px 内缩，直接用它的坐标会错开）
+            var host = _cb.Parent is RoundFrame ? (Control)_cb.Parent : _cb;
+            int hx = host.PointToScreen(Point.Empty).X;
+            int hyTop = host.PointToScreen(Point.Empty).Y;
+            int hyBottom = host.PointToScreen(new Point(0, host.Height)).Y;
             var scr = Screen.FromControl(_cb).WorkingArea;
-            int y = anchor.Y + 2;
-            if (y + Height > scr.Bottom) y = _cb.PointToScreen(Point.Empty).Y - Height - 2;
-            Location = new Point(anchor.X, Math.Max(scr.Top, y));
+            int y = hyBottom + 2;
+            if (y + Height > scr.Bottom) y = hyTop - Height - 2;
+            Location = new Point(hx, Math.Max(scr.Top, y));
             _shownAt = Environment.TickCount;
             Show();
             Activate();

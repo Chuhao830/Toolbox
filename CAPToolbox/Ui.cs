@@ -1009,7 +1009,7 @@ namespace Toolbox
             TextRenderer.DrawText(g, Text, Font,
                 new Rectangle(0, y, Math.Max(4, ClientSize.Width), h), Color.White,
                 TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix |
-                TextFormatFlags.Top | TextFormatFlags.Left);
+                TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
             g.Clip = oldClip;
         }
 
