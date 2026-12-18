@@ -694,7 +694,9 @@ namespace Toolbox
         public CueCap(PlainBox box)
         {
             _box = box;
-            BackColor = Color.White;
+            // 透明底：这一层只负责画字，框线和圆角仍由外壳自己画，不会被白色矩形盖成直角
+            SetStyle(ControlStyles.SupportsTransparentBackColor, true);
+            BackColor = Color.Transparent;
             Cursor = Cursors.IBeam;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
                      ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
@@ -714,12 +716,6 @@ namespace Toolbox
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            // 底色按外壳圆角铺（直接铺满矩形会把外壳的圆角弧盖成直角）
-            var rr = Math.Max(0, Theme.RadiusControl - 1);
-            using (var path = Glyph.RoundedRect(new RectangleF(0, 0, ClientSize.Width, ClientSize.Height), rr))
-            using (var b = new SolidBrush(BackColor))
-                g.FillPath(b, path);
             if (!NeedShow) return;
             TextInk.DrawCentered(g, _box.Cue, _box.Font, ClientRectangle, Theme.Weak, TextInk.Align.Left, RoundFrame.TextInset);
         }
