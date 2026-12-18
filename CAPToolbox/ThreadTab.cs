@@ -421,26 +421,11 @@ namespace Toolbox
 
             // 补充说明：只要有 TapExtra（锥管/管螺纹工艺与口径说明）就展示并按宽度自适应高度；
             // 普通螺纹无范围时才显示通用提示；普通 M 有范围且无说明时保持效果图原样（隐藏 extra）。
-            string extra = s.TapExtra;
-            if (!string.IsNullOrWhiteSpace(extra))
-            {
-                tpExtra.Visible = true;
-                lblTapInfo.Text = extra;
-                // Fill 容器自动裁高，这里不再手工算高度（算多了就会顶穿面板）
-            }
-            else if (!hasRange)
-            {
-                tpExtra.Visible = true;
-                // v1.5.29：非公制规格已有按咬合率推算的 ISO 4H/5H/6H 最大底孔径，说明改为引导看下表
-                lblTapInfo.Text = string.IsNullOrEmpty(s.Drill6)
-                    ? "该规格无标准攻牙底孔数据，仅提供大 / 中 / 小径参考。"
-                    : "无厂商攻牙表数据；上表 4H/5H/6H 为按咬合率推算的最大底孔径（带 * 号），可据此选钻头。";
-
-            }
-            else
-            {
-                tpExtra.Visible = false;
-            }
+            // v1.5.37：面板总高仅 150，塞不下「标准径 + 范围 + 说明」三段；说明改为
+            // ① 计算值规格 → 标准径标题就地替换为徽标；② 其余说明 → 页面底部「标准/说明」行。
+            tpExtra.Visible = false;
+            if (stdLab != null)
+                stdLab.Text = (s.TapExtra ?? "").Contains("计算值") ? "计算值 · 75% 咬合率" : "标准径 · 推荐钻头";
 
             // 脚注按类别动态（修复普通 M 误显“锥管螺纹”）
             bool pipe = (s.Category ?? "").Contains("管") ||
@@ -537,7 +522,7 @@ namespace Toolbox
             if ((s.Drill4 ?? "").Contains("*") || (s.Drill5 ?? "").Contains("*") || (s.Drill6 ?? "").Contains("*"))
                 note += "　＊带 * 的底孔径为按公制 ISO 咬合率（83% / 77.5% / 73.5%）推算的参考值。";
             if ((s.TapExtra ?? "").Contains("计算值"))
-                note += "　＊标准径为计算值：按 75% 咬合率反算，该类别无厂商攻牙表。";
+                note += "　＊标准径为计算值（75% 咬合率）。";
             lblNote.Text = note;
         }
 
