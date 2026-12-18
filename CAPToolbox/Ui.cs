@@ -949,6 +949,7 @@ namespace Toolbox
             {
                 var h = WindowFromPoint(Cursor.Position);
                 var c = h == IntPtr.Zero ? null : Control.FromHandle(h);
+                DiagLog.Write("wheel: pos=" + Cursor.Position + " hwnd=" + h + " ctrl=" + (c == null ? "null" : c.GetType().Name));
                 while (c != null && !(c is ComboBox)) c = c.Parent;
                 var cb = c as ComboBox;
                 if (cb == null || !cb.Enabled || cb.DroppedDown || cb.Items.Count <= 1) return false;
