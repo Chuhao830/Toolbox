@@ -947,9 +947,13 @@ namespace Toolbox
             if (m.Msg != WM_MOUSEWHEEL) return false;
             try
             {
-                var h = WindowFromPoint(Cursor.Position);
+                // 滚轮消息的 lParam 自带「鼠标所在的屏幕坐标」，比 Cursor.Position 可靠
+                int lp = m.LParam.ToInt32();
+                var pt = new Point((short)(lp & 0xFFFF), (short)((lp >> 16) & 0xFFFF));
+                if (pt.X == 0 && pt.Y == 0) pt = Cursor.Position;
+                var h = WindowFromPoint(pt);
                 var c = h == IntPtr.Zero ? null : Control.FromHandle(h);
-                DiagLog.Write("wheel: pos=" + Cursor.Position + " hwnd=" + h + " ctrl=" + (c == null ? "null" : c.GetType().Name));
+                DiagLog.Write("wheel: pt=" + pt + " hwnd=" + h + " ctrl=" + (c == null ? "null" : c.GetType().Name));
                 while (c != null && !(c is ComboBox)) c = c.Parent;
                 var cb = c as ComboBox;
                 if (cb == null || !cb.Enabled || cb.DroppedDown || cb.Items.Count <= 1) return false;
