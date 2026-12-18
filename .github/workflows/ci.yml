@@ -930,11 +930,11 @@ jobs:
                     $wrT = $winU.Current.BoundingRectangle
                     [W32.Win32Mouse]::SetCursorPos([int]($wrT.Left + 1100), [int]($wrT.Top + 152)) | Out-Null
                     Start-Sleep -Milliseconds 300
-                    [W32.Win32Mouse]::mouse_event(0x0800,0,0,-120,[System.IntPtr]::Zero)
+                    [W32.Win32Mouse]::mouse_event(0x0800,0,0,[uint32]4294967176,[System.IntPtr]::Zero)
                     Start-Sleep -Milliseconds 600
                     Save-Shot2 $p4 "u_41_thread_cat_wheel"
                     Write-Host "user-size shot u_41_thread_cat_wheel saved"
-                    [W32.Win32Mouse]::mouse_event(0x0800,0,0,-120,[System.IntPtr]::Zero)
+                    [W32.Win32Mouse]::mouse_event(0x0800,0,0,[uint32]4294967176,[System.IntPtr]::Zero)
                     Start-Sleep -Milliseconds 500
                     [W32.Win32Mouse]::SetCursorPos([int]($wrT.Left + 1222), [int]($wrT.Top + 152)) | Out-Null
                     Start-Sleep -Milliseconds 250
