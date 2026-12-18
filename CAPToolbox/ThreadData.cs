@@ -369,7 +369,7 @@ namespace Toolbox
                         if (!s.TapMin.HasValue) s.TapMin = Math.Round(d - 0.780 * h, 3);
                         if (!s.TapMax.HasValue) s.TapMax = Math.Round(d - 0.720 * h, 3);
                         if (string.IsNullOrWhiteSpace(s.TapExtra))
-                            s.TapExtra = "计算值 · 无厂商攻牙表（按 75% 咬合率）";   // v1.5.37：文案精简，字号不变
+                            s.TapExtra = "计算值 · 按 75% 咬合率";   // v1.5.37：文案精简，字号不变
                     }
                 }
             }

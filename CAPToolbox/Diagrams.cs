@@ -208,9 +208,13 @@ namespace Toolbox
                     // 原来用「两条牙侧延长线的交点」当圆心，交点在牙根下方 44px，
                     // 弧自然落到内螺纹区、横穿 d1 线。改成以牙槽底中点 (332,140) 为心，
                     // 弧只跨在牙槽这个 V 形里（左右各贴一条牙侧），对称水平、不碰任何线。
-                    float cx2 = 332f, cy2 = 140f, rr = 26f;
-                    g.DrawArc(pen, cx2 - rr, cy2 - rr, rr * 2, rr * 2, -126f, 72f);
-                    TextAt(g, (prof == 2) ? "30°" : "29°", f, b, 310, 92, 44, 16);
+                    float cx2 = 332f, cy2 = 140f, rr = 31f;   // 半径取到两条牙侧上，弧正好顶住两个牙侧
+                    g.DrawArc(pen, cx2 - rr, cy2 - rr, rr * 2, rr * 2, -137.7f, 95.4f);
+                    // 文字压在 d2 参考线上会显得脏，先垫一块同底色的白再写（不缩字、不裁字）
+                    var chip = new RectangleF(cx2 - 27f, 84f, 54f, 18f);
+                    using (var bw = new SolidBrush(Color.White)) g.FillRectangle(bw, chip);
+                    TextAt(g, (prof == 2) ? "30°" : "29°", f, b, (int)chip.X, (int)chip.Y,
+                           (int)chip.Width, (int)chip.Height);
                     return;
                 }
                 case 4:   // 锯齿：示意牙型不成比例，两条牙侧各标一处角（v1.5.31，用户：没有角度标注圆弧）
