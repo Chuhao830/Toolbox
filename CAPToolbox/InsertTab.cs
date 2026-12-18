@@ -33,6 +33,8 @@ namespace Toolbox
             BackColor = Theme.PageBg;
             BuildUi();
             LoadRows();
+            // 窗体真正显示后再清一次（构造期还没有句柄，不能 BeginInvoke）
+            Load += (s, e) => { if (!_userPicked) { _grid.ClearSelection(); _grid.CurrentCell = null; } };
         }
 
         private void BuildUi()
@@ -195,7 +197,7 @@ namespace Toolbox
             _userPicked = false;
             _grid.ClearSelection();
             _grid.CurrentCell = null;
-            BeginInvoke(new Action(() => { if (!_userPicked) { _grid.ClearSelection(); _grid.CurrentCell = null; } }));
+
         }
 
         private static string Fmt(double v) => v.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
