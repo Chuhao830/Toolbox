@@ -770,8 +770,13 @@ namespace Toolbox
                 using (var f = Theme.F(12.75f, Active ? FontStyle.Bold : FontStyle.Regular))
                 using (var b = new SolidBrush(Active ? Theme.Ink : Theme.Weak))
                 {
-                    TextInk.DrawCentered(g, Text, f, new Rectangle(0, 0, Width, Height - 3),
-                                         Active ? Theme.Ink : Theme.Weak);
+                    var sf = new StringFormat
+                    {
+                        Alignment = StringAlignment.Center,
+                        LineAlignment = StringAlignment.Center,
+                        FormatFlags = StringFormatFlags.NoWrap
+                    };
+                    g.DrawString(Text, f, b, new RectangleF(0, 0, Width, Height - 3), sf);
                 }
             }
         }
@@ -958,7 +963,9 @@ namespace Toolbox
                         g.FillPath(bg, path);
                         g.DrawPath(penBorder, path);
                         // v1.5.36（用户：格子里字居中放大，还有空间）：按实测字高精确垂直居中
-                        TextInk.DrawInkPath(g, code, f, ((SolidBrush)fg).Color, rect);
+                        var szCode = g.MeasureString(code, f);
+                        float cy2 = rect.Y + (rect.Height - szCode.Height) / 2f;
+                        g.DrawString(code, f, fg, new RectangleF(rect.X, cy2, rect.Width, szCode.Height), sfCell);
 
                         if (code == Letter + Grade.ToString(CultureInfo.InvariantCulture))
                         {
@@ -1134,13 +1141,13 @@ namespace Toolbox
                 g.FillRectangle(bHead, corner);
                 g.DrawRectangle(penCell, corner.X, corner.Y, corner.Width, corner.Height);
                 string cornerTxt = BaseHole ? "基准\n孔" : "基准\n轴";
-                TextInk.DrawInkPath(g, cornerTxt, fCn, Theme.Ink2, corner);
+                g.DrawString(cornerTxt, fCn, bSub, corner, sfC);
 
                 // axis 行
                 var axis = new RectangleF(RH, 0, 19 * _cw, AH);
                 g.FillRectangle(bAxis, axis);
                 g.DrawRectangle(penCell, axis.X, axis.Y, axis.Width, axis.Height);
-                TextInk.DrawInkPath(g, BaseHole ? "轴" : "孔", fCnB, Theme.Ink2, axis);
+                g.DrawString(BaseHole ? "轴" : "孔", fCnB, bSub, axis, sfC);
 
                 // 列头
                 for (int ci = 0; ci < 19; ci++)
@@ -1149,7 +1156,7 @@ namespace Toolbox
                     g.FillRectangle(bCol, r);
                     g.DrawRectangle(penCell, r.X, r.Y, r.Width, r.Height);
                     string lab = BaseHole ? FitLetters[ci] : FitLetters[ci].ToUpperInvariant();
-                    TextInk.DrawInkPath(g, lab, fNumB, Theme.Ink, r);
+                    g.DrawString(lab, fNumB, bInk, r, sfC);
                 }
 
                 // 分区行
@@ -1165,7 +1172,7 @@ namespace Toolbox
                     var r = new RectangleF(RH + z.Start * _cw, zoneY, z.Span * _cw, ZH);
                     g.FillRectangle(bZone, r);
                     g.DrawLine(penZone, r.X, r.Bottom, r.Right, r.Bottom);
-                    TextInk.DrawInkPath(g, z.Name, fZone, Theme.Ink2, r);
+                    g.DrawString(z.Name, fZone, bSub, r, sfC);
                 }
 
                 // 数据行
@@ -1178,7 +1185,7 @@ namespace Toolbox
                     g.FillRectangle(bHead, rh);
                     g.DrawRectangle(penCell, rh.X, rh.Y, rh.Width, rh.Height);
                     string rowHead = BaseHole ? row.H : "h" + row.G.ToString(CultureInfo.InvariantCulture);
-                    TextInk.DrawInkPath(g, rowHead, fRow, Theme.Ink, rh);
+                    g.DrawString(rowHead, fRow, bInk, rh, sfC);
 
                     int startIdx = Array.IndexOf(FitLetters, row.Start);
                     int hGrade = int.Parse(row.H.Substring(1), CultureInfo.InvariantCulture);
@@ -1210,7 +1217,11 @@ namespace Toolbox
                         var loBrush = pref ? bWhiteTxt : bSub;
                         // 上代号（粗体，主色）——v1.5.36（用户：上下两行往中线靠、字放大）：
                         // 按实测文字高度把两行整体居中摆放，不再一贴顶一贴底。
+                        var szTop = g.MeasureString(topCode, fNumB);
+                        var szBot = g.MeasureString(botCode, fNum);
                         float midY = cell.Y + cell.Height / 2f;
+                        float topY = midY - 1.5f - szTop.Height;
+                        g.DrawString(topCode, fNumB, txtBrush, new RectangleF(cell.X, topY, cell.Width, szTop.Height), sfC);
                         // 横线：v1.5.14 修「线条大小不一」——原来按 cell 宽 78% + 小数 y 用 Pen 画，
                         // 每个格子落在不同亚像素相位，有的 1px 实、有的 2px 虚，绿格里 0xCC 白更“胖”。
                         // 改为：长度固定左右各内缩 9px，粗细锁死 1 个设备像素（先对齐像素栅格再 FillRectangle），
@@ -1220,13 +1231,7 @@ namespace Toolbox
                         using (var barBrush = new SolidBrush(pref ? Color.White : Theme.Ink3))
                             g.FillRectangle(barBrush, barX1, barDevY, barX2 - barX1, 1f / scale);
                         // 下代号（常规，次级灰；优先格仍为白）
-                        // v1.5.39（用户：多处文字上下不居中）：上下两行各自在「中线上下两个等高的带」里按字形墨迹居中，
-                        // 两行到中线的距离天然相等，也不会因为行盒内含行距而整体偏上。
-                        float bandTop = midY - 1.2f - (cell.Height / 2f - 2.4f);
-                        TextInk.DrawInkPath(g, topCode, fNumB, ((SolidBrush)txtBrush).Color,
-                            new RectangleF(cell.X, cell.Y + 1.5f, cell.Width, midY - 1.2f - cell.Y - 1.5f));
-                        TextInk.DrawInkPath(g, botCode, fNum, ((SolidBrush)loBrush).Color,
-                            new RectangleF(cell.X, midY + 1.2f, cell.Width, cell.Bottom - midY - 1.2f - 1.5f));
+                        g.DrawString(botCode, fNum, loBrush, new RectangleF(cell.X, midY + 1.5f, cell.Width, szBot.Height), sfC);
 
                         if (ri == SelRow && ci == SelCol)
                         {
@@ -1300,10 +1305,9 @@ namespace Toolbox
                 var gb = new RectangleF(legendRow.X, legendRow.Y + (legendRow.Height - 15) / 2f, 15, 15);
                 using (var gp = Glyph.RoundedRect(gb, Theme.RadiusSmall))
                     g.FillPath(bGreen, gp);
-                // v1.5.39（用户：多处文字上下不居中）：改按字形墨迹在这行里居中
-                TextInk.DrawCentered(g, "优先选用配合", fLegend,
-                    new Rectangle((int)legendRow.X + 21, (int)legendRow.Y, (int)legendRow.Width - 21, (int)legendRow.Height),
-                    Theme.Ink2, TextInk.Align.Left);
+                using (var sfLeg = new StringFormat { LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
+                    g.DrawString("优先选用配合", fLegend, bSub,
+                        new RectangleF(legendRow.X + 21, legendRow.Y, legendRow.Width - 21, legendRow.Height), sfLeg);
 
                 string nom = ToleranceTab.FmtNom(Nominal);
                 string hu = ToleranceTab.FmtDevMm(HoleUp), hl = ToleranceTab.FmtDevMm(HoleLo);
@@ -1360,13 +1364,13 @@ namespace Toolbox
                 // v1.5.36（用户：两条线粗细不一、左边模糊）：分数横线与偏差分隔线先只记逻辑位置，
                 // 等退出缩放变换后统一按物理 1px、像素栅格对齐画一遍，全部一样粗、一样实。
                 var crispLines = new List<float[]>();
-                TextInk.DrawInkPath(g, nom, fNom, Theme.Ink, new RectangleF(x - 6, 0, szNom.Width + 12, contentH));
+                g.DrawString(nom, fNom, bInk, x, (contentH - szNom.Height) / 2f);
                 x += szNom.Width + gap;
 
                 float fy = (contentH - fracH) / 2f;
-                TextInk.DrawInkPath(g, HoleCode, fFrac, Theme.Ink, new RectangleF(x, fy, fracW, szFracT.Height + 4));
+                g.DrawString(HoleCode, fFrac, bInk, x + (fracW - szFracT.Width) / 2f, fy);
                 crispLines.Add(new[] { x, fy + szFracT.Height + 2, x + fracW });
-                TextInk.DrawInkPath(g, ShaftCode, fFrac, Theme.Ink, new RectangleF(x, fy + szFracT.Height + 4, fracW, szFracB.Height + 4));
+                g.DrawString(ShaftCode, fFrac, bInk, x + (fracW - szFracB.Width) / 2f, fy + szFracT.Height + 2 + 1.8f + 2);
                 x += fracW + gap;
 
                 float dy = (contentH - devH) / 2f;
@@ -1375,7 +1379,8 @@ namespace Toolbox
                 Action<string, float> devLine = (txt, y) =>
                 {
                     if (string.IsNullOrEmpty(txt)) return;
-                    TextInk.DrawInkPath(g, txt, fDev, Theme.Ink, new RectangleF(x, y, devW, devLineH), TextInk.Align.Right);
+                    float tw = g.MeasureString(txt, fDev).Width;
+                    g.DrawString(txt, fDev, bInk, x + Math.Max(0, devW - tw), y);
                 };
                 devLine(hu, lineY); lineY += devLineH;
                 devLine(hl, lineY); lineY += devLineH + 2;
@@ -1385,8 +1390,8 @@ namespace Toolbox
                 x += devW + gap;
 
                 float cy = (contentH - clearH) / 2f;
-                TextInk.DrawInkPath(g, c1, fClear, ((SolidBrush)bClear).Color, new RectangleF(x, cy, clearW, szC1.Height + 3));
-                TextInk.DrawInkPath(g, c2, fClear, ((SolidBrush)bClear).Color, new RectangleF(x, cy + szC1.Height + 3, clearW, szC2.Height + 3));
+                g.DrawString(c1, fClear, bClear, x, cy);
+                g.DrawString(c2, fClear, bClear, x, cy + szC1.Height + 3);
 
                 g.Restore(state);
 
@@ -1491,7 +1496,7 @@ namespace Toolbox
             }
             using (var f = Theme.F(10.9f))
             using (var b = new SolidBrush(Theme.Ink))
-                TextInk.DrawCentered(g, Text, f, new Rectangle(22, 0, Width - 24, Height), Theme.Ink, TextInk.Align.Left);
+                g.DrawString(Text, f, b, 22, (Height - 20) / 2f);
         }
         protected override void OnMouseDown(MouseEventArgs e)
         {
@@ -1774,9 +1779,8 @@ namespace Toolbox
                     DrawCentered(g, val, fVal, Theme.Ink, x, rowH);
 
                     // 数值下划线（1.4px 中性灰）：贴居中后数值墨迹底部，随字体度量自适应，保持输入框语义
-                    var ikVal = TextInk.Measure(val, fVal, rowH);
-                    float valTop = (rowH - ikVal.Height) / 2f;
-                    float lineY = valTop + ikVal.Height + 1.5f;
+                    float valTop = (rowH - szVal.Height) / 2f;
+                    float lineY = valTop + szVal.Height - 2.5f;
                     using (var pen = new Pen(Theme.CardLineStrong, 1.4f))
                         g.DrawLine(pen, x - 1, lineY, x + _valW + 1, lineY);
                 }
@@ -1793,10 +1797,11 @@ namespace Toolbox
         /// <summary>在 30 高行盒内垂直居中绘制单行文字（与 Label.MiddleLeft 同标志，保证跨控件同中线），返回紧边界宽度。</summary>
         private static float DrawCentered(Graphics g, string text, Font f, Color c, float x, int rowH)
         {
-            // v1.5.39（用户：多处文字上下不居中）：GDI 的 VerticalCenter 按字体行高度量居中，
-            // 字形的真实墨迹会整体偏上 1~2px；改成按墨迹居中。
             var sz = TextRenderer.MeasureText(g, text, f, Size.Empty, NoPad);
-            TextInk.DrawCentered(g, text, f, new Rectangle((int)Math.Round(x), 0, sz.Width + 4, rowH), c, TextInk.Align.Left);
+            var rect = new Rectangle((int)Math.Round(x), 0, sz.Width + 2, rowH);
+            TextRenderer.DrawText(g, text, f, rect, c,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
+                TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
             return sz.Width;
         }
 

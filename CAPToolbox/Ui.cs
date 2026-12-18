@@ -1388,6 +1388,30 @@ namespace Toolbox
             const int WM_LBUTTONDBLCLK = 0x0203;
 
             if (m.Msg == WM_LBUTTONDBLCLK) { return; }   // 交给 OnMouseDoubleClick 自己处理
+
+            // v1.5.41（用户：填入的数值整块是系统蓝、位置还错位）：代码里的 SelectAll / EM_SETSEL 会走原生选区，
+            // 那是系统蓝而且高度按字体行盒算、和字形对不上。这里把 EM_SETSEL 拦下来转成自管选区，
+            // 原生只留一个折叠插入符——于是任何来源的选中都统一是我们那层半透明主题青。
+            if (m.Msg == EM_SETSEL)
+            {
+                long a1 = m.WParam.ToInt64(), b1 = m.LParam.ToInt64();
+                if (a1 == 0 && b1 == -1)
+                {
+                    _anchor = 0; _selStart = 0; _selEnd = TextLength;
+                    SetCaretOnly(TextLength);
+                    RepaintNow();
+                    return;
+                }
+                if (a1 >= 0 && b1 > a1)
+                {
+                    int s1 = (int)Math.Min(a1, TextLength), e1 = (int)Math.Min(b1, TextLength);
+                    _anchor = s1; _selStart = s1; _selEnd = e1;
+                    SetCaretOnly(e1);
+                    RepaintNow();
+                    return;
+                }
+                _anchor = _selStart = _selEnd = Math.Max(0, Math.Min(TextLength, (int)Math.Max(a1, 0)));
+            }
             if (m.Msg == WM_ERASEBKGND) { m.Result = (IntPtr)1; return; }   // 自己整块重画，不让系统先擦白（拖动闪动的主因）
             if (m.Msg == WM_PAINT) { PaintBuffered(); return; }   // v1.5.36：内存位图一次成画，拖动选区不再闪
             if (m.Msg == WM_MOUSEMOVE && (ModifierKeys & Keys.LButton) != 0)
