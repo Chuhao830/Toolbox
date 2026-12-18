@@ -1657,11 +1657,26 @@ namespace Toolbox
                                         Align align = Align.Center, int leftPad = 0, int rightPad = 0)
         {
             if (string.IsNullOrEmpty(text) || rect.Height <= 0) return;
+            // v1.5.39 关键（用户：滚动后列表里的规格全没了）：TextRenderer 走的是 GDI，**不吃 Graphics 的变换**。
+            // 滚动列表是 g.TranslateTransform(0,-scroll) 画的——图元（图标/线）跟着滚，文字却按未滚动坐标画到视野外，
+            // 于是「有图标、没文字」。这里按当前变换把矩形换算过去：纯平移直接挪矩形（保持清晰），
+            // 带缩放的交回字形路径（见 DrawInkPath）。
+            var m = g.Transform;
+            float sx = m.Elements[0], sy = m.Elements[3], shx = m.Elements[1], shy = m.Elements[2];
+            bool pureShift = Math.Abs(sx - 1f) < 0.001f && Math.Abs(sy - 1f) < 0.001f &&
+                             Math.Abs(shx) < 0.001f && Math.Abs(shy) < 0.001f;
+            if (!pureShift)
+            {
+                DrawInkPath(g, text, f, color, new RectangleF(rect.X + leftPad, rect.Y,
+                    Math.Max(8, rect.Width - leftPad - rightPad), rect.Height), align);
+                return;
+            }
+
+            int dx = (int)Math.Round(m.Elements[4]), dy = (int)Math.Round(m.Elements[5]);
             var ik = Measure(text, f, rect.Height);
-            int ty = rect.Y + (int)Math.Round((rect.Height - ik.Height) / 2.0) - ik.Top;
-            // v1.5.39（用户：多处文字上下不居中，修完还差一点）：绘制矩形的「高度」必须和测量时用的高度一致，
-            // 否则 TextRenderer 会按新高度重排版，墨迹在矩形里的偏移量变了，算出来的居中会恒定偏上 1~2px。
-            var r = new Rectangle(rect.X + leftPad, ty,
+            int ty = rect.Y + (int)Math.Round((rect.Height - ik.Height) / 2.0) - ik.Top + dy;
+            // 绘制矩形的「高度」必须和测量时用的高度一致，否则 TextRenderer 按新高度重排版，居中会恒定偏 1~2px
+            var r = new Rectangle(rect.X + leftPad + dx, ty,
                                   Math.Max(8, rect.Width - leftPad - rightPad), rect.Height);
             TextRenderer.DrawText(g, text, f, r, color,
                 (align == Align.Center ? TextFormatFlags.HorizontalCenter
