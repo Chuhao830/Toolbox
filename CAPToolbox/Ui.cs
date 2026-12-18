@@ -1108,10 +1108,14 @@ namespace Toolbox
             {
                 int w = ClientSize.Width, h = ClientSize.Height;
                 if (w <= 0 || h <= 0) return;
-                using (var bmp = new Bitmap(w, h))
+                // v1.5.39（用户：拖动选数值时还闪、提示字像重影）：位图必须是 32bppRgb（无 alpha）。
+                // 用带 alpha 的位图时 GDI 画出来的字形像素 alpha=0，贴到屏幕上是「半透明叠加」，
+                // 上一帧的旧像素会透出来→看着既像重影又像闪。改无 alpha 位图 + 先铺底色，贴图一律不透明。
+                using (var bmp = new Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format32bppRgb))
                 {
                     using (var mg = Graphics.FromImage(bmp))
                     {
+                        mg.Clear(BackColor);
                         IntPtr mdc = mg.GetHdc();
                         try
                         {
