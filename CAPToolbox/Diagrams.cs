@@ -211,13 +211,8 @@ namespace Toolbox
                     // 弧只跨在牙槽这个 V 形里（左右各贴一条牙侧），对称水平、不碰任何线。
                     float cx2 = 332f, cy2 = 140f, rr = 31f;   // 半径取到两条牙侧上，弧正好顶住两个牙侧
                     g.DrawArc(pen, cx2 - rr, cy2 - rr, rr * 2, rr * 2, -137.7f, 95.4f);
-                    // 文字压在 d2 参考线上会显得脏：给字描一圈底色描边（不是白块，不缩字、不裁字）
-                    string lab2 = (prof == 2) ? "30°" : "29°";
-                    for (int dxh = -1; dxh <= 1; dxh++)
-                        for (int dyh = -1; dyh <= 1; dyh++)
-                            if (dxh != 0 || dyh != 0)
-                                TextAt(g, lab2, f, halo, 306 + dxh, 86 + dyh, 54, 18);
-                    TextAt(g, lab2, f, b, 306, 86, 54, 18);
+                    // 文字放到牙槽上半部（牙顶与 d2 之间），既不压参考线也不碰圆弧
+                    TextAt(g, (prof == 2) ? "30°" : "29°", f, b, 306, 68, 54, 18);
                     return;
                 }
                 case 4:   // 锯齿：示意牙型不成比例，两条牙侧各标一处角（v1.5.31，用户：没有角度标注圆弧）
