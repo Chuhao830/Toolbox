@@ -126,7 +126,7 @@ namespace Toolbox
         // 主题色板（与效果图一致）
         public static readonly (string Key, string Name, int R, int G, int B)[] Themes =
         {
-            ("teal",   "青绿（默认，参照原版）", 0x13, 0xA8, 0x9A),
+            ("teal",   "青绿（默认）", 0x13, 0xA8, 0x9A),
             ("blue",   "工程蓝",                     0x3B, 0x6F, 0xE0),
             ("green",  "安全绿",                     0x2E, 0xAE, 0x6B),
             ("orange", "警示橙",                     0xE0, 0x8A, 0x1E),

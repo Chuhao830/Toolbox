@@ -244,12 +244,14 @@ namespace Toolbox
 
         private static string Formula(ThreadSpec s)
         {
+            // v1.5.31（用户：错位遮挡）：公式一律「一行类型 + 一行公式」，每行都短，
+            // 不再有长句横穿下方 P 尺寸线（原来 30°/29° 那两行会压到箭头）
             if (s.Profile == 1)
-                return "55° 惠氏/管螺纹：H = 0.96049P\nH1 = 0.64033P";
+                return "55° 惠氏 / 管螺纹\nH = 0.96049P　H1 = 0.64033P";
             if (s.Profile == 2)
-                return "30° 梯形 Tr：H = 0.5P；d2 = d − 0.5P";
+                return "30° 梯形 Tr\nH = 0.5P　d2 = d − 0.5P";
             if (s.Profile == 3)
-                return "29° ACME 爱克姆：H = 0.5P；d2 = d − 0.5P";
+                return "29° ACME（爱克姆）\nH = 0.5P　d2 = d − 0.5P";
             if (s.Profile == 4)
                 // v1.5.31（用户：错位遮挡）：拆两行短句，第二行不再压在 P 尺寸线上
                 return "特殊/专用牙型（圆弧或非标）\n尺寸以对应标准表为准";

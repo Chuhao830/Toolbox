@@ -175,7 +175,7 @@ namespace Toolbox
             aboutCard.Controls.Add(logo);
             string ver = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "1.2.1";
             var aboutName = new Label { Left = 82, Top = 56, AutoSize = true, Font = Theme.F(13f, FontStyle.Bold), ForeColor = Theme.Ink, Text = "工具箱  v" + ver };
-            var aboutTech = new Label { Left = 82, Top = 84, AutoSize = true, Font = Theme.F(10f), ForeColor = Theme.TealDark, Text = "内部技术名 Toolbox（程序集 / 命名空间）" };
+            var aboutTech = new Label { Left = 82, Top = 84, AutoSize = true, Font = Theme.F(10f), ForeColor = Theme.TealDark, Text = "内部名称：Toolbox" };
             var aboutDesc = new Label { Left = 18, Top = 118, Width = 384, Height = 38, AutoSize = false, Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right, Font = Theme.F(10f), ForeColor = Theme.Sub, Text = "参照 CAPToolbox 原版界面，补全螺纹底孔与材料数据。" };
             var basis = new Label
             {
@@ -351,7 +351,7 @@ namespace Toolbox
             }
 
             string[] names = { "直角界面", "圆角界面" };
-            string[] descs = { "全部锐角：窗口、卡片、按钮、表格、进度条统一 0 圆角", "Fluent 卡片：卡片 6px、控件 4px，窗口外框同步 6px 圆角" };
+            string[] descs = { "全部 0 圆角", "卡片 6px、控件 4px" };
             using (var tf = Theme.F(10.6f, FontStyle.Bold))
             using (var tb = new SolidBrush(sel ? Color.White : Theme.Ink))
                 g.DrawString(names[idx], tf, tb, 12, 11);

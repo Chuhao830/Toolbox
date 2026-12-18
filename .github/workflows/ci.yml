@@ -926,8 +926,9 @@ jobs:
                 } catch { Write-Host ("thread diagram shot failed: $_") }
                 # v1.5.31: 公差页「显示全部代号」——28 列全开时的格子可否看清
                 try {
-                  if ($winU -ne $null) {
+                  if (Shot-Tab $winU $tabTol "u_37a_tol_before_showall") {
                     $wrA = $winU.Current.BoundingRectangle
+                    Start-Sleep -Milliseconds 400
                     [W32.Win32Mouse]::SetCursorPos([int]($wrA.Left + 36), [int]($wrA.Top + 190)) | Out-Null
                     Start-Sleep -Milliseconds 300
                     [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
@@ -936,7 +937,8 @@ jobs:
                     Start-Sleep -Milliseconds 700
                     [W32.Win32Mouse]::SetCursorPos([int]($wrA.Left + 600), [int]($wrA.Top + 120)) | Out-Null
                     Start-Sleep -Milliseconds 300
-                    if (Shot-Tab $winU $tabTol "u_37_tol_showall") { Write-Host "user-size shot u_37_tol_showall saved" }
+                    Save-Shot2 $p4 "u_37_tol_showall"
+                    Write-Host "user-size shot u_37_tol_showall saved"
                   }
                 } catch { Write-Host ("showall shot failed: $_") }
                 # v1.5.29: 质量页自定义材质弹窗（点「材质」右侧铅笔）

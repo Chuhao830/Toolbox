@@ -830,7 +830,7 @@ namespace Toolbox
 
         // v1.5.31（用户：整体上移并扩大一点，现在整体偏小看不清）：格子收窄间距、略收宽度，
         // 相同可用面积下换算出的缩放更大，28 列全开时也能看清
-        private const float CW = 36, CH = 28, GX = 3, GY = 5;
+        private const float CW = 38, CH = 24, GX = 4, GY = 3;
         private float _totalW, _totalH;
         public bool ShowAllColumns;
         /// <summary>右下浮动结果卡占用的固定高度：矩阵按它预留底边（与卡片宽度无关，v1.5.30 起）。</summary>
