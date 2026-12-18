@@ -983,12 +983,6 @@ namespace Toolbox
             }
         }
 
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            base.OnPaint(e);
-            PaintSelection();
-        }
-
         protected override void OnTextChanged(EventArgs e)
         {
             base.OnTextChanged(e);
@@ -1114,11 +1108,30 @@ namespace Toolbox
         /// </summary>
         protected override void WndProc(ref Message m)
         {
-            const int WM_KEYDOWN = 0x0100, WM_MOUSEMOVE = 0x0200, WM_RBUTTONDOWN = 0x0204, WM_CONTEXTMENU = 0x007B;
+            const int WM_KEYDOWN = 0x0100, WM_MOUSEMOVE = 0x0200, WM_RBUTTONDOWN = 0x0204, WM_CONTEXTMENU = 0x007B, WM_PAINT = 0x000F;
             const int WM_LBUTTONDBLCLK = 0x0203;
 
             if (m.Msg == WM_LBUTTONDBLCLK) { return; }   // 交给 OnMouseDoubleClick 自己处理
-            if (m.Msg == WM_MOUSEMOVE && (ModifierKeys & Keys.LButton) != 0) { base.WndProc(ref m); return; }
+            if (m.Msg == WM_PAINT)                       // TextBox 是原生绘制，只能在 WM_PAINT 后补画选区
+            {
+                base.WndProc(ref m);
+                PaintSelection();
+                return;
+            }
+            if (m.Msg == WM_MOUSEMOVE && (ModifierKeys & Keys.LButton) != 0)
+            {
+                // 拖选自己算：交给原生就会拉出系统蓝的选区
+                int lp0 = m.LParam.ToInt32();
+                if (_dragging)
+                {
+                    int idx0 = IndexAt((short)(lp0 & 0xFFFF), (short)((lp0 >> 16) & 0xFFFF));
+                    _selStart = _anchor;
+                    _selEnd = idx0;
+                    SetCaretOnly(idx0);
+                    Invalidate();
+                }
+                return;
+            }
             if (m.Msg == WM_CONTEXTMENU) return;
             if (m.Msg == WM_RBUTTONDOWN)
             {
