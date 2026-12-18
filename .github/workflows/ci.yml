@@ -928,6 +928,8 @@ jobs:
                 try {
                   if ($winU -ne $null) {
                     $wrT = $winU.Current.BoundingRectangle
+                    try { $winU.SetFocus() } catch { Write-Host "focus fail: $_" }
+                    Start-Sleep -Milliseconds 400
                     [W32.Win32Mouse]::SetCursorPos([int]($wrT.Left + 1100), [int]($wrT.Top + 152)) | Out-Null
                     Start-Sleep -Milliseconds 300
                     [W32.Win32Mouse]::mouse_event(0x0800,0,0,[uint32]4294967176,[System.IntPtr]::Zero)
