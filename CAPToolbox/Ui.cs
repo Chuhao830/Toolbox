@@ -1410,7 +1410,7 @@ namespace Toolbox
                     RepaintNow();
                     return;
                 }
-                _anchor = _selStart = _selEnd = Math.Max(0, Math.Min(TextLength, (int)Math.Max(a1, 0)));
+                // 折叠/清除：只让原生定位插入符，别动我们自己的选区状态（拖选过程中会反复发折叠消息）
             }
             if (m.Msg == WM_ERASEBKGND) { m.Result = (IntPtr)1; return; }   // 自己整块重画，不让系统先擦白（拖动闪动的主因）
             if (m.Msg == WM_PAINT) { PaintBuffered(); return; }   // v1.5.36：内存位图一次成画，拖动选区不再闪
