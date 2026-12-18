@@ -466,8 +466,8 @@ namespace Toolbox
             using (var f = Theme.F(11.5f, sel ? FontStyle.Bold : FontStyle.Regular))
             using (var b = new SolidBrush(fg))
             {
-                var sf = new StringFormat { LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter };
-                g.DrawString(sp.Designation, f, b, new RectangleF(bounds.X + 47, bounds.Y, bounds.Width - 62, bounds.Height), sf);
+                TextInk.DrawCentered(g, sp.Designation, f,
+                    new Rectangle(bounds.X + 47, bounds.Y, Math.Max(10, bounds.Width - 62), bounds.Height), fg, TextInk.Align.Left);
             }
         }
 

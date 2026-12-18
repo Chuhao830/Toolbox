@@ -360,16 +360,12 @@ namespace Toolbox
             }
         }
 
+        // v1.5.39（用户：多处文字上下不居中）：统一按字形墨迹居中，不再用行盒居中（行盒含行距会整体偏上）
         private static void Center(Graphics g, string text, Font f, Brush b, Rectangle rect)
         {
             if (string.IsNullOrEmpty(text)) return;
-            var sf = new StringFormat
-            {
-                Alignment = StringAlignment.Center,
-                LineAlignment = StringAlignment.Center,
-                FormatFlags = StringFormatFlags.NoWrap
-            };
-            g.DrawString(text, f, b, rect, sf);
+            var sc = b as SolidBrush;
+            TextInk.DrawCentered(g, text, f, rect, sc != null ? sc.Color : Color.Black);
         }
     }
 }

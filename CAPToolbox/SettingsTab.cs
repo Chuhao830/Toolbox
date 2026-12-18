@@ -345,8 +345,9 @@ namespace Toolbox
                 using (var f = Theme.F(7.8f, FontStyle.Bold))
                 using (var fb = new SolidBrush(sel ? Theme.TealDark : Color.White))
                 {
-                    var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-                    g.DrawString("默认", f, fb, badge, sf);
+                    TextInk.DrawCentered(g, "默认", f,
+                        new Rectangle((int)badge.X, (int)badge.Y, (int)badge.Width, (int)badge.Height),
+                        sel ? Theme.TealDark : Color.White);
                 }
             }
 
@@ -354,7 +355,8 @@ namespace Toolbox
             string[] descs = { "全部 0 圆角", "卡片 6px、控件 4px" };
             using (var tf = Theme.F(10.6f, FontStyle.Bold))
             using (var tb = new SolidBrush(sel ? Color.White : Theme.Ink))
-                g.DrawString(names[idx], tf, tb, 12, 11);
+                TextInk.DrawCentered(g, names[idx], tf, new Rectangle(12, 11, opt.Width - 24, 18),
+                                     sel ? Color.White : Theme.Ink, TextInk.Align.Left);
             using (var df = Theme.F(9.2f))
             using (var db = new SolidBrush(sel ? Color.FromArgb(0xEC, 0xFF, 0xFF, 0xFF) : Theme.Sub))
             {

@@ -108,9 +108,9 @@ namespace Toolbox
 
         private void ApplyRegion()
         {
-            using (var path = Glyph.RoundedRect(new RectangleF(0, 0, ClientSize.Width, ClientSize.Height),
+            using (var path = Glyph.RoundedRect(new RectangleF(-1, -1, ClientSize.Width + 2, ClientSize.Height + 2),
                                                 Math.Max(0, Theme.RadiusControl - 1)))
-                Region = new Region(path);
+                Region = new Region(path);   // 比窗口略大：圆角只会切掉窗口外的部分，永远不会切到描边
         }
 
         protected override void OnResize(EventArgs e)
@@ -204,11 +204,26 @@ namespace Toolbox
                 }
             }
 
-            // 描边整体内缩 0.5px，四边都完整落在窗口内（Region 圆角不会把任意一条边切掉半边）
+            // v1.5.39（用户：下拉卡片「缺失边」反复没修好）：Region 会把压在边界上的抗锯齿描边削掉半边，
+            // 再叠一层 DPI 缩放，某一条边就会整条消失。改成：描边内缩 1px 走抗锯齿圆角 + 四条直边
+            // 用像素对齐的实心 1px 补一遍（不着抗锯齿），任何缩放下四条边都是同一条实线。
             float rr2 = Math.Max(0, Theme.RadiusControl - 1);
             using (var pen = new Pen(Theme.Teal, 1f))
-            using (var path = Glyph.RoundedRect(new RectangleF(0.5f, 0.5f, ClientSize.Width - 2f, ClientSize.Height - 2f), rr2))
+            using (var path = Glyph.RoundedRect(new RectangleF(1f, 1f, ClientSize.Width - 2.5f, ClientSize.Height - 2.5f), rr2))
                 g.DrawPath(pen, path);
+
+            var sm0 = g.SmoothingMode;
+            g.SmoothingMode = SmoothingMode.None;
+            using (var bs = new SolidBrush(Theme.Teal))
+            {
+                int w0 = ClientSize.Width, h0 = ClientSize.Height;
+                int rrI = (int)Math.Round(rr2);
+                g.FillRectangle(bs, rrI, 0, Math.Max(0, w0 - rrI * 2), 1);           // 上
+                g.FillRectangle(bs, rrI, h0 - 1, Math.Max(0, w0 - rrI * 2), 1);       // 下
+                g.FillRectangle(bs, 0, rrI, 1, Math.Max(0, h0 - rrI * 2));            // 左
+                g.FillRectangle(bs, w0 - 1, rrI, 1, Math.Max(0, h0 - rrI * 2));       // 右
+            }
+            g.SmoothingMode = sm0;
         }
 
         private bool NeedBar { get { return _cb.Items.Count > _rows; } }

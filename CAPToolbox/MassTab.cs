@@ -611,27 +611,32 @@ namespace Toolbox
             using (var bNum = new SolidBrush(Theme.Teal))
             using (var bUnit = new SolidBrush(Color.FromArgb(0x4A, 0x55, 0x5C)))
             {
+                // v1.5.39（用户：多处文字上下不居中）：量真实墨迹、按墨迹摆位（行盒自带行距会让整体偏上）
+                int boxN = fNum.Height + 8, boxU = fUnit.Height + 8;
+                var inkNum = TextInk.Measure(Value, fNum, boxN);
+                var inkUnit = TextInk.Measure(Unit, fUnit, boxU);
                 var szNum = g.MeasureString(Value, fNum);
-                var szUnit = g.MeasureString(Unit, fUnit);
-                float gap = 12;
-                float totalW = szNum.Width + gap + szUnit.Width;
-                float x = (Width - totalW) / 2f;
+                float gap = 12, numW = szNum.Width;
+                float totalW = numW + gap + g.MeasureString(Unit, fUnit).Width;
+                int x = (int)((Width - totalW) / 2f);
                 if (x < 4) x = 4;
 
-                // 数字垂直居中，下划线在数字下方
-                float numH = szNum.Height;
                 float lineH = 2.5f;
-                float blockH = numH + 6 + lineH;
+                float blockH = inkNum.Height + 6 + lineH;
                 float top = (Height - blockH) / 2f;
-                float numY = top;
-                g.DrawString(Value, fNum, bNum, x, numY);
-                float lineY = numY + numH + 2;
-                g.FillRectangle(bNum, x, lineY, szNum.Width, lineH);
+                // 数字墨迹上沿落 top：矩形再上下各放 6px，中心正好落在墨迹中线上
+                TextInk.DrawCentered(g, Value, fNum,
+                    new Rectangle(x, (int)Math.Round(top) - 6, Math.Max(10, Width - x), inkNum.Height + 12),
+                    Theme.Teal, TextInk.Align.Left);
+                float lineY = top + inkNum.Height + 2;
+                g.FillRectangle(bNum, x, lineY, numW, lineH);
 
-                // 单位：底部与数字底部（不含下划线）对齐
-                float unitX = x + szNum.Width + gap;
-                float unitY = numY + numH - szUnit.Height - 2;
-                g.DrawString(Unit, fUnit, bUnit, unitX, unitY);
+                // 单位：墨迹底边与数字墨迹底边齐
+                float uMid = top + inkNum.Height - inkUnit.Height / 2f;
+                TextInk.DrawCentered(g, Unit, fUnit,
+                    new Rectangle((int)Math.Round(x + numW + gap), (int)Math.Round(uMid) - (inkUnit.Height + 12) / 2,
+                                  Math.Max(10, Width - x - (int)(numW + gap)), inkUnit.Height + 12),
+                    Color.FromArgb(0x4A, 0x55, 0x5C), TextInk.Align.Left);
             }
         }
 

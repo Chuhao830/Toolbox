@@ -887,13 +887,17 @@ namespace Toolbox
         public string Cue
         {
             get { return _cue; }
-            set { _cue = value; ApplyCue(); }
+            set { _cue = value; ApplyCue(); Invalidate(); }
         }
 
         /// <summary>给任意文本框设占位提示；父级重挂导致句柄重建后会自动重设（v1.5.35 修「搜索框全空白」）。</summary>
         public static void SetCue(TextBox tb, string cue)
         {
             if (tb == null || string.IsNullOrEmpty(cue)) return;
+            // v1.5.39（用户：搜索框提示字偏上一直没修好）：PlainBox 必须走自己的属性，
+            // 走静态方法会把提示交给系统画（系统只贴行顶），和自绘那层打架/偏高。
+            var pb = tb as PlainBox;
+            if (pb != null) { pb.Cue = cue; return; }
             Action apply = () =>
             {
                 if (!tb.IsHandleCreated) return;
@@ -905,9 +909,8 @@ namespace Toolbox
 
         private void ApplyCue()
         {
-            // v1.5.38（用户：搜索框提示字偏上）：系统 cue banner 只会贴在行顶，
-            // 在 30px 高的外壳里永远偏高 2~4px。改成一律不交给系统，自己按墨迹居中画（见 DrawCue）。
-            if (!IsHandleCreated || string.IsNullOrEmpty(_cue)) return;
+            // v1.5.38/39：系统 cue banner 只贴行顶，一律不用；清掉可能被写进来的系统提示，全部自绘（DrawCue）。
+            if (!IsHandleCreated) return;
             try { SendMessage(Handle, EM_SETCUEBANNER, (IntPtr)1, ""); } catch { }
         }
 
@@ -996,17 +999,14 @@ namespace Toolbox
             Theme.CopyText(v, this);
         }
 
-        // ---------- 绘制：主题青实底 + 白字（内存位图一次成画，避免闪烁） ----------
-        private void DrawSelectionOn(Graphics g)
+        // ---------- 绘制：只铺半透明主题青底，原生文字保留在上面 ----------
+        private void DrawSelectionOn(Graphics g, Bitmap frame)
         {
             if (!HasSelection) return;
             int s0 = SelMin, e0 = SelMax;
             if (e0 > TextLength) e0 = TextLength;
             if (e0 <= s0) return;
 
-            // v1.5.37（用户：选区不能把原生文字盖掉，否则看不见正在改的数值）：
-            // 只铺一层半透明主题青当「高亮底」，原生黑字原样留在上面——不再重画白字，
-            // 既没有双层字的重影，数字也一直看得见、随时可改。
             int x0 = XOf(s0), x1 = XOf(e0);
             if (x1 <= x0)
             {
@@ -1016,18 +1016,48 @@ namespace Toolbox
             }
             if (x1 <= x0) return;
 
-            // v1.5.38（用户：选区上端超出、拖动还在闪）：
-            // 原生 EDIT 自己定位文字，TextRenderer 量出来的偏移跟它对不上，
-            // 所以改成「问控件要插入符位置」——插入符顶 = 这一行的行顶，再叠上字形的墨迹偏移，
-            // 高亮块正好包住数字本身（上下各留 1px），不会再顶出字顶。
-            string sub = Text.Substring(s0, e0 - s0);
-            int lineH = Math.Max(1, Font.Height);
-            var ink = TextInk.Measure(sub, Font, lineH);
-            int lineTop = CaretTop(lineH);
-            int y = ink.Height > 0 ? lineTop + ink.Top - 1 : lineTop;
-            int h = ink.Height > 0 ? ink.Height + 2 : lineH;
-            if (y < 0) { h += y; y = 0; }
-            if (y + h > ClientSize.Height) h = Math.Max(4, ClientSize.Height - y);
+            // v1.5.39（用户：选区上端一直超出）：不再用「插入符 + 字体度量」推算文字位置——
+            // 直接把刚由控件自己画好的这一帧（frame）当证据，在选中范围内扫出真实的字形上下沿，
+            // 高亮块就贴在这条上下沿上（各让 1px）。字体、DPI、字号、边框全都不参与推算，必然对齐。
+            int yTop = -1, yBot = -1;
+            if (frame != null)
+            {
+                int xs = Math.Max(0, x0 - 1), xe = Math.Min(frame.Width - 1, x1 + 1);
+                var rc = new Rectangle(xs, 0, Math.Max(1, xe - xs + 1), frame.Height);
+                var data = frame.LockBits(rc, System.Drawing.Imaging.ImageLockMode.ReadOnly,
+                                          System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+                try
+                {
+                    var buf = new byte[data.Stride * rc.Height];
+                    System.Runtime.InteropServices.Marshal.Copy(data.Scan0, buf, 0, buf.Length);
+                    for (int yy = 0; yy < rc.Height; yy++)
+                    {
+                        bool hit = false;
+                        int off = yy * data.Stride;
+                        for (int x = 0; x < rc.Width; x++)
+                        {
+                            byte bb = buf[off + x * 4], gg = buf[off + x * 4 + 1], rr = buf[off + x * 4 + 2];
+                            if (rr < 150 && gg < 150 && bb < 150) { hit = true; break; }
+                        }
+                        if (hit) { if (yTop < 0) yTop = yy; yBot = yy; }
+                    }
+                }
+                finally { frame.UnlockBits(data); }
+            }
+
+            int y, h;
+            if (yTop >= 0)
+            {
+                y = Math.Max(0, yTop - 1);
+                int bot = Math.Min(ClientSize.Height - 1, yBot + 1);
+                h = Math.Max(4, bot - y + 1);
+            }
+            else
+            {
+                int lineH = Math.Max(1, Font.Height);
+                y = Math.Max(0, CaretTop(lineH));
+                h = Math.Min(ClientSize.Height - y, lineH);
+            }
 
             using (var b = new SolidBrush(Color.FromArgb(150, Theme.Teal)))
                 g.FillRectangle(b, new Rectangle(x0, y, x1 - x0, h));
@@ -1037,6 +1067,16 @@ namespace Toolbox
         private struct POINT { public int X, Y; }
         [DllImport("user32.dll")]
         private static extern bool GetCaretPos(out POINT p);
+        [DllImport("user32.dll")]
+        private static extern bool HideCaret(IntPtr hWnd);
+        [DllImport("user32.dll")]
+        private static extern bool ShowCaret(IntPtr hWnd);
+
+        private void RepaintNow()
+        {
+            Invalidate();
+            Update();      // 立即出帧：拖动时不会出现「字先动、高亮后到」的一帧
+        }
 
         /// <summary>这一行的行顶（客户区坐标）：有焦点时直接用插入符位置，否则按行高居中兜底。</summary>
         private int CaretTop(int lineH)
@@ -1069,7 +1109,7 @@ namespace Toolbox
                             SendMessage(Handle, WM_PRINTCLIENT, mdc, (IntPtr)(PRF_CLIENT | PRF_ERASEBKGND));
                         }
                         finally { mg.ReleaseHdc(mdc); }
-                        DrawSelectionOn(mg);
+                        DrawSelectionOn(mg, bmp);
                         DrawCue(mg);
                     }
                     using (var g = Graphics.FromHdc(hdc))
@@ -1130,7 +1170,8 @@ namespace Toolbox
             _anchor = idx;
             _selStart = _selEnd = idx;
             SetCaretOnly(idx);
-            Invalidate();
+            HideCaret(Handle);   // 拖选期间藏掉原生插入符（它自己会闪，是「还在闪」的直接来源）
+            RepaintNow();
         }
 
         protected override void OnMouseMove(MouseEventArgs e)
@@ -1138,16 +1179,18 @@ namespace Toolbox
             base.OnMouseMove(e);
             if (!_dragging) return;
             int idx = IndexAt(e.X, e.Y);
+            if (idx == _selEnd) return;     // 位置没变就别重画（高频重画本身就会看着闪）
             _selStart = _anchor;
             _selEnd = idx;
             SetCaretOnly(idx);
-            Invalidate();
+            RepaintNow();
         }
 
         protected override void OnMouseUp(MouseEventArgs e)
         {
             base.OnMouseUp(e);
             _dragging = false;
+            ShowCaret(Handle);
             Invalidate();
         }
 
@@ -1219,10 +1262,13 @@ namespace Toolbox
                 if (_dragging)
                 {
                     int idx0 = IndexAt((short)(lp0 & 0xFFFF), (short)((lp0 >> 16) & 0xFFFF));
-                    _selStart = _anchor;
-                    _selEnd = idx0;
-                    SetCaretOnly(idx0);
-                    Invalidate();
+                    if (idx0 != _selEnd)
+                    {
+                        _selStart = _anchor;
+                        _selEnd = idx0;
+                        SetCaretOnly(idx0);
+                        RepaintNow();
+                    }
                 }
                 return;
             }
@@ -1443,6 +1489,34 @@ namespace Toolbox
         /// 这里统一改成「按墨迹居中」：先量真实墨迹，再把绘制起点压到 (盒高 - 墨迹高)/2 上。
         /// </summary>
         public enum Align { Left, Center, Right }
+
+        /// <summary>
+        /// v1.5.39：在「带缩放/平移变换」的画布上按真实字形墨迹居中（TextRenderer 不吃变换，这里走字形路径）。
+        /// 结果卡、矩阵这些父容器整体缩放的地方必须用这个，否则行盒居中永远差 1~3px。
+        /// </summary>
+        public static void DrawInkPath(Graphics g, string text, Font f, Color color, RectangleF rect,
+                                       Align align = Align.Center, float leftPad = 0f)
+        {
+            if (string.IsNullOrEmpty(text) || rect.Width <= 0 || rect.Height <= 0) return;
+            float px = f.Unit == GraphicsUnit.Pixel ? f.Size : f.SizeInPoints * 96f / 72f;
+            float lineH = px * 1.22f;
+            var lines = text.Split('\n');
+            using (var path = new GraphicsPath())
+            {
+                for (int i = 0; i < lines.Length; i++)
+                    path.AddString(lines[i], f.FontFamily, (int)f.Style, px,
+                                   new PointF(0, i * lineH), StringFormat.GenericTypographic);
+                var bb = path.GetBounds();
+                float x = align == Align.Center ? rect.X + (rect.Width - bb.Width) / 2f - bb.X
+                        : align == Align.Right ? rect.Right - bb.Right
+                        : rect.X + leftPad - bb.X;
+                float y = rect.Y + (rect.Height - bb.Height) / 2f - bb.Y;
+                using (var m = new Matrix(1, 0, 0, 1, x, y))
+                    path.Transform(m);
+                using (var b = new SolidBrush(color))
+                    g.FillPath(b, path);
+            }
+        }
 
         public static void DrawCentered(Graphics g, string text, Font f, Rectangle rect, Color color,
                                         Align align = Align.Center, int leftPad = 0, int rightPad = 0)

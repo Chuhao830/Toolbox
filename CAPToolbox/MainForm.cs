@@ -515,15 +515,8 @@ namespace Toolbox
             using (var tf = Theme.F(10.5f, Active ? FontStyle.Bold : FontStyle.Regular))
             using (var tb = new SolidBrush(tc))
             {
-                var tr = new RectangleF(8, 0, Width - 16, Height);
-                var sf = new StringFormat
-                {
-                    Alignment = StringAlignment.Center,
-                    LineAlignment = StringAlignment.Center,
-                    Trimming = StringTrimming.EllipsisCharacter,
-                    FormatFlags = StringFormatFlags.NoWrap
-                };
-                g.DrawString(Text, tf, tb, tr, sf);
+                // v1.5.39（用户：多处文字上下不居中）：墨迹居中
+                TextInk.DrawCentered(g, Text, tf, new Rectangle(8, 0, Math.Max(10, Width - 16), Height), tc);
             }
         }
     }
