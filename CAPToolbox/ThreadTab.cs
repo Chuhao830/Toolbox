@@ -374,7 +374,8 @@ namespace Toolbox
             tpRange.Controls.Add(r1);
 
             // 补充说明（无范围时显示）
-            tpExtra = new Panel { Dock = DockStyle.Top, Height = 34, BackColor = Color.White, Visible = false };
+            // v1.5.37（用户：文字异常遮盖）：说明区改成 Fill——只吃剩下的空间，写多少都不会压到别的块上
+            tpExtra = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Visible = false };
             lblTapInfo = new Label { Dock = DockStyle.Fill, Font = Theme.F(8.6f), ForeColor = Theme.Sub, Padding = new Padding(3, 3, 3, 1), Text = "" };
             tpExtra.Controls.Add(lblTapInfo);
 
@@ -386,9 +387,9 @@ namespace Toolbox
                 Padding = new Padding(2, 3, 2, 0), Text = ""
             };
 
-            // Dock 逆序：foot 先（底），extra/range/std 后（顶）
-            body.Controls.Add(lblTapFoot);
+            // Dock 顺序：Fill 必须最先加入（最后参与排布，才能拿到剩余空间）
             body.Controls.Add(tpExtra);
+            body.Controls.Add(lblTapFoot);
             body.Controls.Add(tpRange);
             body.Controls.Add(tapStd);
             panel.Controls.Add(body);
@@ -423,13 +424,7 @@ namespace Toolbox
             {
                 tpExtra.Visible = true;
                 lblTapInfo.Text = extra;
-                const int textW = 188; // 面板 214 - body 左右 padding 20 - 标签左右 padding 6
-                var sz = TextRenderer.MeasureText(extra, lblTapInfo.Font,
-                    new Size(textW, 0), TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix | TextFormatFlags.Left);
-                // v1.5.37（用户：文字异常遮盖）：说明区高度不能超过面板剩余空间，
-                // 超了宁可在最后一行省略，也不能顶穿面板、压到下面的表格和脚注上。
-                int avail = Math.Max(24, tpExtra.Parent.Height - lblTapFoot.Height - 54 - 54 - 10);
-                tpExtra.Height = Math.Min(avail, Math.Max(30, sz.Height + 6));
+                // Fill 容器自动裁高，这里不再手工算高度（算多了就会顶穿面板）
             }
             else if (!hasRange)
             {
@@ -438,8 +433,7 @@ namespace Toolbox
                 lblTapInfo.Text = string.IsNullOrEmpty(s.Drill6)
                     ? "该规格无标准攻牙底孔数据，仅提供大 / 中 / 小径参考。"
                     : "无厂商攻牙表数据；上表 4H/5H/6H 为按咬合率推算的最大底孔径（带 * 号），可据此选钻头。";
-                int availNo = Math.Max(24, tpExtra.Parent.Height - lblTapFoot.Height - 54 - 54 - 10);
-                tpExtra.Height = Math.Min(availNo, string.IsNullOrEmpty(s.Drill6) ? 40 : 56);
+
             }
             else
             {

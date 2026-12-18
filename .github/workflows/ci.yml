@@ -981,7 +981,7 @@ jobs:
                     Start-Sleep -Milliseconds 60
                     [W32.Win32Mouse]::mouse_event(0x0004,0,0,0,[System.IntPtr]::Zero)
                     Start-Sleep -Milliseconds 600
-                    [W32.Win32Mouse]::SetCursorPos([int]($wrO.Left + 1005), [int]($wrO.Top + 340)) | Out-Null
+                    [W32.Win32Mouse]::SetCursorPos([int]($wrO.Left + 1005), [int]($wrO.Top + 295)) | Out-Null
                     Start-Sleep -Milliseconds 200
                     [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
                     Start-Sleep -Milliseconds 60
