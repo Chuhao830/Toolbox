@@ -895,14 +895,8 @@ namespace Toolbox
             return new Point((short)(v & 0xFFFF), (short)((v >> 16) & 0xFFFF));
         }
 
-        private static int _pbLogCount;
         private void PaintSelectionOnTop()
         {
-            if (_pbLogCount < 4)
-            {
-                _pbLogCount++;
-                try { DiagLog.Write($"PlainBox sel: s={SelectionStart} l={SelectionLength} focus={Focused} txt=「{Text}」"); } catch { }
-            }
             if (!Focused || SelectionLength <= 0 || TextLength == 0) return;
             try
             {
@@ -912,9 +906,11 @@ namespace Toolbox
                 if (e > TextLength) e = TextLength;
                 if (e <= s) return;
                 var p1 = PosFromChar(s);
-                var p2 = PosFromChar(e);
-                int x1 = p1.X, x2 = p2.X;
-                if (x2 <= x1) { x1 = 0; x2 = ClientSize.Width; }
+                int x1 = p1.X;
+                // EM_POSFROMCHAR 对「文本末尾」索引会返回 -1，改用实测宽度算右缘（同一字体、NoPadding，误差 ≤1px）
+                int w = TextRenderer.MeasureText(Text.Substring(s, e - s), Font, new Size(int.MaxValue, int.MaxValue),
+                            TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix).Width;
+                int x2 = x1 + Math.Max(2, w);
                 int h = Math.Max(12, Font.Height + 4);
                 int y = p1.Y - 2;
                 if (y < 0) y = 0;
