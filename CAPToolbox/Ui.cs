@@ -1450,8 +1450,9 @@ namespace Toolbox
             if (string.IsNullOrEmpty(text) || rect.Height <= 0) return;
             var ik = Measure(text, f, rect.Height);
             int ty = rect.Y + (rect.Height - ik.Height) / 2 - ik.Top;
+            // 高度必须比墨迹留出余量：TextRenderer 会按矩形裁剪，正好等于墨迹高时底边会被切掉一行像素
             var r = new Rectangle(rect.X + leftPad, ty,
-                                  Math.Max(8, rect.Width - leftPad - rightPad), ik.Height + 2);
+                                  Math.Max(8, rect.Width - leftPad - rightPad), ik.Height + 8);
             TextRenderer.DrawText(g, text, f, r, color,
                 (align == Align.Center ? TextFormatFlags.HorizontalCenter
                  : align == Align.Right ? TextFormatFlags.Right : TextFormatFlags.Left) |
