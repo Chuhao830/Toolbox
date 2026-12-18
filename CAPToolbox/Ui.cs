@@ -681,6 +681,55 @@ namespace Toolbox
     }
 
     /// <summary>圆角描边容器：包裹 TextBox/ComboBox/NumericUpDown，提供跟随全局的圆角外框（内层 BorderStyle=None 填满）。</summary>
+
+    /// <summary>
+    /// v1.5.39（用户：搜索框提示字偏上，改了三轮还偏）：占位提示不再由输入框自己画。
+    /// 输入框只有一行高（18px），壳体中线比它低 1~2px，框内画永远差这一点、还会和系统的提示叠成两行。
+    /// 改成壳体级独立一层（与下拉外壳 ComboCap 同一思路）：按壳体高度画、按字形墨迹居中，
+    /// 空值且没焦点时显示，点它就把焦点交给输入框。
+    /// </summary>
+    internal class CueCap : Control
+    {
+        private readonly PlainBox _box;
+        public CueCap(PlainBox box)
+        {
+            _box = box;
+            BackColor = Color.White;
+            Cursor = Cursors.IBeam;
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
+                     ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+        }
+
+        private bool NeedShow
+        {
+            get { return _box != null && !string.IsNullOrEmpty(_box.Cue) && _box.TextLength == 0 && !_box.Focused; }
+        }
+
+        public void Sync()
+        {
+            if (NeedShow != Visible) Visible = NeedShow;
+            else if (Visible) Invalidate();
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            using (var b = new SolidBrush(BackColor)) g.FillRectangle(b, ClientRectangle);
+            if (!NeedShow) return;
+            TextInk.DrawCentered(g, _box.Cue, _box.Font, ClientRectangle, Theme.Weak, TextInk.Align.Left, RoundFrame.TextInset);
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            if (_box == null) return;
+            Visible = false;
+            _box.Focus();
+            _box.SelectionStart = _box.TextLength;
+            _box.SelectionLength = 0;
+        }
+    }
+
     public class RoundFrame : Panel
     {
         public int Radius = -1;
@@ -697,6 +746,28 @@ namespace Toolbox
         private Control _field;
         private bool _isCombo;
         private ComboCap _cap;
+        private CueCap _cue;
+
+        /// <summary>输入框设置占位提示后调用：由壳体建一层提示，输入框自己不再画。</summary>
+        internal void AttachCue(PlainBox box)
+        {
+            if (box == null) return;
+            if (_cue == null)
+            {
+                _cue = new CueCap(box);
+                Controls.Add(_cue);
+                Controls.SetChildIndex(_cue, 0);
+            }
+            LayoutCue();
+            _cue.Sync();
+        }
+
+        private void LayoutCue()
+        {
+            if (_cue == null) return;
+            int innerH = Math.Max(1, Height - 2);
+            _cue.SetBounds(1, 1, Math.Max(1, Width - 2), innerH);
+        }
 
         public void AttachField(Control field, bool isCombo)
         {
@@ -764,6 +835,7 @@ namespace Toolbox
             }
             if (_cap != null)
                 _cap.SetBounds(1, 1, Math.Max(1, Width - 2), innerH);   // v1.5.13：整框覆盖，自绘文字+箭头
+            LayoutCue();
         }
 
         protected override void OnResize(EventArgs e)
@@ -887,7 +959,15 @@ namespace Toolbox
         public string Cue
         {
             get { return _cue; }
-            set { _cue = value; ApplyCue(); Invalidate(); }
+            set
+            {
+                _cue = value;
+                ApplyCue();
+                var rf = Parent as RoundFrame;
+                if (rf != null) rf.AttachCue(this);
+                Invalidate();
+            }
+            // v1.5.39：提示由壳体那一层画（见 CueCap），输入框内不再自绘，避免两层叠字
         }
 
         /// <summary>给任意文本框设占位提示；父级重挂导致句柄重建后会自动重设（v1.5.35 修「搜索框全空白」）。</summary>
@@ -905,6 +985,12 @@ namespace Toolbox
             };
             tb.HandleCreated += (s2, e2) => apply();
             apply();
+        }
+
+        private void SyncCue()
+        {
+            var rf = Parent as RoundFrame;
+            if (rf != null) rf.AttachCue(this);
         }
 
         private void ApplyCue()
@@ -1148,7 +1234,6 @@ namespace Toolbox
                         }
                         finally { mg.ReleaseHdc(mdc); }
                         DrawSelectionOn(mg, bmp);
-                        DrawCue(mg);
                     }
                     using (var g = Graphics.FromHdc(hdc))
                         g.DrawImageUnscaled(bmp, 0, 0);
@@ -1161,6 +1246,7 @@ namespace Toolbox
         protected override void OnTextChanged(EventArgs e)
         {
             base.OnTextChanged(e);
+            SyncCue();
             if (_selEnd > TextLength) _selEnd = TextLength;
             if (_selStart > TextLength) _selStart = TextLength;
             Invalidate();
@@ -1169,6 +1255,7 @@ namespace Toolbox
         protected override void OnEnter(EventArgs e)
         {
             base.OnEnter(e);
+            SyncCue();
             _fresh = TextLength > 0;
             _freshText = Text;
             ClearSelection(TextLength);
