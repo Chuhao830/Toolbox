@@ -987,30 +987,22 @@ namespace Toolbox
             if (e0 > TextLength) e0 = TextLength;
             if (e0 <= s0) return;
 
-            int x0 = XOf(s0), x1 = XOf(e0);
-            if (x1 <= x0)
-            {
-                string sub0 = Text.Substring(s0, e0 - s0);
-                x1 = x0 + TextRenderer.MeasureText(sub0, Font, new Size(int.MaxValue, int.MaxValue),
-                        TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix).Width;
-            }
-            if (x1 - x0 <= 0) return;
-
+            // 与原生文字同一基线：控件客户区按「字高」垂直居中摆放（RoundFrame 负责），
+            // 这里只在文字带上铺一块主题青，再用同一套 TextRenderer 参数写白字，字形与底层重合。
             int h = Math.Min(ClientSize.Height, Font.Height + 4);
             int y = Math.Max(0, (ClientSize.Height - h) / 2);
-            var block = new Rectangle(x0, y, x1 - x0 + 1, h);
+            int x = XOf(s0);
+            string sub = Text.Substring(s0, e0 - s0);
+            int w = TextRenderer.MeasureText(sub, Font, new Size(int.MaxValue, int.MaxValue),
+                        TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix).Width;
+            if (w <= 0) return;
+
+            var block = new Rectangle(x, y, w + 1, h);   // +1：让最后一个字的右边缘 bearings 不被裁
             using (var b = new SolidBrush(Theme.Teal))
                 g.FillRectangle(b, block);
-
-            // v1.5.36：白字不再「只画选中的子串」——子串单独排版会和原生逐字排版的相位对不上，
-            // 出现左边压掉半个字、右边被切。这里整串重画一次、裁剪到块内，字形与底层完全重合。
-            var oldClip = g.Clip;
-            g.SetClip(block);
-            TextRenderer.DrawText(g, Text, Font,
-                new Rectangle(0, y, Math.Max(4, ClientSize.Width), h), Color.White,
+            TextRenderer.DrawText(g, sub, Font, block, Color.White,
                 TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix |
                 TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
-            g.Clip = oldClip;
         }
 
         /// <summary>
