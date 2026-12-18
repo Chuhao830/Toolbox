@@ -938,6 +938,17 @@ jobs:
                 try {
                   if (Shot-Tab $winU $tabMass "u_34_mass") {
                     $wrM = $winU.Current.BoundingRectangle
+                    # v1.5.31: 打开材质下拉，核对列表项是否还有系统蓝高亮
+                    [W32.Win32Mouse]::SetCursorPos([int]($wrM.Left + 300), [int]($wrM.Top + 272)) | Out-Null
+                    Start-Sleep -Milliseconds 350
+                    [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
+                    Start-Sleep -Milliseconds 80
+                    [W32.Win32Mouse]::mouse_event(0x0004,0,0,0,[System.IntPtr]::Zero)
+                    Start-Sleep -Milliseconds 800
+                    Save-Shot2 $p4 "u_38_mat_combo_open"
+                    Write-Host "user-size shot u_38_mat_combo_open saved"
+                    [System.Windows.Forms.SendKeys]::SendWait("{ESC}")
+                    Start-Sleep -Milliseconds 500
                     [W32.Win32Mouse]::SetCursorPos([int]($wrM.Left + 468), [int]($wrM.Top + 272)) | Out-Null
                     Start-Sleep -Milliseconds 350
                     [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
