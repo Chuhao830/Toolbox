@@ -832,6 +832,24 @@ jobs:
               Save-Shot2 $p4 "u_05_nom10_idle"
               Write-Host "u: 10-digit nominal shots done"
             } catch { Write-Host "u: nom10 shots failed (non-blocking): $_" }
+            # === v1.5.38：公差等级（窄下拉）卡片弹层——专拍「右边界缺失」这类问题 ===
+            try {
+              Start-Sleep -Milliseconds 400
+              [W32.Win32Mouse]::SetCursorPos(536, 157) | Out-Null
+              Start-Sleep -Milliseconds 250
+              [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
+              Start-Sleep -Milliseconds 60
+              [W32.Win32Mouse]::mouse_event(0x0004,0,0,0,[System.IntPtr]::Zero)
+              Start-Sleep -Milliseconds 700
+              $bmpG = New-Object System.Drawing.Bitmap $scr.Width, $scr.Height
+              $gG = [System.Drawing.Graphics]::FromImage($bmpG)
+              $gG.CopyFromScreen(0, 0, 0, 0, (New-Object System.Drawing.Size $scr.Width, $scr.Height))
+              $bmpG.Save((Join-Path (Get-Location) ".build/shots/u_49_grade_card.png"))
+              $gG.Dispose(); $bmpG.Dispose()
+              Write-Host "grade card shot saved"
+              [System.Windows.Forms.SendKeys]::SendWait("{ESC}")
+              Start-Sleep -Milliseconds 300
+            } catch { Write-Host "u: grade card shot failed (non-blocking): $_" }
 
             # === v1.5.17 ①：6 位公称尺寸（666666）聚焦+光标在尾，验证首字不被横向滚动切掉 ===
             try {
