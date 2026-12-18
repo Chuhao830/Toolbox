@@ -837,6 +837,11 @@ namespace Toolbox
         private bool _fresh;
         private string _freshText;
 
+        [DllImport("user32.dll", CharSet = CharSet.Auto)]
+        private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+        private const int WM_PAINT = 0x000F;
+        private const int EM_POSFROMCHAR = 0x00D6;
+
         public PlainBox()
         {
             BorderStyle = BorderStyle.None;   // 外框由 RoundFrame 统一提供
@@ -867,40 +872,56 @@ namespace Toolbox
             base.OnKeyPress(e);
         }
 
-        [DllImport("user32.dll", CharSet = CharSet.Auto)]
-        private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
-        private const int EM_CHARFROMPOS = 0x00D7;
-        private const int EM_SETSEL = 0x00B1;
-
+        /// <summary>
+        /// v1.5.32 fix2（用户：不能选就无法复制；且选中要遵循规范填充色）：
+        /// 系统 Highlight 蓝改不了，于是让系统照常选（拖选/双击/Shift/Ctrl+A 全部放行），
+        /// 画完再在选区上按主题青重画一遍、白字重绘选中文字——既保留复制能力，又不出现系统蓝。
+        /// </summary>
         protected override void WndProc(ref Message m)
         {
-            const int WM_KEYDOWN = 0x0100, WM_LBUTTONDOWN = 0x0201, WM_LBUTTONDBLCLK = 0x0203, WM_MOUSEMOVE = 0x0200;
-            // v1.5.31 fix7（用户：可输入框选中数值时仍是系统蓝）：
-            // 单行 TextBox 的选区颜色由系统 Highlight 决定，改不了；之前只堵了双击/拖拽/Ctrl+A，
-            // 但 Shift+点击、菜单「全选」等路径仍能造出选区。这里直接把左键按下接管：
-            // 自己按命中位置放光标、不交给系统，于是永远不会产生选区（白底黑字，无蓝条）。
-            if (m.Msg == WM_LBUTTONDOWN)
-            {
-                if (!Focused) Focus();
-                int lp = m.LParam.ToInt32();
-                int px = (short)(lp & 0xFFFF), py = (short)((lp >> 16) & 0xFFFF);
-                int idx = SendMessage(Handle, EM_CHARFROMPOS, IntPtr.Zero, (IntPtr)((py << 16) | (px & 0xFFFF))).ToInt32();
-                if (idx < 0 || idx > TextLength) idx = TextLength;
-                SendMessage(Handle, EM_SETSEL, (IntPtr)idx, (IntPtr)idx);
-                _fresh = false;
-                return;
-            }
-            if (m.Msg == WM_LBUTTONDBLCLK) return;
-            if (m.Msg == WM_MOUSEMOVE && (ModifierKeys & Keys.LButton) != 0) return;
-            if (m.Msg == WM_KEYDOWN)
-            {
-                int key = m.WParam.ToInt32();
-                bool shift = (ModifierKeys & Keys.Shift) != 0;
-                bool ctrl = (ModifierKeys & Keys.Control) != 0;
-                if (ctrl && key == 0x41) return;                                  // Ctrl+A
-                if (shift && (key == 0x25 || key == 0x26 || key == 0x27 || key == 0x28 || key == 0x24 || key == 0x23)) return;
-            }
+            if (m.Msg == 0x0201) _fresh = false;   // 鼠标按下：不再走“首键整值覆盖”
             base.WndProc(ref m);
+            if (m.Msg == WM_PAINT) PaintSelectionOnTop();
+        }
+
+        private Point PosFromChar(int index)
+        {
+            IntPtr r = SendMessage(Handle, EM_POSFROMCHAR, (IntPtr)index, IntPtr.Zero);
+            int v = r.ToInt32();
+            return new Point((short)(v & 0xFFFF), (short)((v >> 16) & 0xFFFF));
+        }
+
+        private void PaintSelectionOnTop()
+        {
+            if (!Focused || SelectionLength <= 0 || TextLength == 0) return;
+            try
+            {
+                int s = SelectionStart;
+                int e = s + SelectionLength;
+                if (s < 0) s = 0;
+                if (e > TextLength) e = TextLength;
+                if (e <= s) return;
+                var p1 = PosFromChar(s);
+                var p2 = PosFromChar(e);
+                int x1 = p1.X, x2 = p2.X;
+                if (x2 <= x1) { x1 = 0; x2 = ClientSize.Width; }
+                int h = Math.Max(12, Font.Height + 4);
+                int y = p1.Y - 2;
+                if (y < 0) y = 0;
+                if (y + h > ClientSize.Height) h = Math.Max(8, ClientSize.Height - y);
+
+                using (var g = Graphics.FromHwnd(Handle))
+                using (var b = new SolidBrush(Theme.Teal))
+                {
+                    g.FillRectangle(b, x1, y, x2 - x1, h);
+                    string sub = Text.Substring(s, e - s);
+                    var tr = new Rectangle(x1, y, Math.Max(4, x2 - x1), h);
+                    TextRenderer.DrawText(g, sub, Font, tr, Color.White,
+                        TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
+                        TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.NoClipping);
+                }
+            }
+            catch { }
         }
     }
 

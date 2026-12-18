@@ -528,6 +528,7 @@ namespace Toolbox
             return x;
         }
 
+        private int _sel = -1;   // 点击选中的行（主题青实底）
         private int RowY(int i) => HeadH + Gap + i * (RowH + Gap);
 
         protected override void OnPaint(PaintEventArgs e)
@@ -562,17 +563,20 @@ namespace Toolbox
                 for (int i = 0; i < _cells.Count; i++)
                 {
                     var cell = _cells[i];
-                    bool hov = i == _hover;
+                    bool sel = i == _sel;          // v1.5.32（用户：选中时要遵循规范填充色）
+                    bool hov = !sel && i == _hover;
                     for (int c = 0; c < 3; c++)
                     {
                         var r = new Rectangle(ColX(c), RowY(i), ColW(c), RowH);
-                        Block(g, r, hov ? Color.FromArgb(0xF6, 0xFA, 0xF9) : Color.White,
-                              hov ? Theme.CardLineStrong : Theme.CardLine, rad);
+                        Block(g, r,
+                              sel ? Theme.Teal : (hov ? Color.FromArgb(0xF6, 0xFA, 0xF9) : Color.White),
+                              sel ? Theme.TealDark : (hov ? Theme.CardLineStrong : Theme.CardLine), rad);
                         string txt = c == 0 ? cell.Cn : c == 1 ? cell.Sym : cell.Val;
                         if (c == 0 && cell.Input) txt = "● " + txt;      // 源单位加圆点标记
                         else if (c == 0 && cell.Target) txt = "◇ " + txt;  // 目标单位加菱形标记
                         var cr = new Rectangle(r.X + 12, r.Y, Math.Max(8, r.Width - 24), r.Height);
-                        Color fg = c == 0 ? Theme.Ink : (c == 1 ? Theme.Ink2 : ((cell.Input || cell.Target) ? Theme.TealDark : Theme.Ink));
+                        Color fg = sel ? Color.White
+                                  : (c == 0 ? Theme.Ink : (c == 1 ? Theme.Ink2 : ((cell.Input || cell.Target) ? Theme.TealDark : Theme.Ink)));
                         TextRenderer.DrawText(g, txt, c == 0 ? fb : fr, cr, fg,
                             TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding |
                             (c == 2 ? TextFormatFlags.Right : TextFormatFlags.Left));
@@ -610,6 +614,7 @@ namespace Toolbox
             base.OnMouseDown(e);
             int idx = HitRow(e.Y);
             if (idx < 0) return;
+            if (_sel != idx) { _sel = idx; Invalidate(); }
             RowClicked?.Invoke(idx);
             try
             {

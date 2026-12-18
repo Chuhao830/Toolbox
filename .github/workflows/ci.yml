@@ -948,6 +948,11 @@ jobs:
                       Start-Sleep -Milliseconds 600
                       Save-Shot2 $p4 "u_39_mass_qty_focus"
                       Write-Host "user-size shot u_39_mass_qty_focus saved"
+                      # v1.5.32 fix2: 全选数值，核对「能选能复制」且选区是主题青而不是系统蓝
+                      [System.Windows.Forms.SendKeys]::SendWait("^a")
+                      Start-Sleep -Milliseconds 500
+                      Save-Shot2 $p4 "u_40_mass_qty_selected"
+                      Write-Host "user-size shot u_40_mass_qty_selected saved"
                     } catch { Write-Host ("qty focus shot failed: $_") }
                     # v1.5.31: 打开材质下拉，核对列表项是否还有系统蓝高亮
                     [W32.Win32Mouse]::SetCursorPos([int]($wrM.Left + 300), [int]($wrM.Top + 272)) | Out-Null

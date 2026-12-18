@@ -898,15 +898,35 @@ namespace Toolbox
             // v1.5.31 fix7（用户：勾选与否两个页面都要铺满、文字也要跟着放大）：
             // 横纵分别铺满——x 铺到卡片右内边（留 8px），y 铺到右下结果卡上沿（availH 已扣掉结果卡高度）。
             // 不再取「宽高较小值」，所以 23 组/28 组两种状态都吃满可用区域，格子与文字同比例放大。
+            // v1.5.32 fix3（用户：所有小格加高一点、尽量铺满）：
+            // 先量出这批代号真正占的外接框（首列左边到末列右边、首个有格子的行到末行），
+            // 再把这个外接框拉满可用区域——这样矩阵顶部那两行空白不再白占地，格子能实打实变高。
             float availW = Math.Max(120, Width - 16);
             float availH = Math.Max(120, Height - 10 - ReserveBottom);
-            float sx = availW / _totalW;
-            float sy = availH / _totalH;
+
+            int minG = int.MaxValue, maxG = 0, xa = int.MaxValue, xb = 0, xx = 0;
+            foreach (var c in ActiveCols())
+            {
+                xx += c.Gap;
+                xa = Math.Min(xa, xx);
+                xb = Math.Max(xb, xx + (int)CW);
+                minG = Math.Min(minG, c.G0);
+                maxG = Math.Max(maxG, c.G1);
+                xx += (int)(CW + GX);
+            }
+            if (minG == int.MaxValue) { minG = 1; maxG = 14; }
+            if (xa == int.MaxValue) { xa = 0; xb = (int)CW; }
+
+            float usedW = Math.Max(1, xb - xa);
+            float usedH = Math.Max(1, (maxG - minG) * (CH + GY) + CH);
+
+            float sx = availW / usedW;
+            float sy = availH / usedH;
             if (sx > 2.4f) sx = 2.4f; else if (sx < 0.55f) sx = 0.55f;
             if (sy > 2.4f) sy = 2.4f; else if (sy < 0.55f) sy = 0.55f;
             float scale = Math.Min(sx, sy);          // 仅用于描边粗细换算
-            float ox = 8f;
-            float oy = 2f;
+            float ox = 8f - xa * sx;
+            float oy = 2f - (minG - 1) * (CH + GY) * sy;
 
             g.TranslateTransform(ox, oy);
             g.ScaleTransform(sx, sy);
