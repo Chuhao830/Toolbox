@@ -88,7 +88,7 @@ namespace Toolbox
             {
                 if (c.Contains("钢丝螺套")) continue;
                 _cats.Add(c);
-                cbCat.Items.Add(c);
+                cbCat.Items.Add(ThreadData.ShortName(c));   // v1.5.34：下拉只显示精简名，数据仍按全名取
             }
             // v1.5.31 fix7：改用与其它下拉一致的列表自绘（走 RoundInputs.AttachField 的同一套绘制），
             // 不再单独撑高 ItemHeight，避免外壳底边被裁。

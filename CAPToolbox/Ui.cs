@@ -839,8 +839,8 @@ namespace Toolbox
 
         [DllImport("user32.dll", CharSet = CharSet.Auto)]
         private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
-        private const int WM_PAINT = 0x000F;
-        private const int EM_POSFROMCHAR = 0x00D6;
+        private const int EM_CHARFROMPOS = 0x00D7;
+        private const int EM_SETSEL = 0x00B1;
 
         public PlainBox()
         {
@@ -872,62 +872,99 @@ namespace Toolbox
             base.OnKeyPress(e);
         }
 
+        // 供右键/快捷键复制：有选区就复制选区，没有就复制整值
+        private string CopyCandidate()
+        {
+            if (SelectionLength > 0 && SelectionStart >= 0 && SelectionStart + SelectionLength <= TextLength)
+                return Text.Substring(SelectionStart, SelectionLength);
+            return Text ?? "";
+        }
+
+        private void CopyToClipboard()
+        {
+            string v = CopyCandidate();
+            if (string.IsNullOrEmpty(v)) return;
+            Theme.CopyText(v, this);
+        }
+
         /// <summary>
-        /// v1.5.32 fix2（用户：不能选就无法复制；且选中要遵循规范填充色）：
-        /// 系统 Highlight 蓝改不了，于是让系统照常选（拖选/双击/Shift/Ctrl+A 全部放行），
-        /// 画完再在选区上按主题青重画一遍、白字重绘选中文字——既保留复制能力，又不出现系统蓝。
+        /// v1.5.34（用户：选中还是冒系统蓝，越调越糟；改成命令行那种「右键即复制」）：
+        /// 彻底不产生选区——单行 TextBox 的选区色是系统 Highlight，改不了，索性不要选区。
+        /// 复制改由「右键点一下」触发（有选区复制选区，没有就复制整值），Ctrl+C 同样可复制。
         /// </summary>
         protected override void WndProc(ref Message m)
         {
-            if (m.Msg == 0x0201) _fresh = false;   // 鼠标按下：不再走“首键整值覆盖”
+            const int WM_KEYDOWN = 0x0100, WM_LBUTTONDOWN = 0x0201, WM_LBUTTONDBLCLK = 0x0203, WM_MOUSEMOVE = 0x0200;
+            const int WM_RBUTTONDOWN = 0x0204, WM_CONTEXTMENU = 0x007B;
+
+            if (m.Msg == WM_LBUTTONDOWN)
+            {
+                if (!Focused) Focus();
+                int lp = m.LParam.ToInt32();
+                int px = (short)(lp & 0xFFFF), py = (short)((lp >> 16) & 0xFFFF);
+                int idx = SendMessage(Handle, EM_CHARFROMPOS, IntPtr.Zero, (IntPtr)((py << 16) | (px & 0xFFFF))).ToInt32();
+                if (idx < 0 || idx > TextLength) idx = TextLength;
+                SendMessage(Handle, EM_SETSEL, (IntPtr)idx, (IntPtr)idx);
+                _fresh = false;
+                return;
+            }
+            if (m.Msg == WM_LBUTTONDBLCLK) return;
+            if (m.Msg == WM_MOUSEMOVE && (ModifierKeys & Keys.LButton) != 0) return;
+            if (m.Msg == WM_CONTEXTMENU) return;          // 不弹系统右键菜单
+            if (m.Msg == WM_RBUTTONDOWN)                  // 右键点一下 = 复制
+            {
+                if (!Focused) Focus();                    // 先聚焦，好让顶部提示出现在本页
+                CopyToClipboard();
+                return;
+            }
+            if (m.Msg == WM_KEYDOWN)
+            {
+                int key = m.WParam.ToInt32();
+                bool shift = (ModifierKeys & Keys.Shift) != 0;
+                bool ctrl = (ModifierKeys & Keys.Control) != 0;
+                if (ctrl && key == 0x41) return;                                  // Ctrl+A 不产生全选（无选区可言）
+                if (ctrl && (key == 0x43 || key == 0x58)) { CopyToClipboard(); return; }  // Ctrl+C / Ctrl+X
+                if (shift && (key == 0x25 || key == 0x26 || key == 0x27 || key == 0x28 || key == 0x24 || key == 0x23)) return;
+            }
             base.WndProc(ref m);
-            if (m.Msg == WM_PAINT || m.Msg == 0x0100 /*WM_KEYDOWN*/ || m.Msg == 0x0101 /*WM_KEYUP*/
-                || m.Msg == 0x0202 /*WM_LBUTTONUP*/) PaintSelectionOnTop();
         }
+    }
 
-        protected override void OnKeyUp(KeyEventArgs e) { base.OnKeyUp(e); PaintSelectionOnTop(); }
-        protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); PaintSelectionOnTop(); }
+    /// <summary>
+    /// v1.5.34（用户：整个软件所有下拉框都要能用鼠标滚轮切换）：
+    /// WinForms 的 WM_MOUSEWHEEL 只发给有焦点的控件，滚到别的下拉框上没反应。
+    /// 这里装一个全局消息过滤器：滚轮落在哪个下拉框上，就直接让它的选中项上一个/下一个，
+    /// 并把消息吞掉（避免连带滚动外层滚动条）。展开着的下拉列表交给系统原生滚动。
+    /// </summary>
+    public class ComboWheelFilter : IMessageFilter
+    {
+        [DllImport("user32.dll")]
+        private static extern IntPtr WindowFromPoint(Point p);
 
-        private Point PosFromChar(int index)
+        public bool PreFilterMessage(ref Message m)
         {
-            IntPtr r = SendMessage(Handle, EM_POSFROMCHAR, (IntPtr)index, IntPtr.Zero);
-            int v = r.ToInt32();
-            return new Point((short)(v & 0xFFFF), (short)((v >> 16) & 0xFFFF));
-        }
-
-        private void PaintSelectionOnTop()
-        {
-            if (!Focused || SelectionLength <= 0 || TextLength == 0) return;
+            const int WM_MOUSEWHEEL = 0x020A;
+            if (m.Msg != WM_MOUSEWHEEL) return false;
             try
             {
-                int s = SelectionStart;
-                int e = s + SelectionLength;
-                if (s < 0) s = 0;
-                if (e > TextLength) e = TextLength;
-                if (e <= s) return;
-                var p1 = PosFromChar(s);
-                int x1 = p1.X;
-                // EM_POSFROMCHAR 对「文本末尾」索引会返回 -1，改用实测宽度算右缘（同一字体、NoPadding，误差 ≤1px）
-                int w = TextRenderer.MeasureText(Text.Substring(s, e - s), Font, new Size(int.MaxValue, int.MaxValue),
-                            TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix).Width;
-                int x2 = x1 + Math.Max(2, w);
-                int h = Math.Max(12, Font.Height + 4);
-                int y = p1.Y - 2;
-                if (y < 0) y = 0;
-                if (y + h > ClientSize.Height) h = Math.Max(8, ClientSize.Height - y);
-
-                using (var g = Graphics.FromHwnd(Handle))
-                using (var b = new SolidBrush(Theme.Teal))
+                var h = WindowFromPoint(Cursor.Position);
+                var c = h == IntPtr.Zero ? null : Control.FromHandle(h);
+                while (c != null && !(c is ComboBox)) c = c.Parent;
+                var cb = c as ComboBox;
+                if (cb == null || !cb.Enabled || cb.DroppedDown || cb.Items.Count <= 1) return false;
+                int delta = (short)((long)m.WParam >> 16);
+                int step = delta > 0 ? -1 : 1;
+                int idx = cb.SelectedIndex + step;
+                if (idx < 0) idx = 0;
+                if (idx > cb.Items.Count - 1) idx = cb.Items.Count - 1;
+                if (idx != cb.SelectedIndex)
                 {
-                    g.FillRectangle(b, x1, y, x2 - x1, h);
-                    string sub = Text.Substring(s, e - s);
-                    var tr = new Rectangle(x1, y, Math.Max(4, x2 - x1), h);
-                    TextRenderer.DrawText(g, sub, Font, tr, Color.White,
-                        TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
-                        TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.NoClipping);
+                    cb.SelectedIndex = idx;
+                    cb.Invalidate();
                 }
+                return true;   // 吞掉，别再滚页面
             }
-            catch { }
+            catch { return false; }
         }
     }
 

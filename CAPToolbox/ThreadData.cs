@@ -52,6 +52,28 @@ namespace Toolbox
             "专用螺纹（火花塞/自行车/相机/BA/针车SM）"
         };
 
+        /// <summary>
+        /// v1.5.34（用户：下拉文字太多，精简一些）：
+        /// 数据仍按完整类别名匹配，只把下拉里显示的标签缩短，避免被截成「…」。
+        /// </summary>
+        public static string ShortName(string category)
+        {
+            switch (category)
+            {
+                case "公制普通螺纹 M（粗/细牙）": return "公制 M（粗/细牙）";
+                case "统一英制 UNC/UNF/UNEF": return "英制 UNC/UNF/UNEF";
+                case "惠氏螺纹 BSW/BSF（55°）": return "惠氏 BSW/BSF（55°）";
+                case "管螺纹 G / R / NPT / PT": return "管螺纹 G/R/NPT";
+                case "梯形/锯齿/ACME 传动螺纹": return "梯形/锯齿/ACME";
+                case "钢丝螺套（牙套/护套）": return "钢丝螺套";
+                case "瓶口螺纹 PCO / GPI": return "瓶口 PCO/GPI";
+                case "显微镜/光学螺纹": return "显微镜/光学";
+                case "灯头螺纹 E 系列": return "灯头 E 系列";
+                case "专用螺纹（火花塞/自行车/相机/BA/针车SM）": return "专用螺纹";
+                default: return category;
+            }
+        }
+
         public static List<ThreadSpec> Build(string category)
         {
             List<ThreadSpec> list;

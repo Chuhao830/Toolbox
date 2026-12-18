@@ -56,6 +56,7 @@ namespace Toolbox
             {
                 Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
                 Application.EnableVisualStyles();
+                Application.AddMessageFilter(new ComboWheelFilter());   // v1.5.34：下拉框支持鼠标滚轮切换
                 Application.SetCompatibleTextRenderingDefault(false);
             }
             catch (Exception ex)
