@@ -938,6 +938,17 @@ jobs:
                 try {
                   if (Shot-Tab $winU $tabMass "u_34_mass") {
                     $wrM = $winU.Current.BoundingRectangle
+                    # v1.5.32: 点进数值框（数量），核对选中/聚焦时不再出现系统蓝选区
+                    try {
+                      [W32.Win32Mouse]::SetCursorPos([int]($wrM.Left + 250), [int]($wrM.Top + 358)) | Out-Null
+                      Start-Sleep -Milliseconds 350
+                      [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
+                      Start-Sleep -Milliseconds 60
+                      [W32.Win32Mouse]::mouse_event(0x0004,0,0,0,[System.IntPtr]::Zero)
+                      Start-Sleep -Milliseconds 600
+                      Save-Shot2 $p4 "u_39_mass_qty_focus"
+                      Write-Host "user-size shot u_39_mass_qty_focus saved"
+                    } catch { Write-Host ("qty focus shot failed: $_") }
                     # v1.5.31: 打开材质下拉，核对列表项是否还有系统蓝高亮
                     [W32.Win32Mouse]::SetCursorPos([int]($wrM.Left + 300), [int]($wrM.Top + 272)) | Out-Null
                     Start-Sleep -Milliseconds 350

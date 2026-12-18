@@ -176,7 +176,7 @@ namespace Toolbox
             string ver = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "1.2.1";
             var aboutName = new Label { Left = 82, Top = 56, AutoSize = true, Font = Theme.F(13f, FontStyle.Bold), ForeColor = Theme.Ink, Text = "工具箱  v" + ver };
             var aboutTech = new Label { Left = 82, Top = 84, AutoSize = true, Font = Theme.F(10f), ForeColor = Theme.TealDark, Text = "内部名称：Toolbox" };
-            var aboutDesc = new Label { Left = 18, Top = 118, Width = 384, Height = 38, AutoSize = false, Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right, Font = Theme.F(10f), ForeColor = Theme.Sub, Text = "参照 CAPToolbox 原版界面，补全螺纹底孔与材料数据。" };
+            var aboutDesc = new Label { Left = 18, Top = 118, Width = 384, Height = 38, AutoSize = false, Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right, Font = Theme.F(10f), ForeColor = Theme.Sub, Text = "参照 Toolbox 原版界面，补全螺纹底孔与材料数据。" };
             var basis = new Label
             {
                 Left = 18, Top = 156, Width = 384, Height = 84, AutoSize = false,

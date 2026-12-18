@@ -79,29 +79,6 @@ namespace Toolbox
             c.ForeColor = Ink;
             c.DropDownStyle = ComboBoxStyle.DropDownList;
             c.Height = 30;
-            FlatCombo(c);
-        }
-
-        /// <summary>
-        /// v1.5.31：下拉列表项自绘。ComboBox 展开后的选中项是系统强调色（#0078D4）实底，
-        /// 和主题青撞成「两种填充色」——统一改成主题色块 + 白字，未选中白底 + 墨字。
-        /// </summary>
-        public static void FlatCombo(ComboBox c)
-        {
-            if (c == null) return;
-            c.DrawMode = DrawMode.OwnerDrawFixed;
-            c.ItemHeight = 24;
-            c.DrawItem += (s, e) =>
-            {
-                if (e.Index < 0 || e.Graphics == null) return;
-                bool sel = (e.State & DrawItemState.Selected) != 0;
-                using (var bg = new SolidBrush(sel ? Teal : Color.White))
-                    e.Graphics.FillRectangle(bg, e.Bounds);
-                string txt = c.Items[e.Index] == null ? "" : c.Items[e.Index].ToString();
-                var r = new Rectangle(e.Bounds.X + 8, e.Bounds.Y, Math.Max(10, e.Bounds.Width - 14), e.Bounds.Height);
-                TextRenderer.DrawText(e.Graphics, txt, F(9.8f), r, sel ? Color.White : Ink,
-                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-            };
         }
 
         public static void StyleText(TextBox t)
@@ -692,9 +669,13 @@ namespace Toolbox
             }
             if (!string.IsNullOrEmpty(Text))
             {
-                using (var b = new SolidBrush(ForeColor))
-                using (var sf = new StringFormat { LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
-                    g.DrawString(Text, Font, b, new RectangleF(boxRect.Right + 7, 0, Math.Max(0, Width - boxRect.Right - 9), Height), sf);
+                // v1.5.31 fix7（用户：这行字发虚）：DrawString 走 GDI+ 抗锯齿会发灰发虚，
+                // 改用与正文一致的 TextRenderer（ClearType）绘制。
+                var trc = new Rectangle((int)boxRect.Right + 7, 0,
+                                        Math.Max(0, Width - (int)boxRect.Right - 9), Height);
+                TextRenderer.DrawText(g, Text, Font, trc, ForeColor,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
+                    TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
             }
         }
     }
@@ -886,9 +867,29 @@ namespace Toolbox
             base.OnKeyPress(e);
         }
 
+        [DllImport("user32.dll", CharSet = CharSet.Auto)]
+        private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+        private const int EM_CHARFROMPOS = 0x00D7;
+        private const int EM_SETSEL = 0x00B1;
+
         protected override void WndProc(ref Message m)
         {
-            const int WM_LBUTTONDBLCLK = 0x0203, WM_MOUSEMOVE = 0x0200, WM_KEYDOWN = 0x0100;
+            const int WM_KEYDOWN = 0x0100, WM_LBUTTONDOWN = 0x0201, WM_LBUTTONDBLCLK = 0x0203, WM_MOUSEMOVE = 0x0200;
+            // v1.5.31 fix7（用户：可输入框选中数值时仍是系统蓝）：
+            // 单行 TextBox 的选区颜色由系统 Highlight 决定，改不了；之前只堵了双击/拖拽/Ctrl+A，
+            // 但 Shift+点击、菜单「全选」等路径仍能造出选区。这里直接把左键按下接管：
+            // 自己按命中位置放光标、不交给系统，于是永远不会产生选区（白底黑字，无蓝条）。
+            if (m.Msg == WM_LBUTTONDOWN)
+            {
+                if (!Focused) Focus();
+                int lp = m.LParam.ToInt32();
+                int px = (short)(lp & 0xFFFF), py = (short)((lp >> 16) & 0xFFFF);
+                int idx = SendMessage(Handle, EM_CHARFROMPOS, IntPtr.Zero, (IntPtr)((py << 16) | (px & 0xFFFF))).ToInt32();
+                if (idx < 0 || idx > TextLength) idx = TextLength;
+                SendMessage(Handle, EM_SETSEL, (IntPtr)idx, (IntPtr)idx);
+                _fresh = false;
+                return;
+            }
             if (m.Msg == WM_LBUTTONDBLCLK) return;
             if (m.Msg == WM_MOUSEMOVE && (ModifierKeys & Keys.LButton) != 0) return;
             if (m.Msg == WM_KEYDOWN)
@@ -961,7 +962,9 @@ namespace Toolbox
             {
                 cb.FlatStyle = FlatStyle.Flat;
                 cb.IntegralHeight = false;      // 不解除则 Height 被 ItemHeight 压回 ~24
-                Theme.FlatCombo(cb);            // v1.5.31：列表项自绘，去掉系统强调蓝
+                // v1.5.31 fix7：撤销 FlatCombo（ItemHeight=24 会把 ComboBox 首选高度撑大，
+                // 导致外壳 NeedH 变高、底边被裁，出现「下拉框底部分界缺失」）。
+                // 列表项自绘仍由 AttachField → DrawComboItem 负责（选中项主题青，无系统蓝）。
             }
         }
 

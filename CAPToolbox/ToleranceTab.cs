@@ -895,16 +895,21 @@ namespace Toolbox
             // 矩阵大小只由自身可用区域决定，不再逐格避让右下结果卡——
             // 结果卡宽度随公称尺寸长短变化，避让会让整块矩阵时大时小，很乱。
             // 现在按「固定预留底边（结果卡高度）」+「顶部 2px 起排」计算，矩阵整体上移、宽度吃满、尺寸恒定。
+            // v1.5.31 fix7（用户：勾选与否两个页面都要铺满、文字也要跟着放大）：
+            // 横纵分别铺满——x 铺到卡片右内边（留 8px），y 铺到右下结果卡上沿（availH 已扣掉结果卡高度）。
+            // 不再取「宽高较小值」，所以 23 组/28 组两种状态都吃满可用区域，格子与文字同比例放大。
+            float availW = Math.Max(120, Width - 16);
             float availH = Math.Max(120, Height - 10 - ReserveBottom);
-            float maxScale = Math.Min((Width - 16) / _totalW, availH / _totalH);
-            if (maxScale > 1.6f) maxScale = 1.6f;
-            float scale = Math.Max(0.5f, maxScale);
-            float ox = (_totalW * scale >= Width - 20) ? 8f : (Width - _totalW * scale) / 2f;
-            if (ox < 6) ox = 6;
+            float sx = availW / _totalW;
+            float sy = availH / _totalH;
+            if (sx > 2.4f) sx = 2.4f; else if (sx < 0.55f) sx = 0.55f;
+            if (sy > 2.4f) sy = 2.4f; else if (sy < 0.55f) sy = 0.55f;
+            float scale = Math.Min(sx, sy);          // 仅用于描边粗细换算
+            float ox = 8f;
             float oy = 2f;
 
             g.TranslateTransform(ox, oy);
-            g.ScaleTransform(scale, scale);
+            g.ScaleTransform(sx, sy);
 
             using (var f = new Font("Segoe UI", 13f, FontStyle.Regular, GraphicsUnit.Pixel))
             using (var penBorder = new Pen(Color.FromArgb(0xC7, 0xD0, 0xD4), 1f / scale))
@@ -945,7 +950,7 @@ namespace Toolbox
                             g.DrawPath(penSel, RoundRect(sel, cellR));
                         }
 
-                        _hit.Add(new RectangleF(ox + rect.X * scale, oy + rect.Y * scale, rect.Width * scale, rect.Height * scale));
+                        _hit.Add(new RectangleF(ox + rect.X * sx, oy + rect.Y * sy, rect.Width * sx, rect.Height * sy));
                         _hitCode.Add(code);
                     }
                     x += (int)(CW + GX);
