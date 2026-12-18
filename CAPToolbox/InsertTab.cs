@@ -182,6 +182,9 @@ namespace Toolbox
                 shown++;
             }
             if (_foot != null) _foot.Text = "共 " + shown + " 条 · " + (filter ?? "全部");
+            // v1.5.35：筛选/重新载入后不要默认选中第一行（会整行青底，像被选中了）
+            _grid.ClearSelection();
+            _grid.CurrentCell = null;
         }
 
         private static string Fmt(double v) => v.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);

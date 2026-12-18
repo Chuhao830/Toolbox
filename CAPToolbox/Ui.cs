@@ -976,8 +976,8 @@ namespace Toolbox
             using (var g = Graphics.FromHwnd(Handle))
             {
                 using (var b = new SolidBrush(Theme.Teal))
-                    g.FillRectangle(b, new Rectangle(x - 1, y, w + 2, h));
-                TextRenderer.DrawText(g, sub, Font, new Rectangle(x, y, w + 2, h), Color.White,
+                    g.FillRectangle(b, new Rectangle(x, y, w + 1, h));
+                TextRenderer.DrawText(g, sub, Font, new Rectangle(x, y, w + 1, h), Color.White,
                     TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix |
                     TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
             }
