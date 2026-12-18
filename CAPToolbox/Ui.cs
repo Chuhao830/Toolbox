@@ -938,11 +938,35 @@ namespace Toolbox
             if (rf != null && rf.Height > 0) center = rf.Height / 2f - Top;
             int ty = (int)Math.Round(center - ik.Height / 2.0 - ik.Top);
             ty = Math.Max(0, Math.Min(Math.Max(0, ClientSize.Height - lineH), ty));
+            CueDbg(_cue, rf, center, ik.Top, ik.Height, ty, lineH, ClientSize.Height, Top);
             // 与测量同一高度（lineH）：再改高度会让墨迹偏移量变，居中就会差 1~2px
             TextRenderer.DrawText(g, _cue, Font,
                 new Rectangle(0, ty, Math.Max(8, ClientSize.Width - 2), lineH),
                 Theme.Weak, TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.SingleLine |
                 TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+        }
+
+
+        private static readonly System.Collections.Generic.HashSet<string> _cueDbgSeen =
+            new System.Collections.Generic.HashSet<string>();
+
+        /// <summary>诊断：仅当 NOM_DEBUG 指向文件时写入一次（CI 取证，正常运行零开销）。</summary>
+        private static void CueDbg(string cue, Control rf, float center, int ikTop, int ikH, int ty, int lineH, int ctlH, int ctlTop)
+        {
+            try
+            {
+                string path = Environment.GetEnvironmentVariable("NOM_DEBUG");
+                if (string.IsNullOrEmpty(path)) return;
+                string key = cue + "|" + (rf == null ? -1 : rf.Height) + "|" + ikTop + "|" + ikH;
+                if (!_cueDbgSeen.Add(key)) return;
+                System.IO.File.AppendAllText(path, "CUEDBG cue=" + cue
+                    + " rfH=" + (rf == null ? -1 : rf.Height)
+                    + " rfClientH=" + (rf == null ? -1 : rf.ClientSize.Height)
+                    + " ctlH=" + ctlH + " top=" + ctlTop
+                    + " ikTop=" + ikTop + " ikH=" + ikH + " lineH=" + lineH
+                    + " center=" + center.ToString("0.##") + " ty=" + ty + "\r\n");
+            }
+            catch { }
         }
 
         // ---------- 自管选区 ----------
