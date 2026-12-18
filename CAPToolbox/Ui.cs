@@ -881,8 +881,12 @@ namespace Toolbox
         {
             if (m.Msg == 0x0201) _fresh = false;   // 鼠标按下：不再走“首键整值覆盖”
             base.WndProc(ref m);
-            if (m.Msg == WM_PAINT) PaintSelectionOnTop();
+            if (m.Msg == WM_PAINT || m.Msg == 0x0100 /*WM_KEYDOWN*/ || m.Msg == 0x0101 /*WM_KEYUP*/
+                || m.Msg == 0x0202 /*WM_LBUTTONUP*/) PaintSelectionOnTop();
         }
+
+        protected override void OnKeyUp(KeyEventArgs e) { base.OnKeyUp(e); PaintSelectionOnTop(); }
+        protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); PaintSelectionOnTop(); }
 
         private Point PosFromChar(int index)
         {
@@ -891,8 +895,14 @@ namespace Toolbox
             return new Point((short)(v & 0xFFFF), (short)((v >> 16) & 0xFFFF));
         }
 
+        private static int _pbLogCount;
         private void PaintSelectionOnTop()
         {
+            if (_pbLogCount < 4)
+            {
+                _pbLogCount++;
+                try { DiagLog.Write($"PlainBox sel: s={SelectionStart} l={SelectionLength} focus={Focused} txt=「{Text}」"); } catch { }
+            }
             if (!Focused || SelectionLength <= 0 || TextLength == 0) return;
             try
             {
