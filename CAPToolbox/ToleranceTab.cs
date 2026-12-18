@@ -209,15 +209,25 @@ namespace Toolbox
             bar.Controls.Add(_nominalFieldLim);
 
             // 第二行（y=37）：显示全部代号
-            var chkAll = new RoundCheckBox
+            _chkAll = new RoundCheckBox
             {
                 Left = 0, Top = 37, Width = 200, Height = 24,
                 Text = "显示全部代号",
                 Font = Theme.F(10f), ForeColor = Theme.Sub,
                 Checked = false, Cursor = Cursors.Hand, BackColor = Color.Transparent
             };
-            chkAll.CheckedChanged += (s, e) => _map.SetShowAll(chkAll.Checked);
-            bar.Controls.Add(chkAll);
+            _chkAll.CheckedChanged += (s, e) => _map.SetShowAll(_chkAll.Checked);
+            bar.Controls.Add(_chkAll);
+        }
+
+        private RoundCheckBox _chkAll;
+
+        // CI 钩子：--shot-showall 时直接置为全开状态（避免依赖鼠标点击）
+        public void ShowAllForShot()
+        {
+            if (_chkAll == null) return;
+            _chkAll.Checked = true;
+            _map.SetShowAll(true);
         }
 
         private static void AddBarLabel(Panel bar, string text, int x)

@@ -924,22 +924,15 @@ jobs:
                   if (Shot-Tab $winU $tabThr "u_33_thread_diagram") { Write-Host "user-size shot u_33_thread_diagram saved" }
                   else { Write-Host "user-size: thread tab not found" }
                 } catch { Write-Host ("thread diagram shot failed: $_") }
-                # v1.5.31: 公差页「显示全部代号」——28 列全开时的格子可否看清
+                # v1.5.31: 公差页「显示全部代号」——28 列全开时的格子能否看清
+                # 用独立实例 + 启动钩子，避免鼠标点击在 CI 里点不中复选框
                 try {
-                  if (Shot-Tab $winU $tabTol "u_37a_tol_before_showall") {
-                    $wrA = $winU.Current.BoundingRectangle
-                    Start-Sleep -Milliseconds 400
-                    [W32.Win32Mouse]::SetCursorPos([int]($wrA.Left + 36), [int]($wrA.Top + 201)) | Out-Null
-                    Start-Sleep -Milliseconds 300
-                    [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
-                    Start-Sleep -Milliseconds 60
-                    [W32.Win32Mouse]::mouse_event(0x0004,0,0,0,[System.IntPtr]::Zero)
-                    Start-Sleep -Milliseconds 700
-                    [W32.Win32Mouse]::SetCursorPos([int]($wrA.Left + 600), [int]($wrA.Top + 120)) | Out-Null
-                    Start-Sleep -Milliseconds 300
-                    Save-Shot2 $p4 "u_37_tol_showall"
-                    Write-Host "user-size shot u_37_tol_showall saved"
-                  }
+                  $p5 = Start-Process -FilePath $exe -PassThru -ArgumentList "--shot-w=1266","--shot-h=833","--shot-showall"
+                  Start-Sleep -Seconds 4
+                  Save-Shot2 $p5 "u_37_tol_showall"
+                  Write-Host "user-size shot u_37_tol_showall saved"
+                  try { $p5.CloseMainWindow() | Out-Null; Start-Sleep -Milliseconds 600 } catch {}
+                  try { if (-not $p5.HasExited) { $p5.Kill() } } catch {}
                 } catch { Write-Host ("showall shot failed: $_") }
                 # v1.5.29: 质量页自定义材质弹窗（点「材质」右侧铅笔）
                 try {

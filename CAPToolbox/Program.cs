@@ -73,6 +73,7 @@ namespace Toolbox
             int shotW = 0, shotH = 0;
             bool shotTip = false;   // CI 钩子：--shot-tip 让“已复制”提示常驻，便于截图核对位置
             string shotProfiles = null;   // CI 钩子：--shot-profiles=<dir> 把各牙型示意图离屏渲染成 PNG（核对标注用）
+            bool shotShowAll = false;     // CI 钩子：--shot-showall 公差页启动即勾选“显示全部代号”（核对 28 列观感）
             if (args != null)
             {
                 foreach (var a in args)
@@ -88,13 +89,15 @@ namespace Toolbox
                         shotTip = true;
                     else if (a.StartsWith("--shot-profiles=", StringComparison.OrdinalIgnoreCase))
                         shotProfiles = a.Substring("--shot-profiles=".Length).Trim('"');
+                    else if (a.Equals("--shot-showall", StringComparison.OrdinalIgnoreCase))
+                        shotShowAll = true;
                 }
             }
 
             try
             {
                 DiagLog.Write("正在创建主窗口 MainForm ...");
-                using (var form = new MainForm(shotW, shotH, shotTip, shotProfiles))
+                using (var form = new MainForm(shotW, shotH, shotTip, shotProfiles, shotShowAll))
                 {
                     DiagLog.Write("MainForm 创建成功，进入消息循环。");
                     Application.Run(form);

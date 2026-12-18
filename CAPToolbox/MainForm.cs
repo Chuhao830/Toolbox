@@ -17,11 +17,13 @@ namespace Toolbox
 
         private readonly bool _shotTip;
         private readonly string _shotProfiles;
+        private readonly bool _shotShowAll;
 
-        public MainForm(int shotWidth = 0, int shotHeight = 0, bool shotTip = false, string shotProfiles = null)
+        public MainForm(int shotWidth = 0, int shotHeight = 0, bool shotTip = false, string shotProfiles = null, bool shotShowAll = false)
         {
             _shotTip = shotTip;
             _shotProfiles = shotProfiles;
+            _shotShowAll = shotShowAll;
             _shotWidth = shotWidth;
             _shotHeight = shotHeight;
             string ver = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "1.2.1";
@@ -166,6 +168,7 @@ namespace Toolbox
         {
             base.OnShown(e);
             if (!string.IsNullOrEmpty(_shotProfiles)) SaveProfileShots(_shotProfiles);
+            if (_shotShowAll && _pages.Length > 0 && _pages[0] is ToleranceTab tol0) tol0.ShowAllForShot();
             if (_shotTip)
             {
                 // CI 专用：把提示条打成常驻，任何一张截图都能核对它在标题右侧的位置
