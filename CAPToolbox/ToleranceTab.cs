@@ -906,7 +906,7 @@ namespace Toolbox
             g.TranslateTransform(ox, oy);
             g.ScaleTransform(scale, scale);
 
-            using (var f = new Font("Segoe UI", 14f, FontStyle.Regular, GraphicsUnit.Pixel))
+            using (var f = new Font("Segoe UI", 13f, FontStyle.Regular, GraphicsUnit.Pixel))
             using (var penBorder = new Pen(Color.FromArgb(0xC7, 0xD0, 0xD4), 1f / scale))
             using (var penSel = new Pen(Theme.TealDark, 2.5f / scale))
             using (var bWhite = new SolidBrush(Color.White))
