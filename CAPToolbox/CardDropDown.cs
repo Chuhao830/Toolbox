@@ -43,6 +43,7 @@ namespace Toolbox
             _cb = cb;
             _w = Math.Max(120, HostWidth(cb, width));
             _rows = Math.Min(MaxRows, cb.Items.Count);
+            AutoScaleMode = AutoScaleMode.None;   // v1.5.38：不允许按字体/DPI 再缩放，否则 Region 与窗口不等宽、右边界被裁
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.Manual;
@@ -78,9 +79,7 @@ namespace Toolbox
 
         private void ShowDrop()
         {
-            using (var path = Glyph.RoundedRect(new RectangleF(0, 0, ClientSize.Width, ClientSize.Height),
-                                                Math.Max(0, Theme.RadiusControl - 1)))
-                Region = new Region(path);
+            ApplyRegion();
             // 卡片与下拉外壳左右对齐（原生 ComboBox 在外壳里有 4px 内缩，直接用它的坐标会错开）
             var host = (Control)HostOf(_cb) ?? _cb;
             int hx = host.PointToScreen(Point.Empty).X;
@@ -95,6 +94,20 @@ namespace Toolbox
             Show();
             Activate();
             BringToFront();
+        }
+
+        private void ApplyRegion()
+        {
+            using (var path = Glyph.RoundedRect(new RectangleF(0, 0, ClientSize.Width, ClientSize.Height),
+                                                Math.Max(0, Theme.RadiusControl - 1)))
+                Region = new Region(path);
+        }
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            ApplyRegion();
+            Invalidate();
         }
 
         private int RowAt(int y)
@@ -137,7 +150,6 @@ namespace Toolbox
             g.Clear(Color.White);
 
             int sel = _cb.SelectedIndex;
-            var sfL = new StringFormat { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Center };
             using (var bSel = new SolidBrush(Theme.Teal))
             using (var bHover = new SolidBrush(Theme.TealLight))
             using (var bInk = new SolidBrush(Theme.Ink))
@@ -156,8 +168,14 @@ namespace Toolbox
                             g.FillPath(isSel ? bSel : bHover, p);
                     }
                     string txt = _cb.GetItemText(_cb.Items[idx]) ?? "";
-                    var tr = new RectangleF(rect.X + 10, rect.Y, Math.Max(6, rect.Width - 14), rect.Height);
-                    g.DrawString(txt, _cb.Font, isSel ? bWhiteTxt : bInk, tr, sfL);
+                    // v1.5.38：条目左内边距与下拉框里显示的值对齐（都是 14），展开前后文字不跳；
+                    // 垂直方向按墨迹居中，和 ComboCap 用的是同一套算法。
+                    var ik = TextInk.Measure(txt, _cb.Font, (int)rect.Height);
+                    int ty = (int)(rect.Y + (rect.Height - ik.Height) / 2 - ik.Top);
+                    var tr2 = new Rectangle((int)rect.X + 14, ty, Math.Max(6, (int)rect.Width - 18), (int)rect.Height);
+                    TextRenderer.DrawText(g, txt, _cb.Font, tr2, isSel ? Color.White : Theme.Ink,
+                        TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.SingleLine |
+                        TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
                 }
 
                 // 右侧细条（项多时出现，与全站 6px 细条一致）
@@ -181,7 +199,6 @@ namespace Toolbox
             using (var pen = new Pen(Theme.Teal, 1f))
             using (var path = Glyph.RoundedRect(new RectangleF(0.5f, 0.5f, ClientSize.Width - 2f, ClientSize.Height - 2f), rr2))
                 g.DrawPath(pen, path);
-            sfL.Dispose();
         }
 
         private bool NeedBar { get { return _cb.Items.Count > _rows; } }

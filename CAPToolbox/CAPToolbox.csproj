@@ -8,9 +8,9 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AssemblyName>Toolbox</AssemblyName>
     <RootNamespace>Toolbox</RootNamespace>
-    <Version>1.5.37</Version>
-    <AssemblyVersion>1.5.37</AssemblyVersion>
-    <FileVersion>1.5.37</FileVersion>
+    <Version>1.5.38</Version>
+    <AssemblyVersion>1.5.38</AssemblyVersion>
+    <FileVersion>1.5.38</FileVersion>
     <Product>工具箱</Product>
     <Company>CAP Toolbox Enhanced</Company>
     <LangVersion>latest</LangVersion>

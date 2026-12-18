@@ -442,9 +442,8 @@ namespace Toolbox
                         using (var pen = new Pen(sel ? Theme.TealDark : (i == _hover ? Theme.CardLineStrong : Theme.CardLine), 1f))
                             g.DrawPath(pen, path);
                     }
-                    TextRenderer.DrawText(g, _names[i], sel ? f : fn,
-                        new Rectangle(x, top, w, h), sel ? Color.White : Theme.Ink,
-                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+                    TextInk.DrawCentered(g, _names[i], sel ? f : fn,
+                        new Rectangle(x, top, w, h), sel ? Color.White : Theme.Ink);
                     x += w + 8;
                 }
             }
@@ -555,9 +554,7 @@ namespace Toolbox
                     var r = new Rectangle(ColX(c), 0, ColW(c), HeadH);
                     Block(g, r, Theme.ColHeadBg, Theme.CardLine, rad);
                     var hr = new Rectangle(r.X + 12, r.Y, Math.Max(8, r.Width - 24), r.Height);
-                    TextRenderer.DrawText(g, heads[c], fh, hr, Theme.Ink2,
-                        TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding |
-                        (c == 2 ? TextFormatFlags.Right : TextFormatFlags.Left));
+                    TextInk.DrawCentered(g, heads[c], fh, hr, Theme.Ink2, c == 2 ? TextInk.Align.Right : TextInk.Align.Left);
                 }
 
                 for (int i = 0; i < _cells.Count; i++)
@@ -577,9 +574,7 @@ namespace Toolbox
                         var cr = new Rectangle(r.X + 12, r.Y, Math.Max(8, r.Width - 24), r.Height);
                         Color fg = sel ? Color.White
                                   : (c == 0 ? Theme.Ink : (c == 1 ? Theme.Ink2 : ((cell.Input || cell.Target) ? Theme.TealDark : Theme.Ink)));
-                        TextRenderer.DrawText(g, txt, c == 0 ? fb : fr, cr, fg,
-                            TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding |
-                            (c == 2 ? TextFormatFlags.Right : TextFormatFlags.Left));
+                        TextInk.DrawCentered(g, txt, c == 0 ? fb : fr, cr, fg, c == 2 ? TextInk.Align.Right : TextInk.Align.Left);
                     }
                 }
             }

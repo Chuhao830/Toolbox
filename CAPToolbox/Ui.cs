@@ -755,7 +755,7 @@ namespace Toolbox
                 // 原来用 _field.Height 算居中：该值受 BorderStyle/DPI/重排时机影响（可能是 20、22、30），
                 // 同一版里有的行居中、有的行贴顶（用户截图 L/W/H 三行数字明显偏高就是这么来的）。
                 // v1.5.36（用户：数字上下方向也没居中）：不再写死顶边 4px，
-                // 按当前字号实测行高把输入框摆到壳里正中，15pt 大数字和 11pt 小数字都能居中。
+                // 按当前字号实测行高把输入框摆到壳里正中，15pt 大数字和 11pt 小数字都能居中（已实测 8/7px 均匀）。
                 int th = TextRenderer.MeasureText("国0", _field.Font).Height;
                 if (th <= 0) th = _field.Font.Height;
                 if (th > innerH - 2) th = Math.Max(1, innerH - 2);
@@ -905,14 +905,31 @@ namespace Toolbox
 
         private void ApplyCue()
         {
+            // v1.5.38（用户：搜索框提示字偏上）：系统 cue banner 只会贴在行顶，
+            // 在 30px 高的外壳里永远偏高 2~4px。改成一律不交给系统，自己按墨迹居中画（见 DrawCue）。
             if (!IsHandleCreated || string.IsNullOrEmpty(_cue)) return;
-            try { SendMessage(Handle, EM_SETCUEBANNER, (IntPtr)1, _cue); } catch { }
+            try { SendMessage(Handle, EM_SETCUEBANNER, (IntPtr)1, ""); } catch { }
         }
 
-        protected override void OnHandleCreated(EventArgs e)
+        /// <summary>
+        /// 空值时自己画占位提示。垂直位置按「外壳中线」算，而不是按输入框客户区——
+        /// 输入框本身只有一行高、被摆在外壳偏上，提示字贴在它的行顶就会整体偏高 3~4px。
+        /// </summary>
+        private void DrawCue(Graphics g)
         {
-            base.OnHandleCreated(e);
-            ApplyCue();
+            if (string.IsNullOrEmpty(_cue) || TextLength > 0) return;
+            int lineH = Math.Max(1, Font.Height);
+            var ik = TextInk.Measure(_cue, Font, lineH);
+            if (ik.Height <= 0) return;
+            float center = ClientSize.Height / 2f;
+            var rf = Parent as RoundFrame;
+            if (rf != null && rf.Height > 0) center = rf.Height / 2f - Top;
+            int ty = (int)Math.Round(center - ik.Height / 2f - ik.Top);
+            ty = Math.Max(0, Math.Min(Math.Max(0, ClientSize.Height - ik.Height - 1), ty));
+            TextRenderer.DrawText(g, _cue, Font,
+                new Rectangle(0, ty, Math.Max(8, ClientSize.Width - 2), ik.Height + 2),
+                Theme.Weak, TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.SingleLine |
+                TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
         }
 
         // ---------- 自管选区 ----------
@@ -999,15 +1016,35 @@ namespace Toolbox
             }
             if (x1 <= x0) return;
 
-            // 按字形墨迹定位，块才是「上下居中」而不是偏上
+            // v1.5.38（用户：选区上端超出、拖动还在闪）：
+            // 原生 EDIT 自己定位文字，TextRenderer 量出来的偏移跟它对不上，
+            // 所以改成「问控件要插入符位置」——插入符顶 = 这一行的行顶，再叠上字形的墨迹偏移，
+            // 高亮块正好包住数字本身（上下各留 1px），不会再顶出字顶。
             string sub = Text.Substring(s0, e0 - s0);
-            var ink = TextInk.Measure(sub, Font, ClientSize.Height);
-            int h = ink.Height > 0 ? ink.Height + 6 : Math.Min(ClientSize.Height, Font.Height + 4);
-            int y = ink.Height > 0 ? Math.Max(0, ink.Top - 3) : Math.Max(0, (ClientSize.Height - h) / 2);
+            int lineH = Math.Max(1, Font.Height);
+            var ink = TextInk.Measure(sub, Font, lineH);
+            int lineTop = CaretTop(lineH);
+            int y = ink.Height > 0 ? lineTop + ink.Top - 1 : lineTop;
+            int h = ink.Height > 0 ? ink.Height + 2 : lineH;
+            if (y < 0) { h += y; y = 0; }
             if (y + h > ClientSize.Height) h = Math.Max(4, ClientSize.Height - y);
 
             using (var b = new SolidBrush(Color.FromArgb(150, Theme.Teal)))
                 g.FillRectangle(b, new Rectangle(x0, y, x1 - x0, h));
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct POINT { public int X, Y; }
+        [DllImport("user32.dll")]
+        private static extern bool GetCaretPos(out POINT p);
+
+        /// <summary>这一行的行顶（客户区坐标）：有焦点时直接用插入符位置，否则按行高居中兜底。</summary>
+        private int CaretTop(int lineH)
+        {
+            POINT p;
+            if (Focused && GetCaretPos(out p) && p.Y >= 0 && p.Y + lineH <= ClientSize.Height + lineH)
+                return p.Y;
+            return Math.Max(0, (ClientSize.Height - lineH) / 2);
         }
 
         /// <summary>
@@ -1033,6 +1070,7 @@ namespace Toolbox
                         }
                         finally { mg.ReleaseHdc(mdc); }
                         DrawSelectionOn(mg);
+                        DrawCue(mg);
                     }
                     using (var g = Graphics.FromHdc(hdc))
                         g.DrawImageUnscaled(bmp, 0, 0);
@@ -1167,10 +1205,12 @@ namespace Toolbox
         /// </summary>
         protected override void WndProc(ref Message m)
         {
-            const int WM_KEYDOWN = 0x0100, WM_MOUSEMOVE = 0x0200, WM_RBUTTONDOWN = 0x0204, WM_CONTEXTMENU = 0x007B, WM_PAINT = 0x000F;
+            const int WM_KEYDOWN = 0x0100, WM_MOUSEMOVE = 0x0200, WM_RBUTTONDOWN = 0x0204, WM_CONTEXTMENU = 0x007B,
+                        WM_PAINT = 0x000F, WM_ERASEBKGND = 0x0014;
             const int WM_LBUTTONDBLCLK = 0x0203;
 
             if (m.Msg == WM_LBUTTONDBLCLK) { return; }   // 交给 OnMouseDoubleClick 自己处理
+            if (m.Msg == WM_ERASEBKGND) { m.Result = (IntPtr)1; return; }   // 自己整块重画，不让系统先擦白（拖动闪动的主因）
             if (m.Msg == WM_PAINT) { PaintBuffered(); return; }   // v1.5.36：内存位图一次成画，拖动选区不再闪
             if (m.Msg == WM_MOUSEMOVE && (ModifierKeys & Keys.LButton) != 0)
             {
@@ -1397,6 +1437,28 @@ namespace Toolbox
         /// 必须带 boxH：TextRenderer 往矩形里绘制时会插入自己的上下内边距，
         /// 只有同高矩形、同 flags 量出来的偏移才与真实绘制一致（否则会整体偏移几个像素、被底部裁掉）。
         /// </summary>
+        /// <summary>
+        /// v1.5.38（用户：多处文字上下方向没有居中）：TextRenderer 的 VerticalCenter 是按「行盒」居中，
+        /// 行盒上下留白不等（CJK 与西文、数字各不同），落到像素上就整体偏 1~3px。
+        /// 这里统一改成「按墨迹居中」：先量真实墨迹，再把绘制起点压到 (盒高 - 墨迹高)/2 上。
+        /// </summary>
+        public enum Align { Left, Center, Right }
+
+        public static void DrawCentered(Graphics g, string text, Font f, Rectangle rect, Color color,
+                                        Align align = Align.Center, int leftPad = 0, int rightPad = 0)
+        {
+            if (string.IsNullOrEmpty(text) || rect.Height <= 0) return;
+            var ik = Measure(text, f, rect.Height);
+            int ty = rect.Y + (rect.Height - ik.Height) / 2 - ik.Top;
+            var r = new Rectangle(rect.X + leftPad, ty,
+                                  Math.Max(8, rect.Width - leftPad - rightPad), ik.Height + 2);
+            TextRenderer.DrawText(g, text, f, r, color,
+                (align == Align.Center ? TextFormatFlags.HorizontalCenter
+                 : align == Align.Right ? TextFormatFlags.Right : TextFormatFlags.Left) |
+                TextFormatFlags.Top | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding |
+                TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+        }
+
         public static Box Measure(string text, Font f, int boxH)
         {
             if (string.IsNullOrEmpty(text) || boxH <= 0) return new Box { Top = 0, Height = 0 };
@@ -1462,6 +1524,17 @@ namespace Toolbox
                 cb.TextChanged += (s, e) => Invalidate();
                 cb.DropDown += (s, e) => { _down = true; Invalidate(); };
                 cb.DropDownClosed += (s, e) => { _down = false; Invalidate(); };
+                // v1.5.38（用户：多处下拉框异常）：键盘 F4 / Alt+↓ 仍会把系统下拉拉出来（带系统蓝边、字发虚），
+                // 这里把这几类按键吃掉，统一改弹自绘卡片。
+                cb.KeyDown += (s, e) =>
+                {
+                    if (e.KeyCode == Keys.F4 || (e.Alt && (e.KeyCode == Keys.Down || e.KeyCode == Keys.Up)))
+                    {
+                        e.Handled = true;
+                        e.SuppressKeyPress = true;
+                        CardDropDown.Toggle(cb, Parent != null ? Math.Max(Parent.Width, 120) : 120);
+                    }
+                };
             }
         }
 
@@ -1487,7 +1560,7 @@ namespace Toolbox
                 int ty = (Height - ik.Height) / 2 - ik.Top;
                 // 矩形高度必须与测量时一致（TextRenderer 会按矩形高度加压、且会裁剪），
                 // 否则实测偏移对不上、小写字的下伸部（g 的尾巴）会被切掉。
-                var tr = new Rectangle(8, ty, Math.Max(6, Width - CapTextRight), Height);
+                var tr = new Rectangle(14, ty, Math.Max(6, Width - CapTextRight - 6), Height);
                 TextRenderer.DrawText(g, sel, _cb.Font, tr, tf,
                     TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.SingleLine |
                     TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix |

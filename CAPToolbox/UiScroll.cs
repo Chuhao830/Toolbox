@@ -640,7 +640,7 @@ namespace Toolbox
                         g.FillPath(bHead, p);
                         g.DrawPath(pHead, p);
                     }
-                    g.DrawString(Headers[ci], _fHead, bHeadTxt, rect, sfC);
+                    TextInk.DrawCentered(g, Headers[ci], _fHead, Rectangle.Round(rect), Theme.Ink2);
                 }
 
                 // ---- 数据行 ----
@@ -669,11 +669,11 @@ namespace Toolbox
                         Brush br = sel ? bWhiteTxt : ci == 0 ? bSub : ci == 2 ? bTeal : bInk;
                         Font fnt = ci == 1 ? _fCellB : _fCell;
                         if (ci == 1)
-                        {
-                            var rr = new RectangleF(rect.X + 10, rect.Y, Math.Max(4, rect.Width - 12), rect.Height);
-                            g.DrawString(txt, fnt, br, rr, sfL);
-                        }
-                        else g.DrawString(txt, fnt, br, rect, sfC);
+                            TextInk.DrawCentered(g, txt, fnt, Rectangle.Round(rect), sel ? Color.White : Theme.Ink, TextInk.Align.Left, 10, 2);
+                        else
+                            TextInk.DrawCentered(g, txt, fnt, Rectangle.Round(rect),
+                                                 sel ? Color.White : (ci == 0 ? Theme.Sub : ci == 2 ? Theme.TealDark : Theme.Ink),
+                                                 TextInk.Align.Center);
                     }
                 }
             }
