@@ -938,8 +938,35 @@ namespace Toolbox
     /// </summary>
     public class ComboWheelFilter : IMessageFilter
     {
-        [DllImport("user32.dll")]
-        private static extern IntPtr WindowFromPoint(Point p);
+        private static System.Collections.Generic.IEnumerable<Control> Walk(Control c)
+        {
+            foreach (Control ch in c.Controls)
+            {
+                yield return ch;
+                foreach (var g in Walk(ch)) yield return g;
+            }
+        }
+
+        // 按屏幕坐标在窗体内找最贴合的可见下拉框（比 WindowFromPoint 稳，缩放/自绘壳都不影响）
+        private static ComboBox HitCombo(Point screen)
+        {
+            ComboBox best = null;
+            int bestArea = int.MaxValue;
+            foreach (Form f in Application.OpenForms)
+            {
+                if (f == null || !f.Visible) continue;
+                foreach (var c in Walk(f))
+                {
+                    var cb = c as ComboBox;
+                    if (cb == null || !cb.Visible || !cb.Enabled || cb.DroppedDown || cb.Items.Count <= 1) continue;
+                    var r = cb.RectangleToScreen(cb.ClientRectangle);
+                    if (!r.Contains(screen)) continue;
+                    int area = r.Width * r.Height;
+                    if (area < bestArea) { bestArea = area; best = cb; }
+                }
+            }
+            return best;
+        }
 
         public bool PreFilterMessage(ref Message m)
         {
@@ -951,15 +978,11 @@ namespace Toolbox
                 int lp = m.LParam.ToInt32();
                 var pt = new Point((short)(lp & 0xFFFF), (short)((lp >> 16) & 0xFFFF));
                 if (pt.X == 0 && pt.Y == 0) pt = Cursor.Position;
-                var h = WindowFromPoint(pt);
-                var c = h == IntPtr.Zero ? null : Control.FromHandle(h);
-                DiagLog.Write("wheel: pt=" + pt + " hwnd=" + h + " ctrl=" + (c == null ? "null" : c.GetType().Name));
-                while (c != null && !(c is ComboBox)) c = c.Parent;
-                var cb = c as ComboBox;
-                if (cb == null || !cb.Enabled || cb.DroppedDown || cb.Items.Count <= 1) return false;
+                var cb = HitCombo(pt);
+                DiagLog.Write("wheel: pt=" + pt + " hit=" + (cb == null ? "none" : cb.Name + "/idx" + cb.SelectedIndex));
+                if (cb == null) return false;
                 int delta = (short)((long)m.WParam >> 16);
-                int step = delta > 0 ? -1 : 1;
-                int idx = cb.SelectedIndex + step;
+                int idx = cb.SelectedIndex + (delta > 0 ? -1 : 1);   // 上滚=上一个，下滚=下一个
                 if (idx < 0) idx = 0;
                 if (idx > cb.Items.Count - 1) idx = cb.Items.Count - 1;
                 if (idx != cb.SelectedIndex)
@@ -967,7 +990,7 @@ namespace Toolbox
                     cb.SelectedIndex = idx;
                     cb.Invalidate();
                 }
-                return true;   // 吞掉，别再滚页面
+                return true;
             }
             catch { return false; }
         }
