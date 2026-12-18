@@ -936,9 +936,9 @@ jobs:
                     if (-not ("W32Q.Win32Post" -as [type])) {
                       Add-Type -MemberDefinition '[DllImport("user32.dll")] public static extern bool PostMessage(System.IntPtr h, uint m, System.IntPtr w, System.IntPtr l);' -Name Win32Post -Namespace W32Q
                     }
-                    $hMain = $p4.MainWindowHandle
+                    $hMain = [System.IntPtr]$winU.Current.NativeWindowHandle
                     $wWheel = [System.IntPtr][int64]0xFF880000
-                    $lWheel = [System.IntPtr]([int64](1496) -shl 16 -bor 1100)
+                    $lWheel = [System.IntPtr]([int64]([int]($wrT.Top + 152)) -shl 16 -bor [int]($wrT.Left + 1100))
                     [W32Q.Win32Post]::PostMessage($hMain, 0x020A, $wWheel, $lWheel) | Out-Null
                     Start-Sleep -Milliseconds 500
                     [W32Q.Win32Post]::PostMessage($hMain, 0x020A, $wWheel, $lWheel) | Out-Null
