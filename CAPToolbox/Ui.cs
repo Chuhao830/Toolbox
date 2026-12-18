@@ -986,20 +986,31 @@ namespace Toolbox
             int s0 = SelMin, e0 = SelMax;
             if (e0 > TextLength) e0 = TextLength;
             if (e0 <= s0) return;
-            int x = XOf(s0);
-            string sub = Text.Substring(s0, e0 - s0);
-            int w = TextRenderer.MeasureText(sub, Font, new Size(int.MaxValue, int.MaxValue),
-                        TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix).Width;
-            if (w <= 0) return;
 
-            // 与原生文字同一基线：控件客户区高度按「字高」居中（RoundFrame 已按此摆放控件）
-            int h = Font.Height + 4;
+            int x0 = XOf(s0), x1 = XOf(e0);
+            if (x1 <= x0)
+            {
+                string sub0 = Text.Substring(s0, e0 - s0);
+                x1 = x0 + TextRenderer.MeasureText(sub0, Font, new Size(int.MaxValue, int.MaxValue),
+                        TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix).Width;
+            }
+            if (x1 - x0 <= 0) return;
+
+            int h = Math.Min(ClientSize.Height, Font.Height + 4);
             int y = Math.Max(0, (ClientSize.Height - h) / 2);
+            var block = new Rectangle(x0, y, x1 - x0 + 1, h);
             using (var b = new SolidBrush(Theme.Teal))
-                g.FillRectangle(b, new Rectangle(x, y, w + 1, h));
-            TextRenderer.DrawText(g, sub, Font, new Rectangle(x, y, w + 1, h), Color.White,
+                g.FillRectangle(b, block);
+
+            // v1.5.36：白字不再「只画选中的子串」——子串单独排版会和原生逐字排版的相位对不上，
+            // 出现左边压掉半个字、右边被切。这里整串重画一次、裁剪到块内，字形与底层完全重合。
+            var oldClip = g.Clip;
+            g.SetClip(block);
+            TextRenderer.DrawText(g, Text, Font,
+                new Rectangle(0, y, Math.Max(4, ClientSize.Width), h), Color.White,
                 TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix |
-                TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
+                TextFormatFlags.Top | TextFormatFlags.Left);
+            g.Clip = oldClip;
         }
 
         /// <summary>

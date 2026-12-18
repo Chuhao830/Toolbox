@@ -1398,13 +1398,22 @@ namespace Toolbox
                 // 物理 1px、像素对齐：同一条线在所有缩放比例下都等粗、不发虚
                 var oldSm = g.SmoothingMode;
                 g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.None;
-                using (var penCrisp = new Pen(Theme.Ink, 1f))
+                // 此处世界变换还带着矩阵的平移+缩放，先把「设备像素」算准再换回逻辑坐标，
+                // 这样任何窗口尺寸下两条线都是同一个物理像素粗细、都压在像素栅格上。
+                var wm = g.Transform;
+                float wsx = wm.Elements[0] <= 0 ? 1f : wm.Elements[0];
+                float wsy = wm.Elements[3] <= 0 ? 1f : wm.Elements[3];
+                float wox = wm.Elements[4], woy = wm.Elements[5];
+                using (var penCrisp = new Pen(Theme.Ink, 1f / wsy))
                 {
                     foreach (var ln in crispLines)
                     {
-                        float sy2 = (float)Math.Round(ty + ln[1] * fit) + 0.5f;
-                        float sx0 = (float)Math.Round(tx + ln[0] * fit);
-                        float sx1 = (float)Math.Round(tx + ln[2] * fit);
+                        float devY = (ty + ln[1] * fit) * wsy + woy;
+                        float sy2 = ((float)Math.Round(devY) + 0.5f - woy) / wsy;
+                        float devX0 = (tx + ln[0] * fit) * wsx + wox;
+                        float devX1 = (tx + ln[2] * fit) * wsx + wox;
+                        float sx0 = ((float)Math.Round(devX0) - wox) / wsx;
+                        float sx1 = ((float)Math.Round(devX1) - wox) / wsx;
                         g.DrawLine(penCrisp, sx0, sy2, sx1, sy2);
                     }
                 }

@@ -19,7 +19,8 @@ namespace Toolbox
 
         private readonly ComboBox _cb;
         private readonly int _w, _rows;
-        private int _hover = -1, _top;
+        private int _hover = -1, _top, _shownAt;
+        private bool _activated;
 
         public static void Toggle(ComboBox cb, int width)
         {
@@ -69,6 +70,7 @@ namespace Toolbox
             int y = anchor.Y + 2;
             if (y + Height > scr.Bottom) y = _cb.PointToScreen(Point.Empty).Y - Height - 2;
             Location = new Point(anchor.X, Math.Max(scr.Top, y));
+            _shownAt = Environment.TickCount;
             Show();
             Activate();
             BringToFront();
@@ -83,9 +85,19 @@ namespace Toolbox
             return idx >= 0 && idx < _cb.Items.Count ? idx : -1;
         }
 
+        protected override void OnActivated(EventArgs e)
+        {
+            base.OnActivated(e);
+            _activated = true;
+        }
+
         protected override void OnDeactivate(EventArgs e)
         {
             base.OnDeactivate(e);
+            // 弹出瞬间鼠标抬起会把焦点弹回主窗（Deactivate 立刻触发），不能据此立刻收卡片；
+            // 只有「真正激活过、且已过 300ms」之后的失焦才算用户点了别处。
+            if (!_activated) return;
+            if (Environment.TickCount - _shownAt < 300) return;
             Close();
         }
 

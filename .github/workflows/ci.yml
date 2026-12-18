@@ -967,6 +967,26 @@ jobs:
                   if (Shot-Tab $winU $tabThr "u_33_thread_diagram") { Write-Host "user-size shot u_33_thread_diagram saved" }
                   else { Write-Host "user-size: thread tab not found" }
                 } catch { Write-Host ("thread diagram shot failed: $_") }
+                # v1.5.36: 显卡片弹层里选「显微镜/光学螺纹」，核对补出来的计算底孔
+                try {
+                  if ($winU -ne $null) {
+                    $wrO = $winU.Current.BoundingRectangle
+                    [W32.Win32Mouse]::SetCursorPos([int]($wrO.Left + 1100), [int]($wrO.Top + 152)) | Out-Null
+                    Start-Sleep -Milliseconds 200
+                    [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
+                    Start-Sleep -Milliseconds 60
+                    [W32.Win32Mouse]::mouse_event(0x0004,0,0,0,[System.IntPtr]::Zero)
+                    Start-Sleep -Milliseconds 600
+                    [W32.Win32Mouse]::SetCursorPos([int]($wrO.Left + 1005), [int]($wrO.Top + 400)) | Out-Null
+                    Start-Sleep -Milliseconds 200
+                    [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
+                    Start-Sleep -Milliseconds 60
+                    [W32.Win32Mouse]::mouse_event(0x0004,0,0,0,[System.IntPtr]::Zero)
+                    Start-Sleep -Milliseconds 800
+                    Save-Shot2 $p4 "u_47_thread_optics"
+                    Write-Host "user-size shot u_47_thread_optics saved"
+                  }
+                } catch { Write-Host ("thread optics shot failed: $_") }
                 # v1.5.34: 螺纹类别下拉——滚轮切换 + 展开看精简后的标签
                 try {
                   if ($winU -ne $null) {
