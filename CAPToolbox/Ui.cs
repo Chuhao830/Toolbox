@@ -979,7 +979,6 @@ namespace Toolbox
                 var pt = new Point((short)(lp & 0xFFFF), (short)((lp >> 16) & 0xFFFF));
                 if (pt.X == 0 && pt.Y == 0) pt = Cursor.Position;
                 var cb = HitCombo(pt);
-                DiagLog.Write("wheel: pt=" + pt + " hit=" + (cb == null ? "none" : cb.Name + "/idx" + cb.SelectedIndex));
                 if (cb == null) return false;
                 int delta = (short)((long)m.WParam >> 16);
                 int idx = cb.SelectedIndex + (delta > 0 ? -1 : 1);   // 上滚=上一个，下滚=下一个

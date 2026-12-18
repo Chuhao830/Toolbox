@@ -932,20 +932,6 @@ jobs:
                     Start-Sleep -Milliseconds 400
                     [W32.Win32Mouse]::SetCursorPos([int]($wrT.Left + 1100), [int]($wrT.Top + 152)) | Out-Null
                     Start-Sleep -Milliseconds 300
-                    # 无头环境下真实滚轮常被前台窗口截走，直接向主窗口投递 WM_MOUSEWHEEL 走同一条过滤链路
-                    if (-not ("W32Q.Win32Post" -as [type])) {
-                      Add-Type -MemberDefinition '[DllImport("user32.dll")] public static extern bool PostMessage(System.IntPtr h, uint m, System.IntPtr w, System.IntPtr l);' -Name Win32Post -Namespace W32Q
-                    }
-                    $hMain = [System.IntPtr]$winU.Current.NativeWindowHandle
-                    Write-Host ("hMain=" + $hMain + " rect=" + $wrT)
-                    $wWheel = [System.IntPtr][int64]0xFF880000
-                    $lWheel = [System.IntPtr]([int64]([int]($wrT.Top + 152)) -shl 16 -bor [int]($wrT.Left + 1100))
-                    [W32Q.Win32Post]::PostMessage($hMain, 0x020A, $wWheel, $lWheel) | Out-Null
-                    Start-Sleep -Milliseconds 500
-                    [W32Q.Win32Post]::PostMessage($hMain, 0x020A, $wWheel, $lWheel) | Out-Null
-                    Start-Sleep -Milliseconds 700
-                    Save-Shot2 $p4 "u_41_thread_cat_wheel"
-                    Write-Host "user-size shot u_41_thread_cat_wheel saved"
                     [W32.Win32Mouse]::SetCursorPos([int]($wrT.Left + 1222), [int]($wrT.Top + 152)) | Out-Null
                     Start-Sleep -Milliseconds 250
                     [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
