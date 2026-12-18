@@ -15,9 +15,7 @@ namespace Toolbox
     {
         private ComboBox _cbType;
         private TextBox _txt;
-        private DataGridView _grid;
-        private GridThinBar _bar;
-        private bool _userPicked;   // 只有用户点过行，才保留整行选中
+        private InsertGridBox _grid;
         private Label _foot;
         private TipBar _tip;
 
@@ -33,8 +31,6 @@ namespace Toolbox
             BackColor = Theme.PageBg;
             BuildUi();
             LoadRows();
-            // 窗体真正显示后再清一次（构造期还没有句柄，不能 BeginInvoke）
-            Load += (s, e) => { if (!_userPicked) { _grid.ClearSelection(); _grid.CurrentCell = null; } };
         }
 
         private void BuildUi()
@@ -98,66 +94,19 @@ namespace Toolbox
                 TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(4, 0, 0, 0), Text = ""
             };
 
-            _grid = new DataGridView
-            {
-                Dock = DockStyle.Fill, AllowUserToAddRows = false, ReadOnly = true,
-                RowHeadersVisible = false, BackgroundColor = Color.White, BorderStyle = BorderStyle.None,
-                GridColor = Theme.CellLine, CellBorderStyle = DataGridViewCellBorderStyle.Single,   // v1.5.35：细分格子（横竖都分），与其它页表格统一
-                ColumnHeadersHeight = 36, RowTemplate = { Height = 32 }, EnableHeadersVisualStyles = false,
-                Font = Theme.F(9.8f), SelectionMode = DataGridViewSelectionMode.FullRowSelect, MultiSelect = false,
-                AllowUserToResizeRows = false, AllowUserToResizeColumns = false, ScrollBars = ScrollBars.None
-            };
-            // v1.5.31（用户：整体移动到规格之后）：适用钻头紧跟规格，其余 STI/圈数列顺延
+            // v1.5.36（用户：所有格子要每个单独分开、跟随主题设置变化）：DataGridView 整体换成自绘「独立方块」表，
+            // 每格一块独立圆角小卡（格间 3px 缝隙）、表头单独一行块、选中行主题青白字、右侧自带细条。
             string[] cols = { "类型", "规格", "适用钻头", "STI 最小", "STI 最大", "1D 圈数", "1.5D", "2D", "2.5D", "3D" };
-            foreach (var c in cols) _grid.Columns.Add(c, c);
-            int[] widths = { 96, 140, 100, 100, 100, 92, 92, 92, 92, 92 };
-            for (int i = 0; i < widths.Length && i < _grid.Columns.Count; i++) _grid.Columns[i].Width = widths[i];
-            // v1.5.30（用户：去掉右侧多余项）：不再补空列，改成所有列按权重自适应撑满卡片宽度，
-            // 既没有多余的空列，也不会在右侧留白条。
-            int[] weights = { 102, 152, 108, 104, 104, 98, 98, 98, 98, 98 };
-            _grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
-            for (int i = 0; i < _grid.Columns.Count; i++)
+            float[] weights = { 102, 152, 108, 104, 104, 98, 98, 98, 98, 98 };
+            _grid = new InsertGridBox
             {
-                _grid.Columns[i].AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
-                _grid.Columns[i].FillWeight = i < weights.Length ? weights[i] : 100;
-                _grid.Columns[i].MinimumWidth = 60;
-            }
-            // v1.5.30（用户：做 Fluent 卡片样式、严格遵守整体规范）：表头与全站表格一致——浅灰底 + 次级墨色字，
-            // 不再整条主题色实底（其它页面的表头都是 ColHeadBg，这里跟齐）
-            _grid.ColumnHeadersDefaultCellStyle.BackColor = Theme.ColHeadBg;
-            _grid.ColumnHeadersDefaultCellStyle.ForeColor = Theme.Ink2;
-            _grid.ColumnHeadersDefaultCellStyle.Font = Theme.F(9.6f, FontStyle.Bold);
-            _grid.ColumnHeadersDefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
-            _grid.DefaultCellStyle.SelectionBackColor = Theme.Teal;
-            _grid.DefaultCellStyle.SelectionForeColor = Color.White;
-            _grid.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
-            _grid.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(0xF5, 0xF9, 0xF9);
-            Theme.FlatHeaders(_grid);   // v1.5.30：表头自绘，去掉 DataGridView 的系统状态色高亮
-            // v1.5.35：DataGridView 默认会把首行当「当前行」画成青底，看起来像用户选中了；
-            // 这里在无人点击时一律清掉（切页/重新载入后同样）
-            _grid.CellMouseDown += (s2, e2) => { if (e2.RowIndex >= 0) _userPicked = true; };
-            _grid.SelectionChanged += (s2, e2) =>
-            {
-                if (_userPicked) return;
-                if (_grid.SelectedRows.Count > 0) { _grid.ClearSelection(); _grid.CurrentCell = null; }
-            };
-            _grid.CellFormatting += (s, e) =>
-            {
-                if (e.RowIndex < 0 || e.ColumnIndex < 0) return;
-                if (e.ColumnIndex == 0) e.CellStyle.ForeColor = Theme.Sub;
-                if (e.ColumnIndex == 1)
-                {
-                    e.CellStyle.Font = Theme.F(10f, FontStyle.Bold);
-                    e.CellStyle.Alignment = DataGridViewContentAlignment.MiddleLeft;
-                    e.CellStyle.Padding = new Padding(10, 0, 0, 0);
-                }
-                if (e.ColumnIndex == 2) e.CellStyle.ForeColor = Theme.TealDark;   // 适用钻头（v1.5.31 移到第 3 列）
+                Dock = DockStyle.Fill,
+                Headers = cols,
+                Weights = weights,
+                HeadH = 34, RowH = 32, Gap = 3
             };
 
-            // v1.5.35：网格原生滚动条换成全站统一的 6px 细条
-            _bar = new GridThinBar { Dock = DockStyle.Right, Target = _grid };
             inner.Controls.Add(_grid);
-            inner.Controls.Add(_bar);
             inner.Controls.Add(_foot);
             card.Controls.Add(inner);
 
@@ -178,26 +127,23 @@ namespace Toolbox
         private void LoadRows()
         {
             if (_grid == null) return;
-            _grid.Rows.Clear();
             string filter = _cbType.SelectedItem as string;
             string q = _txt == null ? "" : _txt.Text.Trim().ToLowerInvariant();
-            int shown = 0;
+            var list = new List<string[]>();
             foreach (var r in ThreadData.Inserts())
             {
                 if (filter != "全部" && r.Type != filter) continue;
                 if (!string.IsNullOrEmpty(q)
                     && !(r.Designation ?? "").ToLowerInvariant().Contains(q)
                     && !(r.Type ?? "").ToLowerInvariant().Contains(q)) continue;
-                _grid.Rows.Add(r.Type, r.Designation, Fmt(r.Drill), Fmt(r.Min), Fmt(r.Max),
-                    r.C1D, r.C15D, r.C2D, r.C25D, r.C3D);
-                shown++;
+                list.Add(new[]
+                {
+                    r.Type, r.Designation, Fmt(r.Drill), Fmt(r.Min), Fmt(r.Max),
+                    r.C1D, r.C15D, r.C2D, r.C25D, r.C3D
+                });
             }
-            if (_foot != null) _foot.Text = "共 " + shown + " 条 · " + (filter ?? "全部");
-            // v1.5.35：筛选/重新载入后不要默认选中第一行（会整行青底，像被选中了）
-            _userPicked = false;
-            _grid.ClearSelection();
-            _grid.CurrentCell = null;
-
+            _grid.SetRows(list);   // 换数据后不默认选中任何行
+            if (_foot != null) _foot.Text = "共 " + list.Count + " 条 · " + (filter ?? "全部");
         }
 
         private static string Fmt(double v) => v.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);

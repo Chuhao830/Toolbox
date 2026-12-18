@@ -931,7 +931,8 @@ namespace Toolbox
             g.TranslateTransform(ox, oy);
             g.ScaleTransform(sx, sy);
 
-            using (var f = new Font("Segoe UI", 13f, FontStyle.Regular, GraphicsUnit.Pixel))
+            using (var f = new Font("Segoe UI", 15f, FontStyle.Regular, GraphicsUnit.Pixel))
+            using (var sfCell = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
             using (var penBorder = new Pen(Color.FromArgb(0xC7, 0xD0, 0xD4), 1f / scale))
             using (var penSel = new Pen(Theme.TealDark, 2.5f / scale))
             using (var bWhite = new SolidBrush(Color.White))
@@ -961,8 +962,10 @@ namespace Toolbox
                         var path = RoundRect(rect, cellR);
                         g.FillPath(bg, path);
                         g.DrawPath(penBorder, path);
-                        var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-                        g.DrawString(code, f, fg, rect, sf);
+                        // v1.5.36（用户：格子里字居中放大，还有空间）：按实测字高精确垂直居中
+                        var szCode = g.MeasureString(code, f);
+                        float cy2 = rect.Y + (rect.Height - szCode.Height) / 2f;
+                        g.DrawString(code, f, fg, new RectangleF(rect.X, cy2, rect.Width, szCode.Height), sfCell);
 
                         if (code == Letter + Grade.ToString(CultureInfo.InvariantCulture))
                         {
@@ -1109,8 +1112,8 @@ namespace Toolbox
             using (var matrixClip = Glyph.RoundedRect(matrixRect, Theme.RadiusPanel))
                 g.SetClip(matrixClip);
 
-            using (var fNum = new Font("Segoe UI", 12.5f, FontStyle.Regular, GraphicsUnit.Pixel))
-            using (var fNumB = new Font("Segoe UI", 12.5f, FontStyle.Bold, GraphicsUnit.Pixel))
+            using (var fNum = new Font("Segoe UI", 14f, FontStyle.Regular, GraphicsUnit.Pixel))
+            using (var fNumB = new Font("Segoe UI", 14f, FontStyle.Bold, GraphicsUnit.Pixel))
             using (var fCn = new Font("Microsoft YaHei UI", 12f, FontStyle.Regular, GraphicsUnit.Pixel))
             using (var fCnB = new Font("Microsoft YaHei UI", 13f, FontStyle.Bold, GraphicsUnit.Pixel))
             using (var fRow = new Font("Segoe UI", 14f, FontStyle.Bold, GraphicsUnit.Pixel))
@@ -1212,8 +1215,13 @@ namespace Toolbox
 
                         var txtBrush = pref ? bWhiteTxt : bInk;
                         var loBrush = pref ? bWhiteTxt : bSub;
-                        // 上代号（粗体，主色）
-                        g.DrawString(topCode, fNumB, txtBrush, new RectangleF(cell.X, cell.Y + 1, cell.Width, 16), sfC);
+                        // 上代号（粗体，主色）——v1.5.36（用户：上下两行往中线靠、字放大）：
+                        // 按实测文字高度把两行整体居中摆放，不再一贴顶一贴底。
+                        var szTop = g.MeasureString(topCode, fNumB);
+                        var szBot = g.MeasureString(botCode, fNum);
+                        float midY = cell.Y + cell.Height / 2f;
+                        float topY = midY - 1.5f - szTop.Height;
+                        g.DrawString(topCode, fNumB, txtBrush, new RectangleF(cell.X, topY, cell.Width, szTop.Height), sfC);
                         // 横线：v1.5.14 修「线条大小不一」——原来按 cell 宽 78% + 小数 y 用 Pen 画，
                         // 每个格子落在不同亚像素相位，有的 1px 实、有的 2px 虚，绿格里 0xCC 白更“胖”。
                         // 改为：长度固定左右各内缩 9px，粗细锁死 1 个设备像素（先对齐像素栅格再 FillRectangle），
@@ -1223,7 +1231,7 @@ namespace Toolbox
                         using (var barBrush = new SolidBrush(pref ? Color.White : Theme.Ink3))
                             g.FillRectangle(barBrush, barX1, barDevY, barX2 - barX1, 1f / scale);
                         // 下代号（常规，次级灰；优先格仍为白）
-                        g.DrawString(botCode, fNum, loBrush, new RectangleF(cell.X, cell.Bottom - 18, cell.Width, 16), sfC);
+                        g.DrawString(botCode, fNum, loBrush, new RectangleF(cell.X, midY + 1.5f, cell.Width, szBot.Height), sfC);
 
                         if (ri == SelRow && ci == SelCol)
                         {
@@ -1283,7 +1291,7 @@ namespace Toolbox
             using (var fLegend = new Font("Microsoft YaHei UI", 12f, FontStyle.Regular, GraphicsUnit.Pixel))
             using (var fNom = new Font("Segoe UI", 23f, FontStyle.Bold, GraphicsUnit.Pixel))
             using (var fFrac = new Font("Georgia", 19f, FontStyle.Italic, GraphicsUnit.Pixel))
-            using (var fDev = new Font("Segoe UI", 11.5f, FontStyle.Bold, GraphicsUnit.Pixel))
+            using (var fDev = new Font("Segoe UI", 14f, FontStyle.Bold, GraphicsUnit.Pixel))
             using (var fClear = new Font("Segoe UI", 12.5f, FontStyle.Bold, GraphicsUnit.Pixel))
             using (var fCap = new Font("Microsoft YaHei UI", 10.5f, FontStyle.Regular, GraphicsUnit.Pixel))
             using (var bInk = new SolidBrush(Theme.Ink))
@@ -1291,8 +1299,6 @@ namespace Toolbox
             using (var bGreen = new SolidBrush(Theme.Green))
             using (var bClear = new SolidBrush(Theme.TealDark))
             using (var bCap = new SolidBrush(Theme.Ink3))
-            using (var penBar = new Pen(Theme.Ink, 1.8f))
-            using (var penBar2 = new Pen(Theme.Ink, 1.5f))
             {
                 // 图例：圆角绿块 + 文字（与复制按钮同一行，垂直居中）
                 var legendRow = new RectangleF(rc.X + 14, rc.Top + 10, rc.Width - 14 - btnS - 24, 26);
@@ -1355,12 +1361,15 @@ namespace Toolbox
                 g.ScaleTransform(fit, fit);
 
                 float x = 0;
+                // v1.5.36（用户：两条线粗细不一、左边模糊）：分数横线与偏差分隔线先只记逻辑位置，
+                // 等退出缩放变换后统一按物理 1px、像素栅格对齐画一遍，全部一样粗、一样实。
+                var crispLines = new List<float[]>();
                 g.DrawString(nom, fNom, bInk, x, (contentH - szNom.Height) / 2f);
                 x += szNom.Width + gap;
 
                 float fy = (contentH - fracH) / 2f;
                 g.DrawString(HoleCode, fFrac, bInk, x + (fracW - szFracT.Width) / 2f, fy);
-                g.DrawLine(penBar, x, fy + szFracT.Height + 2, x + fracW, fy + szFracT.Height + 2);
+                crispLines.Add(new[] { x, fy + szFracT.Height + 2, x + fracW });
                 g.DrawString(ShaftCode, fFrac, bInk, x + (fracW - szFracB.Width) / 2f, fy + szFracT.Height + 2 + 1.8f + 2);
                 x += fracW + gap;
 
@@ -1375,7 +1384,7 @@ namespace Toolbox
                 };
                 devLine(hu, lineY); lineY += devLineH;
                 devLine(hl, lineY); lineY += devLineH + 2;
-                g.DrawLine(penBar2, x, lineY, x + devW, lineY); lineY += 1.5f + 2;
+                crispLines.Add(new[] { x, lineY, x + devW }); lineY += 1.5f + 2;
                 devLine(su, lineY); lineY += devLineH;
                 devLine(sl, lineY);
                 x += devW + gap;
@@ -1385,6 +1394,21 @@ namespace Toolbox
                 g.DrawString(c2, fClear, bClear, x, cy + szC1.Height + 3);
 
                 g.Restore(state);
+
+                // 物理 1px、像素对齐：同一条线在所有缩放比例下都等粗、不发虚
+                var oldSm = g.SmoothingMode;
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.None;
+                using (var penCrisp = new Pen(Theme.Ink, 1f))
+                {
+                    foreach (var ln in crispLines)
+                    {
+                        float sy2 = (float)Math.Round(ty + ln[1] * fit) + 0.5f;
+                        float sx0 = (float)Math.Round(tx + ln[0] * fit);
+                        float sx1 = (float)Math.Round(tx + ln[2] * fit);
+                        g.DrawLine(penCrisp, sx0, sy2, sx1, sy2);
+                    }
+                }
+                g.SmoothingMode = oldSm;
 
                 // 底部说明（居中、弱化灰，超长省略）
                 if (!string.IsNullOrEmpty(Caption))
@@ -1792,11 +1816,10 @@ namespace Toolbox
             // 左对齐 + 零边距：进入编辑时数字像素位置不变，仅出现选区/光标。
             SyncEditBounds();
             _edit.Visible = true;
-            // v1.5.28（用户：选中色没跟随主题）：单行 TextBox 的选区底色由 Windows 系统高亮决定、无法改色，
-            // 进编辑时不再全选（那会出现一块系统蓝），改为「主题色实底 + 白字」的编辑态，
-            // 与主选项卡选中态同一套配色，光标落在末尾。
-            _edit.BackColor = Theme.Teal;
-            _edit.ForeColor = Color.White;
+            // v1.5.36（用户：点一下整块都填色，反而看不出选了哪几位）：
+            // 编辑框保持白底黑字，只落光标；局部选区由 PlainBox 自绘主题青，不再整块变色。
+            _edit.BackColor = Color.White;
+            _edit.ForeColor = Theme.Ink;
             _edit.BringToFront();
             _edit.Focus();
             _edit.SelectionStart = _edit.TextLength;

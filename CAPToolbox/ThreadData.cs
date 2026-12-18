@@ -354,6 +354,24 @@ namespace Toolbox
                     if (iso.d5 > 0) { s.Drill5 = F2(iso.d5); s.Pct5 = Pct(s.Major, dd1, iso.d5, h); }
                     if (iso.d6 > 0) { s.Drill6 = F2(iso.d6); s.Pct6 = Pct(s.Major, dd1, iso.d6, h); }
                 }
+                // v1.5.36（用户：显微镜/光学等类别大量数值缺失、推荐底孔标准径是「–」）：
+                // 这些类别没有厂商攻牙表，按 75% 咬合率反算标准径，并给出最小/最大钻孔径（±3% 牙高），
+                // 面板里注明「计算值」，避免被当成厂商数据使用。
+                if (!s.TapDrill.HasValue && !s.DrillStd.HasValue
+                    && s.Major.HasValue && dd1.HasValue && h > 0)
+                {
+                    double d = s.Major.Value;
+                    double std75 = Math.Round(d - 0.750 * h, 3);
+                    if (std75 > 0)
+                    {
+                        s.DrillStd = std75;
+                        s.TapDrill = std75;
+                        if (!s.TapMin.HasValue) s.TapMin = Math.Round(d - 0.780 * h, 3);
+                        if (!s.TapMax.HasValue) s.TapMax = Math.Round(d - 0.720 * h, 3);
+                        if (string.IsNullOrWhiteSpace(s.TapExtra))
+                            s.TapExtra = "计算值 · 该类别无厂商攻牙表：标准径按 75% 咬合率反算，最小 / 最大钻孔径为 ±3% 牙高。";
+                    }
+                }
             }
         }
 

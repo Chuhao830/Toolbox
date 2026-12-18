@@ -946,6 +946,22 @@ jobs:
                     Write-Host "user-size shot u_43_insert saved"
                   }
                 } catch { Write-Host ("insert v1535 shot failed: $_") }
+                # v1.5.36: 独立方块表 + 滚轮滚动后细条要跟着动（上一版细条不跟滚轮）
+                try {
+                  if ($winU -ne $null) {
+                    $wrJ = $winU.Current.BoundingRectangle
+                    [W32.Win32Mouse]::SetCursorPos([int]($wrJ.Left + 600), [int]($wrJ.Top + 520)) | Out-Null
+                    Start-Sleep -Milliseconds 250
+                    [W32.Win32Mouse]::mouse_event(0x0800,0,0,[uint32]4294967176,[System.IntPtr]::Zero)
+                    Start-Sleep -Milliseconds 120
+                    [W32.Win32Mouse]::mouse_event(0x0800,0,0,[uint32]4294967176,[System.IntPtr]::Zero)
+                    Start-Sleep -Milliseconds 120
+                    [W32.Win32Mouse]::mouse_event(0x0800,0,0,[uint32]4294967176,[System.IntPtr]::Zero)
+                    Start-Sleep -Milliseconds 500
+                    Save-Shot2 $p4 "u_46_insert_wheel"
+                    Write-Host "user-size shot u_46_insert_wheel saved"
+                  }
+                } catch { Write-Host ("insert wheel shot failed: $_") }
                 # v1.5.29: 螺纹页牙型图（角度标示位置 / 内外螺纹标注重排）
                 try {
                   if (Shot-Tab $winU $tabThr "u_33_thread_diagram") { Write-Host "user-size shot u_33_thread_diagram saved" }

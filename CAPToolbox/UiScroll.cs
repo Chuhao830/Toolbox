@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
@@ -512,5 +513,299 @@ namespace Toolbox
         }
 
         protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); _drag = false; Show(); }
+    }
+}
+
+namespace Toolbox
+{
+    /// <summary>
+    /// v1.5.36（用户：所有格子要每个单独分开、跟随主题设置变化）：
+    /// 钢丝螺套页不再用 DataGridView，改成自绘「独立方块」表格——
+    /// 每格是一块独立圆角小卡（格间 3px 缝隙，表头也是单独一行块），选中行主题青实底白字，
+    /// 悬停浅青；右侧自带 6px 细条，滚轮/拖条都会同步（不再依赖网格的 Scroll 事件）。
+    /// </summary>
+    public class InsertGridBox : Control
+    {
+        public string[] Headers = new string[0];
+        public float[] Weights = new float[0];
+        public readonly List<string[]> Rows = new List<string[]>();
+        public int HeadH = 34, RowH = 34, Gap = 3, BarW = 6, BarPad = 4;
+
+        private int _top, _sel = -1, _hover = -1, _alpha, _idle;
+        private bool _dragBar;
+        private int _dragY0, _dragTop0;
+        private readonly Timer _timer;
+        private Font _fHead, _fCell, _fCellB;
+
+        public event EventHandler SelChanged;
+        public int SelRow { get { return _sel; } }
+
+        public InsertGridBox()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
+                     ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            BackColor = Color.White;
+            _timer = new Timer { Interval = 60 };
+            _timer.Tick += (s, e) => Tick();
+            _timer.Start();
+        }
+
+        private void EnsureFonts()
+        {
+            if (_fHead != null) return;
+            _fHead = Theme.F(9.6f, FontStyle.Bold);
+            _fCell = Theme.F(9.8f);
+            _fCellB = Theme.F(10f, FontStyle.Bold);
+        }
+
+        public int ViewRows
+        {
+            get
+            {
+                int h = Height - 2 - HeadH - Gap - 2;
+                return Math.Max(1, (int)((h + Gap) / (RowH + (float)Gap)));
+            }
+        }
+        private int MaxTop { get { return Math.Max(0, Rows.Count - ViewRows); } }
+
+        public void SetRows(IEnumerable<string[]> rows)
+        {
+            Rows.Clear();
+            if (rows != null) Rows.AddRange(rows);
+            _sel = -1; _hover = -1; _top = 0;
+            Invalidate();
+        }
+        public void ClearSelection() { _sel = -1; Invalidate(); }
+
+        private void Clamp() { if (_top > MaxTop) _top = MaxTop; if (_top < 0) _top = 0; }
+
+        private void ShowBar() { _alpha = 170; _idle = 0; Invalidate(); }
+        private void Tick()
+        {
+            if (_hover >= 0 || _dragBar) { _alpha = 170; _idle = 0; return; }
+            if (_alpha >= 170) { if (++_idle < 32) return; _idle = 0; }
+            if (_alpha <= 0) return;
+            _alpha = Math.Max(0, _alpha - 18);
+            Invalidate();
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.Clear(BackColor);
+            if (Headers.Length == 0 || Width < 60) return;
+            EnsureFonts();
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+
+            int n = Headers.Length;
+            float tableW = Width - (BarW + BarPad + 3);
+            // 列宽按权重分配（沿用原表格的 FillWeight 比例），右侧不留空列
+            float sumW = 0;
+            for (int i = 0; i < n; i++) sumW += (Weights != null && i < Weights.Length && Weights[i] > 0) ? Weights[i] : 100f;
+            var xs = new float[n];
+            var cws = new float[n];
+            float acc = Gap;
+            for (int i = 0; i < n; i++)
+            {
+                float wgt = (Weights != null && i < Weights.Length && Weights[i] > 0) ? Weights[i] : 100f;
+                cws[i] = (tableW - Gap * (n + 1)) * wgt / sumW;
+                xs[i] = acc;
+                acc += cws[i] + Gap;
+            }
+            if (cws[0] < 8) return;
+            float r = Theme.RadiusSmall;
+            var sfC = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+            var sfL = new StringFormat { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Center };
+
+            using (var bHead = new SolidBrush(Theme.ColHeadBg))
+            using (var bWhite = new SolidBrush(Color.White))
+            using (var bSel = new SolidBrush(Theme.Teal))
+            using (var bHover = new SolidBrush(Theme.TealLight))
+            using (var bInk = new SolidBrush(Theme.Ink))
+            using (var bHeadTxt = new SolidBrush(Theme.Ink2))
+            using (var bSub = new SolidBrush(Theme.Sub))
+            using (var bTeal = new SolidBrush(Theme.TealDark))
+            using (var bWhiteTxt = new SolidBrush(Color.White))
+            using (var pLine = new Pen(Theme.CellLine, 1f))
+            using (var pHead = new Pen(Theme.CardLine, 1f))
+            {
+                // ---- 表头：单独一行块组 ----
+                for (int ci = 0; ci < n; ci++)
+                {
+                    var rect = new RectangleF(xs[ci], 2, cws[ci], HeadH);
+                    using (var p = Glyph.RoundedRect(rect, r))
+                    {
+                        g.FillPath(bHead, p);
+                        g.DrawPath(pHead, p);
+                    }
+                    g.DrawString(Headers[ci], _fHead, bHeadTxt, rect, sfC);
+                }
+
+                // ---- 数据行 ----
+                int view = ViewRows;
+                float y0 = 2 + HeadH + Gap;
+                for (int i = 0; i < view; i++)
+                {
+                    int ri = _top + i;
+                    if (ri >= Rows.Count) break;
+                    var row = Rows[ri];
+                    float y = y0 + i * (RowH + Gap);
+                    bool sel = ri == _sel;
+                    bool hov = ri == _hover && !sel;
+                    for (int ci = 0; ci < n; ci++)
+                    {
+                        var rect = new RectangleF(xs[ci], y, cws[ci], RowH);
+                        using (var p = Glyph.RoundedRect(rect, r))
+                        {
+                            g.FillPath(sel ? bSel : hov ? bHover : bWhite, p);
+                            if (!sel) g.DrawPath(pLine, p);
+                        }
+                        string txt = ci < row.Length ? row[ci] : "";
+                        if (string.IsNullOrEmpty(txt)) continue;
+                        Brush br = sel ? bWhiteTxt : ci == 0 ? bSub : ci == 2 ? bTeal : bInk;
+                        Font fnt = ci == 1 ? _fCellB : _fCell;
+                        if (ci == 1)
+                        {
+                            var rr = new RectangleF(rect.X + 10, rect.Y, Math.Max(4, rect.Width - 12), rect.Height);
+                            g.DrawString(txt, fnt, br, rr, sfL);
+                        }
+                        else g.DrawString(txt, fnt, br, rect, sfC);
+                    }
+                }
+            }
+
+            // ---- 右侧 6px 细条（滚轮/拖条/翻页都会跟着动）----
+            if (_alpha > 0 && MaxTop > 0)
+            {
+                int track = Math.Max(1, Height - 8);
+                int thumb = Math.Max(36, (int)Math.Round(track * (double)ViewRows / Math.Max(1, Rows.Count)));
+                int span = Math.Max(1, track - thumb);
+                int pos = (int)Math.Round(span * (_top / (double)MaxTop));
+                pos = Math.Max(0, Math.Min(span, pos));
+                var bar = new RectangleF(Width - BarW - BarPad, pos + 4, BarW, thumb);
+                int rr = Theme.CornerRadius > 0 ? 3 : 0;
+                g.SmoothingMode = rr > 0 ? System.Drawing.Drawing2D.SmoothingMode.AntiAlias
+                                         : System.Drawing.Drawing2D.SmoothingMode.None;
+                using (var b = new SolidBrush(Color.FromArgb(_alpha, 0x60, 0x66, 0x6E)))
+                {
+                    if (rr > 0) using (var p = Glyph.RoundedRect(bar, rr)) g.FillPath(b, p);
+                    else g.FillRectangle(b, bar);
+                }
+            }
+            sfC.Dispose(); sfL.Dispose();
+        }
+
+        protected override void OnMouseWheel(MouseEventArgs e)
+        {
+            base.OnMouseWheel(e);
+            int step = e.Delta > 0 ? -3 : 3;
+            _top += step;
+            Clamp();
+            ShowBar();
+            Invalidate();
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            if (_dragBar)
+            {
+                int track = Math.Max(1, Height - 8);
+                int thumb = Math.Max(36, (int)Math.Round(track * (double)ViewRows / Math.Max(1, Rows.Count)));
+                int span = Math.Max(1, track - thumb);
+                int dy = Cursor.Position.Y - _dragY0;
+                int idx = _dragTop0 + (int)Math.Round(MaxTop * (double)dy / span);
+                _top = Math.Max(0, Math.Min(MaxTop, idx));
+                Invalidate();
+                return;
+            }
+            int row = RowAt(e.Y);
+            if (row != _hover) { _hover = row; if (row >= 0) ShowBar(); else Invalidate(); }
+        }
+
+        private int RowAt(int y)
+        {
+            float y0 = 2 + HeadH + Gap;
+            if (y < y0) return -1;
+            int i = (int)((y - y0) / (RowH + (float)Gap));
+            int ri = _top + i;
+            return ri >= 0 && ri < Rows.Count ? ri : -1;
+        }
+
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); _hover = -1; Invalidate(); }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            if (e.Button != MouseButtons.Left) return;
+            if (e.X >= Width - (BarW + BarPad + 3) && MaxTop > 0)
+            {
+                _dragBar = true; _dragY0 = Cursor.Position.Y; _dragTop0 = _top; ShowBar();
+                return;
+            }
+            int row = RowAt(e.Y);
+            if (row >= 0 && row != _sel)
+            {
+                _sel = row;
+                if (SelChanged != null) SelChanged(this, EventArgs.Empty);
+                Invalidate();
+            }
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); _dragBar = false; ShowBar(); }
+
+        protected override bool IsInputKey(Keys keyData)
+        {
+            switch (keyData & Keys.KeyCode)
+            {
+                case Keys.Up: case Keys.Down: case Keys.PageUp: case Keys.PageDown:
+                case Keys.Home: case Keys.End: return true;
+            }
+            return base.IsInputKey(keyData);
+        }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            base.OnKeyDown(e);
+            int step = 0;
+            switch (e.KeyCode)
+            {
+                case Keys.Up: step = -1; break;
+                case Keys.Down: step = 1; break;
+                case Keys.PageUp: step = -ViewRows; break;
+                case Keys.PageDown: step = ViewRows; break;
+                case Keys.Home: step = -Rows.Count; break;
+                case Keys.End: step = Rows.Count; break;
+                default: return;
+            }
+            e.Handled = true;
+            _top += step; Clamp();
+            if (Rows.Count > 0 && (e.KeyCode == Keys.Up || e.KeyCode == Keys.Down))
+            {
+                int s = _sel < 0 ? 0 : Math.Max(0, Math.Min(Rows.Count - 1, _sel + step));
+                if (s != _sel) { _sel = s; if (SelChanged != null) SelChanged(this, EventArgs.Empty); }
+                if (_sel >= 0)
+                {
+                    if (_sel < _top) _top = _sel;
+                    if (_sel > _top + ViewRows - 1) _top = _sel - ViewRows + 1;
+                    Clamp();
+                }
+            }
+            ShowBar();
+            Invalidate();
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _timer.Stop(); _timer.Dispose();
+                if (_fHead != null) _fHead.Dispose();
+                if (_fCell != null) _fCell.Dispose();
+                if (_fCellB != null) _fCellB.Dispose();
+            }
+            base.Dispose(disposing);
+        }
     }
 }

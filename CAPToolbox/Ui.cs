@@ -754,8 +754,13 @@ namespace Toolbox
                 // 顶边 4 → 字形墨迹中心正好落在壳中线上。
                 // 原来用 _field.Height 算居中：该值受 BorderStyle/DPI/重排时机影响（可能是 20、22、30），
                 // 同一版里有的行居中、有的行贴顶（用户截图 L/W/H 三行数字明显偏高就是这么来的）。
-                int h = Math.Max(1, innerH - 3);
-                _field.SetBounds(left, 4, w, h);
+                // v1.5.36（用户：数字上下方向也没居中）：不再写死顶边 4px，
+                // 按当前字号实测行高把输入框摆到壳里正中，15pt 大数字和 11pt 小数字都能居中。
+                int th = TextRenderer.MeasureText("国0", _field.Font).Height;
+                if (th <= 0) th = _field.Font.Height;
+                if (th > innerH - 2) th = Math.Max(1, innerH - 2);
+                int top = Math.Max(1, (innerH - th) / 2 - 2);
+                _field.SetBounds(left, top, w, th);
             }
             if (_cap != null)
                 _cap.SetBounds(1, 1, Math.Max(1, Width - 2), innerH);   // v1.5.13：整框覆盖，自绘文字+箭头
@@ -853,6 +858,21 @@ namespace Toolbox
         private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, string lp);
+        [DllImport("user32.dll")]
+        private static extern IntPtr BeginPaint(IntPtr hWnd, out PAINTSTRUCT ps);
+        [DllImport("user32.dll")]
+        private static extern bool EndPaint(IntPtr hWnd, ref PAINTSTRUCT ps);
+        [StructLayout(LayoutKind.Sequential)]
+        private struct PAINTSTRUCT
+        {
+            public IntPtr hdc; public bool fErase;
+            public RECT rcPaint; public bool fRestore; public bool fIncUpdate;
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 32)] public byte[] rgbReserved;
+        }
+        [StructLayout(LayoutKind.Sequential)]
+        private struct RECT { public int Left, Top, Right, Bottom; }
+        private const int WM_PRINTCLIENT = 0x0318;
+        private const int PRF_CLIENT = 0x04, PRF_ERASEBKGND = 0x08;
         private const int EM_CHARFROMPOS = 0x00D7;
         private const int EM_POSFROMCHAR = 0x00D6;
         private const int EM_SETSEL = 0x00B1;
@@ -959,28 +979,59 @@ namespace Toolbox
             Theme.CopyText(v, this);
         }
 
-        // ---------- 绘制：主题青实底 + 白字 ----------
-        private void PaintSelection()
+        // ---------- 绘制：主题青实底 + 白字（内存位图一次成画，避免闪烁） ----------
+        private void DrawSelectionOn(Graphics g)
         {
-            if (!IsHandleCreated || !HasSelection) return;
-            int s = SelMin, e = SelMax;
-            if (e > TextLength) e = TextLength;
-            if (e <= s) return;
-            int x = XOf(s);
-            string sub = Text.Substring(s, e - s);
+            if (!HasSelection) return;
+            int s0 = SelMin, e0 = SelMax;
+            if (e0 > TextLength) e0 = TextLength;
+            if (e0 <= s0) return;
+            int x = XOf(s0);
+            string sub = Text.Substring(s0, e0 - s0);
             int w = TextRenderer.MeasureText(sub, Font, new Size(int.MaxValue, int.MaxValue),
                         TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix).Width;
             if (w <= 0) return;
+
+            // 与原生文字同一基线：控件客户区高度按「字高」居中（RoundFrame 已按此摆放控件）
             int h = Font.Height + 4;
             int y = Math.Max(0, (ClientSize.Height - h) / 2);
-            using (var g = Graphics.FromHwnd(Handle))
+            using (var b = new SolidBrush(Theme.Teal))
+                g.FillRectangle(b, new Rectangle(x, y, w + 1, h));
+            TextRenderer.DrawText(g, sub, Font, new Rectangle(x, y, w + 1, h), Color.White,
+                TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix |
+                TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
+        }
+
+        /// <summary>
+        /// 自管 WM_PAINT：先让控件把整框画进内存位图（WM_PRINTCLIENT），补上主题青选区，
+        /// 再一次性贴到屏幕。这样拖动选的时候不会出现「系统先画一遍、我再盖一层」的双重刷新。
+        /// </summary>
+        private void PaintBuffered()
+        {
+            PAINTSTRUCT ps;
+            IntPtr hdc = BeginPaint(Handle, out ps);
+            try
             {
-                using (var b = new SolidBrush(Theme.Teal))
-                    g.FillRectangle(b, new Rectangle(x, y, w + 1, h));
-                TextRenderer.DrawText(g, sub, Font, new Rectangle(x, y, w + 1, h), Color.White,
-                    TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix |
-                    TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
+                int w = ClientSize.Width, h = ClientSize.Height;
+                if (w <= 0 || h <= 0) return;
+                using (var bmp = new Bitmap(w, h))
+                {
+                    using (var mg = Graphics.FromImage(bmp))
+                    {
+                        IntPtr mdc = mg.GetHdc();
+                        try
+                        {
+                            SendMessage(Handle, WM_PRINTCLIENT, mdc, (IntPtr)(PRF_CLIENT | PRF_ERASEBKGND));
+                        }
+                        finally { mg.ReleaseHdc(mdc); }
+                        DrawSelectionOn(mg);
+                    }
+                    using (var g = Graphics.FromHdc(hdc))
+                        g.DrawImageUnscaled(bmp, 0, 0);
+                }
             }
+            catch { }
+            finally { EndPaint(Handle, ref ps); }
         }
 
         protected override void OnTextChanged(EventArgs e)
@@ -1112,12 +1163,7 @@ namespace Toolbox
             const int WM_LBUTTONDBLCLK = 0x0203;
 
             if (m.Msg == WM_LBUTTONDBLCLK) { return; }   // 交给 OnMouseDoubleClick 自己处理
-            if (m.Msg == WM_PAINT)                       // TextBox 是原生绘制，只能在 WM_PAINT 后补画选区
-            {
-                base.WndProc(ref m);
-                PaintSelection();
-                return;
-            }
+            if (m.Msg == WM_PAINT) { PaintBuffered(); return; }   // v1.5.36：内存位图一次成画，拖动选区不再闪
             if (m.Msg == WM_MOUSEMOVE && (ModifierKeys & Keys.LButton) != 0)
             {
                 // 拖选自己算：交给原生就会拉出系统蓝的选区
@@ -1484,7 +1530,8 @@ namespace Toolbox
             base.OnMouseDown(e);
             if (_cb == null || !_cb.Enabled) return;
             _cb.Focus();
-            _cb.DroppedDown = true;
+            // v1.5.36（用户：下拉要有卡片感、去掉系统蓝边）：改弹自绘卡片面板，不再用系统下拉窗
+            CardDropDown.Toggle(_cb, Parent != null ? Math.Max(Parent.Width, 120) : Math.Max(Width, 120));
         }
     }
 }

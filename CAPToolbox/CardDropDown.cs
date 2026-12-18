@@ -1,0 +1,219 @@
+using System;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Windows.Forms;
+
+namespace Toolbox
+{
+    /// <summary>
+    /// v1.5.36（用户：很多下拉框没有卡片化跟随主题，而且有蓝边）：
+    /// 原生 ComboBox 的弹出列表是系统窗口，外框带系统蓝/灰 3D 边、没有圆角，自绘项改不动它。
+    /// 这里改成自绘卡片弹层：白底、1px 主题青描边、圆角跟随 Theme.CornerRadius、
+    /// 当前项主题青实底白字、悬停浅青；点外部 / Esc 关闭，上下键 + 回车可选，选中仍走 SelectedIndexChanged。
+    /// </summary>
+    public class CardDropDown : Form
+    {
+        private const int RowH = 30, PadY = 5, PadX = 5, BarW = 6, MaxRows = 11;
+
+        private static CardDropDown _open;
+
+        private readonly ComboBox _cb;
+        private readonly int _w, _rows;
+        private int _hover = -1, _top;
+
+        public static void Toggle(ComboBox cb, int width)
+        {
+            if (cb == null || cb.Items.Count == 0) return;
+            if (_open != null)
+            {
+                var old = _open;
+                _open = null;
+                bool same = old._cb == cb;
+                try { old.Close(); } catch { }
+                if (same) return;      // 再点一次 = 收起
+            }
+            var d = new CardDropDown(cb, width);
+            _open = d;
+            d.ShowDrop();
+        }
+
+        private CardDropDown(ComboBox cb, int width)
+        {
+            _cb = cb;
+            _w = Math.Max(120, width);
+            _rows = Math.Min(MaxRows, cb.Items.Count);
+            FormBorderStyle = FormBorderStyle.None;
+            ShowInTaskbar = false;
+            StartPosition = FormStartPosition.Manual;
+            BackColor = Color.White;
+            KeyPreview = true;
+            DoubleBuffered = true;
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
+                     ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            ClientSize = new Size(_w, _rows * RowH + PadY * 2);
+            int sel = cb.SelectedIndex;
+            _top = Math.Max(0, Math.Min(Math.Max(0, cb.Items.Count - _rows), sel - _rows / 2));
+            _hover = sel >= 0 ? sel : 0;
+            int fi = Math.Max(0, Math.Min(cb.Items.Count - 1, _hover));
+            _hover = fi;
+            if (_hover < _top) _top = _hover;
+            if (_hover > _top + _rows - 1) _top = _hover - _rows + 1;
+        }
+
+        private void ShowDrop()
+        {
+            using (var path = Glyph.RoundedRect(new RectangleF(0, 0, ClientSize.Width, ClientSize.Height), Theme.RadiusControl))
+                Region = new Region(path);
+            var anchor = new Point(_cb.PointToScreen(Point.Empty).X, _cb.PointToScreen(new Point(0, _cb.Height)).Y);
+            var scr = Screen.FromControl(_cb).WorkingArea;
+            int y = anchor.Y + 2;
+            if (y + Height > scr.Bottom) y = _cb.PointToScreen(Point.Empty).Y - Height - 2;
+            Location = new Point(anchor.X, Math.Max(scr.Top, y));
+            Show();
+            Activate();
+            BringToFront();
+        }
+
+        private int RowAt(int y)
+        {
+            if (y < PadY) return -1;
+            int i = (int)((y - PadY) / (float)RowH);
+            if (i < 0 || i >= _rows) return -1;
+            int idx = _top + i;
+            return idx >= 0 && idx < _cb.Items.Count ? idx : -1;
+        }
+
+        protected override void OnDeactivate(EventArgs e)
+        {
+            base.OnDeactivate(e);
+            Close();
+        }
+
+        protected override void OnFormClosed(FormClosedEventArgs e)
+        {
+            if (_open == this) _open = null;
+            base.OnFormClosed(e);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+            g.Clear(Color.White);
+
+            int sel = _cb.SelectedIndex;
+            var sfL = new StringFormat { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Center };
+            using (var bSel = new SolidBrush(Theme.Teal))
+            using (var bHover = new SolidBrush(Theme.TealLight))
+            using (var bInk = new SolidBrush(Theme.Ink))
+            using (var bWhiteTxt = new SolidBrush(Color.White))
+            {
+                for (int i = 0; i < _rows; i++)
+                {
+                    int idx = _top + i;
+                    if (idx >= _cb.Items.Count) break;
+                    var rect = new RectangleF(PadX, PadY + i * RowH, ClientSize.Width - PadX * 2 - (NeedBar ? BarW : 0), RowH - 2);
+                    bool isSel = idx == sel;
+                    bool isHov = idx == _hover;
+                    if (isSel || isHov)
+                    {
+                        using (var p = Glyph.RoundedRect(rect, Theme.RadiusSmall))
+                            g.FillPath(isSel ? bSel : bHover, p);
+                    }
+                    string txt = _cb.GetItemText(_cb.Items[idx]) ?? "";
+                    var tr = new RectangleF(rect.X + 10, rect.Y, Math.Max(6, rect.Width - 14), rect.Height);
+                    g.DrawString(txt, _cb.Font, isSel ? bWhiteTxt : bInk, tr, sfL);
+                }
+
+                // 右侧细条（项多时出现，与全站 6px 细条一致）
+                if (NeedBar)
+                {
+                    int track = ClientSize.Height - PadY * 2;
+                    int total = _cb.Items.Count;
+                    int thumb = Math.Max(30, (int)Math.Round(track * (double)_rows / total));
+                    int span = Math.Max(1, track - thumb);
+                    int maxTop = Math.Max(1, total - _rows);
+                    int pos = (int)Math.Round(span * (_top / (double)maxTop));
+                    var bar = new RectangleF(ClientSize.Width - BarW - 4, PadY + Math.Max(0, Math.Min(span, pos)), BarW, thumb);
+                    using (var b = new SolidBrush(Color.FromArgb(150, 0x60, 0x66, 0x6E)))
+                    using (var p = Glyph.RoundedRect(bar, 3))
+                        g.FillPath(b, p);
+                }
+            }
+
+            using (var pen = new Pen(Theme.Teal, 1f))
+            using (var path = Glyph.RoundedRect(new RectangleF(0.5f, 0.5f, ClientSize.Width - 1, ClientSize.Height - 1), Theme.RadiusControl))
+                g.DrawPath(pen, path);
+            sfL.Dispose();
+        }
+
+        private bool NeedBar { get { return _cb.Items.Count > _rows; } }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            int idx = RowAt(e.Y);
+            if (idx >= 0 && idx != _hover) { _hover = idx; Invalidate(); }
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            if (e.Button != MouseButtons.Left) return;
+            int idx = RowAt(e.Y);
+            if (idx >= 0) Commit(idx);
+        }
+
+        protected override void OnMouseWheel(MouseEventArgs e)
+        {
+            base.OnMouseWheel(e);
+            if (!NeedBar) return;
+            int maxTop = Math.Max(0, _cb.Items.Count - _rows);
+            _top = Math.Max(0, Math.Min(maxTop, _top + (e.Delta > 0 ? -2 : 2)));
+            Invalidate();
+        }
+
+        protected override bool IsInputKey(Keys keyData)
+        {
+            switch (keyData & Keys.KeyCode)
+            {
+                case Keys.Up: case Keys.Down: case Keys.Enter: case Keys.Escape: return true;
+            }
+            return base.IsInputKey(keyData);
+        }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            base.OnKeyDown(e);
+            int maxTop = Math.Max(0, _cb.Items.Count - _rows);
+            switch (e.KeyCode)
+            {
+                case Keys.Escape: Close(); break;
+                case Keys.Enter: if (_hover >= 0) Commit(_hover); break;
+                case Keys.Up: _hover = Math.Max(0, _hover - 1); EnsureHover(maxTop); break;
+                case Keys.Down: _hover = Math.Min(_cb.Items.Count - 1, _hover + 1); EnsureHover(maxTop); break;
+                default: return;
+            }
+            e.Handled = true;
+        }
+
+        private void EnsureHover(int maxTop)
+        {
+            if (_hover < _top) _top = _hover;
+            if (_hover > _top + _rows - 1) _top = _hover - _rows + 1;
+            _top = Math.Max(0, Math.Min(maxTop, _top));
+            Invalidate();
+        }
+
+        private void Commit(int idx)
+        {
+            if (_cb != null && idx >= 0 && idx < _cb.Items.Count)
+            {
+                _cb.SelectedIndex = idx;   // 照常触发 SelectedIndexChanged
+                _cb.Focus();
+            }
+            Close();
+        }
+    }
+}
