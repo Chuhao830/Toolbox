@@ -17,6 +17,7 @@ namespace Toolbox
         private TextBox _txt;
         private DataGridView _grid;
         private GridThinBar _bar;
+        private bool _userPicked;   // 只有用户点过行，才保留整行选中
         private Label _foot;
         private TipBar _tip;
 
@@ -130,6 +131,14 @@ namespace Toolbox
             _grid.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
             _grid.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(0xF5, 0xF9, 0xF9);
             Theme.FlatHeaders(_grid);   // v1.5.30：表头自绘，去掉 DataGridView 的系统状态色高亮
+            // v1.5.35：DataGridView 默认会把首行当「当前行」画成青底，看起来像用户选中了；
+            // 这里在无人点击时一律清掉（切页/重新载入后同样）
+            _grid.CellMouseDown += (s2, e2) => { if (e2.RowIndex >= 0) _userPicked = true; };
+            _grid.SelectionChanged += (s2, e2) =>
+            {
+                if (_userPicked) return;
+                if (_grid.SelectedRows.Count > 0) { _grid.ClearSelection(); _grid.CurrentCell = null; }
+            };
             _grid.CellFormatting += (s, e) =>
             {
                 if (e.RowIndex < 0 || e.ColumnIndex < 0) return;
@@ -183,8 +192,10 @@ namespace Toolbox
             }
             if (_foot != null) _foot.Text = "共 " + shown + " 条 · " + (filter ?? "全部");
             // v1.5.35：筛选/重新载入后不要默认选中第一行（会整行青底，像被选中了）
+            _userPicked = false;
             _grid.ClearSelection();
             _grid.CurrentCell = null;
+            BeginInvoke(new Action(() => { if (!_userPicked) { _grid.ClearSelection(); _grid.CurrentCell = null; } }));
         }
 
         private static string Fmt(double v) => v.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
