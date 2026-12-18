@@ -936,10 +936,11 @@ namespace Toolbox
             float center = ClientSize.Height / 2f;
             var rf = Parent as RoundFrame;
             if (rf != null && rf.Height > 0) center = rf.Height / 2f - Top;
-            int ty = (int)Math.Round(center - ik.Height / 2f - ik.Top);
-            ty = Math.Max(0, Math.Min(Math.Max(0, ClientSize.Height - ik.Height - 1), ty));
+            int ty = (int)Math.Round(center - ik.Height / 2.0 - ik.Top);
+            ty = Math.Max(0, Math.Min(Math.Max(0, ClientSize.Height - lineH), ty));
+            // 与测量同一高度（lineH）：再改高度会让墨迹偏移量变，居中就会差 1~2px
             TextRenderer.DrawText(g, _cue, Font,
-                new Rectangle(0, ty, Math.Max(8, ClientSize.Width - 2), ik.Height + 2),
+                new Rectangle(0, ty, Math.Max(8, ClientSize.Width - 2), lineH),
                 Theme.Weak, TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.SingleLine |
                 TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
         }
@@ -1536,10 +1537,11 @@ namespace Toolbox
         {
             if (string.IsNullOrEmpty(text) || rect.Height <= 0) return;
             var ik = Measure(text, f, rect.Height);
-            int ty = rect.Y + (rect.Height - ik.Height) / 2 - ik.Top;
-            // 高度必须比墨迹留出余量：TextRenderer 会按矩形裁剪，正好等于墨迹高时底边会被切掉一行像素
+            int ty = rect.Y + (int)Math.Round((rect.Height - ik.Height) / 2.0) - ik.Top;
+            // v1.5.39（用户：多处文字上下不居中，修完还差一点）：绘制矩形的「高度」必须和测量时用的高度一致，
+            // 否则 TextRenderer 会按新高度重排版，墨迹在矩形里的偏移量变了，算出来的居中会恒定偏上 1~2px。
             var r = new Rectangle(rect.X + leftPad, ty,
-                                  Math.Max(8, rect.Width - leftPad - rightPad), ik.Height + 8);
+                                  Math.Max(8, rect.Width - leftPad - rightPad), rect.Height);
             TextRenderer.DrawText(g, text, f, r, color,
                 (align == Align.Center ? TextFormatFlags.HorizontalCenter
                  : align == Align.Right ? TextFormatFlags.Right : TextFormatFlags.Left) |
