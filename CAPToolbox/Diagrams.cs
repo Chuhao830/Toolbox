@@ -211,12 +211,12 @@ namespace Toolbox
                     using (var penGuide = new Pen(Color.Black, 1.0f) { DashStyle = DashStyle.Dash, DashPattern = new float[] { 4, 3 } })
                     {
                         g.DrawLine(penGuide, 200, 140, 200, 74);    // 陡牙侧的基准线（法线）
-                        g.DrawLine(penGuide, 300, 52, 300, 118);    // 缓牙侧的基准线
+                        g.DrawLine(penGuide, 300, 52, 300, 96);     // 缓牙侧的基准线
                     }
                     g.DrawArc(pen, 200 - 30, 140 - 30, 60, 60, -90f, 45.6f);   // 3°：陡牙侧与法线夹角
                     g.DrawArc(pen, 300 - 30, 52 - 30, 60, 60, 74.7f, 15.3f);   // 30°：缓牙侧与法线夹角
                     TextAt(g, "3°", f, b, 156, 72, 26, 16);
-                    TextAt(g, "30°", f, b, 322, 100, 34, 16);
+                    TextAt(g, "30°", f, b, 318, 84, 32, 16);
                     return;
                 case 1:   // 惠氏 55°
                     lb = new PointF(332, 140); lt = new PointF(292, 52);

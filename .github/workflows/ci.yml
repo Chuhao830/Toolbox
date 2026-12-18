@@ -929,7 +929,7 @@ jobs:
                   if (Shot-Tab $winU $tabTol "u_37a_tol_before_showall") {
                     $wrA = $winU.Current.BoundingRectangle
                     Start-Sleep -Milliseconds 400
-                    [W32.Win32Mouse]::SetCursorPos([int]($wrA.Left + 36), [int]($wrA.Top + 190)) | Out-Null
+                    [W32.Win32Mouse]::SetCursorPos([int]($wrA.Left + 36), [int]($wrA.Top + 201)) | Out-Null
                     Start-Sleep -Milliseconds 300
                     [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
                     Start-Sleep -Milliseconds 60
