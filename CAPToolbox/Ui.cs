@@ -714,7 +714,12 @@ namespace Toolbox
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
-            using (var b = new SolidBrush(BackColor)) g.FillRectangle(b, ClientRectangle);
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            // 底色按外壳圆角铺（直接铺满矩形会把外壳的圆角弧盖成直角）
+            var rr = Math.Max(0, Theme.RadiusControl - 1);
+            using (var path = Glyph.RoundedRect(new RectangleF(0, 0, ClientSize.Width, ClientSize.Height), rr))
+            using (var b = new SolidBrush(BackColor))
+                g.FillPath(b, path);
             if (!NeedShow) return;
             TextInk.DrawCentered(g, _box.Cue, _box.Font, ClientRectangle, Theme.Weak, TextInk.Align.Left, RoundFrame.TextInset);
         }
