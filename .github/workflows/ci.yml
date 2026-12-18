@@ -1001,6 +1001,16 @@ jobs:
                     Start-Sleep -Milliseconds 80
                     [W32.Win32Mouse]::mouse_event(0x0004,0,0,0,[System.IntPtr]::Zero)
                     Start-Sleep -Milliseconds 700
+                    # 卡片弹层是独立窗口，Save-Shot2 会先 SetForegroundWindow 把弹层挤掉，
+                    # 这里先无干扰地整屏截一张，专门看下拉卡片的样子
+                    try {
+                      $bmpS = New-Object System.Drawing.Bitmap $scr.Width, $scr.Height
+                      $gS = [System.Drawing.Graphics]::FromImage($bmpS)
+                      $gS.CopyFromScreen(0, 0, 0, 0, (New-Object System.Drawing.Size $scr.Width, $scr.Height))
+                      $bmpS.Save((Join-Path (Get-Location) ".build/shots/u_48_dropdown_screen.png"))
+                      $gS.Dispose(); $bmpS.Dispose()
+                      Write-Host "dropdown screen shot saved"
+                    } catch { Write-Host ("dropdown screen shot failed: $_") }
                     Save-Shot2 $p4 "u_42_thread_cat_list"
                     Write-Host "user-size shot u_42_thread_cat_list saved"
                     [System.Windows.Forms.SendKeys]::SendWait("{ESC}")

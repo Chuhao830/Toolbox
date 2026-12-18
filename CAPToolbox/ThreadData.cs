@@ -338,7 +338,7 @@ namespace Toolbox
                 // v1.5.29（用户：数据缺失，各种型号数据补全）：
                 // 先按咬合率模型给一组参考值（带 *），再用 ISO 标准表值逐列覆盖。
                 // 这样任何“公制 60°/55° 系列”都不会再出现「–」，标准值优先、缺的列由参考值顶上。
-                if ((s.Profile == 0 || s.Profile == 1) && s.Major.HasValue && dd1.HasValue && h > 0)
+                if (s.Major.HasValue && dd1.HasValue && h > 0)   // v1.5.36：不再只限 60°/55°，无厂商表的类别也按咬合率给参考值
                 {
                     double d = s.Major.Value;
                     double m4 = Math.Round(d - 0.83 * h, 2);
