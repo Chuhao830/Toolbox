@@ -832,51 +832,123 @@ namespace Toolbox
     /// 这里直接禁用原生选区（拖选 / 双击 / Ctrl+A / Shift+方向 均不产生选区），
     /// 由「进入输入域后首键覆盖」承担原来“全选再输入”的习惯，编辑态只保留主题色一种填充。
     /// </summary>
+    /// <summary>
+    /// v1.5.35（用户：确实需要「只复制中间几位」，但选中不能出现系统蓝）：
+    /// 单行 TextBox 的原生选区色是系统 Highlight，改不了；所以原生选区一次都不产生，
+    /// 选区改成「自己记 + 自己画」——鼠标拖选 / Shift+方向键 / Ctrl+A 更新的是 _selStart.._selEnd，
+    /// 用 EM_SETSEL 只移动插入符（不选中任何字符），再用主题青+白字把选区画在上面。
+    /// 复制：右键点一下（有选区复制选区，没有就复制整值），Ctrl+C 同理。
+    /// </summary>
     internal class PlainBox : TextBox
     {
         private bool _fresh;
         private string _freshText;
 
+        private int _anchor;          // Shift 选区锚点
+        private int _selStart, _selEnd;
+        private bool _dragging;
+        private string _cue;
+
         [DllImport("user32.dll", CharSet = CharSet.Auto)]
         private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, string lp);
         private const int EM_CHARFROMPOS = 0x00D7;
+        private const int EM_POSFROMCHAR = 0x00D6;
         private const int EM_SETSEL = 0x00B1;
+        private const int EM_SETCUEBANNER = 0x1501;
 
         public PlainBox()
         {
             BorderStyle = BorderStyle.None;   // 外框由 RoundFrame 统一提供
         }
 
-        protected override void OnEnter(EventArgs e)
+        /// <summary>占位提示。父级被 RoundFrame 重挂后句柄会重建，故在 OnHandleCreated 里重设。</summary>
+        public string Cue
         {
-            base.OnEnter(e);
-            _fresh = TextLength > 0;
-            _freshText = Text;
-            SelectionStart = TextLength;
-            SelectionLength = 0;
+            get { return _cue; }
+            set { _cue = value; ApplyCue(); }
         }
 
-        protected override void OnLeave(EventArgs e)
+        /// <summary>给任意文本框设占位提示；父级重挂导致句柄重建后会自动重设（v1.5.35 修「搜索框全空白」）。</summary>
+        public static void SetCue(TextBox tb, string cue)
         {
-            _fresh = false;
-            base.OnLeave(e);
-        }
-
-        protected override void OnKeyPress(KeyPressEventArgs e)
-        {
-            if (_fresh && e.KeyChar >= ' ')
+            if (tb == null || string.IsNullOrEmpty(cue)) return;
+            Action apply = () =>
             {
-                _fresh = false;
-                if (Text == _freshText) { Text = ""; SelectionStart = 0; }
-            }
-            base.OnKeyPress(e);
+                if (!tb.IsHandleCreated) return;
+                try { SendMessage(tb.Handle, EM_SETCUEBANNER, (IntPtr)1, cue); } catch { }
+            };
+            tb.HandleCreated += (s2, e2) => apply();
+            apply();
         }
 
-        // 供右键/快捷键复制：有选区就复制选区，没有就复制整值
+        private void ApplyCue()
+        {
+            if (!IsHandleCreated || string.IsNullOrEmpty(_cue)) return;
+            try { SendMessage(Handle, EM_SETCUEBANNER, (IntPtr)1, _cue); } catch { }
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            ApplyCue();
+        }
+
+        // ---------- 自管选区 ----------
+        private int SelMin { get { return Math.Min(_selStart, _selEnd); } }
+        private int SelMax { get { return Math.Max(_selStart, _selEnd); } }
+        private bool HasSelection { get { return SelMax > SelMin; } }
+
+        private void SetCaretOnly(int idx)
+        {
+            if (idx < 0) idx = 0;
+            if (idx > TextLength) idx = TextLength;
+            SendMessage(Handle, EM_SETSEL, (IntPtr)idx, (IntPtr)idx);
+        }
+
+        private int IndexAt(int x, int y)
+        {
+            int r = (int)SendMessage(Handle, EM_CHARFROMPOS, IntPtr.Zero, (IntPtr)((y << 16) | (x & 0xFFFF)));
+            if (r < 0 || r > TextLength) r = TextLength;
+            return r;
+        }
+
+        private int XOf(int idx)
+        {
+            if (idx <= 0) return 0;
+            int i = Math.Min(idx, Math.Max(0, TextLength - 1));
+            int r = (int)SendMessage(Handle, EM_POSFROMCHAR, (IntPtr)i, IntPtr.Zero);
+            int x = r < 0 ? 0 : (r & 0xFFFF);
+            if (idx > TextLength - 1 && TextLength > 0)
+                x += TextRenderer.MeasureText(Text.Substring(TextLength - 1), Font,
+                        new Size(int.MaxValue, int.MaxValue), TextFormatFlags.NoPadding | TextFormatFlags.SingleLine).Width;
+            return x;
+        }
+
+        public void SelectRange(int start, int end)
+        {
+            _selStart = Math.Max(0, Math.Min(TextLength, start));
+            _selEnd = Math.Max(0, Math.Min(TextLength, end));
+            SetCaretOnly(_selEnd);
+            Invalidate();
+        }
+
+        public new void SelectAll()
+        {
+            SelectRange(0, TextLength);
+        }
+
+        public void ClearSelection(int caret)
+        {
+            _selStart = _selEnd = _anchor = Math.Max(0, Math.Min(TextLength, caret));
+            SetCaretOnly(_selStart);
+            Invalidate();
+        }
+
         private string CopyCandidate()
         {
-            if (SelectionLength > 0 && SelectionStart >= 0 && SelectionStart + SelectionLength <= TextLength)
-                return Text.Substring(SelectionStart, SelectionLength);
+            if (HasSelection) return Text.Substring(SelMin, SelMax - SelMin);
             return Text ?? "";
         }
 
@@ -887,44 +959,179 @@ namespace Toolbox
             Theme.CopyText(v, this);
         }
 
+        // ---------- 绘制：主题青实底 + 白字 ----------
+        private void PaintSelection()
+        {
+            if (!IsHandleCreated || !HasSelection) return;
+            int s = SelMin, e = SelMax;
+            if (e > TextLength) e = TextLength;
+            if (e <= s) return;
+            int x = XOf(s);
+            string sub = Text.Substring(s, e - s);
+            int w = TextRenderer.MeasureText(sub, Font, new Size(int.MaxValue, int.MaxValue),
+                        TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix).Width;
+            if (w <= 0) return;
+            int h = Font.Height + 4;
+            int y = Math.Max(0, (ClientSize.Height - h) / 2);
+            using (var g = Graphics.FromHwnd(Handle))
+            {
+                using (var b = new SolidBrush(Theme.Teal))
+                    g.FillRectangle(b, new Rectangle(x - 1, y, w + 2, h));
+                TextRenderer.DrawText(g, sub, Font, new Rectangle(x, y, w + 2, h), Color.White,
+                    TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix |
+                    TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
+            }
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            PaintSelection();
+        }
+
+        protected override void OnTextChanged(EventArgs e)
+        {
+            base.OnTextChanged(e);
+            if (_selEnd > TextLength) _selEnd = TextLength;
+            if (_selStart > TextLength) _selStart = TextLength;
+            Invalidate();
+        }
+
+        protected override void OnEnter(EventArgs e)
+        {
+            base.OnEnter(e);
+            _fresh = TextLength > 0;
+            _freshText = Text;
+            ClearSelection(TextLength);
+        }
+
+        protected override void OnLeave(EventArgs e)
+        {
+            _fresh = false;
+            ClearSelection(TextLength);
+            base.OnLeave(e);
+        }
+
+        protected override void OnKeyPress(KeyPressEventArgs e)
+        {
+            if (_fresh && e.KeyChar >= ' ')
+            {
+                _fresh = false;
+                if (Text == _freshText) { Text = ""; }
+            }
+            if (e.KeyChar >= ' ' && HasSelection)
+            {
+                int s = SelMin, len = SelMax - SelMin;
+                Text = Text.Remove(s, len);
+                _selStart = _selEnd = _anchor = s;
+                SetCaretOnly(s);
+            }
+            base.OnKeyPress(e);
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            if (e.Button != MouseButtons.Left) return;
+            if (!Focused) Focus();
+            int idx = IndexAt(e.X, e.Y);
+            _dragging = true;
+            _anchor = idx;
+            _selStart = _selEnd = idx;
+            SetCaretOnly(idx);
+            Invalidate();
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            if (!_dragging) return;
+            int idx = IndexAt(e.X, e.Y);
+            _selStart = _anchor;
+            _selEnd = idx;
+            SetCaretOnly(idx);
+            Invalidate();
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            base.OnMouseUp(e);
+            _dragging = false;
+            Invalidate();
+        }
+
+        protected override void OnMouseDoubleClick(MouseEventArgs e)
+        {
+            base.OnMouseDoubleClick(e);
+            if (e.Button != MouseButtons.Left) return;
+            SelectRange(0, TextLength);   // 数值框：双击=全选（方便整体替换/复制）
+        }
+
+        /// <summary>处理「会牵动选区」的按键；返回 true 表示已接管（不要再交给原生）。</summary>
+        private bool HandleSelectionKey(int key, bool shift, bool ctrl)
+        {
+            int caret = _selEnd;
+            if (ctrl && key == 0x41) { SelectRange(0, TextLength); return true; }          // Ctrl+A
+            if (ctrl && (key == 0x43 || key == 0x58)) { CopyToClipboard(); return true; }   // Ctrl+C / Ctrl+X
+
+            int target = -1;
+            if (key == 0x25) target = Math.Max(0, (HasSelection && !shift) ? SelMin : caret - 1);   // ←
+            else if (key == 0x27) target = Math.Min(TextLength, (HasSelection && !shift) ? SelMax : caret + 1);  // →
+            else if (key == 0x24) target = 0;                                                        // Home
+            else if (key == 0x23) target = TextLength;                                               // End
+            if (target >= 0)
+            {
+                if (shift)
+                {
+                    if (!HasSelection) _anchor = caret;
+                    _selStart = _anchor;
+                    _selEnd = target;
+                }
+                else
+                {
+                    _selStart = _selEnd = _anchor = target;
+                }
+                SetCaretOnly(target);
+                Invalidate();
+                return true;
+            }
+
+            if ((key == 0x08 || key == 0x2E) && HasSelection)   // Backspace / Delete
+            {
+                int st = SelMin, len = SelMax - SelMin;
+                Text = Text.Remove(st, len);
+                _selStart = _selEnd = _anchor = st;
+                SetCaretOnly(st);
+                Invalidate();
+                return true;
+            }
+            return false;
+        }
+
         /// <summary>
-        /// v1.5.34（用户：选中还是冒系统蓝，越调越糟；改成命令行那种「右键即复制」）：
-        /// 彻底不产生选区——单行 TextBox 的选区色是系统 Highlight，改不了，索性不要选区。
-        /// 复制改由「右键点一下」触发（有选区复制选区，没有就复制整值），Ctrl+C 同样可复制。
+        /// v1.5.34 起：原生选区一次都不产生（单行 TextBox 的选区色是系统 Highlight，改不了）。
+        /// 右键点一下 = 复制（有选区复制选区，没有就复制整值），不弹系统菜单。
         /// </summary>
         protected override void WndProc(ref Message m)
         {
-            const int WM_KEYDOWN = 0x0100, WM_LBUTTONDOWN = 0x0201, WM_LBUTTONDBLCLK = 0x0203, WM_MOUSEMOVE = 0x0200;
-            const int WM_RBUTTONDOWN = 0x0204, WM_CONTEXTMENU = 0x007B;
+            const int WM_KEYDOWN = 0x0100, WM_MOUSEMOVE = 0x0200, WM_RBUTTONDOWN = 0x0204, WM_CONTEXTMENU = 0x007B;
+            const int WM_LBUTTONDBLCLK = 0x0203;
 
-            if (m.Msg == WM_LBUTTONDOWN)
+            if (m.Msg == WM_LBUTTONDBLCLK) { return; }   // 交给 OnMouseDoubleClick 自己处理
+            if (m.Msg == WM_MOUSEMOVE && (ModifierKeys & Keys.LButton) != 0) { base.WndProc(ref m); return; }
+            if (m.Msg == WM_CONTEXTMENU) return;
+            if (m.Msg == WM_RBUTTONDOWN)
             {
                 if (!Focused) Focus();
-                int lp = m.LParam.ToInt32();
-                int px = (short)(lp & 0xFFFF), py = (short)((lp >> 16) & 0xFFFF);
-                int idx = SendMessage(Handle, EM_CHARFROMPOS, IntPtr.Zero, (IntPtr)((py << 16) | (px & 0xFFFF))).ToInt32();
-                if (idx < 0 || idx > TextLength) idx = TextLength;
-                SendMessage(Handle, EM_SETSEL, (IntPtr)idx, (IntPtr)idx);
-                _fresh = false;
-                return;
-            }
-            if (m.Msg == WM_LBUTTONDBLCLK) return;
-            if (m.Msg == WM_MOUSEMOVE && (ModifierKeys & Keys.LButton) != 0) return;
-            if (m.Msg == WM_CONTEXTMENU) return;          // 不弹系统右键菜单
-            if (m.Msg == WM_RBUTTONDOWN)                  // 右键点一下 = 复制
-            {
-                if (!Focused) Focus();                    // 先聚焦，好让顶部提示出现在本页
                 CopyToClipboard();
                 return;
             }
             if (m.Msg == WM_KEYDOWN)
             {
                 int key = m.WParam.ToInt32();
-                bool shift = (ModifierKeys & Keys.Shift) != 0;
-                bool ctrl = (ModifierKeys & Keys.Control) != 0;
-                if (ctrl && key == 0x41) return;                                  // Ctrl+A 不产生全选（无选区可言）
-                if (ctrl && (key == 0x43 || key == 0x58)) { CopyToClipboard(); return; }  // Ctrl+C / Ctrl+X
-                if (shift && (key == 0x25 || key == 0x26 || key == 0x27 || key == 0x28 || key == 0x24 || key == 0x23)) return;
+                // 先接管会牵动选区的键（否则原生一选就是系统蓝）
+                if (HandleSelectionKey(key, (ModifierKeys & Keys.Shift) != 0, (ModifierKeys & Keys.Control) != 0))
+                    return;
             }
             base.WndProc(ref m);
         }

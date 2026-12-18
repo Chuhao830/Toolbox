@@ -170,7 +170,7 @@ namespace Toolbox
             y += 2;
             y = AddRow(left, y, "识 别：", GlyphKind.Search, out var specHost);
             txtSpec = new PlainBox { Left = 0, Top = 3, Width = 301, Height = 30, Font = Theme.F(10.5f), BorderStyle = BorderStyle.FixedSingle };
-            SetCue(txtSpec, "输入尺寸自动识别，如：200*135*20");
+            PlainBox.SetCue(txtSpec, "输入尺寸自动识别，如：200*135*20");
             txtSpec.Name = "SpecBox";   // UIA AutomationId，供 CI 自动验证边打边识别
             txtSpec.KeyDown += (s, e) => { if (e.KeyCode == System.Windows.Forms.Keys.Enter) ParseSpec(true); };
             // v1.5.12：边打边识别（220ms 防抖），不再必须回车；回车仍立即触发并带提示

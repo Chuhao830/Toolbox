@@ -16,6 +16,7 @@ namespace Toolbox
         private ComboBox _cbType;
         private TextBox _txt;
         private DataGridView _grid;
+        private GridThinBar _bar;
         private Label _foot;
         private TipBar _tip;
 
@@ -68,7 +69,7 @@ namespace Toolbox
             _cbType.SelectedIndex = 0;
             _cbType.SelectedIndexChanged += (s, e) => LoadRows();
             _txt = new PlainBox { Left = 232, Top = 5, Width = 238, Height = 30, Font = Theme.F(10.5f), BorderStyle = BorderStyle.FixedSingle };
-            SetCue(_txt, "搜索规格，如 M6 / 1/4");
+            PlainBox.SetCue(_txt, "搜索规格，如 M6 / 1/4");
             _txt.TextChanged += (s, e) => LoadRows();
             headRight.Controls.Add(l1);
             headRight.Controls.Add(RoundInputs.WrapField(_cbType, new Rectangle(72, 5, 150, 30)));
@@ -98,10 +99,10 @@ namespace Toolbox
             {
                 Dock = DockStyle.Fill, AllowUserToAddRows = false, ReadOnly = true,
                 RowHeadersVisible = false, BackgroundColor = Color.White, BorderStyle = BorderStyle.None,
-                GridColor = Theme.CellLine, CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal,
+                GridColor = Theme.CellLine, CellBorderStyle = DataGridViewCellBorderStyle.Single,   // v1.5.35：细分格子（横竖都分），与其它页表格统一
                 ColumnHeadersHeight = 36, RowTemplate = { Height = 32 }, EnableHeadersVisualStyles = false,
                 Font = Theme.F(9.8f), SelectionMode = DataGridViewSelectionMode.FullRowSelect, MultiSelect = false,
-                AllowUserToResizeRows = false, AllowUserToResizeColumns = false
+                AllowUserToResizeRows = false, AllowUserToResizeColumns = false, ScrollBars = ScrollBars.None
             };
             // v1.5.31（用户：整体移动到规格之后）：适用钻头紧跟规格，其余 STI/圈数列顺延
             string[] cols = { "类型", "规格", "适用钻头", "STI 最小", "STI 最大", "1D 圈数", "1.5D", "2D", "2.5D", "3D" };
@@ -142,7 +143,10 @@ namespace Toolbox
                 if (e.ColumnIndex == 2) e.CellStyle.ForeColor = Theme.TealDark;   // 适用钻头（v1.5.31 移到第 3 列）
             };
 
+            // v1.5.35：网格原生滚动条换成全站统一的 6px 细条
+            _bar = new GridThinBar { Dock = DockStyle.Right, Target = _grid };
             inner.Controls.Add(_grid);
+            inner.Controls.Add(_bar);
             inner.Controls.Add(_foot);
             card.Controls.Add(inner);
 

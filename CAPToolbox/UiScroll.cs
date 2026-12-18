@@ -388,3 +388,129 @@ namespace Toolbox
         }
     }
 }
+
+namespace Toolbox
+{
+    /// <summary>
+    /// v1.5.35（用户：软件所有下拉/列表的滑动条统一成细条）：
+    /// DataGridView 自带的 17px 方角滚动条带上下箭头，跟全站 6px 淡入淡出细条割裂。
+    /// 这里把网格原生滚动条关掉，用这条细条接管（滚轮仍由网格原生处理，本控件跟随重绘）。
+    /// </summary>
+    public class GridThinBar : Control
+    {
+        private const int BarW = 6, BarPad = 4, MaxAlpha = 170, IdleTicks = 32;
+
+        private DataGridView _g;
+        private int _alpha, _idle;
+        private bool _drag, _hover;
+        private int _dragY0, _dragFirst0;
+        private readonly Timer _timer;
+
+        public GridThinBar()
+        {
+            Width = BarW + BarPad + 4;
+            BackColor = Color.White;
+            SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint |
+                     ControlStyles.AllPaintingInWmPaint | ControlStyles.ResizeRedraw, true);
+            _timer = new Timer { Interval = 50 };
+            _timer.Tick += (s, e) => Tick();
+            _timer.Start();
+        }
+
+        public DataGridView Target
+        {
+            get { return _g; }
+            set
+            {
+                _g = value;
+                if (_g != null)
+                {
+                    _g.Scroll += (s, e) => Show();
+                    _g.Resize += (s, e) => Invalidate();
+                    _g.RowsAdded += (s, e) => Invalidate();
+                    _g.RowsRemoved += (s, e) => Invalidate();
+                    _g.MouseEnter += (s, e) => { _hover = true; Show(); };
+                    _g.MouseLeave += (s, e) => { _hover = false; };
+                }
+                Invalidate();
+            }
+        }
+
+        private int Total { get { return _g == null ? 0 : _g.Rows.Count; } }
+        private int ViewRows { get { return _g == null ? 0 : Math.Max(1, _g.DisplayedRowCount(false)); } }
+        private int First
+        {
+            get
+            {
+                if (_g == null || _g.Rows.Count == 0) return 0;
+                try { return Math.Max(0, _g.FirstDisplayedScrollingRowIndex); } catch { return 0; }
+            }
+        }
+        private int MaxFirst { get { return Math.Max(0, Total - ViewRows); } }
+
+        private void Show() { _alpha = MaxAlpha; _idle = 0; Invalidate(); }
+
+        private void Tick()
+        {
+            if (_hover) { _alpha = MaxAlpha; _idle = 0; return; }
+            if (_drag) { _alpha = MaxAlpha; return; }
+            if (_alpha >= MaxAlpha) { if (++_idle < IdleTicks) return; _idle = 0; }
+            if (_alpha <= 0) return;
+            _alpha = Math.Max(0, _alpha - 18);
+            Invalidate();
+        }
+
+        private int ThumbH
+        {
+            get
+            {
+                int track = Math.Max(1, Height - 8);
+                if (Total <= 0) return 36;
+                return Math.Max(36, (int)Math.Round(track * (double)ViewRows / Math.Max(1, Total)));
+            }
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.Clear(BackColor);
+            if (_alpha <= 0 || MaxFirst <= 0) return;
+            int h = ThumbH, track = Math.Max(1, Height - 8);
+            int span = Math.Max(1, track - h);
+            int pos = (int)Math.Round(span * (First / (double)MaxFirst));
+            pos = Math.Max(0, Math.Min(span, pos));
+            var rect = new RectangleF(Width - BarW - BarPad, pos + 4, BarW, h);
+            int r = Theme.CornerRadius > 0 ? 3 : 0;
+            g.SmoothingMode = r > 0 ? System.Drawing.Drawing2D.SmoothingMode.AntiAlias : System.Drawing.Drawing2D.SmoothingMode.None;
+            using (var b = new SolidBrush(Color.FromArgb(_alpha, 0x60, 0x66, 0x6E)))
+            {
+                if (r > 0) using (var p = Glyph.RoundedRect(rect, r)) g.FillPath(b, p);
+                else g.FillRectangle(b, rect);
+            }
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); _hover = true; Show(); }
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); _hover = false; }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            if (e.Button != MouseButtons.Left || MaxFirst <= 0) return;
+            _drag = true; _dragY0 = Cursor.Position.Y; _dragFirst0 = First; Show();
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            if (!_drag || _g == null) return;
+            int h = ThumbH, track = Math.Max(1, Height - 8), span = Math.Max(1, track - h);
+            int dy = Cursor.Position.Y - _dragY0;
+            int idx = _dragFirst0 + (int)Math.Round(MaxFirst * (double)dy / span);
+            idx = Math.Max(0, Math.Min(MaxFirst, idx));
+            try { _g.FirstDisplayedScrollingRowIndex = idx; } catch { }
+            Invalidate();
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); _drag = false; Show(); }
+    }
+}

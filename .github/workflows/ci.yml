@@ -909,6 +909,23 @@ jobs:
                     Start-Sleep -Milliseconds 400
                     Save-Shot2 $p4 "u_36_unit_copy_tip"
                     Write-Host "user-size shot u_36_unit_copy_tip saved"
+                    # v1.5.35: 局部选区（Shift+←×4）应为主题青、且右键一下只复制这几位
+                    [W32.Win32Mouse]::SetCursorPos([int]($wrC.Left + 1200), [int]($wrC.Top + 262)) | Out-Null
+                    Start-Sleep -Milliseconds 250
+                    [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
+                    Start-Sleep -Milliseconds 80
+                    [W32.Win32Mouse]::mouse_event(0x0004,0,0,0,[System.IntPtr]::Zero)
+                    Start-Sleep -Milliseconds 300
+                    [System.Windows.Forms.SendKeys]::SendWait("+{LEFT}+{LEFT}+{LEFT}+{LEFT}")
+                    Start-Sleep -Milliseconds 500
+                    Save-Shot2 $p4 "u_44_unit_partial_sel"
+                    Write-Host "user-size shot u_44_unit_partial_sel saved"
+                    [W32.Win32Mouse]::mouse_event(0x0008,0,0,0,[System.IntPtr]::Zero)
+                    Start-Sleep -Milliseconds 120
+                    [W32.Win32Mouse]::mouse_event(0x0010,0,0,0,[System.IntPtr]::Zero)
+                    Start-Sleep -Milliseconds 700
+                    Save-Shot2 $p4 "u_45_unit_partial_copy"
+                    Write-Host "user-size shot u_45_unit_partial_copy saved"
                   }
                 } catch { Write-Host ("unit copy tip shot failed: $_") }
                 # v1.5.29: 钢丝螺套独立主选项卡
@@ -919,6 +936,16 @@ jobs:
                   if (Shot-Tab $winU $tabIns "u_32_insert") { Write-Host "user-size shot u_32_insert saved" }
                   else { Write-Host "user-size: insert tab not found" }
                 } catch { Write-Host ("insert tab shot failed: $_") }
+                # v1.5.35: 钢丝螺套页——细分格线 + 细滚动条 + 搜索占位提示
+                try {
+                  if ($winU -ne $null) {
+                    $wrI = $winU.Current.BoundingRectangle
+                    [W32.Win32Mouse]::SetCursorPos([int]($wrI.Left + 1212), [int]($wrI.Top + 430)) | Out-Null
+                    Start-Sleep -Milliseconds 600
+                    Save-Shot2 $p4 "u_43_insert"
+                    Write-Host "user-size shot u_43_insert saved"
+                  }
+                } catch { Write-Host ("insert v1535 shot failed: $_") }
                 # v1.5.29: 螺纹页牙型图（角度标示位置 / 内外螺纹标注重排）
                 try {
                   if (Shot-Tab $winU $tabThr "u_33_thread_diagram") { Write-Host "user-size shot u_33_thread_diagram saved" }
