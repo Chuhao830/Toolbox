@@ -79,19 +79,29 @@ namespace Toolbox
 
         private void ShowDrop()
         {
-            ApplyRegion();
             // 卡片与下拉外壳左右对齐（原生 ComboBox 在外壳里有 4px 内缩，直接用它的坐标会错开）
             var host = (Control)HostOf(_cb) ?? _cb;
             int hx = host.PointToScreen(Point.Empty).X;
             int hyTop = host.PointToScreen(Point.Empty).Y;
             int hyBottom = host.PointToScreen(new Point(0, host.Height)).Y;
             var scr = Screen.FromControl(_cb).WorkingArea;
+            int h = _rows * RowH + PadY * 2;
             int y = hyBottom + 2;
-            if (y + Height > scr.Bottom) y = hyTop - Height - 2;
-            int px = Math.Max(scr.Left, Math.Min(hx, scr.Right - Width));
-            Location = new Point(px, Math.Max(scr.Top, Math.Min(y, scr.Bottom - Height)));
-            _shownAt = Environment.TickCount;
+            if (y + h > scr.Bottom) y = hyTop - h - 2;
+            int px = Math.Max(scr.Left, Math.Min(hx, scr.Right - _w));
+            y = Math.Max(scr.Top, Math.Min(y, scr.Bottom - h));
+
             Show();
+            // v1.5.38（用户：下拉框右边界缺失）：窗口显示后可能被系统按 DPI/字体再缩放一档，
+            // 那会让「实际宽度」和 Region 对不上、右边被裁。这里在显示后把尺寸与位置再钉一次，
+            // 并按最终 ClientSize 重建 Region，四条边就都完整落在窗口内了。
+            var want = new Size(_w, h);
+            if (ClientSize != want) ClientSize = want;
+            Location = new Point(px, y);
+            ApplyRegion();
+            Invalidate();
+
+            _shownAt = Environment.TickCount;
             Activate();
             BringToFront();
         }
