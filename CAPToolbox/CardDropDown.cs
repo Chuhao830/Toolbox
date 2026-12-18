@@ -168,11 +168,11 @@ namespace Toolbox
                             g.FillPath(isSel ? bSel : bHover, p);
                     }
                     string txt = _cb.GetItemText(_cb.Items[idx]) ?? "";
-                    // v1.5.38：条目左内边距与下拉框里显示的值对齐（都是 14），展开前后文字不跳；
+                    // v1.5.38：条目左内边距与下拉框里显示的值对齐（PadX 5 + 10 = 外壳内 15，与 ComboCap 的 14+1 同一条竖线），展开前后文字不跳；
                     // 垂直方向按墨迹居中，和 ComboCap 用的是同一套算法。
                     var ik = TextInk.Measure(txt, _cb.Font, (int)rect.Height);
                     int ty = (int)(rect.Y + (rect.Height - ik.Height) / 2 - ik.Top);
-                    var tr2 = new Rectangle((int)rect.X + 14, ty, Math.Max(6, (int)rect.Width - 18), (int)rect.Height);
+                    var tr2 = new Rectangle((int)rect.X + 10, ty, Math.Max(6, (int)rect.Width - 14), (int)rect.Height);
                     TextRenderer.DrawText(g, txt, _cb.Font, tr2, isSel ? Color.White : Theme.Ink,
                         TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.SingleLine |
                         TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
