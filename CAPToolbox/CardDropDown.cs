@@ -41,7 +41,7 @@ namespace Toolbox
         private CardDropDown(ComboBox cb, int width)
         {
             _cb = cb;
-            _w = Math.Max(120, width);
+            _w = Math.Max(120, HostWidth(cb, width));
             _rows = Math.Min(MaxRows, cb.Items.Count);
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
@@ -61,19 +61,36 @@ namespace Toolbox
             if (_hover > _top + _rows - 1) _top = _hover - _rows + 1;
         }
 
+        /// <summary>卡片宽度/左缘跟随下拉外壳（找不到 shell 就用控件自身宽度），避免宽出去被裁。</summary>
+        private static int HostWidth(ComboBox cb, int fallback)
+        {
+            var host = HostOf(cb);
+            int w = host != null ? host.Width : fallback;
+            return w > 40 ? w : fallback;
+        }
+
+        private static Control HostOf(Control c)
+        {
+            for (var p = c == null ? null : c.Parent; p != null; p = p.Parent)
+                if (p is RoundFrame) return p;
+            return null;
+        }
+
         private void ShowDrop()
         {
-            using (var path = Glyph.RoundedRect(new RectangleF(0, 0, ClientSize.Width, ClientSize.Height), Theme.RadiusControl))
+            using (var path = Glyph.RoundedRect(new RectangleF(0, 0, ClientSize.Width, ClientSize.Height),
+                                                Math.Max(0, Theme.RadiusControl - 1)))
                 Region = new Region(path);
             // 卡片与下拉外壳左右对齐（原生 ComboBox 在外壳里有 4px 内缩，直接用它的坐标会错开）
-            var host = _cb.Parent is RoundFrame ? (Control)_cb.Parent : _cb;
+            var host = (Control)HostOf(_cb) ?? _cb;
             int hx = host.PointToScreen(Point.Empty).X;
             int hyTop = host.PointToScreen(Point.Empty).Y;
             int hyBottom = host.PointToScreen(new Point(0, host.Height)).Y;
             var scr = Screen.FromControl(_cb).WorkingArea;
             int y = hyBottom + 2;
             if (y + Height > scr.Bottom) y = hyTop - Height - 2;
-            Location = new Point(hx, Math.Max(scr.Top, y));
+            int px = Math.Max(scr.Left, Math.Min(hx, scr.Right - Width));
+            Location = new Point(px, Math.Max(scr.Top, Math.Min(y, scr.Bottom - Height)));
             _shownAt = Environment.TickCount;
             Show();
             Activate();
@@ -116,6 +133,7 @@ namespace Toolbox
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+            g.PixelOffsetMode = PixelOffsetMode.Half;   // 1px 描边压在单像素上，四边一样粗、不发虚
             g.Clear(Color.White);
 
             int sel = _cb.SelectedIndex;
@@ -158,8 +176,10 @@ namespace Toolbox
                 }
             }
 
+            // 描边整体内缩 0.5px，四边都完整落在窗口内（Region 圆角不会把任意一条边切掉半边）
+            float rr2 = Math.Max(0, Theme.RadiusControl - 1);
             using (var pen = new Pen(Theme.Teal, 1f))
-            using (var path = Glyph.RoundedRect(new RectangleF(0.5f, 0.5f, ClientSize.Width - 1, ClientSize.Height - 1), Theme.RadiusControl))
+            using (var path = Glyph.RoundedRect(new RectangleF(0.5f, 0.5f, ClientSize.Width - 2f, ClientSize.Height - 2f), rr2))
                 g.DrawPath(pen, path);
             sfL.Dispose();
         }

@@ -940,7 +940,11 @@ jobs:
                 try {
                   if ($winU -ne $null) {
                     $wrI = $winU.Current.BoundingRectangle
-                    [W32.Win32Mouse]::SetCursorPos([int]($wrI.Left + 1212), [int]($wrI.Top + 430)) | Out-Null
+                    [W32.Win32Mouse]::SetCursorPos([int]($wrI.Left + 620), [int]($wrI.Top + 458)) | Out-Null
+                    Start-Sleep -Milliseconds 200
+                    [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
+                    Start-Sleep -Milliseconds 60
+                    [W32.Win32Mouse]::mouse_event(0x0004,0,0,0,[System.IntPtr]::Zero)
                     Start-Sleep -Milliseconds 600
                     Save-Shot2 $p4 "u_43_insert"
                     Write-Host "user-size shot u_43_insert saved"
@@ -977,7 +981,7 @@ jobs:
                     Start-Sleep -Milliseconds 60
                     [W32.Win32Mouse]::mouse_event(0x0004,0,0,0,[System.IntPtr]::Zero)
                     Start-Sleep -Milliseconds 600
-                    [W32.Win32Mouse]::SetCursorPos([int]($wrO.Left + 1005), [int]($wrO.Top + 400)) | Out-Null
+                    [W32.Win32Mouse]::SetCursorPos([int]($wrO.Left + 1005), [int]($wrO.Top + 340)) | Out-Null
                     Start-Sleep -Milliseconds 200
                     [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
                     Start-Sleep -Milliseconds 60

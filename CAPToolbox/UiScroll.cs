@@ -531,7 +531,7 @@ namespace Toolbox
         public readonly List<string[]> Rows = new List<string[]>();
         public int HeadH = 34, RowH = 34, Gap = 3, BarW = 6, BarPad = 4;
 
-        private int _top, _sel = -1, _hover = -1, _alpha, _idle;
+        private int _top, _sel = -1, _selCol = -1, _hover = -1, _alpha, _idle;   // v1.5.37：选中精确到单元格
         private bool _dragBar;
         private int _dragY0, _dragTop0;
         private readonly Timer _timer;
@@ -539,6 +539,7 @@ namespace Toolbox
 
         public event EventHandler SelChanged;
         public int SelRow { get { return _sel; } }
+        public int SelCol { get { return _selCol; } }
 
         public InsertGridBox()
         {
@@ -572,10 +573,10 @@ namespace Toolbox
         {
             Rows.Clear();
             if (rows != null) Rows.AddRange(rows);
-            _sel = -1; _hover = -1; _top = 0;
+            _sel = -1; _selCol = -1; _hover = -1; _top = 0;
             Invalidate();
         }
-        public void ClearSelection() { _sel = -1; Invalidate(); }
+        public void ClearSelection() { _sel = -1; _selCol = -1; Invalidate(); }
 
         private void Clamp() { if (_top > MaxTop) _top = MaxTop; if (_top < 0) _top = 0; }
 
@@ -651,14 +652,16 @@ namespace Toolbox
                     if (ri >= Rows.Count) break;
                     var row = Rows[ri];
                     float y = y0 + i * (RowH + Gap);
-                    bool sel = ri == _sel;
-                    bool hov = ri == _hover && !sel;
+                    bool hov = ri == _hover;
+                    bool rowSel = ri == _sel;
                     for (int ci = 0; ci < n; ci++)
                     {
                         var rect = new RectangleF(xs[ci], y, cws[ci], RowH);
+                        // v1.5.37（用户：横向不要一次全选，要单独可选）：只亮被点中的那一格
+                        bool sel = rowSel && ci == _selCol;
                         using (var p = Glyph.RoundedRect(rect, r))
                         {
-                            g.FillPath(sel ? bSel : hov ? bHover : bWhite, p);
+                            g.FillPath(sel ? bSel : (hov && !rowSel) ? bHover : (hov ? bHover : bWhite), p);
                             if (!sel) g.DrawPath(pLine, p);
                         }
                         string txt = ci < row.Length ? row[ci] : "";
@@ -724,6 +727,25 @@ namespace Toolbox
             if (row != _hover) { _hover = row; if (row >= 0) ShowBar(); else Invalidate(); }
         }
 
+        private int ColAt(int x)
+        {
+            if (Headers.Length == 0 || Width < 60) return -1;
+            float tableW = Width - (BarW + BarPad + 3);
+            float sumW = 0;
+            for (int i = 0; i < Headers.Length; i++)
+                sumW += (Weights != null && i < Weights.Length && Weights[i] > 0) ? Weights[i] : 100f;
+            float cellW = (tableW - Gap * (Headers.Length + 1)) / sumW;
+            float acc = Gap;
+            for (int i = 0; i < Headers.Length; i++)
+            {
+                float wgt = (Weights != null && i < Weights.Length && Weights[i] > 0) ? Weights[i] : 100f;
+                float w = cellW * wgt;
+                if (x >= acc && x <= acc + w) return i;
+                acc += w + Gap;
+            }
+            return -1;
+        }
+
         private int RowAt(int y)
         {
             float y0 = 2 + HeadH + Gap;
@@ -745,9 +767,10 @@ namespace Toolbox
                 return;
             }
             int row = RowAt(e.Y);
-            if (row >= 0 && row != _sel)
+            int col = ColAt(e.X);
+            if (row >= 0 && col >= 0 && (row != _sel || col != _selCol))
             {
-                _sel = row;
+                _sel = row; _selCol = col;
                 if (SelChanged != null) SelChanged(this, EventArgs.Empty);
                 Invalidate();
             }
@@ -784,7 +807,7 @@ namespace Toolbox
             if (Rows.Count > 0 && (e.KeyCode == Keys.Up || e.KeyCode == Keys.Down))
             {
                 int s = _sel < 0 ? 0 : Math.Max(0, Math.Min(Rows.Count - 1, _sel + step));
-                if (s != _sel) { _sel = s; if (SelChanged != null) SelChanged(this, EventArgs.Empty); }
+                if (s != _sel) { _sel = s; if (_selCol < 0) _selCol = 0; if (SelChanged != null) SelChanged(this, EventArgs.Empty); }
                 if (_sel >= 0)
                 {
                     if (_sel < _top) _top = _sel;

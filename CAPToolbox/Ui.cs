@@ -987,22 +987,27 @@ namespace Toolbox
             if (e0 > TextLength) e0 = TextLength;
             if (e0 <= s0) return;
 
-            // 与原生文字同一基线：控件客户区按「字高」垂直居中摆放（RoundFrame 负责），
-            // 这里只在文字带上铺一块主题青，再用同一套 TextRenderer 参数写白字，字形与底层重合。
-            int h = Math.Min(ClientSize.Height, Font.Height + 4);
-            int y = Math.Max(0, (ClientSize.Height - h) / 2);
-            int x = XOf(s0);
-            string sub = Text.Substring(s0, e0 - s0);
-            int w = TextRenderer.MeasureText(sub, Font, new Size(int.MaxValue, int.MaxValue),
+            // v1.5.37（用户：选区不能把原生文字盖掉，否则看不见正在改的数值）：
+            // 只铺一层半透明主题青当「高亮底」，原生黑字原样留在上面——不再重画白字，
+            // 既没有双层字的重影，数字也一直看得见、随时可改。
+            int x0 = XOf(s0), x1 = XOf(e0);
+            if (x1 <= x0)
+            {
+                string sub0 = Text.Substring(s0, e0 - s0);
+                x1 = x0 + TextRenderer.MeasureText(sub0, Font, new Size(int.MaxValue, int.MaxValue),
                         TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix).Width;
-            if (w <= 0) return;
+            }
+            if (x1 <= x0) return;
 
-            var block = new Rectangle(x, y, w + 1, h);   // +1：让最后一个字的右边缘 bearings 不被裁
-            using (var b = new SolidBrush(Theme.Teal))
-                g.FillRectangle(b, block);
-            TextRenderer.DrawText(g, sub, Font, block, Color.White,
-                TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix |
-                TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
+            // 按字形墨迹定位，块才是「上下居中」而不是偏上
+            string sub = Text.Substring(s0, e0 - s0);
+            var ink = TextInk.Measure(sub, Font, ClientSize.Height);
+            int h = ink.Height > 0 ? ink.Height + 6 : Math.Min(ClientSize.Height, Font.Height + 4);
+            int y = ink.Height > 0 ? Math.Max(0, ink.Top - 3) : Math.Max(0, (ClientSize.Height - h) / 2);
+            if (y + h > ClientSize.Height) h = Math.Max(4, ClientSize.Height - y);
+
+            using (var b = new SolidBrush(Color.FromArgb(150, Theme.Teal)))
+                g.FillRectangle(b, new Rectangle(x0, y, x1 - x0, h));
         }
 
         /// <summary>
