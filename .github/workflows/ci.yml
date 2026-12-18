@@ -845,6 +845,24 @@ jobs:
               $gG = [System.Drawing.Graphics]::FromImage($bmpG)
               $gG.CopyFromScreen(0, 0, 0, 0, (New-Object System.Drawing.Size $scr.Width, $scr.Height))
               $bmpG.Save((Join-Path (Get-Location) ".build/shots/u_49_grade_card.png"))
+              Write-Host "u: grade card shot saved"
+              # === v1.5.41：基本偏差（更窄的下拉）卡片，核对宽度=外壳、第一行不被外壳压住 ===
+              try {
+                [System.Windows.Forms.SendKeys]::SendWait("{ESC}")
+                Start-Sleep -Milliseconds 400
+                [W32.Win32Mouse]::SetCursorPos(340, 160) | Out-Null
+                Start-Sleep -Milliseconds 250
+                [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
+                Start-Sleep -Milliseconds 60
+                [W32.Win32Mouse]::mouse_event(0x0004,0,0,0,[System.IntPtr]::Zero)
+                Start-Sleep -Milliseconds 700
+                $bmpB = New-Object System.Drawing.Bitmap $scr.Width, $scr.Height
+                $gB = [System.Drawing.Graphics]::FromImage($bmpB)
+                $gB.CopyFromScreen(0, 0, 0, 0, (New-Object System.Drawing.Size $scr.Width, $scr.Height))
+                $bmpB.Save((Join-Path (Get-Location) ".build/shots/u_51_basic_card.png"))
+                Write-Host "u: basic card shot saved"
+                [System.Windows.Forms.SendKeys]::SendWait("{ESC}")
+              } catch { Write-Host ("u: basic card shot failed: $_") }
               $gG.Dispose(); $bmpG.Dispose()
               Write-Host "grade card shot saved"
               [System.Windows.Forms.SendKeys]::SendWait("{ESC}")
@@ -1071,6 +1089,19 @@ jobs:
                       Save-Shot2 $p4 "u_40_mass_qty_rightclick_copy"
                       Write-Host "user-size shot u_40_mass_qty_rightclick_copy saved"
                     } catch { Write-Host ("qty focus shot failed: $_") }
+                    # v1.5.41: 点进「密度」框再 Ctrl+A，核对整串选中不再是系统蓝
+                    try {
+                      [W32.Win32Mouse]::SetCursorPos([int]($wrM.Left + 250), [int]($wrM.Top + 316)) | Out-Null
+                      Start-Sleep -Milliseconds 300
+                      [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
+                      Start-Sleep -Milliseconds 60
+                      [W32.Win32Mouse]::mouse_event(0x0004,0,0,0,[System.IntPtr]::Zero)
+                      Start-Sleep -Milliseconds 400
+                      [System.Windows.Forms.SendKeys]::SendWait("^a")
+                      Start-Sleep -Milliseconds 600
+                      Save-Shot2 $p4 "u_50_sel_all"
+                      Write-Host "u_50_sel_all saved"
+                    } catch { Write-Host ("sel all shot failed: $_") }
                     # v1.5.31: 打开材质下拉，核对列表项是否还有系统蓝高亮
                     [W32.Win32Mouse]::SetCursorPos([int]($wrM.Left + 300), [int]($wrM.Top + 272)) | Out-Null
                     Start-Sleep -Milliseconds 350

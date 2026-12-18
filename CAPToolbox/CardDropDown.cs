@@ -41,7 +41,7 @@ namespace Toolbox
         private CardDropDown(ComboBox cb, int width)
         {
             _cb = cb;
-            _w = Math.Max(88, HostWidth(cb, width));   // v1.5.38：不再用 120 兜底，卡片宽度严格等于外壳，左右两条边都对齐
+            _w = Math.Max(40, HostWidth(cb, width));   // v1.5.41：严格等于外壳宽度（包括很窄的「基本偏差」那种 60px 小框）
             _rows = Math.Min(MaxRows, cb.Items.Count);
             AutoScaleMode = AutoScaleMode.None;   // v1.5.38：不允许按字体/DPI 再缩放，否则 Region 与窗口不等宽、右边界被裁
             FormBorderStyle = FormBorderStyle.None;
@@ -91,6 +91,9 @@ namespace Toolbox
             int px = Math.Max(scr.Left, Math.Min(hx, scr.Right - _w));
             y = Math.Max(scr.Top, Math.Min(y, scr.Bottom - h));
 
+            // 先摆好位置和大小再显示，避免「先出现在错误位置再跳过去」把第一行顶到外壳底下
+            ClientSize = new Size(_w, h);
+            Location = new Point(px, y);
             Show();
             // v1.5.38（用户：下拉框右边界缺失）：窗口显示后可能被系统按 DPI/字体再缩放一档，
             // 那会让「实际宽度」和 Region 对不上、右边被裁。这里在显示后把尺寸与位置再钉一次，

@@ -951,6 +951,7 @@ namespace Toolbox
         private const int EM_CHARFROMPOS = 0x00D7;
         private const int EM_POSFROMCHAR = 0x00D6;
         private const int EM_SETSEL = 0x00B1;
+        private const int EM_GETSEL = 0x00B0;
         private const int EM_SETCUEBANNER = 0x1501;
 
         public PlainBox()
@@ -1202,6 +1203,23 @@ namespace Toolbox
         [DllImport("user32.dll")]
         private static extern bool ShowCaret(IntPtr hWnd);
 
+        private void AbsorbNativeSelection()
+        {
+            try
+            {
+                int res = (int)SendMessage(Handle, EM_GETSEL, IntPtr.Zero, IntPtr.Zero);
+                int ns = res & 0xFFFF, ne = (res >> 16) & 0xFFFF;
+                if (ne > ns)
+                {
+                    _selStart = Math.Min(ns, TextLength);
+                    _selEnd = Math.Min(ne, TextLength);
+                    _anchor = _selStart;
+                    SendMessage(Handle, EM_SETSEL, (IntPtr)_selEnd, (IntPtr)_selEnd);
+                }
+            }
+            catch { }
+        }
+
         private void RepaintNow()
         {
             Invalidate();
@@ -1229,6 +1247,10 @@ namespace Toolbox
             {
                 int w = ClientSize.Width, h = ClientSize.Height;
                 if (w <= 0 || h <= 0) return;
+                // v1.5.41（用户：点进数值框整串还是系统蓝）：原生选区的来源不止 EM_SETSEL（Tab 进框、
+                // 内部 SetSel、双击选词都绕过消息），所以干脆在每次自绘前用 EM_GETSEL 把原生选区读出来、
+                // 转成我们自己的状态，再把原生选区收成折叠插入符——系统那一层就再也没有蓝块可画，只剩我们这层青。
+                AbsorbNativeSelection();
                 // v1.5.39（用户：拖动选数值时还闪、提示字像重影）：位图必须是 32bppRgb（无 alpha）。
                 // 用带 alpha 的位图时 GDI 画出来的字形像素 alpha=0，贴到屏幕上是「半透明叠加」，
                 // 上一帧的旧像素会透出来→看着既像重影又像闪。改无 alpha 位图 + 先铺底色，贴图一律不透明。
