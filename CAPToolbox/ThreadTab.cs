@@ -21,7 +21,7 @@ namespace Toolbox
         private Label[,] _dimCells;   // v1.5.2：尺寸表固定单元格缓存，切换规格只改 Text，避免 Clear/重建整块闪烁
         private Label lblNote, lblListFoot;
         private Panel tapStd, tpRange, tpExtra;
-        private Label lblTapStd, lblTapInfo, lblTapFoot, lblMinVal, lblMaxVal, lblMinLab, lblMaxLab;
+        private Label lblTapStd, lblTapInfo, lblTapFoot, lblMinVal, lblMaxVal, lblMinLab, lblMaxLab, stdLab;
         private TipBar _tip;
         private Panel pnlMain;
 
@@ -344,8 +344,10 @@ namespace Toolbox
             var body = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(0, 6, 0, 0) };
 
             // 标准径大数字（v1.5.2：1px 纯黑边框——黑底+1px Padding，内部浅青底）
-            tapStd = new Panel { Dock = DockStyle.Top, Height = 54, BackColor = Theme.CardLine, Padding = new Padding(1) };
-            var stdLab = new Label
+            // v1.5.37：面板总高只有 150，原「标准径 54 + 范围 54 + 脚注 64」必然溢出，
+            // 这里把两块压到 48/48 并取消脚注区，说明文字改到页面底部（字号不变）。
+            tapStd = new Panel { Dock = DockStyle.Top, Height = 48, BackColor = Theme.CardLine, Padding = new Padding(1) };
+            stdLab = new Label
             {
                 Dock = DockStyle.Top, Height = 16, Text = "标准径 · 推荐钻头",
                 TextAlign = ContentAlignment.MiddleCenter, Font = Theme.F(8.6f, FontStyle.Bold),
@@ -360,8 +362,8 @@ namespace Toolbox
             tapStd.Controls.Add(stdLab);
 
             // 钻孔径范围（两行；v1.5.2：1px 纯黑边框——黑底+1px Padding，内部白底）
-            tpRange = new Panel { Dock = DockStyle.Top, Height = 54, BackColor = Theme.CardLine, Padding = new Padding(1) };
-            var r1 = new Panel { Dock = DockStyle.Top, Height = 27, BackColor = Color.White };
+            tpRange = new Panel { Dock = DockStyle.Top, Height = 48, BackColor = Theme.CardLine, Padding = new Padding(1) };
+            var r1 = new Panel { Dock = DockStyle.Top, Height = 23, BackColor = Color.White };
             lblMinLab = new Label { Text = "最小钻孔径", Dock = DockStyle.Left, Width = 82, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(9.2f), ForeColor = Theme.Sub, Padding = new Padding(8, 0, 0, 0) };
             lblMinVal = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleRight, Font = Theme.F(10.8f, FontStyle.Bold), ForeColor = Theme.Ink, Padding = new Padding(0, 0, 8, 0), Text = "–" };
             r1.Controls.Add(lblMinVal); r1.Controls.Add(lblMinLab);
@@ -375,14 +377,14 @@ namespace Toolbox
 
             // 补充说明（无范围时显示）
             // v1.5.37（用户：文字异常遮盖）：说明区改成 Fill——只吃剩下的空间，写多少都不会压到别的块上
-            tpExtra = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Visible = false };
+            tpExtra = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Visible = false };   // 不再参与显示（面板高度不够）
             lblTapInfo = new Label { Dock = DockStyle.Fill, Font = Theme.F(8.6f), ForeColor = Theme.Sub, Padding = new Padding(3, 3, 3, 1), Text = "" };
             tpExtra.Controls.Add(lblTapInfo);
 
             // 脚注（动态）
             lblTapFoot = new Label
             {
-                Dock = DockStyle.Bottom, Height = 64, AutoSize = false,
+                Dock = DockStyle.Bottom, Height = 0, AutoSize = false, Visible = false,
                 TextAlign = ContentAlignment.TopLeft, Font = Theme.F(7.8f), ForeColor = Theme.Weak,
                 Padding = new Padding(2, 3, 2, 0), Text = ""
             };
@@ -534,6 +536,8 @@ namespace Toolbox
             string note = "标准/说明：" + (s.Note ?? "");
             if ((s.Drill4 ?? "").Contains("*") || (s.Drill5 ?? "").Contains("*") || (s.Drill6 ?? "").Contains("*"))
                 note += "　＊带 * 的底孔径为按公制 ISO 咬合率（83% / 77.5% / 73.5%）推算的参考值。";
+            if ((s.TapExtra ?? "").Contains("计算值"))
+                note += "　＊标准径为计算值：按 75% 咬合率反算，该类别无厂商攻牙表。";
             lblNote.Text = note;
         }
 

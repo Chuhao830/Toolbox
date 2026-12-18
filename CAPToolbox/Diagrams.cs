@@ -149,7 +149,8 @@ namespace Toolbox
                 // 牙型角（v1.5.30，用户：角度要标到具体位置、文字不要和线条重叠、半角去掉不要）：
                 // 弧线直接画在某一牙的两条牙侧夹角处，标注落进该 V 形空白里——
                 // 不再做顶部图例，也不再标半角。
-                DrawProfileAngle(g, penDim, f135, bText, prof);
+                using (var bHalo = new SolidBrush(BackColor))
+                    DrawProfileAngle(g, penDim, f135, bText, bHalo, prof);
 
                 // 内 / 外螺纹（v1.5.30，用户：改到指定位置、无须斜线）：
                 // 直接放在轮廓上下的空白带里，不画引线，避免斜线穿过图线。
@@ -193,7 +194,7 @@ namespace Toolbox
         /// v1.5.30 牙型角就地标注：在某一牙的两条牙侧夹角处画弧，角度数字落在该 V 形空白内。
         /// 坐标与 OnPaint 里 outer / innerPts 的折线完全一致，所以弧线永远贴在真实牙型上，不会压到 D2 参考线。
         /// </summary>
-        private static void DrawProfileAngle(Graphics g, Pen pen, Font f, Brush b, int prof)
+        private static void DrawProfileAngle(Graphics g, Pen pen, Font f, Brush b, Brush halo, int prof)
         {
             // 每条牙侧取「牙底侧一点 + 牙顶侧一点」，两条牙侧延长线的交点就是牙型角顶点；
             // 圆弧以该顶点为圆心、半径小于牙侧长度，因此弧只落在 V 形空白里，
@@ -210,11 +211,13 @@ namespace Toolbox
                     // 弧只跨在牙槽这个 V 形里（左右各贴一条牙侧），对称水平、不碰任何线。
                     float cx2 = 332f, cy2 = 140f, rr = 31f;   // 半径取到两条牙侧上，弧正好顶住两个牙侧
                     g.DrawArc(pen, cx2 - rr, cy2 - rr, rr * 2, rr * 2, -137.7f, 95.4f);
-                    // 文字压在 d2 参考线上会显得脏，先垫一块同底色的白再写（不缩字、不裁字）
-                    var chip = new RectangleF(cx2 - 27f, 84f, 54f, 18f);
-                    using (var bw = new SolidBrush(Color.White)) g.FillRectangle(bw, chip);
-                    TextAt(g, (prof == 2) ? "30°" : "29°", f, b, (int)chip.X, (int)chip.Y,
-                           (int)chip.Width, (int)chip.Height);
+                    // 文字压在 d2 参考线上会显得脏：给字描一圈底色描边（不是白块，不缩字、不裁字）
+                    string lab2 = (prof == 2) ? "30°" : "29°";
+                    for (int dxh = -1; dxh <= 1; dxh++)
+                        for (int dyh = -1; dyh <= 1; dyh++)
+                            if (dxh != 0 || dyh != 0)
+                                TextAt(g, lab2, f, halo, 306 + dxh, 86 + dyh, 54, 18);
+                    TextAt(g, lab2, f, b, 306, 86, 54, 18);
                     return;
                 }
                 case 4:   // 锯齿：示意牙型不成比例，两条牙侧各标一处角（v1.5.31，用户：没有角度标注圆弧）
