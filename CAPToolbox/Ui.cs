@@ -773,6 +773,8 @@ namespace Toolbox
         {
             _field = field;
             _isCombo = isCombo;
+            var pb0 = field as PlainBox;
+            if (pb0 != null && !string.IsNullOrEmpty(pb0.Cue)) AttachCue(pb0);   // 先设提示、后挂外壳的情况
             if (isCombo)
             {
                 var cb = (ComboBox)field;
@@ -1004,6 +1006,13 @@ namespace Toolbox
         /// 空值时自己画占位提示。垂直位置按「外壳中线」算，而不是按输入框客户区——
         /// 输入框本身只有一行高、被摆在外壳偏上，提示字贴在它的行顶就会整体偏高 3~4px。
         /// </summary>
+        protected override void OnParentChanged(EventArgs e)
+        {
+            base.OnParentChanged(e);
+            var rf0 = Parent as RoundFrame;
+            if (rf0 != null && !string.IsNullOrEmpty(_cue)) rf0.AttachCue(this);   // 被外壳重新挂载后补上提示层
+        }
+
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
