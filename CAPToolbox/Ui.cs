@@ -918,9 +918,18 @@ namespace Toolbox
         /// 空值时自己画占位提示。垂直位置按「外壳中线」算，而不是按输入框客户区——
         /// 输入框本身只有一行高、被摆在外壳偏上，提示字贴在它的行顶就会整体偏高 3~4px。
         /// </summary>
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            ApplyCue();   // 句柄（重建后）一律先把系统提示清空，提示只由 DrawCue 画一层
+        }
+
         private void DrawCue(Graphics g)
         {
             if (string.IsNullOrEmpty(_cue) || TextLength > 0) return;
+            // v1.5.39：空值时整块底先抹一遍再画自己这一层——即便系统那边还残留一层提示，
+            // 也只会剩我们这一层（用户看到的「两行字叠着」/「偏上」就此消失）。
+            using (var b0 = new SolidBrush(BackColor)) g.FillRectangle(b0, ClientRectangle);
             int lineH = Math.Max(1, Font.Height);
             var ik = TextInk.Measure(_cue, Font, lineH);
             if (ik.Height <= 0) return;
