@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 
@@ -78,7 +78,7 @@ namespace Toolbox
                 case 4: it = (0.8 + 0.020 * D) * Math.Pow(IT(d, 5) / (0.8 + 0.020 * D), 0.75); break;
                 default: it = 0.3 + 0.008 * D; break; // IT01/IT0
             }
-            return (int)Math.Round(it * 1000.0, MidpointRounding.AwayFromZero);
+            return (int)Math.Round(it, MidpointRounding.AwayFromZero); // it 已是 μm
         }
 
         // ---------- 轴基本偏差表（表4/表5，按 41 细分段；NA=标准未列） ----------
@@ -113,7 +113,7 @@ namespace Toolbox
         // j 的基本偏差（下偏差 ei，按主段；列：IT5/6、IT7、IT8）
         private static readonly int[,] J =
         {
-            {-4,-4,-6},{-2,-4,-5},{-2,-5,NA},{-3,-6,NA},{-4,-8,NA},
+            {-2,-2,-6},{-2,-4,-5},{-2,-5,NA},{-3,-6,NA},{-4,-8,NA},
             {-5,-10,NA},{-7,-12,NA},{-9,-15,NA},{-11,-18,NA},{-13,-21,NA},
             {-16,-26,NA},{-18,-28,NA},{-20,-32,NA},{NA,NA,NA},{NA,NA,NA},
             {NA,NA,NA},{NA,NA,NA},{NA,NA,NA},{NA,NA,NA},{NA,NA,NA},{NA,NA,NA}
@@ -142,6 +142,9 @@ namespace Toolbox
             var arr = FineArray(L);
             if (arr != null)
             {
+                // 轴 k：IT8~IT18 基本偏差为 0（ISO 286-2 / GB/T 1800.2 中 k8 及更粗无基本偏差，
+                // 不得沿用 k4~k7 的 +2/+3/+4）
+                if (L == "k" && grade >= 8) return 0;
                 int v = arr[fi];
                 if (v != NA) return v;
             }
@@ -208,8 +211,11 @@ namespace Toolbox
             {
                 int? ei = ShaftFund(L, d, grade);
                 if (!ei.HasValue) return null;
+                // N：IT9 及更粗的基本偏差为 0（ES=0，EI=−IT）
+                if (U == "N" && grade >= 9) return 0;
                 bool special = (U == "K" || U == "M" || U == "N") ? grade <= 8 : grade <= 7;
-                if (special)
+                // Δ 只在 d>3mm 的段内叠加；≤3mm 段 K/M/N…ZC 的基本偏差即等于 −ei
+                if (special && d > 3)
                 {
                     int delta = IT(d, grade) - IT(d, grade - 1);
                     return -ei.Value + delta; // ES
