@@ -215,34 +215,39 @@ namespace Toolbox
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         private static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr wp, IntPtr lp);
 
-        /// <summary>临时取证：某个坐标上到底是哪个 HWND，它是不是我们的 PlainBox。</summary>
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern IntPtr GetFocus();
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool GetCaretPos(out Point p);
+
+        /// <summary>临时取证：焦点框此刻在系统眼里是什么状态（追加写，保留最近若干行）。</summary>
         private void DumpHwndProbe()
         {
             string path = Environment.GetEnvironmentVariable("TOOLBOX_DUMP");
             if (string.IsNullOrEmpty(path)) return;
-            var tt = new System.Windows.Forms.Timer { Interval = 700 };
+            var tt = new System.Windows.Forms.Timer { Interval = 500 };
             int n = 0;
             tt.Tick += (s2, e2) =>
             {
                 if (++n > 4000) { tt.Stop(); tt.Dispose(); return; }
                 try
                 {
-                    var sb = new System.Text.StringBuilder();
+                    var lines = new System.Text.StringBuilder();
                     foreach (Control c in AllChildren(this))
                     {
                         var pb = c as PlainBox;
                         if (pb == null || !pb.IsHandleCreated) continue;
-                        var r = pb.RectangleToScreen(pb.ClientRectangle);
-                        var pt = new Point(r.Left + r.Width / 2, r.Top + r.Height / 2);
-                        IntPtr at = WindowFromPoint(pt);
-                        var cls = new System.Text.StringBuilder(64); GetClassName(at, cls, 64);
-                        var wt = new System.Text.StringBuilder(128); GetWindowText(at, wt, 128);
                         long raw = (long)SendMessage(pb.Handle, 0x00B0, IntPtr.Zero, IntPtr.Zero);
-                        sb.AppendFormat("{0} at=({1},{2}) handle={3} atIsSelf={4} atClass={5} atText=[{6}] sel={7}/{8} vis={9} focused={10}\r\n",
-                            pb.Text, pt.X, pt.Y, pb.Handle, at == pb.Handle, cls, wt, raw & 0xFFFF, (raw >> 16) & 0xFFFF,
-                            pb.Visible, pb.Focused);
+                        int bs = (int)(raw & 0xFFFF), be = (int)((raw >> 16) & 0xFFFF);
+                        bool bad = be > bs;
+                        if (!bad && !pb.Focused) continue;
+                        Point cp; GetCaretPos(out cp);
+                        lines.AppendFormat("{1} text=[{0}] sel={2}/{3} visible={4} focused={5} osFocus={6} caret=({7},{8})\r\n",
+                            pb.Text, DateTime.Now.ToString("HH:mm:ss.fff"), bs, be, pb.Visible, pb.Focused,
+                            pb.Handle == GetFocus(), cp.X, cp.Y);
                     }
-                    System.IO.File.WriteAllText(path, sb.ToString());
+                    if (lines.Length == 0) return;
+                    System.IO.File.AppendAllText(path, lines.ToString());
                 }
                 catch { }
             };
