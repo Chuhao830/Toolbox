@@ -531,7 +531,7 @@ namespace Toolbox
         public readonly List<string[]> Rows = new List<string[]>();
         public int HeadH = 34, RowH = 34, Gap = 3, BarW = 6, BarPad = 4;
 
-        private int _top, _sel = -1, _selCol = -1, _hover = -1, _alpha, _idle;   // v1.5.37：选中精确到单元格
+        private int _top, _sel = -1, _selCol = -1, _hover = -1, _hoverCol = -1, _alpha, _idle;   // v1.5.37：选中精确到单元格；v1.5.51：预选也精确到单元格
         private bool _dragBar;
         private int _dragY0, _dragTop0;
         private readonly Timer _timer;
@@ -573,7 +573,7 @@ namespace Toolbox
         {
             Rows.Clear();
             if (rows != null) Rows.AddRange(rows);
-            _sel = -1; _selCol = -1; _hover = -1; _top = 0;
+            _sel = -1; _selCol = -1; _hover = -1; _hoverCol = -1; _top = 0;
             Invalidate();
         }
         public void ClearSelection() { _sel = -1; _selCol = -1; Invalidate(); }
@@ -652,16 +652,17 @@ namespace Toolbox
                     if (ri >= Rows.Count) break;
                     var row = Rows[ri];
                     float y = y0 + i * (RowH + Gap);
-                    bool hov = ri == _hover;
+                    bool rowHov = ri == _hover;   // v1.5.51：预选只亮鼠标下那一格，不再整横
                     bool rowSel = ri == _sel;
                     for (int ci = 0; ci < n; ci++)
                     {
                         var rect = new RectangleF(xs[ci], y, cws[ci], RowH);
                         // v1.5.37（用户：横向不要一次全选，要单独可选）：只亮被点中的那一格
                         bool sel = rowSel && ci == _selCol;
+                        bool hov = rowHov && ci == _hoverCol;
                         using (var p = Glyph.RoundedRect(rect, r))
                         {
-                            g.FillPath(sel ? bSel : (hov && !rowSel) ? bHover : (hov ? bHover : bWhite), p);
+                            g.FillPath(sel ? bSel : hov ? bHover : bWhite, p);
                             if (!sel) g.DrawPath(pLine, p);
                         }
                         string txt = ci < row.Length ? row[ci] : "";
@@ -724,7 +725,12 @@ namespace Toolbox
                 return;
             }
             int row = RowAt(e.Y);
-            if (row != _hover) { _hover = row; if (row >= 0) ShowBar(); else Invalidate(); }
+            int col = row >= 0 ? ColAt(e.X) : -1;
+            if (row != _hover || col != _hoverCol)
+            {
+                _hover = row; _hoverCol = col;
+                if (row >= 0) ShowBar(); else Invalidate();
+            }
         }
 
         private int ColAt(int x)
@@ -755,7 +761,7 @@ namespace Toolbox
             return ri >= 0 && ri < Rows.Count ? ri : -1;
         }
 
-        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); _hover = -1; Invalidate(); }
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); _hover = -1; _hoverCol = -1; Invalidate(); }
 
         protected override void OnMouseDown(MouseEventArgs e)
         {

@@ -1776,13 +1776,23 @@ namespace Toolbox
                 // 非编辑态才自绘数值与下划线；编辑态由同位置 TextBox 接管（白底盖住，避免重影/穿线）。
                 if (!_editing)
                 {
-                    DrawCentered(g, val, fVal, Theme.Ink, x, rowH);
+                    // v1.5.51（用户：点选后数字往上移动）：空闲态必须和编辑态用**同一套基线**。
+                    // 编辑态是 PlainBox：按字体行（参照串「国H0」）居中、画在自己的 Bounds 里；
+                    // 这里就照它的 Bounds 与算法把数字画在同一像素位置，两态零位移。
+                    int eh = _edit.Height > 2 ? _edit.Height : EditHeight;
+                    int etop = _edit.Top;
+                    int ex0 = _edit.Left;
+                    var rik = TextInk.Measure("国H0", fVal, eh);
+                    int rty = etop + (eh - rik.Height) / 2 - rik.Top;
+                    TextRenderer.DrawText(g, val, fVal,
+                        new Rectangle(ex0 + 1, rty, _boxW + 8, eh), Theme.Ink,
+                        TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.SingleLine |
+                        TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
 
-                    // 数值下划线（1.4px 中性灰）：贴居中后数值墨迹底部，随字体度量自适应，保持输入框语义
-                    float valTop = (rowH - szVal.Height) / 2f;
-                    float lineY = valTop + szVal.Height - 2.5f;
+                    // 数值下划线：贴墨迹底部（同一套基线算出来，不再随文字高度变）
+                    float lineY = rty + rik.Top + rik.Height - 1;
                     using (var pen = new Pen(Theme.CardLineStrong, 1.4f))
-                        g.DrawLine(pen, x - 1, lineY, x + _valW + 1, lineY);
+                        g.DrawLine(pen, ex0 + 1, lineY, ex0 + 1 + _valW, lineY);
                 }
                 // v1.5.16/17：编辑态与空闲态用同一落点——数值框真实宽度 + UnitGap。
                 // 不再读 _edit.Right（输入框是压在自绘层上的真实窗口，动态取值会随文本宽度跳位，
