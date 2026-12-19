@@ -1223,7 +1223,8 @@ namespace Toolbox
                     {
                         int b = buf[x * 4], g = buf[x * 4 + 1], r = buf[x * 4 + 2];
                         // 系统选中色（Windows 默认 #0078D7 及其深浅变体）：蓝远高于红、绿居中
-                        if (b > 140 && g > 80 && g < 190 && r < 100 && b - r > 70)
+                        // 只认「系统选中蓝」（#0078D7 一族）：蓝要压过绿一大截；我们自己那层青（g≥b）不能误判
+                        if (b > 180 && r < 90 && g > 80 && g < 175 && b - g > 40)
                         {
                             count++;
                             if (x < minX) minX = x; if (x > maxX) maxX = x;
