@@ -374,6 +374,18 @@ namespace Toolbox
             return lo;
         }
 
+        /// <summary>方向键/Home/End/Delete 必须当"输入键"收进来，否则会被 WinForms 当成对话框导航键抢走。</summary>
+        protected override bool IsInputKey(Keys keyData)
+        {
+            switch (keyData & Keys.KeyCode)
+            {
+                case Keys.Left: case Keys.Right: case Keys.Up: case Keys.Down:
+                case Keys.Home: case Keys.End: case Keys.Delete: case Keys.Back:
+                    return true;
+            }
+            return base.IsInputKey(keyData);
+        }
+
         // ---------------- 键 ----------------
         protected override void OnKeyPress(KeyPressEventArgs e)
         {
