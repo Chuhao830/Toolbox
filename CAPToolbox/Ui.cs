@@ -984,6 +984,27 @@ namespace Toolbox
             SendMessage(Handle, EM_SETSEL, (IntPtr)_selEnd, (IntPtr)_selEnd);
         }
 
+        /// <summary>原生只要有选区就收成折叠插入符（系统蓝的唯一来源）。</summary>
+        private void CollapseIfNative()
+        {
+            if (!IsHandleCreated) return;
+            long raw = (long)SendMessage(Handle, EM_GETSEL, IntPtr.Zero, IntPtr.Zero);
+            int bs = (int)(raw & 0xFFFF), be = (int)((raw >> 16) & 0xFFFF);
+            if (be > bs) SendMessage(Handle, EM_SETSEL, (IntPtr)_selEnd, (IntPtr)_selEnd);
+        }
+
+        private System.Windows.Forms.Timer _watch;
+        private void StartWatch()
+        {
+            if (_watch != null) return;
+            _watch = new System.Windows.Forms.Timer { Interval = 60 };
+            _watch.Tick += (a, b) =>
+            {
+                if (!IsHandleCreated || !IsDisposed) CollapseIfNative();
+            };
+            _watch.Start();
+        }
+
         private int IndexAt(int x, int y)
         {
             if (!IsHandleCreated) return 0;
@@ -1030,6 +1051,7 @@ namespace Toolbox
         {
             int w = ClientSize.Width, h = ClientSize.Height;
             if (w <= 0 || h <= 0) return;
+            CollapseIfNative();      // 画之前先把原生选区收掉：原生只要没选区，就画不出系统蓝
             using (var bg = new SolidBrush(BackColor)) g.FillRectangle(bg, 0, 0, w, h);
 
             string t = Text ?? "";
@@ -1106,6 +1128,7 @@ namespace Toolbox
             _fresh = TextLength > 0;
             _freshText = Text;
             ClearSelection(TextLength);
+            StartWatch();
         }
 
         protected override void OnLeave(EventArgs e)
