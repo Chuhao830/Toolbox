@@ -1023,7 +1023,10 @@ namespace Toolbox
                     using (var g = Graphics.FromHdc(hdc))
                     {
                         g.DrawImageUnscaled(bmp, 0, 0);
-                        using (var mk = new SolidBrush(Color.Magenta)) g.FillRectangle(mk, 0, 0, 2, 2);
+                        // 最后一道：直接往窗口 DC 再落一次底和字。
+                        // 实测原生控件有时会无视我们给的内存 HDC、把带选区的自己画到窗口上，
+                        // 这一笔保证「最后落笔的是我们」。
+                        DrawBand(g);
                     }
                 }
             }
