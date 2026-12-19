@@ -70,7 +70,7 @@ internal static class Regression
         EqI("H7/u6 最大过盈 76μm", fitInterf.MaxInterf, 76);
         EqI("H7/u6 最小过盈 35μm", fitInterf.MinInterf, 35);
 
-        // ---------------- 螺纹（10 大类 432 条 + 牙套 47） ----------------
+        // ---------------- 螺纹（10 大类 432 条 + 牙套 62） ----------------
         int[] catCounts = { 99, 62, 29, 45, 77, 0, 26, 32, 11, 51 };
         int total = 0;
         for (int i = 0; i < ThreadData.Categories.Count; i++)
@@ -80,7 +80,7 @@ internal static class Regression
             EqI($"螺纹类[{i + 1}] {ThreadData.Categories[i].Split(' ')[0]} 条数={catCounts[i]}", c, catCounts[i]);
         }
         EqI("螺纹 Build 合计 432 条", total, 432);
-        EqI("钢丝螺套 Inserts 47 条", ThreadData.Inserts().Count, 47);
+        EqI("钢丝螺套 Inserts 62 条", ThreadData.Inserts().Count, 62);
 
         var m1 = FindExact(ThreadData.Categories[0], "M1×0.25");
         Check("M1×0.25 存在", m1 != null);
