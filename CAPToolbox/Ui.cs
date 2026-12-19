@@ -748,6 +748,11 @@ namespace Toolbox
             {
                 _field.SetBounds(left, 1, w, innerH);   // 右侧延伸到壳边缘，箭头块由 ComboCap 覆盖
             }
+            else if (_field is PlainBox)
+            {
+                // v1.5.49：自绘输入框占满壳内高，纵向居中由控件按字体行自己算（不再靠外壳猜顶部偏移）
+                _field.SetBounds(left, 1, w, innerH);
+            }
             else
             {
                 // v1.5.12：输入框位置写死 —— 顶部内缩 FieldTextTop(4)、盒高 = 壳内高 - 3。

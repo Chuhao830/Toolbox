@@ -203,8 +203,10 @@ namespace Toolbox
             if (w <= 0 || h <= 0) return;
             EnsureLayout();
 
-            // 纵向：按字形墨迹居中（和全站同一把尺）
-            var ik = TextInk.Measure(_text.Length == 0 ? "国0" : _text, Font, h);
+            // 纵向：按「字体行」居中——参照串带升部+降部+CJK，量一次就固定不动。
+            // 不能用当前字符串的墨迹：数字没有降部，按它居中会整体偏高；换个数值墨迹高度也变，
+            // 于是同一行数字上下跳（v1.5.49 用户实测：数值框文字没上下居中）。
+            var ik = RefInk(h);
             int ty = (h - ik.Height) / 2 - ik.Top;
 
             if (_text.Length == 0)
@@ -220,8 +222,9 @@ namespace Toolbox
                 return;
             }
 
-            // 选中底：只包住被选中的那几个字形，上下跟着墨迹
-            if (_anchor != _caret)
+            // 选中底：只包住被选中的那几个字形；没焦点不画（Arous 同规矩，也避免程序回填数值后
+            // 整片淡底常驻——那正是 v1.5.49「为什么永久选中上色」的来源）
+            if (Focused && _anchor != _caret)
             {
                 int s0 = Math.Min(_anchor, _caret), e0 = Math.Max(_anchor, _caret);
                 s0 = Math.Max(0, Math.Min(_text.Length, s0));
@@ -250,6 +253,22 @@ namespace Toolbox
             }
 
             DrawCaret(g, ty, ik, w);
+        }
+
+        // 参照墨迹（字体行）：只跟字体和控件高度有关，与具体数值无关
+        private TextInk.Box _refInk;
+        private int _refBoxH = -1;
+        private Font _refFont;
+
+        private TextInk.Box RefInk(int h)
+        {
+            if (_refBoxH != h || !ReferenceEquals(_refFont, Font))
+            {
+                _refInk = TextInk.Measure("国Hgy", Font, h);
+                _refBoxH = h;
+                _refFont = Font;
+            }
+            return _refInk;
         }
 
         private int TextOriginX(int textWidth, int view)
@@ -550,7 +569,7 @@ namespace Toolbox
 
         private const int WM_SETTEXT = 0x000C, WM_GETTEXT = 0x000D, WM_GETTEXTLENGTH = 0x000E,
                           WM_ERASEBKGND = 0x0014, WM_IME_CHAR = 0x0286,
-                          WM_IME_STARTCOMPOSITION = 0x010D, WM_CHAR = 0x0102;
+                          WM_IME_STARTCOMPOSITION = 0x010D, WM_CHAR = 0x0102, EM_SETSEL = 0x00B1;
 
         protected override void WndProc(ref Message m)
         {
@@ -558,9 +577,25 @@ namespace Toolbox
             {
                 case WM_SETTEXT:
                     {
-                        // CI / 外部程序直接发 WM_SETTEXT：按系统 EDIT 的老规矩「整段选中」
+                        // 外部程序直接发 WM_SETTEXT：只换文字，不选中（否则程序回填数值会留下整片选中底）
                         string s = Marshal.PtrToStringUni(m.LParam) ?? "";
-                        SetTextCore(s, true);
+                        SetTextCore(s, false);
+                        _anchor = _caret = _text.Length;
+                        m.Result = IntPtr.Zero;
+                        return;
+                    }
+                case EM_SETSEL:   // 0x00B1：wParam=起点，lParam=终点（负值表示取末尾），给自动化显式选区用
+                    {
+                        int a5 = (int)m.WParam;
+                        int b5 = (int)m.LParam;
+                        int n5 = _text.Length;
+                        if (b5 < 0) b5 = n5;
+                        a5 = Math.Max(0, Math.Min(n5, a5));
+                        b5 = Math.Max(0, Math.Min(n5, b5));
+                        _anchor = a5; _caret = b5;
+                        EnsureCaretVisible();
+                        RestartBlink();
+                        Invalidate();
                         m.Result = IntPtr.Zero;
                         return;
                     }

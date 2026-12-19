@@ -966,7 +966,7 @@ jobs:
                     # v1.5.43: 用 WM_SETTEXT 直接在原生 EDIT 里造「系统蓝全选」，核对能不能被整行重画掉
                     try {
                                         if (-not ("W32.Win32Sel" -as [type])) {
-                    Add-Type -MemberDefinition '[DllImport("user32.dll")] public static extern System.IntPtr GetFocus(); [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern System.IntPtr SendMessage(IntPtr h, int m, IntPtr w, string l);' -Name Win32Sel -Namespace W32
+                    Add-Type -MemberDefinition '[DllImport("user32.dll")] public static extern System.IntPtr GetFocus(); [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern System.IntPtr SendMessage(IntPtr h, int m, IntPtr w, string l); [DllImport("user32.dll")] public static extern System.IntPtr SendMessage(IntPtr h, int m, IntPtr w, IntPtr l);' -Name Win32Sel -Namespace W32
                   }
 
                       [W32.Win32Mouse]::SetCursorPos([int]($wrC.Left + 1100), [int]($wrC.Top + 262)) | Out-Null
@@ -977,6 +977,7 @@ jobs:
                       Start-Sleep -Milliseconds 350
                       $hfU = [W32.Win32Sel]::GetFocus()
                       [W32.Win32Sel]::SendMessage($hfU, 0x000C, [IntPtr]::Zero, "0.03937008") | Out-Null
+                      [W32.Win32Sel]::SendMessage($hfU, 0x00B1, [IntPtr]::Zero, [IntPtr](-1)) | Out-Null   # v1.5.50: WM_SETTEXT 不再全选，这里显式全选
                       Start-Sleep -Milliseconds 700
                       Save-Shot2 $p4 "u_53_native_sel_unit"
                       Write-Host "user-size shot u_53_native_sel_unit saved"
@@ -1147,10 +1148,11 @@ jobs:
                     # v1.5.43: 质量页密度框 WM_SETTEXT 造系统蓝
                     try {
                                         if (-not ("W32.Win32Sel" -as [type])) {
-                    Add-Type -MemberDefinition '[DllImport("user32.dll")] public static extern System.IntPtr GetFocus(); [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern System.IntPtr SendMessage(IntPtr h, int m, IntPtr w, string l);' -Name Win32Sel -Namespace W32
+                    Add-Type -MemberDefinition '[DllImport("user32.dll")] public static extern System.IntPtr GetFocus(); [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern System.IntPtr SendMessage(IntPtr h, int m, IntPtr w, string l); [DllImport("user32.dll")] public static extern System.IntPtr SendMessage(IntPtr h, int m, IntPtr w, IntPtr l);' -Name Win32Sel -Namespace W32
                   }
 
                       [W32.Win32Sel]::SendMessage([W32.Win32Sel]::GetFocus(), 0x000C, [IntPtr]::Zero, "7.85") | Out-Null
+                      [W32.Win32Sel]::SendMessage([W32.Win32Sel]::GetFocus(), 0x00B1, [IntPtr]::Zero, [IntPtr](-1)) | Out-Null
                       Start-Sleep -Milliseconds 700
                       Save-Shot2 $p4 "u_52_native_sel_mass"
                       Write-Host "u_52_native_sel_mass saved"
