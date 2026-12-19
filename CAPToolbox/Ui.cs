@@ -1003,6 +1003,7 @@ namespace Toolbox
         // ---------- 绘制：控件自己画字，我只在后面补一条淡底 ----------
         private void PaintOnce()
         {
+            Diag("paint enter");
             PAINTSTRUCT ps;
             IntPtr hdc = BeginPaint(Handle, out ps);
             try
@@ -1024,8 +1025,24 @@ namespace Toolbox
                     using (var g = Graphics.FromHdc(hdc)) g.DrawImageUnscaled(bmp, 0, 0);
                 }
             }
-            catch { }
+            catch (Exception ex) { Diag("paint EX " + ex.GetType().Name + " " + ex.Message); }
             finally { EndPaint(Handle, ref ps); }
+            Diag("paint done");
+        }
+
+        /// <summary>诊断（仅 TOOLBOX_SEL_DEBUG 指定文件时写）。</summary>
+        private void Diag(string msg)
+        {
+            try
+            {
+                string path = Environment.GetEnvironmentVariable("TOOLBOX_SEL_DEBUG");
+                if (string.IsNullOrEmpty(path)) return;
+                if (System.IO.File.Exists(path) && new System.IO.FileInfo(path).Length > 200000) return;
+                int raw = IsHandleCreated ? (int)SendMessage(Handle, EM_GETSEL, IntPtr.Zero, IntPtr.Zero) : -1;
+                System.IO.File.AppendAllText(path, string.Format("{0} text=[{1}] our={2}/{3} native={4}/{5}\r\n",
+                    msg, Text, _selStart, _selEnd, raw & 0xFFFF, (raw >> 16) & 0xFFFF));
+            }
+            catch { }
         }
 
         /// <summary>原生若有选区（WM_SETTEXT、双击、代码全选都会产生），先记成我们的，再收成折叠插入符。</summary>
