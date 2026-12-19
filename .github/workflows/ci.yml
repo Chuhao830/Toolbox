@@ -980,6 +980,29 @@ jobs:
                       Save-Shot2 $p4 "u_53_native_sel_unit"
                       Write-Host "user-size shot u_53_native_sel_unit saved"
                       try { Copy-Item "$env:TEMP\toolbox_sel.log" ".build/shots/sel_debug.txt" -Force } catch { $_.Exception.Message | Out-File ".build/shots/sel_debug.txt" }
+                    # v1.5.45: 复现用户真实操作——改源数值让程序回填目标数值（WM_SETTEXT 会顺手全选），
+                    # 再点进目标数值框，核对是不是「青底黑字」而不是系统蓝
+                    try {
+                      [W32.Win32Mouse]::SetCursorPos([int]($wrC.Left + 250), [int]($wrC.Top + 262)) | Out-Null
+                      Start-Sleep -Milliseconds 250
+                      [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
+                      Start-Sleep -Milliseconds 60
+                      [W32.Win32Mouse]::mouse_event(0x0004,0,0,0,[System.IntPtr]::Zero)
+                      Start-Sleep -Milliseconds 250
+                      [System.Windows.Forms.SendKeys]::SendWait("^a")
+                      Start-Sleep -Milliseconds 150
+                      [System.Windows.Forms.SendKeys]::SendWait("2")
+                      Start-Sleep -Milliseconds 700
+                      [W32.Win32Mouse]::SetCursorPos([int]($wrC.Left + 1100), [int]($wrC.Top + 262)) | Out-Null
+                      Start-Sleep -Milliseconds 250
+                      [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
+                      Start-Sleep -Milliseconds 60
+                      [W32.Win32Mouse]::mouse_event(0x0004,0,0,0,[System.IntPtr]::Zero)
+                      Start-Sleep -Milliseconds 700
+                      Save-Shot2 $p4 "u_54_fill_then_focus"
+                      Write-Host "user-size shot u_54_fill_then_focus saved"
+                      try { Copy-Item "$env:TEMP\toolbox_sel.log" ".build/shots/sel_debug2.txt" -Force } catch { }
+                    } catch { Write-Host ("fill then focus shot failed: $_") }
                     } catch { Write-Host ("native sel unit shot failed: $_") }
                   }
                 } catch { Write-Host ("unit copy tip shot failed: $_") }

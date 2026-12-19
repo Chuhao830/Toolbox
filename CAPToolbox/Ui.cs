@@ -1219,22 +1219,24 @@ namespace Toolbox
                 for (int y = 0; y < h; y++)
                 {
                     Marshal.Copy(IntPtr.Add(data.Scan0, y * stride), buf, 0, buf.Length);
+                    int run = 0;
                     for (int x = 0; x < w; x++)
                     {
                         int b = buf[x * 4], g = buf[x * 4 + 1], r = buf[x * 4 + 2];
-                        // 系统选中色（Windows 默认 #0078D7 及其深浅变体）：蓝远高于红、绿居中
-                        // 只认「系统选中蓝」（#0078D7 一族）：蓝要压过绿一大截；我们自己那层青（g≥b）不能误判
-                        if (b > 180 && r < 90 && g > 80 && g < 175 && b - g > 40)
-                        {
-                            count++;
-                            if (x < minX) minX = x; if (x > maxX) maxX = x;
-                            if (y < minY) minY = y; if (y > maxY) maxY = y;
-                        }
+                        // 只认「系统选中蓝」（#0078D7 一族）：蓝压过绿一大截，我们自己的青（g≥b）不算
+                        bool hit = b > 180 && r < 90 && g > 80 && g < 175 && b - g > 40;
+                        if (!hit) { run = 0; continue; }
+                        run++;
+                        // 关键（v1.5.45）：ClearType 的彩边是 1px 竖条，系统高亮是整块 —— 一行连续 20px 以上才算
+                        if (run < 20) continue;
+                        count++;
+                        if (x < minX) minX = x; if (x > maxX) maxX = x;
+                        if (y < minY) minY = y; if (y > maxY) maxY = y;
                     }
                 }
             }
             finally { bmp.UnlockBits(data); }
-            if (count < 12 || maxX < 0) return false;
+            if (count < 40 || maxX < 0) return false;
             rect = Rectangle.FromLTRB(minX, minY, maxX + 1, maxY + 1);
             return true;
         }
@@ -1255,8 +1257,9 @@ namespace Toolbox
             var ink = TextInk.Measure(Text, Font, box.Height);
             int bandTop = box.Y + Math.Max(0, (box.Height - ink.Height) / 2);
             int bandH = Math.Min(h - bandTop, Math.Max(1, ink.Height));
-            int x0 = LeftOfIndex(Math.Max(0, SelMin)) + 1;
-            int x1 = LeftOfIndex(Math.Max(SelMin, SelMax)) + 1;
+            int x0 = Math.Max(0, Math.Min(nativeRect.Left, nativeRect.Right));
+            int x1 = Math.Min(w, Math.Max(nativeRect.Left, nativeRect.Right));
+            if (x1 <= x0) { x0 = LeftOfIndex(Math.Max(0, SelMin)) + 1; x1 = LeftOfIndex(Math.Max(SelMin, SelMax)) + 1; }
             if (x1 <= x0) x1 = x0 + 4;
             using (var b = new SolidBrush(Color.FromArgb(64, Theme.Teal)))
                 mg.FillRectangle(b, new Rectangle(x0, bandTop, Math.Max(1, x1 - x0), Math.Max(1, bandH)));
@@ -1352,7 +1355,6 @@ namespace Toolbox
                         Rectangle blueRect;
                         if (FindSystemHighlight(bmp, out blueRect))
                         {
-                            if (_selEnd <= _selStart) { _anchor = 0; _selStart = 0; _selEnd = Math.Max(0, TextLength); }
                             try { SendMessage(Handle, EM_SETSEL, (IntPtr)TextLength, (IntPtr)TextLength); } catch { }
                             RepaintRowOpaque(mg, blueRect);
                         }
