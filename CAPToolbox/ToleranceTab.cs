@@ -1572,6 +1572,8 @@ namespace Toolbox
             };
 
             _shell = RoundInputs.WrapField(_edit, new Rectangle(0, 0, BoxMinW, RowH));
+            // 点到框的内边距（那 8px 属于外壳，不属于输入控件）也要能进框打字
+            _shell.MouseDown += (s, e) => { _edit.Focus(); };
             Controls.Add(_shell);
             LayoutNow();
         }
