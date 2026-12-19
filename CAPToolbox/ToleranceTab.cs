@@ -1515,229 +1515,115 @@ namespace Toolbox
     /// </summary>
     internal class NominalField : Control
     {
+        // v1.5.52（用户）：公称尺寸改成和「质量计算」页一模一样的输入框——
+        // 1px 发丝边 + 主题圆角 + 白底，常驻可输入；原来的数值下划线去掉，
+        // 也不再保留「点进去才冒出输入框」那一层（那层正是点选跳位的来源）。
         private readonly PlainBox _edit;
-        private bool _editing;
+        private readonly RoundFrame _shell;
         private string _beginText = "100";
-        private RectangleF _valueRect;
-        // 数值墨迹几何（OnPaint 测量缓存）：编辑框据此与自绘数值严格重合，杜绝选中/未选中跳位。
-        private float _valX, _valW;
+        private bool _laying;
 
-        public event EventHandler Changed;
-
-        /// <summary>内部编辑框（数据载体，隐藏时 Text 仍可读）。</summary>
-        public PlainBox EditBox => _edit;
-
-        /// <summary>解析后的公称尺寸；非法/非正回退 100（与 ParseNominal 同口径）。</summary>
-        public double Value => ToleranceTab.ParseNominal(_edit, 100.0);
+        private const int LeadW = 16 + 8;      // 铅笔 16 + 间距 8
+        private const int GapLab = 12;         // 标签到框
+        private const int UnitGap = 12;        // 框到 mm
+        private const int BoxMinW = 96;        // 最小框宽（看起来就是个框）
+        private const int BoxInset = 8;        // = RoundFrame.TextInset，文字左内边距
+        private const int RowH = 30;
 
         private const TextFormatFlags NoPad =
             TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.Left | TextFormatFlags.NoPrefix;
 
-        // 编辑框相对自绘墨迹的像素补偿（CI 真机校准：零边距+左对齐后理论为 0）。
-        // EditHeight 与 OnPaint 的 rowH=30 一致；实际 Top 由 SyncEditBounds 按系统钳制后的真实
-        // 控件高度动态居中——单行 TextBox 高度会被字体首选高度钳制，固定 Top=0 会贴顶、数字上跳。
-        private const int EditDx = 0;
-        private const int EditHeight = 30;
-        // v1.5.16：编辑框相对数值墨迹的固定外扩 + 数值右缘到 mm 的固定缝。
-        // 之前用「max(墨迹右缘, 输入框右缘)」动态取位，但控件宽度是按墨迹算的，
-        // 编辑态 mm 被推到控件右缘之外 → 又被裁掉半个字（配合公差页 100 mm 实测）。
-        // 现在两态用同一套常量布局，宽度计算把它们全部算进去，编辑/空闲位置完全一致。
-        private const int EditOverhang = 4;
-        private const int UnitGap = 12;
-        // v1.5.17：单行输入框在「文字刚超过客户区」那一刻会横向滚动，而且这个滚动量是**粘住的**——
-        // 之后再把框加宽也不会自己回到 0（CI 实测：框加到墨迹+36 宽，首字符偏移依旧 -6）。
-        // 所以除了留 8px 余量，每次摆好框都要用 EM_SETSEL(0,0) 把滚动量顶回 0，再恢复光标。
-        private const int EditScrollPad = 8;
-        private const int EM_SETSEL = 0x00B1;
-        // v1.5.17：编辑框真实宽度（含探针补量）。OnPaint 的 mm 落点、MeasureWidth、SyncEditBounds
-        // 三处必须用同一个数，否则 mm 会被输入框压住或反过来留出假缝。
-        private int _boxW;
+        public event EventHandler Changed;
 
-        [System.Runtime.InteropServices.DllImport("user32.dll")]
-        private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
-        [System.Runtime.InteropServices.DllImport("user32.dll")]
-        private static extern IntPtr GetDC(IntPtr hWnd);
-        [System.Runtime.InteropServices.DllImport("user32.dll")]
-        private static extern int ReleaseDC(IntPtr hWnd, IntPtr hDC);
-        [System.Runtime.InteropServices.DllImport("gdi32.dll")]
-        private static extern bool GetTextExtentPoint32(IntPtr hdc, string s, int c, out Size sz);
-        [System.Runtime.InteropServices.DllImport("user32.dll")]
-        private static extern bool GetScrollInfo(IntPtr hWnd, int bar, ref SCROLLINFO si);
-        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
-        private struct SCROLLINFO { public uint cbSize; public uint fMask; public int nMin, nMax; public uint nPage; public int nPos, nTrackPos; }
-        private const int SB_HORZ = 0, SIF_RANGE = 1, SIF_PAGE = 0x10;
+        /// <summary>内部输入框（一直可见，数据载体）。</summary>
+        public PlainBox EditBox { get { return _edit; } }
 
-        /// <summary>诊断日志：仅当环境变量 NOM_DEBUG 指向文件时写入（CI 取证用，正常运行时零开销）。</summary>
-        private static void Dbg(string s)
-        {
-            try
-            {
-                string path = Environment.GetEnvironmentVariable("NOM_DEBUG");
-                if (string.IsNullOrEmpty(path)) return;
-                System.IO.File.AppendAllText(path, DateTime.Now.ToString("HH:mm:ss.fff") + "  " + s + "\r\n");
-            }
-            catch { }
-        }
-
-        /// <summary>单行输入框是否已被横向滚动（nMax 超过 nPage 即文字比客户区宽）。</summary>
-        private string ScrollDbg()
-        {
-            if (!_edit.IsHandleCreated) return "no-handle";
-            var si = new SCROLLINFO();
-            si.cbSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf(typeof(SCROLLINFO));
-            si.fMask = SIF_RANGE | SIF_PAGE;
-            bool ok = GetScrollInfo(_edit.Handle, SB_HORZ, ref si);
-            return (ok ? "nMax=" + si.nMax + " nPage=" + si.nPage + " nPos=" + si.nPos : "nofinfo");
-        }
-        private const int EM_SETMARGINS = 0x00D3;
-        private const int EC_LEFTMARGIN = 1;
-        private const int EC_RIGHTMARGIN = 2;
+        /// <summary>解析后的公称尺寸；非法/非正回退 100（与 ParseNominal 同口径）。</summary>
+        public double Value { get { return ToleranceTab.ParseNominal(_edit, 100.0); } }
 
         public NominalField()
         {
             DoubleBuffered = true;
-            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
+                     ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             BackColor = Color.White;
-            Cursor = Cursors.IBeam;
 
             _edit = new PlainBox
             {
-                BorderStyle = BorderStyle.None,
                 Font = Theme.F(12f, FontStyle.Bold),
-                // 旧版 Center + Bounds 左右外扩 5px + 高 25，是进入编辑瞬间数字水平/垂直跳位的根因；
-                // 与自绘数值一致的左对齐、同一 30 高行盒（两者均垂直居中，进入编辑时数字不跳位）。
                 TextAlign = HorizontalAlignment.Left,
                 BackColor = Color.White,
                 ForeColor = Theme.Ink,
-                Visible = false,
-                Name = "NominalValueEdit"   // UIA AutomationId，供 CI 定位公称尺寸编辑框（极限/配合两实例同名，取可见者）
+                Name = "NominalValueEdit"   // UIA AutomationId，供 CI 定位公称尺寸输入框
             };
             _edit.Text = "100";
-            // 去掉系统 Edit 默认左右内边距，让文本左缘精确贴齐 Bounds.X（与自绘 valX 重合）。
-            _edit.HandleCreated += (s, e) =>
-                SendMessage(_edit.Handle, EM_SETMARGINS, (IntPtr)(EC_LEFTMARGIN | EC_RIGHTMARGIN), IntPtr.Zero);
-            _edit.TextChanged += (s, e) =>
-            {
-                // v1.5.17：顺序很重要——先按控件自排宽度量出框宽，再撑开控件自身宽度，
-                // 最后才摆编辑框；否则框会被旧控件宽度裁一刀（首字被切的另一半原因）。
-                _boxW = ProbeBoxWidth();
-                int w = MeasureWidth();
-                if (w != Width) Width = w;
-                if (_editing) SyncEditBounds();   // 输入时编辑框宽度跟随文本，避免与右侧 mm 重叠
-                Invalidate();                       // 重算 mm/下划线随新数值宽度移动
-                Changed?.Invoke(this, EventArgs.Empty);
-            };
+            _edit.TextChanged += (s, e) => { LayoutNow(); Invalidate(); Changed?.Invoke(this, EventArgs.Empty); };
+            _edit.GotFocus += (s, e) => _beginText = _edit.Text;
             _edit.KeyDown += (s, e) =>
             {
-                if (e.KeyCode == Keys.Enter) { Commit(); e.SuppressKeyPress = true; }
-                else if (e.KeyCode == Keys.Escape) { CancelEdit(); e.SuppressKeyPress = true; }
+                if (e.KeyCode == Keys.Enter) { Focus(); e.SuppressKeyPress = true; }
+                else if (e.KeyCode == Keys.Escape)
+                {
+                    _edit.Text = _beginText;      // 还原（Changed 会重算一次，结果回到原值）
+                    _edit.Select(0, 0);
+                    Focus();
+                    e.SuppressKeyPress = true;
+                }
             };
-            _edit.Leave += (s, e) => Commit();
-            Controls.Add(_edit);
 
-            Size = new Size(MeasureWidth(), 30);
+            _shell = RoundInputs.WrapField(_edit, new Rectangle(0, 0, BoxMinW, RowH));
+            Controls.Add(_shell);
+            LayoutNow();
         }
 
-        /// <summary>
-        /// v1.5.17：按「输入框自己的 DC」量文字宽——这才是 Edit 控件内部真正的排版宽度。
-        /// TextRenderer 量的墨迹宽比它窄（实测 6 位数字差 6px），宽度只按墨迹给的后果是：
-        /// 单行输入框认为装不下，横向滚动，把第一个字推出左边界（用户截图：666666 首位只剩右半截）。
-        /// </summary>
-        private int EditSelfWidth(string text)
-        {
-            if (!_edit.IsHandleCreated || string.IsNullOrEmpty(text)) return 0;
-            IntPtr hdc = GetDC(_edit.Handle);
-            if (hdc == IntPtr.Zero) return 0;
-            try
-            {
-                Size sz;
-                return GetTextExtentPoint32(hdc, text, text.Length, out sz) ? sz.Width : 0;
-            }
-            finally { ReleaseDC(_edit.Handle, hdc); }
-        }
-
-        /// <summary>
-        /// v1.5.17：把框按基准宽摆好，问控件「第 0 个字符是否还在客户区 x>=0」。
-        /// 被横向滚动挤出去多少就补多少（兜底，最多 4 轮），并把最终宽度记进 _boxW 供 mm 落点复用。
-        /// </summary>
-        private int ProbeBoxWidth()
-        {
-            int w = BoxBaseWidth();
-            if (!_edit.IsHandleCreated || _edit.TextLength == 0) { _boxW = w; return w; }
-            int x = Math.Max(0, (int)Math.Round(_valX));
-            int selStart = _edit.SelectionStart, selLen = _edit.SelectionLength;
-            for (int i = 0; i < 4; i++)
-            {
-                _edit.Bounds = new Rectangle(x, 0, w, EditHeight);
-                ResetHScroll(selStart, selLen);          // 滚动量粘住，必须先顶回 0 再量
-                int dx = _edit.GetPositionFromCharIndex(0).X;
-                if (dx >= 0) break;
-                w += -dx + 2;
-            }
-            _boxW = w;
-            return w;
-        }
-
-        /// <summary>把单行输入框的横向滚动量顶回 0：EM_SETSEL(0,0) 强制回到左端，再恢复原光标/选区。</summary>
-        private void ResetHScroll(int selStart, int selLen)
-        {
-            if (!_edit.IsHandleCreated) return;
-            SendMessage(_edit.Handle, EM_SETSEL, (IntPtr)0, (IntPtr)0);
-            if (selStart < 0) selStart = 0;
-            if (selStart > _edit.TextLength) selStart = _edit.TextLength;
-            if (selStart + selLen > _edit.TextLength) selLen = _edit.TextLength - selStart;
-            SendMessage(_edit.Handle, EM_SETSEL, (IntPtr)selStart, (IntPtr)(selStart + selLen));
-        }
-
-        /// <summary>编辑框基准宽度：墨迹宽与控件自排宽的较大者 + 固定外扩 + 滚动余量。</summary>
-        private int BoxBaseWidth()
-        {
-            return Math.Max(Math.Max((int)Math.Ceiling(_valW), ValueInkWidth()), EditSelfWidth(_edit.Text)) + EditOverhang + EditScrollPad;
-        }
-
-        /// <summary>当前编辑框宽度（未算过时按基准宽兜底，保证 OnPaint/MeasureWidth 永不为 0）。</summary>
+        /// <summary>框宽：跟着数字位数变长，但不小于 BoxMinW（与质量页输入框同一观感）。</summary>
         private int BoxWidth()
         {
-            if (_boxW <= 0) _boxW = BoxBaseWidth();
-            return _boxW;
-        }
-
-        private int MeasureWidth()
-        {
-            using (var fLab = Theme.F(10.5f))
-            using (var fVal = Theme.F(12f, FontStyle.Bold))
-            using (var fUnit = Theme.F(10f))
-            {
-                int w = 16 + 8;                                   // 铅笔 + 间距
-                w += TextRenderer.MeasureText("公称尺寸", fLab).Width;
-                w += 12;
-                w += BoxWidth();                                  // 数值框真实宽度（含探针补量）
-                w += UnitGap;                                     // 数值(框)右缘到 mm 的固定缝（与 OnPaint 一致）
-                w += TextRenderer.MeasureText("mm", fUnit).Width;
-                // 右端再留 8px 呼吸，长数字（7–9 位）时 mm 也不会贴住或压到数字
-                w += 8;
-                return w;
-            }
-        }
-
-        /// <summary>
-        /// 数值墨迹宽度。v1.5.14：改成「整串量 + 逐字量取大」再 +6 冗余——GDI 在 ClearType 下
-        /// 逐字步进累计会比整串 MeasureText 宽，7 位以上正好把末位顶到框外（用户截图 3669366 只露出 3669）。
-        /// 逐字累加能覆盖这种舍入差，取两者最大值最稳。
-        /// </summary>
-        private int ValueInkWidth()
-        {
             string val = string.IsNullOrEmpty(_edit.Text) ? "100" : _edit.Text;
-            using (var fVal = Theme.F(12f, FontStyle.Bold))
+            int ink;
+            using (var f = Theme.F(12f, FontStyle.Bold))
+                ink = TextRenderer.MeasureText(val, f, Size.Empty, NoPad).Width;
+            return Math.Max(BoxMinW, ink + BoxInset + 1 + 12);
+        }
+
+        private static int LabelWidth()
+        {
+            using (var f = Theme.F(10.5f))
+                return TextRenderer.MeasureText("公称尺寸", f, Size.Empty, NoPad).Width;
+        }
+
+        private static int MmWidth()
+        {
+            using (var f = Theme.F(10f))
+                return TextRenderer.MeasureText("mm", f, Size.Empty, NoPad).Width;
+        }
+
+        public int MeasureWidth()
+        {
+            return LeadW + LabelWidth() + GapLab + BoxWidth() + UnitGap + MmWidth() + 8;
+        }
+
+        private void LayoutNow()
+        {
+            if (_laying) return;
+            _laying = true;
+            try
             {
-                int whole = TextRenderer.MeasureText(val, fVal, Size.Empty, NoPad).Width;
-                int perChar = 0;
-                foreach (char ch in val)
-                {
-                    perChar += TextRenderer.MeasureText(ch.ToString(), fVal, Size.Empty, NoPad).Width;
-                }
-                return Math.Max(whole, perChar);
+                int x = LeadW + LabelWidth() + GapLab;
+                int w = BoxWidth();
+                int h = Height > 0 ? Math.Min(Height, RowH) : RowH;
+                _shell.SetBounds(x, 0, w, h);
+                int total = x + w + UnitGap + MmWidth() + 8;
+                if (Width != total) Width = total;
+                if (Height != RowH) Height = RowH;
             }
+            finally { _laying = false; }
+        }
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            LayoutNow();
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -1747,154 +1633,30 @@ namespace Toolbox
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
             g.Clear(BackColor);
 
+            int rowH = Height > 0 ? Height : RowH;
+
+            // 铅笔图标（16×16，垂直居中）
+            using (var icon = Glyph.Make(GlyphKind.Pencil, Theme.Ink3, 16, 1.7f))
+                g.DrawImage(icon, 0, (rowH - 16) / 2f, 16, 16);
+
+            // 标签
             using (var fLab = Theme.F(10.5f))
-            using (var fVal = Theme.F(12f, FontStyle.Bold))
+            {
+                int lw = LabelWidth();
+                TextRenderer.DrawText(g, "公称尺寸", fLab, new Rectangle(LeadW, 0, lw + 6, rowH), Theme.Ink,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
+                    TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+            }
+
+            // 单位 mm（框右缘 + 固定缝）
             using (var fUnit = Theme.F(10f))
             {
-                // v1.5.6：全部元素在 30 高行盒内垂直居中（与 AddBarLabel 的 MiddleLeft 同一套
-                // TextRenderer 居中标志），铅笔图标与文字共用同一中线，消除“图标/文字高低不一”。
-                const int rowH = 30;
-                float x = 0;
-
-                // 铅笔图标（16×16，垂直居中于行盒，中心 y=15）
-                using (var icon = Glyph.Make(GlyphKind.Pencil, Theme.Ink3, 16, 1.7f))
-                    g.DrawImage(icon, x, (rowH - 16) / 2f, 16, 16);
-                x += 16 + 8;
-
-                // 标签
-                float labW = DrawCentered(g, "公称尺寸", fLab, Theme.Ink, x, rowH);
-                x += labW + 12;
-
-                // 数值（粗体）：测量并缓存几何，供编辑框严格重合；记录命中矩形（整行高均可点）
-                string val = string.IsNullOrEmpty(_edit.Text) ? "100" : _edit.Text;
-                var szVal = TextRenderer.MeasureText(g, val, fVal, Size.Empty, NoPad);
-                _valX = x;
-                // v1.5.14：mm 的落点用「整串/逐字取大」的墨迹宽，长串下 mm 不会压到末位数字
-                _valW = Math.Max(szVal.Width, ValueInkWidth());
-                _valueRect = new RectangleF(x - 3, 0, _valW + 6, rowH);
-
-                // 非编辑态才自绘数值与下划线；编辑态由同位置 TextBox 接管（白底盖住，避免重影/穿线）。
-                if (!_editing)
-                {
-                    // v1.5.51（用户：点选后数字往上移动）：空闲态必须和编辑态用**同一套基线**。
-                    // 编辑态是 PlainBox：按字体行（参照串「国H0」）居中、画在自己的 Bounds 里；
-                    // 这里就照它的 Bounds 与算法把数字画在同一像素位置，两态零位移。
-                    // 注意：不能读 _edit.Left——首帧布局前它的 Bounds 还是 0，数字会画到标签上（CI 实测踩过）。
-                    // X 一律用 _valX（与 SyncEditBounds 同一个源），纵向用编辑框真实高度与 Top（已按系统钳制居中）。
-                    int ex0 = Math.Max(0, (int)Math.Round(_valX)) + EditDx;
-                    int eh = _edit.Height > 2 ? _edit.Height : 20;
-                    int etop = _edit.Height > 2 ? _edit.Top : (EditHeight - eh) / 2;
-                    var rik = TextInk.Measure("国H0", fVal, eh);
-                    int rty = etop + (eh - rik.Height) / 2 - rik.Top;
-                    int dw = (int)Math.Max(_boxW, _valW + 24) + 8;
-                    TextRenderer.DrawText(g, val, fVal,
-                        new Rectangle(ex0 + 1, rty, dw, eh), Theme.Ink,
-                        TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.SingleLine |
-                        TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
-
-                    // 数值下划线：贴墨迹底部（同一套基线算出来，不再随文字高度变）
-                    float lineY = rty + rik.Top + rik.Height - 1;
-                    using (var pen = new Pen(Theme.CardLineStrong, 1.4f))
-                        g.DrawLine(pen, ex0 + 1, lineY, ex0 + 1 + _valW, lineY);
-                }
-                // v1.5.16/17：编辑态与空闲态用同一落点——数值框真实宽度 + UnitGap。
-                // 不再读 _edit.Right（输入框是压在自绘层上的真实窗口，动态取值会随文本宽度跳位，
-                // 且会把 mm 顶出控件右缘被裁）。MeasureWidth 已把这两段计入控件宽度，故永不重叠。
-                x = x + BoxWidth() + UnitGap;
-
-                // 单位 mm
-                DrawCentered(g, "mm", fUnit, Theme.Ink2, x, rowH);
+                int mx = _shell.Right + UnitGap;
+                TextRenderer.DrawText(g, "mm", fUnit,
+                    new Rectangle(mx, 0, Math.Max(8, Width - mx), rowH), Theme.Ink2,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
+                    TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
             }
-        }
-
-        /// <summary>在 30 高行盒内垂直居中绘制单行文字（与 Label.MiddleLeft 同标志，保证跨控件同中线），返回紧边界宽度。</summary>
-        private static float DrawCentered(Graphics g, string text, Font f, Color c, float x, int rowH)
-        {
-            var sz = TextRenderer.MeasureText(g, text, f, Size.Empty, NoPad);
-            var rect = new Rectangle((int)Math.Round(x), 0, sz.Width + 2, rowH);
-            TextRenderer.DrawText(g, text, f, rect, c,
-                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
-                TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
-            return sz.Width;
-        }
-
-        protected override void OnMouseMove(MouseEventArgs e)
-        {
-            base.OnMouseMove(e);
-            Cursor = _valueRect.Contains(e.Location) ? Cursors.IBeam : Cursors.Default;
-        }
-
-        protected override void OnMouseDown(MouseEventArgs e)
-        {
-            base.OnMouseDown(e);
-            if (!_editing && _valueRect.Contains(e.Location)) BeginEdit();
-        }
-
-        private void BeginEdit()
-        {
-            _editing = true;
-            _beginText = _edit.Text;
-            // 与自绘数值同一左缘、同一 30 高行盒（单行 TextBox 垂直居中，与 DrawCentered 同中线），
-            // 左对齐 + 零边距：进入编辑时数字像素位置不变，仅出现选区/光标。
-            SyncEditBounds();
-            _edit.Visible = true;
-            // v1.5.36（用户：点一下整块都填色，反而看不出选了哪几位）：
-            // 编辑框保持白底黑字，只落光标；局部选区由 PlainBox 自绘主题青，不再整块变色。
-            _edit.BackColor = Color.White;
-            _edit.ForeColor = Theme.Ink;
-            _edit.BringToFront();
-            _edit.Focus();
-            _edit.SelectionStart = _edit.TextLength;
-            _edit.SelectionLength = 0;
-        }
-
-        /// <summary>按当前文本宽度同步编辑框 Bounds（左缘固定为 _valX，宽度跟随文本，避免与 mm 重叠）。</summary>
-        private void SyncEditBounds()
-        {
-            // v1.5.16：编辑框宽度 = 墨迹宽 + EditOverhang（与 OnPaint/MeasureWidth 同一常量），
-            // 右侧 mm 的落点据此确定，长数字边打字边撑开也不会压到单位
-            int valW = ProbeBoxWidth();          // v1.5.17：按控件自排宽 + 探针补量，首字不再被横向滚动推出框外
-            int x = (int)Math.Round(_valX) + EditDx;
-            // 单行 TextBox 设 Height=30 会被系统按字体首选高度钳到约 20px（CI 实测），若 Top=0 则
-            // 文字贴行盒顶部、比 OnPaint 的 VerticalCenter 自绘数字高约 5px，进入编辑瞬间数字上跳、
-            // 顶部被裁（极限页/配合页两处公称尺寸同因）。先强制建句柄并给行盒高，读回系统钳制后的真实
-            // 高度（异常时回退 PreferredHeight），再在 30 高行盒内垂直居中，使编辑/非编辑文字同中线。
-            _ = _edit.Handle;
-            _edit.Bounds = new Rectangle(x, 0, valW, EditHeight);
-            int realH = _edit.Height;
-            if (realH <= 0 || realH > EditHeight)
-            {
-                realH = _edit.PreferredHeight;
-                if (realH <= 0 || realH > EditHeight) realH = EditHeight;
-            }
-            int top = (EditHeight - realH) / 2;
-            _edit.Bounds = new Rectangle(x, top, valW, realH);
-            ResetHScroll(_edit.SelectionStart, _edit.SelectionLength);
-            Dbg("text=" + _edit.Text + " valX=" + _valX.ToString("F1") + " box=" + _boxW
-                + " ink=" + ValueInkWidth() + " self=" + EditSelfWidth(_edit.Text)
-                + " pos0=" + _edit.GetPositionFromCharIndex(0).X
-                + " client=" + _edit.ClientSize.Width + "x" + _edit.ClientSize.Height
-                + " " + ScrollDbg());
-        }
-
-        private void Commit()
-        {
-            if (!_editing) return;
-            _editing = false;
-            _edit.Visible = false;
-            _edit.BackColor = Color.White;
-            _edit.ForeColor = Theme.Ink;
-            Invalidate();
-        }
-
-        private void CancelEdit()
-        {
-            _edit.Text = _beginText;
-            _editing = false;
-            _edit.Visible = false;
-            _edit.BackColor = Color.White;
-            _edit.ForeColor = Theme.Ink;
-            Invalidate();
         }
     }
 
