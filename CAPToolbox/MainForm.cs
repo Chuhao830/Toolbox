@@ -167,7 +167,6 @@ namespace Toolbox
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
-            DumpHwndProbe();
             if (!string.IsNullOrEmpty(_shotProfiles)) SaveProfileShots(_shotProfiles);
             if (_shotShowAll && _pages.Length > 0 && _pages[0] is ToleranceTab tol0) tol0.ShowAllForShot();
             if (_shotTip)
@@ -205,63 +204,6 @@ namespace Toolbox
             catch { }
         }
 
-
-        [System.Runtime.InteropServices.DllImport("user32.dll")]
-        private static extern IntPtr WindowFromPoint(Point p);
-        [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Auto)]
-        private static extern int GetClassName(IntPtr h, System.Text.StringBuilder sb, int n);
-        [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Auto)]
-        private static extern int GetWindowText(IntPtr h, System.Text.StringBuilder sb, int n);
-        [System.Runtime.InteropServices.DllImport("user32.dll")]
-        private static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr wp, IntPtr lp);
-
-        [System.Runtime.InteropServices.DllImport("user32.dll")]
-        private static extern IntPtr GetFocus();
-        [System.Runtime.InteropServices.DllImport("user32.dll")]
-        private static extern bool GetCaretPos(out Point p);
-
-        /// <summary>临时取证：焦点框此刻在系统眼里是什么状态（追加写，保留最近若干行）。</summary>
-        private void DumpHwndProbe()
-        {
-            string path = Environment.GetEnvironmentVariable("TOOLBOX_DUMP");
-            if (string.IsNullOrEmpty(path)) return;
-            var tt = new System.Windows.Forms.Timer { Interval = 500 };
-            int n = 0;
-            tt.Tick += (s2, e2) =>
-            {
-                if (++n > 4000) { tt.Stop(); tt.Dispose(); return; }
-                try
-                {
-                    var lines = new System.Text.StringBuilder();
-                    foreach (Control c in AllChildren(this))
-                    {
-                        var pb = c as PlainBox;
-                        if (pb == null || !pb.IsHandleCreated) continue;
-                        long raw = (long)SendMessage(pb.Handle, 0x00B0, IntPtr.Zero, IntPtr.Zero);
-                        int bs = (int)(raw & 0xFFFF), be = (int)((raw >> 16) & 0xFFFF);
-                        bool bad = be > bs;
-                        if (!bad && !pb.Focused) continue;
-                        Point cp; GetCaretPos(out cp);
-                        lines.AppendFormat("{1} text=[{0}] sel={2}/{3} visible={4} focused={5} osFocus={6} caret=({7},{8})\r\n",
-                            pb.Text, DateTime.Now.ToString("HH:mm:ss.fff"), bs, be, pb.Visible, pb.Focused,
-                            pb.Handle == GetFocus(), cp.X, cp.Y);
-                    }
-                    if (lines.Length == 0) return;
-                    System.IO.File.AppendAllText(path, lines.ToString());
-                }
-                catch { }
-            };
-            tt.Start();
-        }
-
-        private static System.Collections.Generic.IEnumerable<Control> AllChildren(Control root)
-        {
-            foreach (Control c in root.Controls)
-            {
-                yield return c;
-                foreach (var g in AllChildren(c)) yield return g;
-            }
-        }
 
         /// <summary>
         /// CI 取证：把五种牙型（60°/55°/梯形/ACME/锯齿）各渲染一张 PNG。
