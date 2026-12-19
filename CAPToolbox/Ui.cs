@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
@@ -1203,6 +1204,70 @@ namespace Toolbox
         [DllImport("user32.dll")]
         private static extern bool ShowCaret(IntPtr hWnd);
 
+        /// <summary>在刚打印出来的缓冲里找「系统高亮蓝」：范围大于十几个像素才算，避免误伤深色图标。</summary>
+        private bool FindSystemHighlight(Bitmap bmp, out Rectangle rect)
+        {
+            rect = Rectangle.Empty;
+            int w = bmp.Width, h = bmp.Height;
+            if (w <= 0 || h <= 0) return false;
+            var data = bmp.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format32bppRgb);
+            int minX = int.MaxValue, minY = int.MaxValue, maxX = -1, maxY = -1, count = 0;
+            try
+            {
+                int stride = data.Stride;
+                var buf = new byte[Math.Abs(stride)];
+                for (int y = 0; y < h; y++)
+                {
+                    Marshal.Copy(IntPtr.Add(data.Scan0, y * stride), buf, 0, buf.Length);
+                    for (int x = 0; x < w; x++)
+                    {
+                        int b = buf[x * 4], g = buf[x * 4 + 1], r = buf[x * 4 + 2];
+                        // 系统选中色（Windows 默认 #0078D7 及其深浅变体）：蓝远高于红、绿居中
+                        if (b > 140 && g > 80 && g < 190 && r < 100 && b - r > 70)
+                        {
+                            count++;
+                            if (x < minX) minX = x; if (x > maxX) maxX = x;
+                            if (y < minY) minY = y; if (y > maxY) maxY = y;
+                        }
+                    }
+                }
+            }
+            finally { bmp.UnlockBits(data); }
+            if (count < 12 || maxX < 0) return false;
+            rect = Rectangle.FromLTRB(minX, minY, maxX + 1, maxY + 1);
+            return true;
+        }
+
+        /// <summary>把一段（原生被画成系统蓝的）文字整行重画：底色 → 主题青条 → 自己的字（墨迹居中）。</summary>
+        private void RepaintRowOpaque(Graphics mg, Rectangle nativeRect)
+        {
+            int w = ClientSize.Width, h = ClientSize.Height;
+            int top = Math.Max(0, Math.Min(nativeRect.Top, nativeRect.Bottom) - 6);
+            int bot = Math.Min(h, Math.Max(nativeRect.Top, nativeRect.Bottom) + 6);
+            using (var b = new SolidBrush(BackColor))
+                mg.FillRectangle(b, new Rectangle(0, top, w, Math.Max(1, bot - top)));
+
+            var ink = TextInk.Measure(Text, Font, h);
+            int bandTop = Math.Max(0, (h - ink.Height) / 2 - 1);
+            int bandH = Math.Min(h - bandTop, ink.Height + 2);
+            int x0 = LeftOfIndex(Math.Max(0, SelMin)) + 1;
+            int x1 = LeftOfIndex(Math.Max(SelMin, SelMax)) + 1;
+            if (x1 <= x0) x1 = x0 + 4;
+            using (var b = new SolidBrush(Color.FromArgb(150, Theme.Teal)))
+                mg.FillRectangle(b, new Rectangle(x0, bandTop, Math.Max(1, x1 - x0), bandH));
+            TextInk.DrawCentered(mg, Text, Font, new Rectangle(1, 0, Math.Max(8, w - 2), h),
+                                 ForeColor, TextInk.Align.Left);
+        }
+
+        /// <summary>某个字符下标在控件里的左边界像素（按同字体同 flags 量前缀宽度）。</summary>
+        private int LeftOfIndex(int index)
+        {
+            if (index <= 0 || string.IsNullOrEmpty(Text)) return 0;
+            if (index > Text.Length) index = Text.Length;
+            return TextRenderer.MeasureText(Text.Substring(0, index), Font, new Size(int.MaxValue, int.MaxValue),
+                TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix).Width;
+        }
+
         private void AbsorbNativeSelection()
         {
             try
@@ -1265,7 +1330,19 @@ namespace Toolbox
                             SendMessage(Handle, WM_PRINTCLIENT, mdc, (IntPtr)(PRF_CLIENT | PRF_ERASEBKGND));
                         }
                         finally { mg.ReleaseHdc(mdc); }
-                        DrawSelectionOn(mg, bmp);
+                        // v1.5.43（用户：文字是上下居中的，选中蓝色为什么不居中、为什么还是系统蓝）：
+                        // 系统蓝根本不是「消息」造成的——它是 EDIT 在自己那一帧里画的（WM_SETTEXT 会顺手全选、
+                        // 原生 SetSel、双击选词都算），EM_GETSEL/EM_SETSEL 那套只能事后补救，救不干净。
+                        // 这里改成「看结果」：缓冲里如果出现了系统高亮色，就把那一整行按我们的规矩重画——
+                        // 底、青条、自己的字一起上，蓝块和反白字一次全没。
+                        Rectangle blueRect;
+                        if (FindSystemHighlight(bmp, out blueRect))
+                        {
+                            if (_selEnd <= _selStart) { _anchor = 0; _selStart = 0; _selEnd = Math.Max(0, TextLength); }
+                            try { SendMessage(Handle, EM_SETSEL, (IntPtr)TextLength, (IntPtr)TextLength); } catch { }
+                            RepaintRowOpaque(mg, blueRect);
+                        }
+                        else DrawSelectionOn(mg, bmp);
                     }
                     using (var g = Graphics.FromHdc(hdc))
                         g.DrawImageUnscaled(bmp, 0, 0);
