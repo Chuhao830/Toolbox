@@ -984,13 +984,19 @@ namespace Toolbox
             SendMessage(Handle, EM_SETSEL, (IntPtr)_selEnd, (IntPtr)_selEnd);
         }
 
-        /// <summary>原生只要有选区就收成折叠插入符（系统蓝的唯一来源）。</summary>
+        /// <summary>
+        /// 原生只要有选区：先把这段区间"过继"成我们自己的选区（于是它由我们描淡底），
+        /// 再把原生收成折叠插入符。Ctrl+A / 双击 / 程序回填这些由原生发起的选中，都走这条路进来。
+        /// </summary>
         private void CollapseIfNative()
         {
             if (!IsHandleCreated) return;
             long raw = (long)SendMessage(Handle, EM_GETSEL, IntPtr.Zero, IntPtr.Zero);
             int bs = (int)(raw & 0xFFFF), be = (int)((raw >> 16) & 0xFFFF);
-            if (be > bs) SendMessage(Handle, EM_SETSEL, (IntPtr)_selEnd, (IntPtr)_selEnd);
+            if (be <= bs) return;
+            _selStart = bs; _selEnd = be; _anchor = bs;
+            SendMessage(Handle, EM_SETSEL, (IntPtr)be, (IntPtr)be);
+            Invalidate();
         }
 
         private System.Windows.Forms.Timer _watch;
