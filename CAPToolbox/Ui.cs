@@ -1020,6 +1020,18 @@ namespace Toolbox
                         IntPtr mdc = mg.GetHdc();
                         try { SendMessage(Handle, WM_PRINTCLIENT, mdc, (IntPtr)(PRF_CLIENT | PRF_ERASEBKGND)); }
                         finally { mg.ReleaseHdc(mdc); }
+                        int blueCnt = 0;
+                        try
+                        {
+                            for (int yy = 0; yy < bmp.Height; yy++)
+                                for (int xx = 0; xx < bmp.Width; xx++)
+                                {
+                                    var c0 = bmp.GetPixel(xx, yy);
+                                    if (c0.R < 40 && c0.G > 90 && c0.G < 150 && c0.B > 190) blueCnt++;
+                                }
+                        }
+                        catch { }
+                        Diag("afterprint blue=" + blueCnt);
                         DrawBand(mg);
                     }
                     using (var g = Graphics.FromHdc(hdc)) g.DrawImageUnscaled(bmp, 0, 0);
