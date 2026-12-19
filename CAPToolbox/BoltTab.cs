@@ -164,12 +164,10 @@ namespace Toolbox
         private int[] _w = (int[])WMin.Clone();
 
         private static readonly string[] HeadCn = { "规格", "头部直径", "头部直径", "头部厚度", "内六角对边", "内六角深度", "螺纹长度" };
-        private static readonly string[] HeadEn = { "d1", "dk max 不滚花", "dk max 滚花", "k max", "s", "t min", "b（参考）" };
 
         private const int Gap = 5;            // 块与块之间的缝（横竖等距，行也断开）
-        private const int HeadCellH = 46;     // 表头块高度（两行文字）
+        private const int HeadCellH = 34;     // 表头块高度（v1.5.53：去掉英文副行，只留中文单行）
         private const int RowCellH = 22;      // 数据块高度
-        private const int HeadCnH = 24;       // 表头块内：中文名行
         private static readonly Color TabHoverFill = Color.FromArgb(0xF6, 0xFA, 0xF9);   // 与未选中 Tab 的悬停底色同一色值
         private int _dbgPaint;
         private int _hoverRow = -1, _hoverCol = -1;   // 悬停：只加深该格描边
@@ -282,19 +280,16 @@ namespace Toolbox
                             " me=" + Bounds.X + "," + Bounds.Y + "," + Bounds.Width + "," + Bounds.Height + " parentBounds=" +
                             (Parent == null ? "" : Parent.Bounds.ToString()));
 
-            // ---- 表头块：每列一块，块内两行（中文名 / 代号） ----
-            using (var fcn = Theme.F(9.9f, FontStyle.Bold))
-            using (var fen = Theme.F(9.9f, FontStyle.Bold))   // v1.5.26：代号行加大加粗（用户：这排小字看不清）
+            // ---- 表头块：每列一块，块内只有中文单行（v1.5.53：去掉英文代号副行，文字一律不换行） ----
+            using (var fcn = Theme.F(10.2f, FontStyle.Bold))
             using (var bcn = new SolidBrush(Theme.Ink))
-            using (var ben = new SolidBrush(Theme.Ink2))   // 代号行颜色略深于原 Sub
             {
                 for (int c = 0; c < _w.Length; c++)
                 {
                     int cw = c == _w.Length - 1 ? _w[c] + stretch : _w[c];
                     var r = new Rectangle(ColX(c), 0, cw, HeadCellH);
                     Block(g, r, Theme.ColHeadBg, Theme.CardLine, rad);
-                    Center(g, HeadCn[c], fcn, bcn, new Rectangle(r.X, r.Y, r.Width, HeadCnH));
-                    Center(g, HeadEn[c], fen, ben, new Rectangle(r.X, r.Y + HeadCnH - 1, r.Width, HeadCellH - HeadCnH + 1));
+                    Center(g, HeadCn[c], fcn, bcn, r);
                 }
             }
 

@@ -931,7 +931,7 @@ namespace Toolbox
             g.TranslateTransform(ox, oy);
             g.ScaleTransform(sx, sy);
 
-            using (var f = new Font("Segoe UI", 15f, FontStyle.Regular, GraphicsUnit.Pixel))
+            using (var f = new Font("Segoe UI", 15f, FontStyle.Bold, GraphicsUnit.Pixel))   // v1.5.53：格子代号加粗
             using (var sfCell = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
             using (var penBorder = new Pen(Color.FromArgb(0xC7, 0xD0, 0xD4), 1f / scale))
             using (var penSel = new Pen(Theme.TealDark, 2.5f / scale))
@@ -1231,7 +1231,8 @@ namespace Toolbox
                         using (var barBrush = new SolidBrush(pref ? Color.White : Theme.Ink3))
                             g.FillRectangle(barBrush, barX1, barDevY, barX2 - barX1, 1f / scale);
                         // 下代号（常规，次级灰；优先格仍为白）
-                        g.DrawString(botCode, fNum, loBrush, new RectangleF(cell.X, midY + 1.5f, cell.Width, szBot.Height), sfC);
+                        // v1.5.53（用户：格子内小字加粗一点，粗体字不变）：下排小字改用同尺寸粗体，颜色仍是次级灰
+                        g.DrawString(botCode, fNumB, loBrush, new RectangleF(cell.X, midY + 1.5f, cell.Width, szBot.Height), sfC);
 
                         if (ri == SelRow && ci == SelCol)
                         {
