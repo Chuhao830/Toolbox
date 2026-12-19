@@ -1197,6 +1197,8 @@ namespace Toolbox
                         WM_CONTEXTMENU = 0x007B, WM_PAINT = 0x000F, WM_ERASEBKGND = 0x0014,
                         WM_LBUTTONDBLCLK = 0x0203;
 
+            if (m.Msg != 0x000F && m.Msg != 0x0318 && m.Msg != 0x0014 && m.Msg != 0x0084)
+                Diag(string.Format("msg 0x{0:X} w={1} l={2}", m.Msg, m.WParam.ToInt64(), m.LParam.ToInt64()));
             if (m.Msg == WM_PRINTCLIENT)
             {
                 // 关键：控件有时不是通过 WM_PAINT 出现在屏幕上，而是被父级/截图用 WM_PRINTCLIENT
