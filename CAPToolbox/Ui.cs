@@ -853,6 +853,16 @@ namespace Toolbox
     /// 3) 系统蓝的根治办法只有一条：画之前先把原生选区收成折叠插入符，系统那层就没东西可画；
     /// 4) 占位提示交回系统 cue banner，跟着文字基线走，不再盖一层自绘。
     /// </summary>
+    /// <summary>
+    /// v1.5.48（用户：所有可输入框统统按 Arous 的做法重做，去掉以前那些补画/找蓝的 hack）。
+    ///
+    /// 结构性改法：原生 TextBox 不再负责显示，只当「输入管道」——
+    ///   · 字色 = 底色，原生就算画了也看不见；本类不把 WM_PAINT / WM_PRINTCLIENT 交回原生，它就画不了；
+    ///   · 原生选区永远折叠（光标位置由我们同步过去），于是「系统蓝」在结构上不可能出现；
+    ///   · 文字、选中淡底、占位提示全部由本类自己画：
+    ///       横向 —— 每个字符的 X 用 EM_POSFROMCHAR 逐字取，和原生插入符、滚动位置逐像素一致；
+    ///       纵向 —— 用 TextInk 的字形墨迹居中，选中底只包住字形本身（Arous 的 13 那个框的观感）。
+    /// </summary>
     internal class PlainBox : TextBox
     {
         private int _selStart, _selEnd, _anchor;
@@ -860,6 +870,8 @@ namespace Toolbox
         private bool _fresh;
         private string _freshText;
         private string _cue;
+        private Color _ink = Theme.Ink;
+        private bool _caretHidden;
 
         [DllImport("user32.dll", CharSet = CharSet.Auto)]
         private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
@@ -869,6 +881,10 @@ namespace Toolbox
         private static extern IntPtr BeginPaint(IntPtr hWnd, out PAINTSTRUCT ps);
         [DllImport("user32.dll")]
         private static extern bool EndPaint(IntPtr hWnd, ref PAINTSTRUCT ps);
+        [DllImport("user32.dll")]
+        private static extern bool HideCaret(IntPtr hWnd);
+        [DllImport("user32.dll")]
+        private static extern bool ShowCaret(IntPtr hWnd);
         [StructLayout(LayoutKind.Sequential)]
         private struct PAINTSTRUCT
         {
@@ -879,28 +895,42 @@ namespace Toolbox
         [StructLayout(LayoutKind.Sequential)]
         private struct RECT { public int Left, Top, Right, Bottom; }
 
-        private const int WM_PRINTCLIENT = 0x0318;
-        private const int PRF_CLIENT = 0x04, PRF_ERASEBKGND = 0x08;
         private const int EM_CHARFROMPOS = 0x00D7;
         private const int EM_POSFROMCHAR = 0x00D6;
         private const int EM_SETSEL = 0x00B1;
         private const int EM_GETSEL = 0x00B0;
         private const int EM_SETCUEBANNER = 0x1501;
+        private const int WM_SETTEXT = 0x000C;
 
-        /// <summary>选中底色：约 22% 主题色，字压在上面照样是黑的（Arous 同款淡底）。</summary>
-        private static Color BandColor { get { return Color.FromArgb(56, Theme.Teal); } }
+        private const TextFormatFlags TF = TextFormatFlags.Left | TextFormatFlags.Top |
+            TextFormatFlags.SingleLine | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix |
+            TextFormatFlags.NoClipping;
 
         public PlainBox()
         {
-            BorderStyle = BorderStyle.None;   // 外框由 RoundFrame 统一提供
+            BorderStyle = BorderStyle.None;      // 外框由 RoundFrame 统一提供
             SetStyle(ControlStyles.OptimizedDoubleBuffer, false);
+            base.ForeColor = BackColor;          // 原生不显示任何字（真正显示的是我们自己画的）
         }
 
-        // ---------- 占位提示：交回系统 cue banner ----------
+        /// <summary>对外仍是「文字颜色」，但它只喂给我们自己的绘制；原生那层永远是底色。</summary>
+        public override Color ForeColor
+        {
+            get { return _ink; }
+            set { _ink = value; base.ForeColor = BackColor; Invalidate(); }
+        }
+
+        protected override void OnBackColorChanged(EventArgs e)
+        {
+            base.OnBackColorChanged(e);
+            base.ForeColor = BackColor;
+        }
+
+        // ---------- 占位提示：自己画 ----------
         public string Cue
         {
             get { return _cue; }
-            set { _cue = value; ApplyCue(); Invalidate(); }
+            set { _cue = value; Invalidate(); }
         }
 
         public static void SetCue(TextBox tb, string cue)
@@ -917,19 +947,7 @@ namespace Toolbox
             apply();
         }
 
-        private void ApplyCue()
-        {
-            if (!IsHandleCreated) return;
-            try { SendMessage(Handle, EM_SETCUEBANNER, (IntPtr)1, _cue ?? ""); } catch { }
-        }
-
-        protected override void OnHandleCreated(EventArgs e)
-        {
-            base.OnHandleCreated(e);
-            ApplyCue();
-        }
-
-        // ---------- 选区状态 ----------
+        // ---------- 选区状态（唯一的真相） ----------
         private int SelMin { get { return Math.Min(_selStart, _selEnd); } }
         private int SelMax { get { return Math.Max(_selStart, _selEnd); } }
         private bool HasSelection { get { return SelMax > SelMin; } }
@@ -952,11 +970,18 @@ namespace Toolbox
             Invalidate();
         }
 
+        /// <summary>原生永远只有一条折叠的插入符——这样它没东西可高亮。</summary>
         private void SetCaretOnly(int idx)
         {
             if (!IsHandleCreated) return;
             idx = Math.Max(0, Math.Min(TextLength, idx));
             SendMessage(Handle, EM_SETSEL, (IntPtr)idx, (IntPtr)idx);
+        }
+
+        private void CollapseNative()
+        {
+            if (!IsHandleCreated) return;
+            SendMessage(Handle, EM_SETSEL, (IntPtr)_selEnd, (IntPtr)_selEnd);
         }
 
         private int IndexAt(int x, int y)
@@ -967,18 +992,18 @@ namespace Toolbox
             return r;
         }
 
-        /// <summary>某个下标处的横向像素位置；末位索引系统给不了，用前缀宽度补。</summary>
+        /// <summary>某下标处的横向像素位置（含原生滚动偏移）；末尾一位系统给不了，用前缀宽度补。</summary>
         private int XOf(int idx)
         {
-            if (string.IsNullOrEmpty(Text)) return 0;
-            idx = Math.Max(0, Math.Min(TextLength, idx));
-            if (idx == 0) return 0;
-            if (!IsHandleCreated) return MeasureWidth(Text.Substring(0, idx));
-            int r = (int)SendMessage(Handle, EM_POSFROMCHAR, (IntPtr)Math.Min(idx, TextLength - 1), IntPtr.Zero);
-            int x = r < 0 ? MeasureWidth(Text.Substring(0, idx)) : (r & 0xFFFF);
-            if (idx >= TextLength)
-                x = MeasureWidth(Text.Substring(0, TextLength));
-            return x;
+            string t = Text ?? "";
+            if (t.Length == 0) return 0;
+            idx = Math.Max(0, Math.Min(t.Length, idx));
+            if (IsHandleCreated && idx < t.Length)
+            {
+                int r = (int)SendMessage(Handle, EM_POSFROMCHAR, (IntPtr)idx, IntPtr.Zero);
+                if (r >= 0) return r & 0xFFFF;
+            }
+            return MeasureWidth(t.Substring(0, idx));
         }
 
         private int MeasureWidth(string t)
@@ -1000,88 +1025,61 @@ namespace Toolbox
             Theme.CopyText(v, this);
         }
 
-        // ---------- 绘制：控件自己画字，我只在后面补一条淡底 ----------
-        private void PaintOnce()
+        // ---------- 绘制：全部由我们画 ----------
+        private void RenderTo(Graphics g)
         {
-            PAINTSTRUCT ps;
-            IntPtr hdc = BeginPaint(Handle, out ps);
-            try
+            int w = ClientSize.Width, h = ClientSize.Height;
+            if (w <= 0 || h <= 0) return;
+            using (var bg = new SolidBrush(BackColor)) g.FillRectangle(bg, 0, 0, w, h);
+
+            string t = Text ?? "";
+            if (t.Length == 0)
             {
-                int w = ClientSize.Width, h = ClientSize.Height;
-                if (w <= 0 || h <= 0) return;
-                // 系统蓝的唯一根治点：画之前把原生选区收掉，控件这一帧里没有选区可画
-                CollapseNativeSelection();
-                using (var bmp = new Bitmap(w, h, PixelFormat.Format32bppRgb))
+                SetCaretVisible(true);
+                if (!string.IsNullOrEmpty(_cue))
                 {
-                    using (var mg = Graphics.FromImage(bmp))
-                    {
-                        mg.Clear(BackColor);
-                        IntPtr mdc = mg.GetHdc();
-                        try { SendMessage(Handle, WM_PRINTCLIENT, mdc, (IntPtr)(PRF_CLIENT | PRF_ERASEBKGND)); }
-                        finally { mg.ReleaseHdc(mdc); }
-                    }
-                    using (var g = Graphics.FromHdc(hdc))
-                    {
-                        g.DrawImageUnscaled(bmp, 0, 0);
-                        // 最后一道：直接往窗口 DC 再落一次底和字。
-                        // 实测原生控件有时会无视我们给的内存 HDC、把带选区的自己画到窗口上，
-                        // 这一笔保证「最后落笔的是我们」。
-                        DrawBand(g);
-                    }
+                    var ck = TextInk.Measure(_cue, Font, h);
+                    int cy = (h - ck.Height) / 2 - ck.Top;
+                    TextRenderer.DrawText(g, _cue, Font, new Rectangle(2, cy, Math.Max(8, w - 4), h),
+                        Theme.Weak, TF | TextFormatFlags.EndEllipsis);
+                }
+                return;
+            }
+
+            // 纵向：字形墨迹居中（和全站文字同一把尺）
+            var ik = TextInk.Measure(t, Font, h);
+            int ty = (h - ik.Height) / 2 - ik.Top;
+
+            // 选中：只包住被选中的那几个字形，上下跟着墨迹
+            if (HasSelection)
+            {
+                int s0 = SelMin, e0 = Math.Min(SelMax, t.Length);
+                int x0 = XOf(s0), x1 = XOf(e0);
+                if (x1 > x0)
+                {
+                    using (var br = new SolidBrush(Blend(BackColor, Theme.Teal, 0.22)))
+                        g.FillRectangle(br, new Rectangle(x0, ty + ik.Top - 1, x1 - x0, ik.Height + 2));
                 }
             }
-            catch { }
-            finally { EndPaint(Handle, ref ps); }
-        }
+            SetCaretVisible(!HasSelection);
 
-        /// <summary>诊断（仅 TOOLBOX_SEL_DEBUG 指定文件时写）。</summary>
-        private void Diag(string msg)
-        {
-            try
+            // 横向：逐字按原生坐标落笔，插入符和字永远对得上
+            Color col = Enabled ? _ink : Theme.Weak;
+            for (int i = 0; i < t.Length; i++)
             {
-                string path = Environment.GetEnvironmentVariable("TOOLBOX_SEL_DEBUG");
-                if (string.IsNullOrEmpty(path)) return;
-                if (System.IO.File.Exists(path) && new System.IO.FileInfo(path).Length > 200000) return;
-                int raw = IsHandleCreated ? (int)SendMessage(Handle, EM_GETSEL, IntPtr.Zero, IntPtr.Zero) : -1;
-                System.IO.File.AppendAllText(path, string.Format("{0} text=[{1}] our={2}/{3} native={4}/{5}\r\n",
-                    msg, Text, _selStart, _selEnd, raw & 0xFFFF, (raw >> 16) & 0xFFFF));
+                int xi = XOf(i);
+                if (xi >= w) break;
+                if (xi + 40 < 0) continue;
+                TextRenderer.DrawText(g, t[i].ToString(), Font, new Rectangle(xi, ty, 40, h), col, TF);
             }
-            catch { }
         }
 
-        /// <summary>原生若有选区（WM_SETTEXT、双击、代码全选都会产生），先记成我们的，再收成折叠插入符。</summary>
-        private void CollapseNativeSelection()
+        private void SetCaretVisible(bool on)
         {
-            try
-            {
-                int raw = (int)SendMessage(Handle, EM_GETSEL, IntPtr.Zero, IntPtr.Zero);
-                int ns = raw & 0xFFFF, ne = (raw >> 16) & 0xFFFF;
-                if (ne <= ns) return;
-                if (!HasSelection) { _anchor = ns; _selStart = ns; _selEnd = ne; }
-                SendMessage(Handle, EM_SETSEL, (IntPtr)ne, (IntPtr)ne);
-            }
-            catch { }
-        }
-
-        private void DrawBand(Graphics g)
-        {
-            if (!HasSelection || string.IsNullOrEmpty(Text)) return;
-            int s0 = SelMin, e0 = Math.Min(SelMax, TextLength);
-            if (e0 <= s0 || s0 >= Text.Length) return;
-            int x0 = XOf(s0), x1 = XOf(e0);
-            if (x1 <= x0) return;
-
-            // 垂直按字形墨迹量（和全站文字居中同一把尺），上下各让 1px
-            var ink = TextInk.Measure(Text, Font, ClientSize.Height);
-            int y = Math.Max(0, ink.Top - 1);
-            int hh = Math.Min(ClientSize.Height - y, Math.Max(4, ink.Height + 2));
-            // 底色是不透明的「主题青 + 白」混色：原生这一帧里画的任何东西（含系统蓝、反白字）都被整块盖掉
-            Color mix = Blend(BackColor, Theme.Teal, 0.22);
-            using (var b = new SolidBrush(mix))
-                g.FillRectangle(b, new Rectangle(x0, y, x1 - x0, hh));
-            // 再把整串文字用原字色画上去：字色不变，和 Arous 一致
-            TextInk.DrawCentered(g, Text, Font, new Rectangle(1, 0, Math.Max(8, ClientSize.Width - 2), ClientSize.Height),
-                                 ForeColor, TextInk.Align.Left);
+            if (!IsHandleCreated) return;
+            if (on == !_caretHidden) return;
+            _caretHidden = !on;
+            try { if (on) ShowCaret(Handle); else HideCaret(Handle); } catch { }
         }
 
         private static Color Blend(Color back, Color fore, double a)
@@ -1098,6 +1096,7 @@ namespace Toolbox
             base.OnTextChanged(e);
             if (_selEnd > TextLength) _selEnd = TextLength;
             if (_selStart > TextLength) _selStart = TextLength;
+            CollapseNative();
             Invalidate();
         }
 
@@ -1131,6 +1130,8 @@ namespace Toolbox
                 SetCaretOnly(s);
             }
             base.OnKeyPress(e);
+            if (_selEnd > TextLength) _selEnd = TextLength;
+            Invalidate();
         }
 
         protected override void OnMouseDown(MouseEventArgs e)
@@ -1213,25 +1214,38 @@ namespace Toolbox
         {
             const int WM_KEYDOWN = 0x0100, WM_MOUSEMOVE = 0x0200, WM_RBUTTONDOWN = 0x0204,
                         WM_CONTEXTMENU = 0x007B, WM_PAINT = 0x000F, WM_ERASEBKGND = 0x0014,
-                        WM_LBUTTONDBLCLK = 0x0203;
+                        WM_PRINTCLIENT = 0x0318, WM_LBUTTONDBLCLK = 0x0203, WM_KILLFOCUS = 0x0008;
 
-            if (m.Msg == WM_PRINTCLIENT)
+            // 原生一律不画：两条绘制路径都截下来，改由我们自己落笔
+            if (m.Msg == WM_PAINT)
             {
-                // 关键：控件有时不是通过 WM_PAINT 出现在屏幕上，而是被父级/截图用 WM_PRINTCLIENT
-                // 画进它们自己的缓冲（RoundFrame 双缓冲、DrawToBitmap 都走这条）。
-                // 那条路以前直接交给系统，于是系统蓝就绕过了我们——现在这条也由我们接管。
-                CollapseNativeSelection();
-                base.WndProc(ref m);
-                try
-                {
-                    using (var g = Graphics.FromHdc(m.WParam)) DrawBand(g);
-                }
+                PAINTSTRUCT ps;
+                IntPtr hdc = BeginPaint(Handle, out ps);
+                try { using (var g = Graphics.FromHdc(hdc)) RenderTo(g); }
                 catch { }
+                finally { EndPaint(Handle, ref ps); }
                 return;
             }
-            if (m.Msg == WM_LBUTTONDBLCLK) return;                 // 交给 OnMouseDoubleClick
+            if (m.Msg == WM_PRINTCLIENT)
+            {
+                // 父级双缓冲 / 截图 PrintWindow 走这条，也必须是我们画
+                try { using (var g = Graphics.FromHdc(m.WParam)) RenderTo(g); } catch { }
+                m.Result = IntPtr.Zero;
+                return;
+            }
             if (m.Msg == WM_ERASEBKGND) { m.Result = (IntPtr)1; return; }
-            if (m.Msg == WM_PAINT) { PaintOnce(); return; }
+
+            if (m.Msg == WM_SETTEXT)
+            {
+                // 程序里给 Text 赋值时原生会自动"全选"，那正是系统蓝的老来源——落完立刻收掉
+                base.WndProc(ref m);
+                _selStart = _selEnd = _anchor = Math.Min(TextLength, Math.Max(0, TextLength));
+                SendMessage(Handle, EM_SETSEL, (IntPtr)TextLength, (IntPtr)TextLength);
+                Invalidate();
+                return;
+            }
+            if (m.Msg == WM_KILLFOCUS) { SetCaretVisible(true); }
+            if (m.Msg == WM_LBUTTONDBLCLK) return;                 // 交给 OnMouseDoubleClick
             if (m.Msg == WM_MOUSEMOVE && (ModifierKeys & Keys.LButton) != 0)
             {
                 if (_dragging)
