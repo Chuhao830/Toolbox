@@ -1191,7 +1191,7 @@ namespace Toolbox
                 h = Math.Min(ClientSize.Height - y, lineH);
             }
 
-            using (var b = new SolidBrush(Color.FromArgb(150, Theme.Teal)))
+            using (var b = new SolidBrush(Color.FromArgb(64, Theme.Teal)))
                 g.FillRectangle(b, new Rectangle(x0, y, x1 - x0, h));
         }
 
@@ -1239,25 +1239,38 @@ namespace Toolbox
             return true;
         }
 
-        /// <summary>把一段（原生被画成系统蓝的）文字整行重画：底色 → 主题青条 → 自己的字（墨迹居中）。</summary>
+        /// <summary>
+        /// 把一段（原生被画成系统蓝的）文字整行重画：底色 → 主题青条 → 原来的字色。
+        /// 垂直方向以「原生自己那一行」为基准居中，重画后字不会跳位；水平方向按字符前缀宽度定位。
+        /// </summary>
         private void RepaintRowOpaque(Graphics mg, Rectangle nativeRect)
         {
             int w = ClientSize.Width, h = ClientSize.Height;
-            int top = Math.Max(0, Math.Min(nativeRect.Top, nativeRect.Bottom) - 6);
-            int bot = Math.Min(h, Math.Max(nativeRect.Top, nativeRect.Bottom) + 6);
+            int top = Math.Max(0, nativeRect.Top - 3);
+            int bot = Math.Min(h, nativeRect.Bottom + 3);
             using (var b = new SolidBrush(BackColor))
                 mg.FillRectangle(b, new Rectangle(0, top, w, Math.Max(1, bot - top)));
 
-            var ink = TextInk.Measure(Text, Font, h);
-            int bandTop = Math.Max(0, (h - ink.Height) / 2 - 1);
-            int bandH = Math.Min(h - bandTop, ink.Height + 2);
+            var box = new Rectangle(1, Math.Max(0, nativeRect.Top), Math.Max(8, w - 2), Math.Max(1, nativeRect.Height));
+            var ink = TextInk.Measure(Text, Font, box.Height);
+            int bandTop = box.Y + Math.Max(0, (box.Height - ink.Height) / 2);
+            int bandH = Math.Min(h - bandTop, Math.Max(1, ink.Height));
             int x0 = LeftOfIndex(Math.Max(0, SelMin)) + 1;
             int x1 = LeftOfIndex(Math.Max(SelMin, SelMax)) + 1;
             if (x1 <= x0) x1 = x0 + 4;
-            using (var b = new SolidBrush(Color.FromArgb(150, Theme.Teal)))
-                mg.FillRectangle(b, new Rectangle(x0, bandTop, Math.Max(1, x1 - x0), bandH));
-            TextInk.DrawCentered(mg, Text, Font, new Rectangle(1, 0, Math.Max(8, w - 2), h),
-                                 ForeColor, TextInk.Align.Left);
+            using (var b = new SolidBrush(Color.FromArgb(64, Theme.Teal)))
+                mg.FillRectangle(b, new Rectangle(x0, bandTop, Math.Max(1, x1 - x0), Math.Max(1, bandH)));
+            TextInk.DrawCentered(mg, Text, Font, box, ForeColor, TextInk.Align.Left);
+
+            // 诊断：为什么原生会画出系统蓝（EM_GETSEL 当时报的是什么）
+            try
+            {
+                int raw = (int)SendMessage(Handle, EM_GETSEL, IntPtr.Zero, IntPtr.Zero);
+                System.IO.File.AppendAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "toolbox_sel.log"),
+                    string.Format("text=[{0}] nativeRect={1} EM_GETSEL={2}/{3} ourSel={4}/{5}\r\n",
+                        Text, nativeRect, raw & 0xFFFF, (raw >> 16) & 0xFFFF, SelMin, SelMax));
+            }
+            catch { }
         }
 
         /// <summary>某个字符下标在控件里的左边界像素（按同字体同 flags 量前缀宽度）。</summary>

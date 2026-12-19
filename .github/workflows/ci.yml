@@ -979,6 +979,7 @@ jobs:
                       Start-Sleep -Milliseconds 700
                       Save-Shot2 $p4 "u_53_native_sel_unit"
                       Write-Host "user-size shot u_53_native_sel_unit saved"
+                      try { Copy-Item "$env:TEMP\toolbox_sel.log" ".build/shots/sel_debug.txt" -Force } catch { $_.Exception.Message | Out-File ".build/shots/sel_debug.txt" }
                     } catch { Write-Host ("native sel unit shot failed: $_") }
                   }
                 } catch { Write-Host ("unit copy tip shot failed: $_") }
