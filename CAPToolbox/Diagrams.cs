@@ -302,12 +302,8 @@ namespace Toolbox
         }
         private static void RotText(Graphics g, string t, Font f, Brush b, float cx, float cy, float deg)
         {
-            var st = g.Save();
-            g.TranslateTransform(cx, cy);
-            g.RotateTransform(deg);
-            var sz = g.MeasureString(t, f);
-            g.DrawString(t, f, b, -sz.Width / 2, -sz.Height / 2);
-            g.Restore(st);
+            // v1.5.57：GDI 不能旋转文字，改为「ClearType 画到位图 → 旋转贴回」，观感与旁边直排字一致
+            TextBmp.Draw(g, t, f, b.Col(), Color.FromArgb(0xFC, 0xFE, 0xFE), cx, cy, deg);
         }
         private void DrawHint(Graphics g, string t)
         {
@@ -385,12 +381,8 @@ namespace Toolbox
             DrawArrow(g, p, c, ang);
             DrawArrow(g, p, a, ang + (float)Math.PI);
             var lp = labelPos ?? new PointF((a.X + c.X) / 2, (a.Y + c.Y) / 2 - 8);
-            var st = g.Save();
-            g.TranslateTransform(lp.X, lp.Y);
-            if (angle != 0) g.RotateTransform(angle);
-            var sz = g.MeasureString(label, f);
-            g.DrawString(label, f, b, -sz.Width / 2, -sz.Height / 2);
-            g.Restore(st);
+            // v1.5.57：尺寸线标签同样改走「位图 + 旋转」，角度 0 时也走 ClearType
+            TextBmp.Draw(g, label, f, b.Col(), BackColor, lp.X, lp.Y, angle);
         }
         private void DrawArrow(Graphics g, Pen p, PointF tip, float ang)
         {

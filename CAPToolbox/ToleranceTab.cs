@@ -938,7 +938,35 @@ namespace Toolbox
             g.ScaleTransform(sx, sy);
             var txt = new TextLayer(g, sx, sy, ox, oy);   // v1.5.56：文字统一走 GDI 清晰化
 
-            using (var f = new Font("Segoe UI", 15f, FontStyle.Bold, GraphicsUnit.Pixel))   // v1.5.53：格子代号加粗
+            // v1.5.57（用户：格子网格一点不动、全矩阵一个字号，实在放不下可适当缩小）：
+            // 网格/列宽/行高/间距一律不动，只在「15px 塞不下最宽代号」时把整块矩阵统一降到能装下的最大字号，
+            // 保证全矩阵一个字号、同一个格子左右各留 3px、文字既不越界也不裁字。
+            int px15 = (int)Math.Round(15f * sy);
+            int availPx = (int)Math.Round(CW * sx) - 6;
+            int usePx = px15;
+            for (; usePx > 10; usePx--)
+            {
+                bool fit = true;
+                using (var tf = new Font("Segoe UI", usePx, FontStyle.Bold, GraphicsUnit.Pixel))
+                {
+                    foreach (var c0 in ActiveCols())
+                    {
+                        for (int gr0 = c0.G0; gr0 <= c0.G1 && fit; gr0++)
+                        {
+                            string cd = (Hole ? c0.L.ToUpperInvariant() : c0.L) + gr0.ToString(CultureInfo.InvariantCulture);
+                            var m = TextRenderer.MeasureText(cd, tf, Size.Empty,
+                                TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
+                            if (m.Width > availPx) fit = false;
+                        }
+                        if (!fit) break;
+                    }
+                }
+                if (fit) break;
+            }
+            if (usePx < 10) usePx = 10;
+            float cellPx = usePx / sy;
+
+            using (var f = new Font("Segoe UI", cellPx, FontStyle.Bold, GraphicsUnit.Pixel))   // v1.5.53：格子代号加粗
             using (var sfCell = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
             using (var penBorder = new Pen(Color.FromArgb(0xC7, 0xD0, 0xD4), 1f / scale))
             using (var penSel = new Pen(Theme.TealDark, 2.5f / scale))

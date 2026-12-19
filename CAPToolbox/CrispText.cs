@@ -108,8 +108,22 @@ namespace Toolbox
                         else if (it.Align == StringAlignment.Far) flags |= TextFormatFlags.Right;
                         else flags |= TextFormatFlags.Left;
                     }
-                    // 文字比矩形宽时允许溢出而不是裁掉（与原 DrawString 行为一致）
-                    if (!multi) r.Width += 8;
+                    // v1.5.57（用户：字没居中 也超边界）：原实现只把右边加宽 8px，
+                    // 居中文字被整体右推 4px、右对齐文字右移 8px，窄格还会顶出边框。
+                    // 改为按实测字宽「朝对齐的反方向」补足，矩形始终以原中心为准，不裁也不偏。
+                    if (!multi)
+                    {
+                        var sz = TextRenderer.MeasureText(it.S, f, Size.Empty,
+                            TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
+                        int need = sz.Width + 2;
+                        if (need > r.Width)
+                        {
+                            int grow = need - r.Width;
+                            if (it.Align == StringAlignment.Center) { r.X -= grow / 2; r.Width = need; }
+                            else if (it.Align == StringAlignment.Far) { r.X -= grow; r.Width = need; }
+                            else { r.Width = need; }
+                        }
+                    }
 
                     TextRenderer.DrawText(_g, it.S, f, r, it.Color, flags);
                 }
@@ -118,9 +132,56 @@ namespace Toolbox
         }
     }
 
-    internal static class BrushExt
+    /// <summary>
+    /// v1.5.57：旋转文字清晰化。GDI（TextRenderer）不支持旋转，所以先把字用 ClearType 画到一张不透明小位图，
+    /// 再按角度贴回——90° 整数倍用最近邻旋转（像素级无损），其它角度用双三次插值（柔边但远好于灰度抗锯齿）。
+    /// </summary>
+    internal static class TextBmp
     {
-        public static Color Col(this Brush b)
+        public static void Draw(Graphics g, string s, Font f, Color fg, Color bg, float cx, float cy, float deg)
+        {
+            if (string.IsNullOrEmpty(s) || f == null) return;
+            var m = g.Transform;
+            float sx = (float)Math.Sqrt(Math.Abs(m.Elements[0] * m.Elements[3] - m.Elements[1] * m.Elements[2]));
+            if (sx <= 0.01f) sx = 1f;
+            float px = (f.Unit == GraphicsUnit.Point ? f.Size * g.DpiY / 72f : f.Size) * sx;
+            if (px < 6f) px = 6f;
+
+            using (var ff = new Font(f.FontFamily, (float)Math.Round(px), f.Style, GraphicsUnit.Pixel))
+            {
+                var sz = TextRenderer.MeasureText(s, ff, Size.Empty,
+                    TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
+                int w = Math.Max(1, sz.Width);
+                int h = Math.Max(1, sz.Height + 2);
+                using (var bmp = new Bitmap(w, h))
+                {
+                    using (var gg = Graphics.FromImage(bmp))
+                    {
+                        gg.Clear(bg);
+                        gg.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+                        TextRenderer.DrawText(gg, s, ff, new Rectangle(0, 1, w, h - 2), fg,
+                            TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix |
+                            TextFormatFlags.SingleLine | TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+                    }
+                    // 位图按屏幕像素制作，回到当前（可能已缩放/平移的）设计坐标系
+                    float dw = w / sx, dh = h / sx;
+                    var st = g.Save();
+                    g.TranslateTransform(cx, cy);
+                    if (deg != 0f) g.RotateTransform(deg);
+                    float a = Math.Abs(deg) % 180f;
+                    g.InterpolationMode = (a < 0.5f || Math.Abs(a - 90f) < 0.5f || Math.Abs(a - 180f) < 0.5f)
+                        ? System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor
+                        : System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                    g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
+                    g.DrawImage(bmp, new RectangleF(-dw / 2f, -dh / 2f, dw, dh));
+                    g.Restore(st);
+                }
+            }
+        }
+    }
+
+    internal static class BrushExt
+    {        public static Color Col(this Brush b)
         {
             var sb = b as SolidBrush;
             return sb != null ? sb.Color : Color.Black;

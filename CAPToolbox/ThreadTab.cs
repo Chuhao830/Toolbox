@@ -279,11 +279,48 @@ namespace Toolbox
             host.Controls.Add(tableCard);
         }
 
+        /// <summary>
+        /// v1.5.57：带「淡色角标」的单元格。数值照常居中，编号右上角跟一个更小、更淡的标记（如 *），
+        /// 用来自证「这个数字是行业通用值、不是标准原文值」，又不抢数值本身的视觉重量。
+        /// </summary>
+        private class FaintCell : Label
+        {
+            public string FaintMark = "";
+            public Font MarkFont;
+            public Color MarkColor = Theme.Weak;
+
+            public FaintCell()
+            {
+                SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
+                         ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+                DoubleBuffered = true;
+            }
+
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                if (string.IsNullOrEmpty(FaintMark) || MarkFont == null)
+                {
+                    base.OnPaint(e);
+                    return;
+                }
+                e.Graphics.Clear(BackColor);
+                const TextFormatFlags fl = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix |
+                                           TextFormatFlags.SingleLine | TextFormatFlags.NoClipping;
+                var sv = TextRenderer.MeasureText(Text, Font, Size.Empty, fl);
+                var sm = TextRenderer.MeasureText(FaintMark, MarkFont, Size.Empty, fl);
+                int total = sv.Width + sm.Width - 1;
+                int x = (Width - total) / 2;
+                int yv = (Height - sv.Height) / 2;
+                TextRenderer.DrawText(e.Graphics, Text, Font, new Point(x, yv), ForeColor, fl);
+                TextRenderer.DrawText(e.Graphics, FaintMark, MarkFont, new Point(x + sv.Width - 1, yv - 1), MarkColor, fl);
+            }
+        }
+
         private Label Cell(string text, Font f, Color fg, Color bg, ContentAlignment align = ContentAlignment.MiddleCenter)
         {
             // v1.5.2：不再自绘边框（相邻矩形重叠会发灰/粗细不一）；
             // 统一由 dimTlp 黑底 + 单元格左上 1px Margin 透出均匀、锐利的 1px 纯黑网格线。
-            var lab = new Label
+            var lab = new FaintCell
             {
                 Text = text, Font = f, ForeColor = fg, BackColor = bg,
                 Dock = DockStyle.Fill, TextAlign = align,
@@ -293,18 +330,38 @@ namespace Toolbox
             return lab;
         }
 
-        private void FillDimTable(ThreadSpec s)
+        /// <summary>给单元格挂/摘淡色角标（null 或空串表示摘除）。</summary>
+        private static void SetMark(Label cell, string mark, Font f)
         {
+            var fc = cell as FaintCell;
+            if (fc == null) return;
+            fc.MarkFont = f;
+            fc.FaintMark = mark ?? "";
+            fc.Invalidate();
+        }
+
+        private void FillDimTable(ThreadSpec s)
+        {            
             if (_dimCells == null) return;
             _dimCells[0, 0].Text = "公称尺寸 M×螺距 P";
             _dimCells[1, 0].Text = "大径 D = d";
             _dimCells[2, 0].Text = "中径 D2 = d2";
             _dimCells[3, 0].Text = "小径 D1 = d1";
 
-            _dimCells[0, 1].Text = s.Designation;
+            // v1.5.57（用户：E11 的两个数字后面加一个很淡的 *）：
+            // E11 的螺距 1.0 与灯口小径 9.60 属行业通用值（GB/T 1406.1-2008 活页原文需付费），
+            // 所以第一列把螺距显式带出来（原来只显示 "E11"，P 根本看不见），两位数字各带一个淡色角标。
+            bool e11 = string.Equals(s.Designation, "E11", StringComparison.OrdinalIgnoreCase);
+            _dimCells[0, 1].Text = e11 && s.Pitch.HasValue
+                ? s.Designation + "×" + s.Pitch.Value.ToString("0.###", CultureInfo.InvariantCulture)
+                : s.Designation;
             _dimCells[1, 1].Text = V(s.Major);
             _dimCells[2, 1].Text = V(s.PitchDia);
             _dimCells[3, 1].Text = V(s.Minor);
+
+            var fMark = Theme.F(7.5f, FontStyle.Bold);
+            SetMark(_dimCells[0, 1], e11 ? "*" : null, fMark);
+            SetMark(_dimCells[3, 1], e11 ? "*" : null, fMark);
 
             _dimCells[0, 2].Text = "最小底孔径（咬合率）";
             _dimCells[1, 2].Text = "最大底孔径 ISO（咬合率）";   // 跨 3 列的同一控件
@@ -522,6 +579,9 @@ namespace Toolbox
                 note += "　＊带 * 的底孔径为按公制 ISO 咬合率（83% / 77.5% / 73.5%）推算的参考值。";
             if ((s.TapExtra ?? "").Contains("计算值"))
                 note += "　＊标准径为计算值（75% 咬合率）。";
+            // v1.5.57：E11 的淡色角标说明
+            if (string.Equals(s.Designation, "E11", StringComparison.OrdinalIgnoreCase))
+                note += "　＊带 * 的螺距与小径为行业通用值，GB/T 1406.1-2008 活页原文需付费，未逐字核对。";
             lblNote.Text = note;
         }
 
