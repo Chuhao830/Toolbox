@@ -1779,13 +1779,16 @@ namespace Toolbox
                     // v1.5.51（用户：点选后数字往上移动）：空闲态必须和编辑态用**同一套基线**。
                     // 编辑态是 PlainBox：按字体行（参照串「国H0」）居中、画在自己的 Bounds 里；
                     // 这里就照它的 Bounds 与算法把数字画在同一像素位置，两态零位移。
-                    int eh = _edit.Height > 2 ? _edit.Height : EditHeight;
-                    int etop = _edit.Top;
-                    int ex0 = _edit.Left;
+                    // 注意：不能读 _edit.Left——首帧布局前它的 Bounds 还是 0，数字会画到标签上（CI 实测踩过）。
+                    // X 一律用 _valX（与 SyncEditBounds 同一个源），纵向用编辑框真实高度与 Top（已按系统钳制居中）。
+                    int ex0 = Math.Max(0, (int)Math.Round(_valX)) + EditDx;
+                    int eh = _edit.Height > 2 ? _edit.Height : 20;
+                    int etop = _edit.Height > 2 ? _edit.Top : (EditHeight - eh) / 2;
                     var rik = TextInk.Measure("国H0", fVal, eh);
                     int rty = etop + (eh - rik.Height) / 2 - rik.Top;
+                    int dw = Math.Max(_boxW, _valW + 24) + 8;
                     TextRenderer.DrawText(g, val, fVal,
-                        new Rectangle(ex0 + 1, rty, _boxW + 8, eh), Theme.Ink,
+                        new Rectangle(ex0 + 1, rty, dw, eh), Theme.Ink,
                         TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.SingleLine |
                         TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
 
