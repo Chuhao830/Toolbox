@@ -14,7 +14,7 @@ namespace Toolbox
     public class InsertTab : UserControl
     {
         private ComboBox _cbType;
-        private TextBox _txt;
+        private PlainBox _txt;
         private InsertGridBox _grid;
         private Label _foot;
         private TipBar _tip;
@@ -22,8 +22,7 @@ namespace Toolbox
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wp, string lp);
         private const int EM_SETCUEBANNER = 0x1501;
-        private static void SetCue(TextBox tb, string cue)
-            => SendMessage(tb.Handle, EM_SETCUEBANNER, (IntPtr)1, cue);
+        private static void SetCue(Control tb, string cue) => PlainBox.SetCue(tb, cue);
 
         public InsertTab()
         {

@@ -635,7 +635,7 @@ namespace Toolbox
         }
 
         // ===================== 工具 =====================
-        internal static double ParseNominal(TextBox tb, double fallback)
+        internal static double ParseNominal(PlainBox tb, double fallback)
         {
             if (tb != null && double.TryParse(tb.Text.Trim(), NumberStyles.Any, CultureInfo.InvariantCulture, out double v) && v > 0)
                 return v;
@@ -1515,7 +1515,7 @@ namespace Toolbox
     /// </summary>
     internal class NominalField : Control
     {
-        private readonly TextBox _edit;
+        private readonly PlainBox _edit;
         private bool _editing;
         private string _beginText = "100";
         private RectangleF _valueRect;
@@ -1525,7 +1525,7 @@ namespace Toolbox
         public event EventHandler Changed;
 
         /// <summary>内部编辑框（数据载体，隐藏时 Text 仍可读）。</summary>
-        public TextBox EditBox => _edit;
+        public PlainBox EditBox => _edit;
 
         /// <summary>解析后的公称尺寸；非法/非正回退 100（与 ParseNominal 同口径）。</summary>
         public double Value => ToleranceTab.ParseNominal(_edit, 100.0);

@@ -136,7 +136,7 @@ namespace Toolbox
         private bool _sync;                // 防止双栏互相触发
         private UnitGridBox _grid;
         private UnitChipBar _chips;
-        private TextBox _txtA, _txtB;
+        private PlainBox _txtA, _txtB;
         private ComboBox _cbA, _cbB;
         private TipBar _tip;
         private Panel _conv, _paneA, _paneB;
@@ -252,7 +252,7 @@ namespace Toolbox
             };
         }
 
-        private Panel MakePane(Panel host, string caption, out TextBox txt, out ComboBox cb)
+        private Panel MakePane(Panel host, string caption, out PlainBox txt, out ComboBox cb)
         {
             var pane = new Panel { BackColor = Color.White };
             var lab = new Label { Text = caption, Left = 2, Top = 0, AutoSize = true, Font = Theme.F(9.3f, FontStyle.Bold), ForeColor = Theme.Sub };

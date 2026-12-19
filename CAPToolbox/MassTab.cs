@@ -13,11 +13,11 @@ namespace Toolbox
     public class MassTab : UserControl
     {
         private ComboBox cbShape, cbMat, cbDenUnit, cbPriceUnit;
-        private TextBox txtDensity, txtQty, txtPrice, txtSpec;
+        private PlainBox txtDensity, txtQty, txtPrice, txtSpec;
         private System.Windows.Forms.Timer _specTimer;   // 识别框防抖：边打边识别
         private Button btnCustomMat;
         private TipBar _tip;
-        private readonly List<TextBox> _dimBoxes = new List<TextBox>();
+        private readonly List<PlainBox> _dimBoxes = new List<PlainBox>();
         private readonly List<ComboBox> _dimUnits = new List<ComboBox>();
         private Panel dimHost;
         private MassShapeBox diagram;
@@ -271,7 +271,7 @@ namespace Toolbox
         [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
         private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wp, string lp);
         private const int EM_SETCUEBANNER = 0x1501;
-        private static void SetCue(TextBox tb, string cue) => SendMessage(tb.Handle, EM_SETCUEBANNER, (IntPtr)1, cue);
+        private static void SetCue(Control tb, string cue) => PlainBox.SetCue(tb, cue);
 
         // 左表单行：图标(26) + 标签(60,宽78) + 控件宿主(149,宽301)；返回下一 y
         private int AddRow(Control parent, int y, string label, GlyphKind icon, out Panel host)
@@ -511,7 +511,7 @@ namespace Toolbox
     /// <summary>自定义材质弹窗：名称 + 密度（g/cm³），与主界面同一套留白与按钮语言。</summary>
     internal class CustomMaterialDialog : Form
     {
-        private readonly TextBox _tbName, _tbDen;
+        private readonly PlainBox _tbName, _tbDen;
         public string MatName { get { return (_tbName.Text ?? "").Trim(); } }
         public double Density
         {
