@@ -1020,19 +1020,6 @@ namespace Toolbox
                         IntPtr mdc = mg.GetHdc();
                         try { SendMessage(Handle, WM_PRINTCLIENT, mdc, (IntPtr)(PRF_CLIENT | PRF_ERASEBKGND)); }
                         finally { mg.ReleaseHdc(mdc); }
-                        int blueCnt = 0;
-                        try
-                        {
-                            for (int yy = 0; yy < bmp.Height; yy++)
-                                for (int xx = 0; xx < bmp.Width; xx++)
-                                {
-                                    var c0 = bmp.GetPixel(xx, yy);
-                                    if (c0.R < 40 && c0.G > 90 && c0.G < 150 && c0.B > 190) blueCnt++;
-                                }
-                        }
-                        catch { }
-                        Diag("afterprint blue=" + blueCnt);
-                        DrawBand(mg);
                     }
                     using (var g = Graphics.FromHdc(hdc)) g.DrawImageUnscaled(bmp, 0, 0);
                 }
@@ -1210,6 +1197,20 @@ namespace Toolbox
                         WM_CONTEXTMENU = 0x007B, WM_PAINT = 0x000F, WM_ERASEBKGND = 0x0014,
                         WM_LBUTTONDBLCLK = 0x0203;
 
+            if (m.Msg == WM_PRINTCLIENT)
+            {
+                // 关键：控件有时不是通过 WM_PAINT 出现在屏幕上，而是被父级/截图用 WM_PRINTCLIENT
+                // 画进它们自己的缓冲（RoundFrame 双缓冲、DrawToBitmap 都走这条）。
+                // 那条路以前直接交给系统，于是系统蓝就绕过了我们——现在这条也由我们接管。
+                CollapseNativeSelection();
+                base.WndProc(ref m);
+                try
+                {
+                    using (var g = Graphics.FromHdc(m.WParam)) DrawBand(g);
+                }
+                catch { }
+                return;
+            }
             if (m.Msg == WM_LBUTTONDBLCLK) return;                 // 交给 OnMouseDoubleClick
             if (m.Msg == WM_ERASEBKGND) { m.Result = (IntPtr)1; return; }
             if (m.Msg == WM_PAINT) { PaintOnce(); return; }
