@@ -1020,7 +1020,11 @@ namespace Toolbox
                         try { SendMessage(Handle, WM_PRINTCLIENT, mdc, (IntPtr)(PRF_CLIENT | PRF_ERASEBKGND)); }
                         finally { mg.ReleaseHdc(mdc); }
                     }
-                    using (var g = Graphics.FromHdc(hdc)) g.DrawImageUnscaled(bmp, 0, 0);
+                    using (var g = Graphics.FromHdc(hdc))
+                    {
+                        g.DrawImageUnscaled(bmp, 0, 0);
+                        using (var mk = new SolidBrush(Color.Magenta)) g.FillRectangle(mk, 0, 0, 2, 2);
+                    }
                 }
             }
             catch { }
