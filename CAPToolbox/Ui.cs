@@ -1003,7 +1003,6 @@ namespace Toolbox
         // ---------- 绘制：控件自己画字，我只在后面补一条淡底 ----------
         private void PaintOnce()
         {
-            Diag("paint enter");
             PAINTSTRUCT ps;
             IntPtr hdc = BeginPaint(Handle, out ps);
             try
@@ -1024,9 +1023,8 @@ namespace Toolbox
                     using (var g = Graphics.FromHdc(hdc)) g.DrawImageUnscaled(bmp, 0, 0);
                 }
             }
-            catch (Exception ex) { Diag("paint EX " + ex.GetType().Name + " " + ex.Message); }
+            catch { }
             finally { EndPaint(Handle, ref ps); }
-            Diag("paint done");
         }
 
         /// <summary>诊断（仅 TOOLBOX_SEL_DEBUG 指定文件时写）。</summary>
@@ -1070,8 +1068,21 @@ namespace Toolbox
             var ink = TextInk.Measure(Text, Font, ClientSize.Height);
             int y = Math.Max(0, ink.Top - 1);
             int hh = Math.Min(ClientSize.Height - y, Math.Max(4, ink.Height + 2));
-            using (var b = new SolidBrush(BandColor))
+            // 底色是不透明的「主题青 + 白」混色：原生这一帧里画的任何东西（含系统蓝、反白字）都被整块盖掉
+            Color mix = Blend(BackColor, Theme.Teal, 0.22);
+            using (var b = new SolidBrush(mix))
                 g.FillRectangle(b, new Rectangle(x0, y, x1 - x0, hh));
+            // 再把整串文字用原字色画上去：字色不变，和 Arous 一致
+            TextInk.DrawCentered(g, Text, Font, new Rectangle(1, 0, Math.Max(8, ClientSize.Width - 2), ClientSize.Height),
+                                 ForeColor, TextInk.Align.Left);
+        }
+
+        private static Color Blend(Color back, Color fore, double a)
+        {
+            return Color.FromArgb(
+                (int)Math.Round(back.R * (1 - a) + fore.R * a),
+                (int)Math.Round(back.G * (1 - a) + fore.G * a),
+                (int)Math.Round(back.B * (1 - a) + fore.B * a));
         }
 
         // ---------- 交互 ----------
@@ -1197,8 +1208,6 @@ namespace Toolbox
                         WM_CONTEXTMENU = 0x007B, WM_PAINT = 0x000F, WM_ERASEBKGND = 0x0014,
                         WM_LBUTTONDBLCLK = 0x0203;
 
-            if (m.Msg != 0x000F && m.Msg != 0x0318 && m.Msg != 0x0014 && m.Msg != 0x0084)
-                Diag(string.Format("msg 0x{0:X} w={1} l={2}", m.Msg, m.WParam.ToInt64(), m.LParam.ToInt64()));
             if (m.Msg == WM_PRINTCLIENT)
             {
                 // 关键：控件有时不是通过 WM_PAINT 出现在屏幕上，而是被父级/截图用 WM_PRINTCLIENT
