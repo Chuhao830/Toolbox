@@ -103,7 +103,8 @@ namespace Toolbox
         public static void Calc55(double d, double p, out double d2, out double d1)
         {
             d2 = d - 0.6403270430 * p;
-            d1 = d - 1.0160437016 * p;
+            // v1.5.54（BS 84 核对）：惠氏 55° 牙深 2×(2/3·H)=1.280654P，原 1.01604P 是小径偏大 0.17~1.49mm 的根因
+            d1 = d - 1.2806543067 * p;
         }
 
         // ======================================================================
@@ -589,9 +590,11 @@ namespace Toolbox
             };
             foreach (var r in tr)
             {
-                double ac = r.p <= 2 ? 0.25 : r.p <= 6 ? 0.5 : r.p <= 10 ? 1.0 : 1.0;
+                // v1.5.54（GB/T 5796.1 表 1 核对）：ac = 0.15(P1.5) / 0.25(P2~5) / 0.5(P6~12) / 1.0(P14~44)
+                double ac = r.p <= 1.5 ? 0.15 : r.p <= 5 ? 0.25 : r.p <= 12 ? 0.5 : 1.0;
                 double d2 = r.d - 0.5 * r.p;
-                double d1 = r.d - r.p - 2 * ac;
+                // 内螺纹小径 D1 = D4 − 2H4 = d − P（原来是 d − P − 2ac，等于把 ac 减了两次，偏小 0.5~2.0mm）
+                double d1 = r.d - r.p;
                 double d4 = r.d + 2 * ac;
                 l.Add(new ThreadSpec
                 {
@@ -626,8 +629,10 @@ namespace Toolbox
         {
             var l = new List<ThreadSpec>();
             string cat = Categories[6];
-            l.Add(new ThreadSpec { Category = cat, Group = "PCO 28mm 饮料瓶口", Designation = "PCO 1810", Major = 18.10, Pitch = 1.25, PitchDia = 17.475, Minor = 16.85, Profile = 4, Note = "顶径 Ø18.10±0.15；颈高 12.20±0.20；牙深 1.25；支撑环 Ø24.20±0.15；底倒角 10°。老式碳酸饮料瓶口" });
-            l.Add(new ThreadSpec { Category = cat, Group = "PCO 28mm 饮料瓶口", Designation = "PCO 1881", Major = 18.81, Pitch = 1.25, PitchDia = 18.185, Minor = 17.56, Profile = 4, Note = "顶径 Ø18.81±0.15；颈高 13.10±0.20；牙深 1.25；支撑环 Ø25.10±0.15；底倒角 10°。轻量化瓶口" });
+            // v1.5.54（GB/T 17876-2010 附录 A + ISBT 规格核对）：原「大径」填成瓶口内径 18.10/18.81，
+            // 实际应按螺纹直径 T 填；瓶口为模具成型，中径取 (T+E)/2、小径取 E（螺纹根部直径）。
+            l.Add(new ThreadSpec { Category = cat, Group = "PCO 28mm 饮料瓶口", Designation = "PCO 1810", Major = 27.43, Pitch = 3.18, PitchDia = 26.185, Minor = 24.94, Profile = 4, Note = "老式碳酸瓶口（PCO 28）：螺纹直径 T=Ø27.43±0.13，瓶口直径 E=Ø24.94±0.13，螺距 3.18，锁环 A=Ø27.97，支撑环 Z=Ø33.0，瓶口高 X=17.0" });
+            l.Add(new ThreadSpec { Category = cat, Group = "PCO 28mm 饮料瓶口", Designation = "PCO 1881", Major = 27.40, Pitch = 2.70, PitchDia = 26.17, Minor = 24.94, Profile = 4, Note = "轻量化瓶口：螺纹直径 T=Ø27.40±0.13，瓶口直径 E=Ø24.94±0.13，螺距 2.70，锁环 A=Ø28.00±0.15，支撑环 Z=Ø33.00±0.15，锁环高 D=11.20，瓶口高 X=17.00（GB/T 17876-2010 表 A.2）" });
             l.Add(new ThreadSpec { Category = cat, Group = "PCO 28mm 饮料瓶口", Designation = "28-410 BPF", Major = 28.0, Pitch = 1.5, PitchDia = 27.25, Minor = 26.5, Profile = 4, Note = "28mm 口径，410 系列（中高约 1.5 圈），泵头/翻盖常用" });
             l.Add(new ThreadSpec { Category = cat, Group = "PCO 其他", Designation = "26/22", Major = 26.0, Pitch = 1.5, PitchDia = 25.25, Minor = 24.5, Profile = 4, Note = "26mm 口径、22mm 颈高，矿泉水/饮料瓶" });
             l.Add(new ThreadSpec { Category = cat, Group = "PCO 其他", Designation = "30/25", Major = 30.0, Pitch = 1.5, PitchDia = 29.25, Minor = 28.5, Profile = 4, Note = "30mm 口径、25mm 颈高，宽口饮料瓶" });
