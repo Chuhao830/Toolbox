@@ -790,6 +790,7 @@ jobs:
             '{"RadiusMode":"round"}' | Set-Content -Path $cfg4 -Encoding UTF8
             $env:NOM_DEBUG = (Join-Path (Get-Location) ".build/shots/nom_debug.txt")
             $env:BOLT_DEBUG = (Join-Path (Get-Location) ".build/shots/bolt_debug.txt")   # v1.5.22：表格宽度诊断   # 公称尺寸框几何诊断（App 只在该变量存在时写日志）
+            $env:TOOLBOX_FIELD_TEST = (Join-Path (Get-Location) ".build/shots/field_test.txt")   # v1.5.49：自绘输入框打字链路自测
             $p4 = Start-Process -FilePath $exe -PassThru -ArgumentList "--shot-w=1266","--shot-h=833","--shot-tip","--shot-profiles=.build/shots"
             Start-Sleep -Seconds 16
             Save-Shot2 $p4 "u_00_tolerance"

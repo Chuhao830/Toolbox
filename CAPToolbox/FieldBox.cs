@@ -583,6 +583,21 @@ namespace Toolbox
                 case WM_ERASEBKGND:
                     m.Result = (IntPtr)1;
                     return;
+                case WM_CHAR:
+                    {
+                        // 真实打字走 WinForms 的 ProcessKeyMessage → OnKeyPress，不会到这里；
+                        // 这里是给「直接 SendMessage(WM_CHAR)」的自动化留的通路。
+                        char c1 = (char)((int)m.WParam & 0xFFFF);
+                        OnKeyPress(new KeyPressEventArgs(c1) { Handled = false });
+                        m.Result = IntPtr.Zero;
+                        return;
+                    }
+                case 0x0100:   // WM_KEYDOWN（同上：直接投递时才有）
+                    {
+                        OnKeyDown(new KeyEventArgs((Keys)((int)m.WParam & 0xFFFF)));
+                        m.Result = IntPtr.Zero;
+                        return;
+                    }
                 case WM_IME_CHAR:
                     {
                         if (!_readOnly && Enabled)

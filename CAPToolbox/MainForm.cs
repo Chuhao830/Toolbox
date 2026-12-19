@@ -164,10 +164,61 @@ namespace Toolbox
             try { Theme.ApplyRadius(this); } catch { }
         }
 
+        /// <summary>
+        /// CI 自测钩子（环境变量 TOOLBOX_FIELD_TEST=输出文件路径）：向自绘输入框直接投递 WM_CHAR/WM_KEYDOWN，
+        /// 核对「打字、光标左移后插入、退格删除、Text 同步」四条链路，把结果写文件。
+        /// 普通运行不设该变量，零开销、零影响。
+        /// </summary>
+        private void RunFieldSelfTest()
+        {
+            string outPath = Environment.GetEnvironmentVariable("TOOLBOX_FIELD_TEST");
+            if (string.IsNullOrEmpty(outPath)) return;
+            BeginInvoke((Action)(() =>
+            {
+                var sb = new System.Text.StringBuilder();
+                try
+                {
+                    var box = FindPlainBox(this, "SpecBox");
+                    if (box == null) { sb.AppendLine("FAIL: 未找到 SpecBox"); }
+                    else
+                    {
+                        box.Text = "";
+                        box.Focus();
+                        foreach (char c in "123") SendMessage(box.Handle, 0x0102, (IntPtr)c, IntPtr.Zero);
+                        sb.AppendLine("type123=" + box.Text);                    // 期望 123
+                        SendMessage(box.Handle, 0x0100, (IntPtr)0x25, IntPtr.Zero); // VK_LEFT
+                        SendMessage(box.Handle, 0x0102, (IntPtr)'9', IntPtr.Zero);
+                        sb.AppendLine("left+9=" + box.Text);                      // 期望 1293
+                        SendMessage(box.Handle, 0x0100, (IntPtr)0x08, IntPtr.Zero); // VK_BACK
+                        sb.AppendLine("back=" + box.Text);                        // 期望 193
+                        sb.AppendLine("caret=" + box.SelectionStart + "/" + box.SelectionLength);
+                        sb.AppendLine("h=" + box.Height + " w=" + box.Width);
+                    }
+                }
+                catch (Exception ex) { sb.AppendLine("EX " + ex.Message); }
+                try { System.IO.File.WriteAllText(outPath, sb.ToString()); } catch { }
+            }));
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+
+        private static PlainBox FindPlainBox(Control root, string name)
+        {
+            foreach (Control c in root.Controls)
+            {
+                if (c is PlainBox pb && pb.Name == name) return pb;
+                var r = FindPlainBox(c, name);
+                if (r != null) return r;
+            }
+            return null;
+        }
+
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
             if (!string.IsNullOrEmpty(_shotProfiles)) SaveProfileShots(_shotProfiles);
+            RunFieldSelfTest();
             if (_shotShowAll && _pages.Length > 0 && _pages[0] is ToleranceTab tol0) tol0.ShowAllForShot();
             if (_shotTip)
             {
