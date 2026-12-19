@@ -1786,7 +1786,7 @@ namespace Toolbox
                     int etop = _edit.Height > 2 ? _edit.Top : (EditHeight - eh) / 2;
                     var rik = TextInk.Measure("国H0", fVal, eh);
                     int rty = etop + (eh - rik.Height) / 2 - rik.Top;
-                    int dw = Math.Max(_boxW, _valW + 24) + 8;
+                    int dw = (int)Math.Max(_boxW, _valW + 24) + 8;
                     TextRenderer.DrawText(g, val, fVal,
                         new Rectangle(ex0 + 1, rty, dw, eh), Theme.Ink,
                         TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.SingleLine |
