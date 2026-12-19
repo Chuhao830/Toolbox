@@ -264,7 +264,7 @@ namespace Toolbox
         {
             if (_refBoxH != h || !ReferenceEquals(_refFont, Font))
             {
-                _refInk = TextInk.Measure("国Hgy", Font, h);
+                _refInk = TextInk.Measure("国H0", Font, h);   // 不带降部：数字/大写字母的墨迹块正好上下均分，和旁边下拉框同一防线
                 _refBoxH = h;
                 _refFont = Font;
             }

@@ -182,6 +182,7 @@ namespace Toolbox
                     if (box == null) { sb.AppendLine("FAIL: 未找到 SpecBox"); }
                     else
                     {
+                        string keep = box.Text;   // 自测不动真实内容，截完还原
                         box.Text = "";
                         box.Focus();
                         foreach (char c in "123") SendMessage(box.Handle, 0x0102, (IntPtr)c, IntPtr.Zero);
@@ -193,6 +194,8 @@ namespace Toolbox
                         sb.AppendLine("back=" + box.Text);                        // 期望 193
                         sb.AppendLine("caret=" + box.SelectionStart + "/" + box.SelectionLength);
                         sb.AppendLine("h=" + box.Height + " w=" + box.Width);
+                        box.Text = keep;
+                        box.Select(0, 0);
                     }
                 }
                 catch (Exception ex) { sb.AppendLine("EX " + ex.Message); }
