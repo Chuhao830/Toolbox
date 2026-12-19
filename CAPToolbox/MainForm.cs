@@ -167,6 +167,7 @@ namespace Toolbox
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
+            DumpHwndProbe();
             if (!string.IsNullOrEmpty(_shotProfiles)) SaveProfileShots(_shotProfiles);
             if (_shotShowAll && _pages.Length > 0 && _pages[0] is ToleranceTab tol0) tol0.ShowAllForShot();
             if (_shotTip)
@@ -202,6 +203,58 @@ namespace Toolbox
                 }));
             }
             catch { }
+        }
+
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern IntPtr WindowFromPoint(Point p);
+        [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = CharSet.Auto)]
+        private static extern int GetClassName(IntPtr h, System.Text.StringBuilder sb, int n);
+        [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = CharSet.Auto)]
+        private static extern int GetWindowText(IntPtr h, System.Text.StringBuilder sb, int n);
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr wp, IntPtr lp);
+
+        /// <summary>临时取证：某个坐标上到底是哪个 HWND，它是不是我们的 PlainBox。</summary>
+        private void DumpHwndProbe()
+        {
+            string path = Environment.GetEnvironmentVariable("TOOLBOX_DUMP");
+            if (string.IsNullOrEmpty(path)) return;
+            var tt = new System.Windows.Forms.Timer { Interval = 700 };
+            int n = 0;
+            tt.Tick += (s2, e2) =>
+            {
+                if (++n > 12) { tt.Stop(); tt.Dispose(); return; }
+                try
+                {
+                    var sb = new System.Text.StringBuilder();
+                    foreach (Control c in AllChildren(this))
+                    {
+                        var pb = c as PlainBox;
+                        if (pb == null || !pb.IsHandleCreated || !pb.Visible) continue;
+                        var r = pb.RectangleToScreen(pb.ClientRectangle);
+                        var pt = new Point(r.Left + r.Width / 2, r.Top + r.Height / 2);
+                        IntPtr at = WindowFromPoint(pt);
+                        var cls = new System.Text.StringBuilder(64); GetClassName(at, cls, 64);
+                        var wt = new System.Text.StringBuilder(128); GetWindowText(at, wt, 128);
+                        long raw = (long)SendMessage(pb.Handle, 0x00B0, IntPtr.Zero, IntPtr.Zero);
+                        sb.AppendFormat("{0} at=({1},{2}) handle={3} atIsSelf={4} atClass={5} atText=[{6}] sel={7}/{8}\r\n",
+                            pb.Text, pt.X, pt.Y, pb.Handle, at == pb.Handle, cls, wt, raw & 0xFFFF, (raw >> 16) & 0xFFFF);
+                    }
+                    System.IO.File.WriteAllText(path, sb.ToString());
+                }
+                catch { }
+            };
+            tt.Start();
+        }
+
+        private static System.Collections.Generic.IEnumerable<Control> AllChildren(Control root)
+        {
+            foreach (Control c in root.Controls)
+            {
+                yield return c;
+                foreach (var g in AllChildren(c)) yield return g;
+            }
         }
 
         /// <summary>
