@@ -224,22 +224,23 @@ namespace Toolbox
             int n = 0;
             tt.Tick += (s2, e2) =>
             {
-                if (++n > 12) { tt.Stop(); tt.Dispose(); return; }
+                if (++n > 4000) { tt.Stop(); tt.Dispose(); return; }
                 try
                 {
                     var sb = new System.Text.StringBuilder();
                     foreach (Control c in AllChildren(this))
                     {
                         var pb = c as PlainBox;
-                        if (pb == null || !pb.IsHandleCreated || !pb.Visible) continue;
+                        if (pb == null || !pb.IsHandleCreated) continue;
                         var r = pb.RectangleToScreen(pb.ClientRectangle);
                         var pt = new Point(r.Left + r.Width / 2, r.Top + r.Height / 2);
                         IntPtr at = WindowFromPoint(pt);
                         var cls = new System.Text.StringBuilder(64); GetClassName(at, cls, 64);
                         var wt = new System.Text.StringBuilder(128); GetWindowText(at, wt, 128);
                         long raw = (long)SendMessage(pb.Handle, 0x00B0, IntPtr.Zero, IntPtr.Zero);
-                        sb.AppendFormat("{0} at=({1},{2}) handle={3} atIsSelf={4} atClass={5} atText=[{6}] sel={7}/{8}\r\n",
-                            pb.Text, pt.X, pt.Y, pb.Handle, at == pb.Handle, cls, wt, raw & 0xFFFF, (raw >> 16) & 0xFFFF);
+                        sb.AppendFormat("{0} at=({1},{2}) handle={3} atIsSelf={4} atClass={5} atText=[{6}] sel={7}/{8} vis={9} focused={10}\r\n",
+                            pb.Text, pt.X, pt.Y, pb.Handle, at == pb.Handle, cls, wt, raw & 0xFFFF, (raw >> 16) & 0xFFFF,
+                            pb.Visible, pb.Focused);
                     }
                     System.IO.File.WriteAllText(path, sb.ToString());
                 }
