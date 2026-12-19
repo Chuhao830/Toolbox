@@ -25,7 +25,7 @@ namespace Toolbox
         {
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
             g.Clear(BackColor);
             if (Spec == null) { DrawHint(g, "选择规格后显示牙型图"); return; }
 
@@ -35,6 +35,7 @@ namespace Toolbox
             float oy = (Height - DH * scale) / 2f;
             g.TranslateTransform(ox, oy);
             g.ScaleTransform(scale, scale);
+            var txt = new TextLayer(g, scale, scale, ox, oy);   // v1.5.56：非旋转文字走 GDI
 
             // v1.5.2 第三轮：牙型图所有线条统一为纯黑、同一粗细（设计坐标 1.2f，经等比缩放后约 1 设备像素）；
             // 仅保留实/虚线型以区分可见轮廓、内螺纹与参考线（工程制图语义），消除原先 2.1/1.4/1.2/1px 与多色造成的粗细明暗杂乱。
@@ -179,14 +180,15 @@ namespace Toolbox
                     using (var penCL = new Pen(Color.Black, 1.0f) { DashStyle = DashStyle.DashDot })
                         g.DrawLine(penCL, cx - 8, cy + ch / 2, cx + cw + 8, cy + ch / 2);
                     using (var fTaper = new Font("Microsoft YaHei UI", 12.5f, FontStyle.Bold, GraphicsUnit.Pixel))
-                        g.DrawString("锥管 · 1:16（约 1°47′）", fTaper, bSub, cx + cw + 14, cy + 2);
+                        txt.AddAt("锥管 · 1:16（约 1°47′）", fTaper, bSub.Col(), cx + cw + 14, cy + 2);
                 }
 
                 // 公式（按牙型类型切换；60° 普通螺纹与效果图一致）
                 string formula = Formula(Spec);
                 var lines = formula.Split('\n');
                 for (int i = 0; i < lines.Length; i++)
-                    g.DrawString(lines[i], f14, bText, 30, 196 + i * 20);
+                    txt.AddAt(lines[i], f14, bText.Col(), 30, 196 + i * 20);
+                txt.Flush();   // v1.5.56：退回屏幕坐标用 GDI 重画
             }
         }
 
@@ -311,7 +313,11 @@ namespace Toolbox
         {
             using (var f = Theme.F(10f))
             using (var b = new SolidBrush(Theme.Sub))
-                g.DrawString(t, f, b, 16, 16);
+            {
+                var tx2 = new TextLayer(g, 1f, 1f, 0f, 0f);
+                tx2.AddAt(t, f, b.Col(), 16, 16);
+                tx2.Flush();
+            }
         }
     }
 
@@ -341,7 +347,7 @@ namespace Toolbox
         {
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
             g.Clear(Color.White);
 
             // 统一映射到 640×470 设计坐标系并居中缩放

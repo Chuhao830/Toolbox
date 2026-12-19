@@ -347,15 +347,20 @@ namespace Toolbox
                 using (var f = Theme.F(15f, FontStyle.Bold))
                 using (var b = new SolidBrush(Theme.TealDark))
                 {
-                    var sf = new StringFormat { LineAlignment = StringAlignment.Center };
-                    g.DrawString(Title, f, b, new RectangleF(18, 0, Width - 36, Height), sf);
+                    var t = new TextLayer(g, 1f, 1f, 0f, 0f);
+                    t.Add(Title, f, b.Col(), new RectangleF(18, 0, Width - 36, Height), StringAlignment.Near);
+                    t.Flush();
                 }
             }
             if (!string.IsNullOrEmpty(Sub))
             {
                 using (var f = Theme.F(8.6f))
                 using (var b = new SolidBrush(Theme.Sub))
-                    g.DrawString(Sub, f, b, 20, 32);
+                {
+                    var t = new TextLayer(g, 1f, 1f, 0f, 0f);
+                    t.AddAt(Sub, f, b.Col(), 20, 32);
+                    t.Flush();
+                }
             }
 
             // 标题右侧“已复制”提示：与标题同一基线、单行、超长省略
@@ -378,13 +383,10 @@ namespace Toolbox
                 using (var f = Theme.F(10f))
                 using (var b = new SolidBrush(blended))
                 {
-                    var sf = new StringFormat
-                    {
-                        LineAlignment = StringAlignment.Center,
-                        Trimming = StringTrimming.EllipsisCharacter,
-                        FormatFlags = StringFormatFlags.NoWrap
-                    };
-                    g.DrawString(_tipText, f, b, new RectangleF(tx, 0, Math.Max(20, Width - tx - TipRightPad), Height), sf);
+                    var t = new TextLayer(g, 1f, 1f, 0f, 0f);
+                    t.Add(_tipText, f, b.Col(),
+                          new RectangleF(tx, 0, Math.Max(20, Width - tx - TipRightPad), Height), StringAlignment.Near);
+                    t.Flush();
                 }
             }
             base.OnPaint(e);
@@ -433,13 +435,9 @@ namespace Toolbox
                     using (var f = Theme.F(8.8f))
                     using (var b = new SolidBrush(Theme.Ink2))
                     {
-                        var sf = new StringFormat
-                        {
-                            Trimming = StringTrimming.EllipsisCharacter,
-                            LineAlignment = StringAlignment.Center,
-                            FormatFlags = StringFormatFlags.NoWrap
-                        };
-                        g.DrawString(Text, f, b, new RectangleF(38, 0, Width - 52, Height), sf);
+                        var t = new TextLayer(g, 1f, 1f, 0f, 0f);
+                        t.Add(Text, f, b.Col(), new RectangleF(38, 0, Width - 52, Height), StringAlignment.Near);
+                        t.Flush();
                     }
                 }
                 base.OnPaint(e);
@@ -456,8 +454,9 @@ namespace Toolbox
                 using (var f = Theme.F(8.8f))
                 using (var b = new SolidBrush(Theme.Sub))
                 {
-                    var sf = new StringFormat { Trimming = StringTrimming.EllipsisCharacter };
-                    g.DrawString(Text, f, b, new RectangleF(40, 8, Width - 56, 22), sf);
+                    var t = new TextLayer(g, 1f, 1f, 0f, 0f);
+                    t.Add(Text, f, b.Col(), new RectangleF(40, 8, Width - 56, 22), StringAlignment.Near);
+                    t.Flush();
                 }
             }
             base.OnPaint(e);
@@ -555,8 +554,11 @@ namespace Toolbox
                 float iy = (Height - Image.Height) / 2f;
                 g.DrawImage(Image, x, iy);
                 using (var b = new SolidBrush(fg))
-                using (var sf = new StringFormat { LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
-                    g.DrawString(Text, Font, b, new RectangleF(x + Image.Width + gap, 0, ts.Width + 2, Height), sf);
+                {
+                    var t = new TextLayer(g, 1f, 1f, 0f, 0f);
+                    t.Add(Text, Font, b.Col(), new RectangleF(x + Image.Width + gap, 0, ts.Width + 2, Height), StringAlignment.Near);
+                    t.Flush();
+                }
             }
             else if (hasImg)
             {

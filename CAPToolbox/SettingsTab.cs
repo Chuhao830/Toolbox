@@ -360,8 +360,10 @@ namespace Toolbox
             using (var df = Theme.F(9.2f))
             using (var db = new SolidBrush(sel ? Color.FromArgb(0xEC, 0xFF, 0xFF, 0xFF) : Theme.Sub))
             {
-                var sf = new StringFormat { Trimming = StringTrimming.EllipsisCharacter };
-                g.DrawString(descs[idx], df, db, new RectangleF(12, 38, opt.Width - 24, 50), sf);
+                var t = new TextLayer(g, 1f, 1f, 0f, 0f);
+                t.Add(descs[idx], df, db.Col(), new RectangleF(12, 38, opt.Width - 24, 50),
+                      System.Drawing.StringAlignment.Near);
+                t.Flush();
             }
         }
 

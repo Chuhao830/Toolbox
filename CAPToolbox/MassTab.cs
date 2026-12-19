@@ -624,14 +624,16 @@ namespace Toolbox
                 float blockH = numH + 6 + lineH;
                 float top = (Height - blockH) / 2f;
                 float numY = top;
-                g.DrawString(Value, fNum, bNum, x, numY);
+                var t = new TextLayer(g, 1f, 1f, 0f, 0f);
+                t.AddAt(Value, fNum, bNum.Col(), x, numY);
                 float lineY = numY + numH + 2;
                 g.FillRectangle(bNum, x, lineY, szNum.Width, lineH);
 
                 // 单位：底部与数字底部（不含下划线）对齐
                 float unitX = x + szNum.Width + gap;
                 float unitY = numY + numH - szUnit.Height - 2;
-                g.DrawString(Unit, fUnit, bUnit, unitX, unitY);
+                t.AddAt(Unit, fUnit, bUnit.Col(), unitX, unitY);
+                t.Flush();
             }
         }
 

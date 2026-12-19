@@ -301,6 +301,7 @@ namespace Toolbox
             }
             using (var b = new SolidBrush(Theme.Ink))
             {
+                var t = new TextLayer(g, 1f, 1f, 0f, 0f);
                 var fNom = _lblNom.Font;
                 var szNom = g.MeasureString(_lblNom.Text, fNom);
 
@@ -317,16 +318,17 @@ namespace Toolbox
                 float nx = Math.Max(8f, rightBound - contentW);
                 float ny = 10;
                 float baseY = ny + BaselineOffset(fNom);
-                g.DrawString(_lblNom.Text, fNom, b, nx, ny);
+                t.AddAt(_lblNom.Text, fNom, b.Col(), nx, ny);
 
                 float lx = nx + szNom.Width + 10;
                 float ly = baseY - BaselineOffset(fLet);   // 与公称尺寸同一基线
-                g.DrawString(_lblLetter.Text, fLet, b, lx, ly);
+                t.AddAt(_lblLetter.Text, fLet, b.Col(), lx, ly);
 
                 float dx = lx + szLet.Width + 30;
                 // v1.5.9：上/下偏差在 devW 列内右对齐（原两行都左对齐，"+0.022" 与 "0" 右缘参差）
-                g.DrawString(_lblUp.Text, _lblUp.Font, b, dx + (devW - szUp.Width), 12);
-                g.DrawString(_lblDn.Text, _lblDn.Font, b, dx + (devW - szDn.Width), 40);
+                t.AddAt(_lblUp.Text, _lblUp.Font, b.Col(), dx + (devW - szUp.Width), 12);
+                t.AddAt(_lblDn.Text, _lblDn.Font, b.Col(), dx + (devW - szDn.Width), 40);
+                t.Flush();
             }
         }
 
@@ -776,7 +778,9 @@ namespace Toolbox
                         LineAlignment = StringAlignment.Center,
                         FormatFlags = StringFormatFlags.NoWrap
                     };
-                    g.DrawString(Text, f, b, new RectangleF(0, 0, Width, Height - 3), sf);
+                    var t = new TextLayer(g, 1f, 1f, 0f, 0f);
+                    t.Add(Text, f, b.Col(), new RectangleF(0, 0, Width, Height - 3));
+                    t.Flush();
                 }
             }
         }
@@ -818,11 +822,13 @@ namespace Toolbox
                 // 与其余控件同一套令牌，切直角界面时不会再残留一个圆角色块。
                 using (var lp = Glyph.RoundedRect(new RectangleF(x, y, box, box), Theme.RadiusSmall))
                     g.FillPath(bb, lp);
-                g.DrawString(s1, f, b, x + box + ib, y - 1);
+                var t = new TextLayer(g, 1f, 1f, 0f, 0f);
+                t.AddAt(s1, f, b.Col(), x + box + ib, y - 1);
                 x = (float)Math.Floor(x + box + ib + w1 + gap);
                 using (var lp2 = Glyph.RoundedRect(new RectangleF(x, y, box, box), Theme.RadiusSmall))
                     g.FillPath(bg, lp2);
-                g.DrawString(s2, f, b, x + box + ib, y - 1);
+                t.AddAt(s2, f, b.Col(), x + box + ib, y - 1);
+                t.Flush();
             }
         }
     }
@@ -930,6 +936,7 @@ namespace Toolbox
 
             g.TranslateTransform(ox, oy);
             g.ScaleTransform(sx, sy);
+            var txt = new TextLayer(g, sx, sy, ox, oy);   // v1.5.56：文字统一走 GDI 清晰化
 
             using (var f = new Font("Segoe UI", 15f, FontStyle.Bold, GraphicsUnit.Pixel))   // v1.5.53：格子代号加粗
             using (var sfCell = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
@@ -965,7 +972,7 @@ namespace Toolbox
                         // v1.5.36（用户：格子里字居中放大，还有空间）：按实测字高精确垂直居中
                         var szCode = g.MeasureString(code, f);
                         float cy2 = rect.Y + (rect.Height - szCode.Height) / 2f;
-                        g.DrawString(code, f, fg, new RectangleF(rect.X, cy2, rect.Width, szCode.Height), sfCell);
+                        txt.Add(code, f, fg.Col(), new RectangleF(rect.X, cy2, rect.Width, szCode.Height));
 
                         if (code == Letter + Grade.ToString(CultureInfo.InvariantCulture))
                         {
@@ -979,6 +986,9 @@ namespace Toolbox
                     x += (int)(CW + GX);
                 }
             }
+
+            // v1.5.56：几何画完后退回屏幕坐标，用 GDI ClearType 在整数像素上重画文字
+            txt.Flush();
 
             // 矩阵绘制完成后，按当前真实尺寸校正浮动结果卡位置（_float 是本子控件，层级在矩阵之上）
             OverlayLayout?.Invoke();
@@ -1105,6 +1115,7 @@ namespace Toolbox
                                          tw - FitGap - cardLeft, TH - FitGap - cardTop);
             g.TranslateTransform(ox, oy);
             g.ScaleTransform(scale, scale);
+            var txt = new TextLayer(g, scale, scale, ox, oy);   // v1.5.56：文字清晰化
 
             // v1.5.4：紧凑配合矩阵整体外框圆角（内部网格线保持锐利），用圆角路径裁剪全部矩阵绘制
             var matrixRect = new RectangleF(0, 0, TW, TH);
@@ -1141,13 +1152,13 @@ namespace Toolbox
                 g.FillRectangle(bHead, corner);
                 g.DrawRectangle(penCell, corner.X, corner.Y, corner.Width, corner.Height);
                 string cornerTxt = BaseHole ? "基准\n孔" : "基准\n轴";
-                g.DrawString(cornerTxt, fCn, bSub, corner, sfC);
+                txt.Add(cornerTxt, fCn, bSub.Col(), corner);
 
                 // axis 行
                 var axis = new RectangleF(RH, 0, 19 * _cw, AH);
                 g.FillRectangle(bAxis, axis);
                 g.DrawRectangle(penCell, axis.X, axis.Y, axis.Width, axis.Height);
-                g.DrawString(BaseHole ? "轴" : "孔", fCnB, bSub, axis, sfC);
+                txt.Add(BaseHole ? "轴" : "孔", fCnB, bSub.Col(), axis);
 
                 // 列头
                 for (int ci = 0; ci < 19; ci++)
@@ -1156,7 +1167,7 @@ namespace Toolbox
                     g.FillRectangle(bCol, r);
                     g.DrawRectangle(penCell, r.X, r.Y, r.Width, r.Height);
                     string lab = BaseHole ? FitLetters[ci] : FitLetters[ci].ToUpperInvariant();
-                    g.DrawString(lab, fNumB, bInk, r, sfC);
+                    txt.Add(lab, fNumB, bInk.Col(), r);
                 }
 
                 // 分区行
@@ -1172,7 +1183,7 @@ namespace Toolbox
                     var r = new RectangleF(RH + z.Start * _cw, zoneY, z.Span * _cw, ZH);
                     g.FillRectangle(bZone, r);
                     g.DrawLine(penZone, r.X, r.Bottom, r.Right, r.Bottom);
-                    g.DrawString(z.Name, fZone, bSub, r, sfC);
+                    txt.Add(z.Name, fZone, bSub.Col(), r);
                 }
 
                 // 数据行
@@ -1185,7 +1196,7 @@ namespace Toolbox
                     g.FillRectangle(bHead, rh);
                     g.DrawRectangle(penCell, rh.X, rh.Y, rh.Width, rh.Height);
                     string rowHead = BaseHole ? row.H : "h" + row.G.ToString(CultureInfo.InvariantCulture);
-                    g.DrawString(rowHead, fRow, bInk, rh, sfC);
+                    txt.Add(rowHead, fRow, bInk.Col(), rh);
 
                     int startIdx = Array.IndexOf(FitLetters, row.Start);
                     int hGrade = int.Parse(row.H.Substring(1), CultureInfo.InvariantCulture);
@@ -1221,7 +1232,7 @@ namespace Toolbox
                         var szBot = g.MeasureString(botCode, fNum);
                         float midY = cell.Y + cell.Height / 2f;
                         float topY = midY - 1.5f - szTop.Height;
-                        g.DrawString(topCode, fNumB, txtBrush, new RectangleF(cell.X, topY, cell.Width, szTop.Height), sfC);
+                        txt.Add(topCode, fNumB, txtBrush.Col(), new RectangleF(cell.X, topY, cell.Width, szTop.Height));
                         // 横线：v1.5.14 修「线条大小不一」——原来按 cell 宽 78% + 小数 y 用 Pen 画，
                         // 每个格子落在不同亚像素相位，有的 1px 实、有的 2px 虚，绿格里 0xCC 白更“胖”。
                         // 改为：长度固定左右各内缩 9px，粗细锁死 1 个设备像素（先对齐像素栅格再 FillRectangle），
@@ -1232,7 +1243,7 @@ namespace Toolbox
                             g.FillRectangle(barBrush, barX1, barDevY, barX2 - barX1, 1f / scale);
                         // 下代号（常规，次级灰；优先格仍为白）
                         // v1.5.53（用户：格子内小字加粗一点，粗体字不变）：下排小字改用同尺寸粗体，颜色仍是次级灰
-                        g.DrawString(botCode, fNumB, loBrush, new RectangleF(cell.X, midY + 1.5f, cell.Width, szBot.Height), sfC);
+                        txt.Add(botCode, fNumB, loBrush.Col(), new RectangleF(cell.X, midY + 1.5f, cell.Width, szBot.Height));
 
                         if (ri == SelRow && ci == SelCol)
                         {
@@ -1246,17 +1257,19 @@ namespace Toolbox
                     }
                 }
             }
-            DrawFitResult(g);   // 矩阵格子绘制完后，在右下空白自绘配合结果（同一坐标系，随矩阵缩放）
+            DrawFitResult(g, txt);   // 矩阵格子绘制完后，在右下空白自绘配合结果（同一坐标系，随矩阵缩放）
 
             // 恢复裁剪并绘制圆角外框（描边宽度按缩放还原为物理 1px）
             g.Restore(matrixState);
             using (var framePath = Glyph.RoundedRect(matrixRect, Theme.RadiusPanel))
             using (var framePen = new Pen(Theme.CardLine, 1f / scale))
                 g.DrawPath(framePen, framePath);
+
+            txt.Flush();   // v1.5.56：退回屏幕坐标，GDI ClearType 重画全部文字
         }
 
         // 右下结果区：浅底圆角面板（图例 + 公式 + 复制按钮 + 底部说明），全部在矩阵同一逻辑坐标系内随缩放联动。
-        private void DrawFitResult(Graphics g)
+        private void DrawFitResult(Graphics g, TextLayer outer)
         {
             var rc = _resultRect;
 
@@ -1306,9 +1319,8 @@ namespace Toolbox
                 var gb = new RectangleF(legendRow.X, legendRow.Y + (legendRow.Height - 15) / 2f, 15, 15);
                 using (var gp = Glyph.RoundedRect(gb, Theme.RadiusSmall))
                     g.FillPath(bGreen, gp);
-                using (var sfLeg = new StringFormat { LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap })
-                    g.DrawString("优先选用配合", fLegend, bSub,
-                        new RectangleF(legendRow.X + 21, legendRow.Y, legendRow.Width - 21, legendRow.Height), sfLeg);
+                outer.Add("优先选用配合", fLegend, bSub.Col(),
+                        new RectangleF(legendRow.X + 21, legendRow.Y, legendRow.Width - 21, legendRow.Height), StringAlignment.Near);
 
                 string nom = ToleranceTab.FmtNom(Nominal);
                 string hu = ToleranceTab.FmtDevMm(HoleUp), hl = ToleranceTab.FmtDevMm(HoleLo);
@@ -1360,18 +1372,21 @@ namespace Toolbox
                 var state = g.Save();
                 g.TranslateTransform(tx, ty);
                 g.ScaleTransform(fit, fit);
+                // fit 变换叠加在矩阵变换之上：屏幕缩放 = _scale*fit，屏幕原点 = (_ox + tx*_scale, _oy + ty*_scale)
+                var ftxt = new TextLayer(g, _scale * fit, _scale * fit,
+                                         _ox + tx * _scale, _oy + ty * _scale);
 
                 float x = 0;
                 // v1.5.36（用户：两条线粗细不一、左边模糊）：分数横线与偏差分隔线先只记逻辑位置，
                 // 等退出缩放变换后统一按物理 1px、像素栅格对齐画一遍，全部一样粗、一样实。
                 var crispLines = new List<float[]>();
-                g.DrawString(nom, fNom, bInk, x, (contentH - szNom.Height) / 2f);
+                ftxt.AddAt(nom, fNom, bInk.Col(), x, (contentH - szNom.Height) / 2f);
                 x += szNom.Width + gap;
 
                 float fy = (contentH - fracH) / 2f;
-                g.DrawString(HoleCode, fFrac, bInk, x + (fracW - szFracT.Width) / 2f, fy);
+                ftxt.AddAt(HoleCode, fFrac, bInk.Col(), x + (fracW - szFracT.Width) / 2f, fy);
                 crispLines.Add(new[] { x, fy + szFracT.Height + 2, x + fracW });
-                g.DrawString(ShaftCode, fFrac, bInk, x + (fracW - szFracB.Width) / 2f, fy + szFracT.Height + 2 + 1.8f + 2);
+                ftxt.AddAt(ShaftCode, fFrac, bInk.Col(), x + (fracW - szFracB.Width) / 2f, fy + szFracT.Height + 2 + 1.8f + 2);
                 x += fracW + gap;
 
                 float dy = (contentH - devH) / 2f;
@@ -1381,7 +1396,7 @@ namespace Toolbox
                 {
                     if (string.IsNullOrEmpty(txt)) return;
                     float tw = g.MeasureString(txt, fDev).Width;
-                    g.DrawString(txt, fDev, bInk, x + Math.Max(0, devW - tw), y);
+                    ftxt.Add(txt, fDev, bInk.Col(), new RectangleF(x, y, devW, devLineH), StringAlignment.Far);
                 };
                 devLine(hu, lineY); lineY += devLineH;
                 devLine(hl, lineY); lineY += devLineH + 2;
@@ -1391,10 +1406,11 @@ namespace Toolbox
                 x += devW + gap;
 
                 float cy = (contentH - clearH) / 2f;
-                g.DrawString(c1, fClear, bClear, x, cy);
-                g.DrawString(c2, fClear, bClear, x, cy + szC1.Height + 3);
+                ftxt.AddAt(c1, fClear, bClear.Col(), x, cy);
+                ftxt.AddAt(c2, fClear, bClear.Col(), x, cy + szC1.Height + 3);
 
                 g.Restore(state);
+                ftxt.Flush();   // v1.5.56：GDI 清晰化（公式区）
 
                 // 物理 1px、像素对齐：同一条线在所有缩放比例下都等粗、不发虚
                 var oldSm = g.SmoothingMode;
@@ -1424,14 +1440,7 @@ namespace Toolbox
                 if (!string.IsNullOrEmpty(Caption))
                 {
                     var capRect = new RectangleF(rc.X + 10, rc.Bottom - 20, rc.Width - 20, 16);
-                    using (var sfCap = new StringFormat
-                    {
-                        Alignment = StringAlignment.Center,
-                        LineAlignment = StringAlignment.Center,
-                        Trimming = StringTrimming.EllipsisCharacter,
-                        FormatFlags = StringFormatFlags.NoWrap
-                    })
-                        g.DrawString(Caption, fCap, bCap, capRect, sfCap);
+                    outer.Add(Caption, fCap, bCap.Col(), capRect);
                 }
             }
         }
@@ -1497,7 +1506,11 @@ namespace Toolbox
             }
             using (var f = Theme.F(10.9f))
             using (var b = new SolidBrush(Theme.Ink))
-                g.DrawString(Text, f, b, 22, (Height - 20) / 2f);
+            {
+                var t = new TextLayer(g, 1f, 1f, 0f, 0f);
+                t.AddAt(Text, f, b.Col(), 22, (Height - 20) / 2f);
+                t.Flush();
+            }
         }
         protected override void OnMouseDown(MouseEventArgs e)
         {
