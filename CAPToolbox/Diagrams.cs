@@ -552,7 +552,9 @@ namespace Toolbox
             var c = new PointF(320, 226);
             float R = 118;
             g.DrawEllipse(pen, c.X - R, c.Y - R, 2 * R, 2 * R);
-            g.DrawLines(pen, EPts(c, new PointF(1f, 0f), 1.2247f * (R / 1.2247f), new PointF(0f, 1f), 0.7071f * (R / 1.2247f), 0, Math.PI, 90));
+            var sA = 1.2247f * (R / 1.2247f); var sB = 0.7071f * (R / 1.2247f);
+            g.DrawLines(pen, EPts(c, new PointF(1f, 0f), sA, new PointF(0f, 1f), sB, 0, Math.PI, 90));            // 赤道前半（可见）
+            g.DrawLines(ph, EPts(c, new PointF(1f, 0f), sA, new PointF(0f, 1f), sB, Math.PI, 2 * Math.PI, 90));  // 赤道后半（不可见，细虚线）
             // D：沿 X 轴测轴（右下 30°）量取，尺寸界线竖直
             var ux = new PointF(C30, 0.5f);
             var q1 = new PointF(c.X - ux.X * R, c.Y - ux.Y * R);
