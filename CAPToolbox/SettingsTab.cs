@@ -561,7 +561,7 @@ namespace Toolbox
             // v1.5.63：边框改成「先填边色圆角块、再填内层底色」两层画法——
             // 用 Pen 描边时右/下边正好压在控件最后一像素上，会被裁掉，这就是用户看到的「缺失边界」。
             Color frame = Theme.Dark ? Theme.CardLine : Color.FromArgb(0xDC, 0xDD, 0xE0);
-            Color fill = Theme.Dark ? Color.FromArgb(0x1A, 0x1E, 0x22) : Color.FromArgb(0xF7, 0xF7, 0xF8);
+            Color fill = Theme.Dark ? Color.FromArgb(0x24, 0x24, 0x24) : Color.FromArgb(0xF7, 0xF7, 0xF8);
             FillRound(g, new RectangleF(0f, 0f, Width, Height), Theme.RadiusControl, frame);
             FillRound(g, new RectangleF(1f, 1f, Math.Max(0, Width - 2), Math.Max(0, Height - 2)),
                       Math.Max(0, Theme.RadiusControl - 1), fill);
@@ -573,9 +573,9 @@ namespace Toolbox
                 bool on = i == sel;
                 if (on)
                 {
-                    FillRound(g, r, Theme.RadiusSmall, Theme.Dark ? Color.FromArgb(0x46, 0x51, 0x5A) : Color.FromArgb(0xD9, 0xDA, 0xDD));
+                    FillRound(g, r, Theme.RadiusSmall, Theme.Dark ? Color.FromArgb(0x4F, 0x4F, 0x4F) : Color.FromArgb(0xD9, 0xDA, 0xDD));
                     FillRound(g, new RectangleF(r.X + 1, r.Y + 1, Math.Max(0, r.Width - 2), Math.Max(0, r.Height - 2)),
-                              Math.Max(0, Theme.RadiusSmall - 1), Theme.Dark ? Color.FromArgb(0x2F, 0x37, 0x3E) : Theme.CardBg);
+                              Math.Max(0, Theme.RadiusSmall - 1), Theme.Dark ? Color.FromArgb(0x3D, 0x3D, 0x3D) : Theme.CardBg);
                 }
                 else if (i == _hover)
                 {

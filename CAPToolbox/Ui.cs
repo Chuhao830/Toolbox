@@ -25,50 +25,63 @@ namespace Toolbox
         public static Color TealLight => _tealLight;
         public static Color TealLl => _tealLl;
 
-        public static Color Green => Dark ? C(0x4C, 0xC9, 0x8A) : C(0x2E, 0xAE, 0x6B);
-        public static Color GreenLight => Dark ? C(0x1E, 0x35, 0x2B) : C(0xE1, 0xF4, 0xEA);
-        public static Color Blue => Dark ? C(0x6E, 0x9B, 0xFF) : C(0x3B, 0x6F, 0xE0);
-        public static Color BlueLight => Dark ? C(0x1E, 0x2A, 0x3F) : C(0xE4, 0xEC, 0xFD);
+        public static Color Green => Dark ? C(0x4F, 0xD1, 0x8B) : C(0x2E, 0xAE, 0x6B);
+        public static Color GreenLight => Dark ? C(0x24, 0x33, 0x2B) : C(0xE1, 0xF4, 0xEA);
+        public static Color Blue => Dark ? C(0x8E, 0xB2, 0xFF) : C(0x3B, 0x6F, 0xE0);
+        public static Color BlueLight => Dark ? C(0x25, 0x2B, 0x36) : C(0xE4, 0xEC, 0xFD);
+
+        // ================== v1.5.64：深色改用 Arous 的 Fluent 分层调色板 ==================
+        // 做法（Arous src-gpui/src/frontend/theme.rs + resources/theme.json）：
+        //   ① 窗口底是中性深灰 #202020，不是蓝灰；② 卡片/控件不是「另一种实色」，
+        //      而是同一个窗口底上叠一层 3.5%~12% 的白（on_card = window-bg ⊕ layer ⊕ control），
+        //      所以层级靠亮度递进而不是靠描边；③ 分隔线是 7%/12% 白，永远发丝级；
+        //   ④ 悬停是白色低透明度叠加，不引入第二种彩色。
+        // 这里把同一套换算结果预先算成不透明色写死，WinForms 没有 alpha 合成也能得到同样的观感。
 
         // 文字
-        public static Color Ink => Dark ? C(0xE8, 0xEC, 0xEF) : C(0x22, 0x28, 0x2E);
-        public static Color Ink2 => Dark ? C(0xAF, 0xB8, 0xBF) : C(0x5B, 0x5F, 0x6D);
-        public static Color Ink3 => Dark ? C(0x85, 0x8E, 0x96) : C(0x8E, 0x92, 0xA0);
-        public static Color Sub => Dark ? C(0xA6, 0xB0, 0xB7) : C(0x5F, 0x6A, 0x72);
-        public static Color Weak => Dark ? C(0x79, 0x83, 0x8A) : C(0x98, 0xA2, 0xA9);
+        public static Color Ink => Dark ? C(0xF1, 0xF2, 0xF6) : C(0x1B, 0x1C, 0x22);
+        public static Color Ink2 => Dark ? C(0xA9, 0xAD, 0xBB) : C(0x5B, 0x5F, 0x6D);
+        public static Color Ink3 => Dark ? C(0x6F, 0x73, 0x84) : C(0x8E, 0x92, 0xA0);
+        public static Color Sub => Dark ? C(0xA9, 0xAD, 0xBB) : C(0x5F, 0x6A, 0x72);
+        public static Color Weak => Dark ? C(0x7E, 0x82, 0x93) : C(0x98, 0xA2, 0xA9);
 
-        // 线
-        public static Color Line => Dark ? C(0x33, 0x3B, 0x42) : C(0xDD, 0xE3, 0xE5);
-        public static Color Line2 => Dark ? C(0x2C, 0x33, 0x3A) : C(0xE9, 0xEE, 0xF0);
+        // 线（7% / 12% 白叠在 #202020 上）
+        public static Color Line => Dark ? C(0x30, 0x30, 0x30) : C(0xDD, 0xE3, 0xE5);
+        public static Color Line2 => Dark ? C(0x2A, 0x2A, 0x2A) : C(0xE9, 0xEE, 0xF0);
 
-        // 面
-        public static Color PageBg => Dark ? C(0x18, 0x1C, 0x20) : C(0xF3, 0xF3, 0xF3);
-        /// <summary>卡片 / 表格 / 输入框的底色（浅色=白，深色=深灰板）。</summary>
-        public static Color CardBg => Dark ? C(0x22, 0x27, 0x2C) : Color.White;
-        public static Color CardLine => Dark ? C(0x2E, 0x35, 0x3B) : C(0xEC, 0xEC, 0xEC);
-        public static Color CardLineStrong => Dark ? C(0x3C, 0x44, 0x4B) : C(0xD4, 0xD6, 0xDB);
-        public static Color HeadBg => Dark ? C(0x26, 0x2C, 0x32) : C(0xF4, 0xF6, 0xF7);
-        public static Color ColHeadBg => Dark ? C(0x26, 0x2C, 0x32) : C(0xF7, 0xF8, 0xFA);
-        public static Color AxisBg => Dark ? C(0x1F, 0x24, 0x29) : C(0xFA, 0xFB, 0xFC);
-        public static Color CellLine => Dark ? C(0x31, 0x38, 0x40) : C(0xE6, 0xE7, 0xEA);
-        public static Color ResultBg => Dark ? C(0x1E, 0x23, 0x28) : C(0xF8, 0xFA, 0xF9);
-        public static Color ResultLine => Dark ? C(0x2F, 0x38, 0x3E) : C(0xE6, 0xEB, 0xE9);
-        public static Color TipBg => Dark ? C(0x23, 0x2A, 0x30) : C(0xEC, 0xEE, 0xF1);
-        public static Color TipLine => Dark ? C(0x2F, 0x37, 0x3E) : C(0xE2, 0xE5, 0xE9);
-        public static Color Panel => Dark ? C(0x1F, 0x25, 0x2B) : C(0xF7, 0xFA, 0xFA);
-        /// <summary>极浅青悬停底（选项卡 / 按钮 / 色块）。</summary>
-        public static Color HoverTint => Dark ? C(0x22, 0x30, 0x2E) : C(0xF6, 0xFA, 0xF9);
-        /// <summary>牙型图 / 示意图的画布底。</summary>
-        public static Color DiagramBg => Dark ? C(0x1D, 0x22, 0x26) : C(0xFC, 0xFE, 0xFE);
-        /// <summary>禁用态填充。</summary>
-        public static Color DisabledBg => Dark ? C(0x2A, 0x31, 0x37) : C(0xF0, 0xF1, 0xF3);
+        // 面（亮度递进：窗口 20 → 卡片 28 → 抬升 2D → 控件 35）
+        public static Color PageBg => Dark ? C(0x20, 0x20, 0x20) : C(0xF3, 0xF3, 0xF3);
+        /// <summary>卡片 / 表格 / 输入框的底色（浅色=白，深色=窗口底叠 3.5% 白）。</summary>
+        public static Color CardBg => Dark ? C(0x28, 0x28, 0x28) : Color.White;
+        public static Color CardLine => Dark ? C(0x30, 0x30, 0x30) : C(0xEC, 0xEC, 0xEC);
+        public static Color CardLineStrong => Dark ? C(0x3B, 0x3B, 0x3B) : C(0xD4, 0xD6, 0xDB);
+        /// <summary>抬升一层的面：表头、提示条、弹出层。</summary>
+        public static Color RaisedBg => Dark ? C(0x2D, 0x2D, 0x2D) : Color.White;
+        public static Color HeadBg => Dark ? C(0x2D, 0x2D, 0x2D) : C(0xF4, 0xF6, 0xF7);
+        public static Color ColHeadBg => Dark ? C(0x2D, 0x2D, 0x2D) : C(0xF7, 0xF8, 0xFA);
+        public static Color AxisBg => Dark ? C(0x1D, 0x1E, 0x21) : C(0xFA, 0xFB, 0xFC);
+        public static Color CellLine => Dark ? C(0x30, 0x30, 0x30) : C(0xE6, 0xE7, 0xEA);
+        public static Color ResultBg => Dark ? C(0x25, 0x25, 0x25) : C(0xF8, 0xFA, 0xF9);
+        public static Color ResultLine => Dark ? C(0x37, 0x37, 0x37) : C(0xE6, 0xEB, 0xE9);
+        public static Color TipBg => Dark ? C(0x2D, 0x2D, 0x2D) : C(0xEC, 0xEE, 0xF1);
+        public static Color TipLine => Dark ? C(0x3B, 0x3B, 0x3B) : C(0xE2, 0xE5, 0xE9);
+        public static Color Panel => Dark ? C(0x24, 0x24, 0x24) : C(0xF7, 0xFA, 0xFA);
+        /// <summary>悬停底：深色下是白色低透明度叠加，不带任何色相。</summary>
+        public static Color HoverTint => Dark ? C(0x32, 0x32, 0x32) : C(0xF6, 0xFA, 0xF9);
+        /// <summary>牙型图 / 示意图的画布底（沉到窗口底下一层）。</summary>
+        public static Color DiagramBg => Dark ? C(0x1C, 0x1D, 0x20) : C(0xFC, 0xFE, 0xFE);
+        /// <summary>禁用态填充（控件面 6% 白）。</summary>
+        public static Color DisabledBg => Dark ? C(0x35, 0x35, 0x35) : C(0xF0, 0xF1, 0xF3);
+        /// <summary>弹出层 / 提示浮层（Arous flyout rgb(40 41 48 / .92) 的不透明化）。</summary>
+        public static Color FlyoutBg => Dark ? C(0x2A, 0x2B, 0x31) : C(0xFA, 0xFA, 0xFC);
+        public static Color FlyoutLine => Dark ? C(0x3B, 0x3D, 0x44) : C(0xD9, 0xDA, 0xDD);
 
         // 语义色 / 强调色上文字（压在主题色实底上的字永远是白的）
         public static Color White => Color.White;
         public static Color OnAccent => Color.White;
-        public static Color Warn => Dark ? C(0xE0, 0xA6, 0x3C) : C(0xBE, 0x78, 0x14);
-        public static Color Red => Dark ? C(0xE4, 0x70, 0x5F) : C(0xC0, 0x39, 0x2B);
-        public static Color UpBlue => Dark ? C(0x5F, 0xA8, 0xE8) : C(0x1F, 0x6F, 0xB2);
+        public static Color Warn => Dark ? C(0xF4, 0xB4, 0x46) : C(0xBE, 0x78, 0x14);
+        public static Color Red => Dark ? C(0xFF, 0x6A, 0x5C) : C(0xC0, 0x39, 0x2B);
+        public static Color UpBlue => Dark ? C(0x4C, 0xC2, 0xFF) : C(0x1F, 0x6F, 0xB2);
         /// <summary>深墨字（原 #22282E 的语义替代，表格/图注常用）。</summary>
         public static Color DeepInk => Dark ? C(0xDD, 0xE3, 0xE7) : C(0x22, 0x28, 0x2E);
 
@@ -84,9 +97,9 @@ namespace Toolbox
         private static void RebuildAccent()
         {
             // 深色下「主题深色」要往亮走（否则深青压在深灰底上看不见），浅色下往黑压 38%
-            _tealDark = Dark ? Mix(_teal, Color.White, 0.34) : Mix(_teal, Theme.Ink, 0.38);
-            _tealLight = Mix(_teal, Dark ? CardBg : Color.White, Dark ? 0.80 : 0.88);
-            _tealLl = Mix(_teal, Dark ? CardBg : Color.White, Dark ? 0.90 : 0.95);
+            _tealDark = Dark ? Mix(_teal, Color.White, 0.46) : Mix(_teal, Theme.Ink, 0.38);
+            _tealLight = Mix(_teal, Dark ? CardBg : Color.White, Dark ? 0.84 : 0.88);
+            _tealLl = Mix(_teal, Dark ? CardBg : Color.White, Dark ? 0.92 : 0.95);
         }
 
         public static void ApplyTheme(string key)
@@ -112,6 +125,10 @@ namespace Toolbox
                 int on = Dark ? 1 : 0;
                 int hr = DwmSetWindowAttribute(form.Handle, 20, ref on, sizeof(int));
                 if (hr != 0) DwmSetWindowAttribute(form.Handle, 19, ref on, sizeof(int));
+                // v1.5.64：Arous 同款窗口外框处理——Win11 圆角（DWMWA_WINDOW_CORNER_PREFERENCE=2），
+                // 深色下边框跟着变暗，浅色保持系统值。
+                int corner = 2;
+                DwmSetWindowAttribute(form.Handle, 33, ref corner, sizeof(int));
             }
             catch { }
         }

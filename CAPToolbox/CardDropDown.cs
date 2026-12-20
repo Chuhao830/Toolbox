@@ -163,7 +163,7 @@ namespace Toolbox
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
             g.PixelOffsetMode = PixelOffsetMode.Half;   // 1px 描边压在单像素上，四边一样粗、不发虚
-            g.Clear(Theme.CardBg);
+            g.Clear(Theme.FlyoutBg);
 
             int sel = _cb.SelectedIndex;
             using (var bSel = new SolidBrush(Theme.Teal))
