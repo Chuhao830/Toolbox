@@ -130,7 +130,7 @@ namespace Toolbox
                 // 外框保持系统行为（v1.5.73 用户决定），圆角偏好沿用原值
                 int corner = 2;
                 DwmSetWindowAttribute(h, 33, ref corner, sizeof(int));
-                RefreshWindowFrame(form);
+                // v1.5.76：刷新交给调用方在「解除绘制锁之后」只做一次，避免一次切换闪好几遍
             }
             catch { }
         }
@@ -192,9 +192,9 @@ namespace Toolbox
                 SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0,
                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
                 // 3) 请求整框重画
-                SendMessage(h, WM_NCPAINT, (IntPtr)1, IntPtr.Zero);
-                RedrawWindow(h, IntPtr.Zero, IntPtr.Zero,
-                    RDW_FRAME | RDW_INVALIDATE | RDW_UPDATENOW | RDW_ALLCHILDREN);
+                // 只重画非客户区（标题栏/边框），绝不去 invalidate 客户区——否则整页控件会跟着
+                // 白一下再画一遍，就是肉眼看到的「多次闪烁」。
+                RedrawWindow(h, IntPtr.Zero, IntPtr.Zero, RDW_FRAME | RDW_UPDATENOW);
                 // 4) 把提交队列顶到屏幕
                 try { DwmFlush(); } catch { }
             }

@@ -126,9 +126,10 @@ namespace Toolbox
         {
             int idx = _tabStrip != null ? _tabStrip.SelectedIndex : 0;
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            // v1.5.63：重建期间锁住窗口重绘，避免「先白一下再变深色」的可见切换过程
+            // v1.5.76：WM_SETREDRAW(0) 比 LockWindowUpdate 可靠得多（后者在 DWM 合成下
+            // 挡不住子控件的逐块重绘，这就是「切换多次闪烁」的来源）。整窗停止重绘 → 重建 → 一次画出。
             bool locked = false;
-            try { locked = LockWindowUpdate(Handle); } catch { }
+            try { SendMessage(Handle, WM_SETREDRAW, IntPtr.Zero, IntPtr.Zero); locked = true; } catch { }
             SuspendLayout();
             var olds = new System.Collections.Generic.List<Control>();
             foreach (Control c in Controls) olds.Add(c);
@@ -143,19 +144,18 @@ namespace Toolbox
             BuildUi();
             if (idx > 0) SelectTab(idx);
             try { Theme.ApplyRadius(this); } catch { }
-            ResumeLayout(true);
-            try { if (locked) LockWindowUpdate(IntPtr.Zero); } catch { }
+            ResumeLayout(false);
+            try { if (locked) SendMessage(Handle, WM_SETREDRAW, (IntPtr)1, IntPtr.Zero); } catch { }
+            PerformLayout();
             // v1.5.73：窗口属性必须放在 LockWindowUpdate 解除之后——锁着重绘时设完属性，
             // 标题栏的重绘请求会被丢掉，就成了「点一下窗口才变色」。
             try { Theme.ApplyWindowCorner(this, AppConfig.Current.EffectiveRadius); } catch { }
             try { Theme.ApplyWindowDark(this); } catch { }   // v1.5.62：标题栏跟随明暗
             Invalidate(true);
-            Update();
-            // v1.5.75：DWM 应用属性是异步的，实例化后 60ms / 220ms 各补刷一次，
-            // 并自检标题栏像素（不对就记日志，方便用户回传诊断）。
-            try { BeginInvoke((Action)(() => { try { Theme.RefreshWindowFrame(this); } catch { } })); } catch { }
-            ScheduleFrameRepair(60);
-            ScheduleFrameRepair(220);
+            Update();   // 整窗只画这一遍
+            // v1.5.76：标题栏刷新只做一次（70ms，等 DWM 把属性落定），并且只刷边框不刷客户区。
+            // v1.5.75 的 0ms/60ms/220ms 三遍连刷是「多次闪烁」的直接来源。
+            ScheduleFrameRepair(70);
             // v1.5.63：CI/自测用耗时日志（只在设置了 TOOLBOX_PERF 时写，正常使用零影响）
             try
             {
@@ -167,6 +167,8 @@ namespace Toolbox
 
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         private static extern bool LockWindowUpdate(IntPtr hWndLock);
+
+        private const int WM_SETREDRAW = 0x000B;
 
         /// <summary>v1.5.75：延迟补刷标题栏 + 像素自检（失败只记诊断日志）。</summary>
         private void ScheduleFrameRepair(int ms)
@@ -184,8 +186,6 @@ namespace Toolbox
         protected override void OnLoad(EventArgs e)
         {
             base.OnLoad(e);
-            // v1.5.75：每次被激活都对齐一次标题栏明暗，避免系统在失活/激活时把旧位图刷回来
-            Activated += (s1, e1) => { try { Theme.RefreshWindowFrame(this); } catch { } };
             // 多显示器/窗口所在屏与主屏不同时，按实际所在屏工作区再校正一次
             // （CI 截图钩子 _shotWidth>0 时跳过：需固定宽窗口验证宽屏布局，不能被小屏重新最大化）
             try
@@ -201,6 +201,7 @@ namespace Toolbox
             try { RoundInputs.Apply(this); } catch { }   // 统一把输入控件包进圆角容器（仅一次，幂等）
             try { Theme.ApplyWindowCorner(this, AppConfig.Current.EffectiveRadius); } catch { }
             try { Theme.ApplyWindowDark(this); } catch { }   // v1.5.62：标题栏跟随明暗
+            try { Theme.RefreshWindowFrame(this); } catch { } // v1.5.76：只刷一次边框
             try { Theme.ApplyRadius(this); } catch { }
         }
 
@@ -391,6 +392,7 @@ namespace Toolbox
         {
             try { Theme.ApplyWindowCorner(this, AppConfig.Current.EffectiveRadius); } catch { }
             try { Theme.ApplyWindowDark(this); } catch { }   // v1.5.62：标题栏跟随明暗
+            try { Theme.RefreshWindowFrame(this); } catch { } // v1.5.76：只刷一次边框
             try { Theme.ApplyRadius(this); } catch { }
         }
 

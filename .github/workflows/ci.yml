@@ -1518,9 +1518,11 @@ jobs:
                 [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
                 Start-Sleep -Milliseconds 60
                 [W32.Win32Mouse]::mouse_event(0x0004,0,0,0,[System.IntPtr]::Zero)
-                Start-Sleep -Milliseconds 700
+                # v1.5.76：切换瞬间连拍 8 张（每 60ms 一张），用于核对有没有「中间态闪烁」
+                for ($bi=0; $bi -lt 8; $bi++) { Save-Shot2 $p7 ("swb_" + $bi.ToString("00")) ; Start-Sleep -Milliseconds 60 }
+                Start-Sleep -Milliseconds 300
                 Save-Shot2 $p7 "sw_01_after_dark"
-                Write-Host "switch-to-dark shot saved"
+                Write-Host "switch-to-dark burst + final shot saved"
               }
               Stop-Process -Id $p7.Id -Force -ErrorAction SilentlyContinue
               if (Test-Path $env:TOOLBOX_PERF) { Get-Content $env:TOOLBOX_PERF | ForEach-Object { Write-Host ("PERF " + $_) } }
