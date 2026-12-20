@@ -1255,10 +1255,8 @@ namespace Toolbox
                         var txtBrush = pref ? bWhiteTxt : bInk;
                         // 上代号（粗体，主色）——v1.5.36（用户：上下两行往中线靠、字放大）：
                         // 按实测文字高度把两行整体居中摆放，不再一贴顶一贴底。
-                        // v1.5.60（用户：格子里上下是两种字体，要像结果卡那样只有一种）：
-                        // 上下两行统一同一字体（Segoe UI 14px 粗体）、同一颜色（正文墨色；优先格纯白），只靠横线区分。
                         var szTop = g.MeasureString(topCode, fNumB);
-                        var szBot = g.MeasureString(botCode, fNumB);
+                        var szBot = g.MeasureString(botCode, fNum);
                         float midY = cell.Y + cell.Height / 2f;
                         float topY = midY - 1.5f - szTop.Height;
                         txt.Add(topCode, fNumB, txtBrush.Col(), new RectangleF(cell.X, topY, cell.Width, szTop.Height));
@@ -1270,8 +1268,9 @@ namespace Toolbox
                         float barDevY = (float)Math.Round((cell.Y + cell.Height / 2f) * scale) / scale;
                         using (var barBrush = new SolidBrush(pref ? Color.White : Theme.Ink3))
                             g.FillRectangle(barBrush, barX1, barDevY, barX2 - barX1, 1f / scale);
-                        // 下代号：与上代号完全同字体、同字号、同颜色（v1.5.60）；优先格纯白
-                        txt.Add(botCode, fNumB, txtBrush.Col(), new RectangleF(cell.X, midY + 1.5f, cell.Width, szBot.Height));
+                        // 下代号（粗体、次级灰；优先格仍为白）——恢复 v1.5.59 观感
+                        var loBrush = pref ? bWhiteTxt : bSub;
+                        txt.Add(botCode, fNumB, loBrush.Col(), new RectangleF(cell.X, midY + 1.5f, cell.Width, szBot.Height));
 
                         if (ri == SelRow && ci == SelCol)
                         {
@@ -1332,7 +1331,7 @@ namespace Toolbox
 
             using (var fLegend = new Font("Microsoft YaHei UI", 12f, FontStyle.Regular, GraphicsUnit.Pixel))
             using (var fNom = new Font("Segoe UI", 23f, FontStyle.Bold, GraphicsUnit.Pixel))
-            using (var fFrac = new Font("Georgia", 19f, FontStyle.Italic, GraphicsUnit.Pixel))
+            using (var fFrac = new Font("Segoe UI", 20f, FontStyle.Bold, GraphicsUnit.Pixel))   // v1.5.61：与矩阵格子同一字体（原来是 Georgia 斜体）
             using (var fDev = new Font("Segoe UI", 14f, FontStyle.Bold, GraphicsUnit.Pixel))
             using (var fClear = new Font("Segoe UI", 12.5f, FontStyle.Bold, GraphicsUnit.Pixel))
             using (var fCap = new Font("Microsoft YaHei UI", 10.5f, FontStyle.Regular, GraphicsUnit.Pixel))
