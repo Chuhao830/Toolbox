@@ -83,14 +83,14 @@ namespace Toolbox
             // ---- 表格卡 ----
             var card = new RoundPanel
             {
-                Dock = DockStyle.Fill, FillColor = Color.White, BorderColor = Theme.CardLine, Radius = -1,
+                Dock = DockStyle.Fill, FillColor = Theme.CardBg, BorderColor = Theme.CardLine, Radius = -1,
                 Padding = new Padding(12, 10, 12, 10)
             };
             var inner = new Panel { Dock = DockStyle.Fill, BackColor = Theme.CardLine, Padding = new Padding(1) };
 
             _foot = new Label
             {
-                Dock = DockStyle.Bottom, Height = 30, BackColor = Color.White,
+                Dock = DockStyle.Bottom, Height = 30, BackColor = Theme.CardBg,
                 Font = Theme.F(9f), ForeColor = Theme.Weak,
                 TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(4, 0, 0, 0), Text = ""
             };

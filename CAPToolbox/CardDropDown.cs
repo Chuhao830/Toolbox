@@ -47,7 +47,7 @@ namespace Toolbox
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.Manual;
-            BackColor = Color.White;
+            BackColor = Theme.CardBg;
             KeyPreview = true;
             DoubleBuffered = true;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
@@ -160,7 +160,7 @@ namespace Toolbox
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
             g.PixelOffsetMode = PixelOffsetMode.Half;   // 1px 描边压在单像素上，四边一样粗、不发虚
-            g.Clear(Color.White);
+            g.Clear(Theme.CardBg);
 
             int sel = _cb.SelectedIndex;
             using (var bSel = new SolidBrush(Theme.Teal))
