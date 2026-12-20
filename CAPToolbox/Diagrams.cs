@@ -509,13 +509,16 @@ namespace Toolbox
             g.DrawLine(pen, t1a, new PointF(far.X + nr.X * A, far.Y + nr.Y * A));
             g.DrawLine(pen, t2a, new PointF(far.X - nr.X * A, far.Y - nr.Y * A));
             g.DrawLines(pen, EPts(near, nr, A, ax, B, 0, 2 * Math.PI, 160));      // 近端面整椭圆
-            // 远端面：位于轮廓之外的外侧半圈属于可见轮廓，用粗实线补齐（远端内孔不可见，不画）
+            // 远端面：外侧半圈为可见轮廓（粗实线）；被筒身遮住的内侧半圈按"必要时画出不可见部分"
+            // 用细虚线补齐，与长方体的隐藏棱一致
             g.DrawLines(pen, EPts(far, nr, A, ax, B, 0, Math.PI, 90));
+            g.DrawLines(ph, EPts(far, nr, A, ax, B, Math.PI, 2 * Math.PI, 90));
 
             if (tube)
             {
                 float ri = 0.58f * rho, Ai = 1.2247f * ri, Bi = 0.7071f * ri;
-                g.DrawLines(pen, EPts(near, nr, Ai, ax, Bi, 0, 2 * Math.PI, 140)); // 孔口
+                g.DrawLines(pen, EPts(near, nr, Ai, ax, Bi, 0, 2 * Math.PI, 140)); // 近端孔口
+                g.DrawLines(ph, EPts(far, nr, Ai, ax, Bi, 0, 2 * Math.PI, 140));   // 远端孔口（不可见，细虚线）
                 // d：自孔口下缘竖直引出，避开 D 尺寸线
                 var p0 = new PointF(near.X - ax.X * Bi, near.Y - ax.Y * Bi);
                 var p1 = new PointF(p0.X, near.Y + 96f);
