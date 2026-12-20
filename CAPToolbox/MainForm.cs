@@ -151,8 +151,11 @@ namespace Toolbox
             try { Theme.ApplyWindowDark(this); } catch { }   // v1.5.62：标题栏跟随明暗
             Invalidate(true);
             Update();
-            // 再补一次（布局/激活状态落定后再刷一遍边框），普通用户零感知
+            // v1.5.75：DWM 应用属性是异步的，实例化后 60ms / 220ms 各补刷一次，
+            // 并自检标题栏像素（不对就记日志，方便用户回传诊断）。
             try { BeginInvoke((Action)(() => { try { Theme.RefreshWindowFrame(this); } catch { } })); } catch { }
+            ScheduleFrameRepair(60);
+            ScheduleFrameRepair(220);
             // v1.5.63：CI/自测用耗时日志（只在设置了 TOOLBOX_PERF 时写，正常使用零影响）
             try
             {
@@ -165,9 +168,24 @@ namespace Toolbox
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         private static extern bool LockWindowUpdate(IntPtr hWndLock);
 
+        /// <summary>v1.5.75：延迟补刷标题栏 + 像素自检（失败只记诊断日志）。</summary>
+        private void ScheduleFrameRepair(int ms)
+        {
+            var t = new System.Windows.Forms.Timer { Interval = ms };
+            t.Tick += (s2, e2) =>
+            {
+                t.Stop(); t.Dispose();
+                try { Theme.RefreshWindowFrame(this); } catch { }
+                try { Theme.LogCaptionState(this); } catch { }
+            };
+            t.Start();
+        }
+
         protected override void OnLoad(EventArgs e)
         {
             base.OnLoad(e);
+            // v1.5.75：每次被激活都对齐一次标题栏明暗，避免系统在失活/激活时把旧位图刷回来
+            Activated += (s1, e1) => { try { Theme.RefreshWindowFrame(this); } catch { } };
             // 多显示器/窗口所在屏与主屏不同时，按实际所在屏工作区再校正一次
             // （CI 截图钩子 _shotWidth>0 时跳过：需固定宽窗口验证宽屏布局，不能被小屏重新最大化）
             try

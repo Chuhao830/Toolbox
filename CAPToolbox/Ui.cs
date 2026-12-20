@@ -119,23 +119,61 @@ namespace Toolbox
         {
             try
             {
-                int on = Dark ? 1 : 0;
-                int hr = DwmSetWindowAttribute(form.Handle, 20, ref on, sizeof(int));
-                if (hr != 0) DwmSetWindowAttribute(form.Handle, 19, ref on, sizeof(int));
-                // v1.5.64：Arous 同款窗口外框处理——Win11 圆角（DWMWA_WINDOW_CORNER_PREFERENCE=2），
-                // 深色下边框跟着变暗，浅色保持系统值。
+                if (form == null || !form.IsHandleCreated) return;
+                IntPtr h = form.Handle;
+                int want = Dark ? 1 : 0;
+                // v1.5.75：DWM 对「值没变」的 DwmSetWindowAttribute 直接 no-op，不会重画标题栏。
+                // 先写成相反值再写目标值，强制 DWM 认为属性确实变了。
+                int flip = want == 1 ? 0 : 1;
+                SetImmersiveDark(h, flip);
+                SetImmersiveDark(h, want);
+                // 外框保持系统行为（v1.5.73 用户决定），圆角偏好沿用原值
                 int corner = 2;
-                DwmSetWindowAttribute(form.Handle, 33, ref corner, sizeof(int));
-                // v1.5.73：DWM 只改属性不会自己重画非客户区，表现就是「切了深色，标题栏还是浅的，
-                // 点一下窗口/任务栏回来才变」。这里显式让窗口重算边框并立刻重画标题栏。
+                DwmSetWindowAttribute(h, 33, ref corner, sizeof(int));
                 RefreshWindowFrame(form);
             }
             catch { }
         }
 
+        /// <summary>取标题栏上几点像素，判断它是否已经跟当前明暗一致，不一致写诊断日志。</summary>
+        public static void LogCaptionState(Form form)
+        {
+            try
+            {
+                if (form == null || !form.IsHandleCreated) return;
+                var r = form.Bounds;
+                IntPtr screen = GetDC(IntPtr.Zero);
+                int x = r.Left + r.Width / 2, lum = 0, n = 0;
+                for (int i = -20; i <= 20; i += 10)
+                {
+                    uint c = GetPixel(screen, x + i, r.Top + 9);
+                    if (c == 0xFFFFFFFF) continue;
+                    int R = (int)(c & 0xFF), G = (int)((c >> 8) & 0xFF), B = (int)((c >> 16) & 0xFF);
+                    lum += (R * 299 + G * 587 + B * 114) / 1000; n++;
+                }
+                ReleaseDC(IntPtr.Zero, screen);
+                if (n == 0) return;
+                lum /= n;
+                bool mismatch = Dark ? lum > 120 : lum < 80;
+                if (mismatch)
+                    DiagLog.Write("标题栏未跟随主题: Dark=" + Dark + " 实测亮度=" + lum + " active=" + (GetForegroundWindow() == form.Handle));
+            }
+            catch { }
+        }
+
+        private static void SetImmersiveDark(IntPtr h, int val)
+        {
+            // 两个属性号都写：19 是 1809~1909 的编号，20 是 18985 之后的编号。
+            // 有些 Win10 build 对 20 会返回 S_OK 但实际不生效，所以不能靠返回值判断，直接都写。
+            DwmSetWindowAttribute(h, 19, ref val, sizeof(int));
+            DwmSetWindowAttribute(h, 20, ref val, sizeof(int));
+        }
+
         /// <summary>
-        /// 强制 DWM 重算并重画窗口边框（标题栏）：SWP_FRAMECHANGED 让系统重算非客户区，
-        /// RedrawWindow(RDW_FRAME|UPDATENOW) 让它当场画出来，不用等鼠标去点窗口。
+        /// v1.5.75：让 DWM 当场重画标题栏。Win10/11 的标题栏是 DWM 画的，
+        /// SWP_FRAMECHANGED / RedrawWindow 只能让「本进程」重算客户区与非客户区矩形，
+        /// DWM 侧那张缓存的边框图只会在「激活态变化」等消息上重建 —— 这就是
+        /// 「切完深色要鼠标点一下窗口才变」的真正原因。这里按顺序补齐所有能触发它的手段。
         /// </summary>
         public static void RefreshWindowFrame(Form form)
         {
@@ -143,10 +181,22 @@ namespace Toolbox
             try
             {
                 if (!form.IsHandleCreated) return;
-                SetWindowPos(form.Handle, IntPtr.Zero, 0, 0, 0, 0,
+                IntPtr h = form.Handle;
+                bool active = GetForegroundWindow() == h;
+                // 1) 激活态消息：DWM 只在收到 WM_NCACTIVATE 时才重建标题栏位图。
+                //    先发「相反态」再发「真实态」，两次都写的是真实终态，不会残留错的视觉。
+                int cur = active ? 1 : 0;
+                SendMessage(h, WM_NCACTIVATE, (IntPtr)(1 - cur), IntPtr.Zero);
+                SendMessage(h, WM_NCACTIVATE, (IntPtr)cur, IntPtr.Zero);
+                // 2) 让系统重算非客户区
+                SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0,
                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
-                RedrawWindow(form.Handle, IntPtr.Zero, IntPtr.Zero,
+                // 3) 请求整框重画
+                SendMessage(h, WM_NCPAINT, (IntPtr)1, IntPtr.Zero);
+                RedrawWindow(h, IntPtr.Zero, IntPtr.Zero,
                     RDW_FRAME | RDW_INVALIDATE | RDW_UPDATENOW | RDW_ALLCHILDREN);
+                // 4) 把提交队列顶到屏幕
+                try { DwmFlush(); } catch { }
             }
             catch { }
         }
@@ -290,6 +340,26 @@ namespace Toolbox
 
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         private static extern bool RedrawWindow(IntPtr hWnd, IntPtr rect, IntPtr rgn, uint flags);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern IntPtr GetForegroundWindow();
+
+        [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
+        private static extern int DwmFlush();
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern IntPtr GetDC(IntPtr hWnd);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern int ReleaseDC(IntPtr hWnd, IntPtr hDC);
+
+        [System.Runtime.InteropServices.DllImport("gdi32.dll")]
+        private static extern uint GetPixel(IntPtr hdc, int x, int y);
+
+        private const int WM_NCACTIVATE = 0x0086, WM_NCPAINT = 0x0085;
 
         private const uint SWP_NOSIZE = 0x0001, SWP_NOMOVE = 0x0002, SWP_NOZORDER = 0x0004,
                            SWP_NOACTIVATE = 0x0010, SWP_FRAMECHANGED = 0x0020;
