@@ -506,11 +506,11 @@ namespace Toolbox
             {
                 float ri = 0.58f * rho, Ai = 1.2247f * ri, Bi = 0.7071f * ri;
                 g.DrawLines(pen, EPts(near, nr, Ai, ax, Bi, 0, 2 * Math.PI, 140)); // 孔口
-                var p0 = new PointF(near.X + nr.X * Ai * 0.7f - ax.X * Bi * 0.7f,
-                                    near.Y + nr.Y * Ai * 0.7f - ax.Y * Bi * 0.7f);
-                var p1 = new PointF(near.X - ax.X * (A + 40f), near.Y - ax.Y * (A + 40f));
+                // d：自孔口下缘竖直引出，避开 D 尺寸线
+                var p0 = new PointF(near.X - ax.X * Bi, near.Y - ax.Y * Bi);
+                var p1 = new PointF(p0.X, near.Y + 96f);
                 g.DrawLine(pd, p0, p1);
-                Label(g, "d", f, b, new PointF(p1.X + 8f, p1.Y + 4f), 0f);
+                Label(g, "d", f, b, new PointF(p1.X + 10f, p1.Y - 2f), 0f);
             }
 
             // D：端面直径，过圆心沿长轴方向
