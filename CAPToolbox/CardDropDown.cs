@@ -22,9 +22,7 @@ namespace Toolbox
         private int _hover = -1, _top, _shownAt;
         private bool _activated;
 
-        private static Control _anchor;   // v1.5.63：宿主不是 RoundFrame 时（如钢丝螺套的牙套类型），按外框控件定位
-
-        public static void Toggle(ComboBox cb, int width, Control anchor = null)
+        public static void Toggle(ComboBox cb, int width)
         {
             if (cb == null || cb.Items.Count == 0) return;
             if (_open != null)
@@ -35,7 +33,6 @@ namespace Toolbox
                 try { old.Close(); } catch { }
                 if (same) return;      // 再点一次 = 收起
             }
-            _anchor = anchor;
             var d = new CardDropDown(cb, width);
             _open = d;
             d.ShowDrop();
@@ -50,7 +47,7 @@ namespace Toolbox
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
             StartPosition = FormStartPosition.Manual;
-            BackColor = Theme.CardBg;
+            BackColor = Color.White;
             KeyPreview = true;
             DoubleBuffered = true;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
@@ -83,7 +80,7 @@ namespace Toolbox
         private void ShowDrop()
         {
             // 卡片与下拉外壳左右对齐（原生 ComboBox 在外壳里有 4px 内缩，直接用它的坐标会错开）
-            var host = (Control)HostOf(_cb) ?? _anchor ?? _cb;
+            var host = (Control)HostOf(_cb) ?? _cb;
             int hx = host.PointToScreen(Point.Empty).X;
             int hyTop = host.PointToScreen(Point.Empty).Y;
             int hyBottom = host.PointToScreen(new Point(0, host.Height)).Y;
@@ -163,7 +160,7 @@ namespace Toolbox
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
             g.PixelOffsetMode = PixelOffsetMode.Half;   // 1px 描边压在单像素上，四边一样粗、不发虚
-            g.Clear(Theme.FlyoutBg);
+            g.Clear(Color.White);
 
             int sel = _cb.SelectedIndex;
             using (var bSel = new SolidBrush(Theme.Teal))
@@ -204,7 +201,7 @@ namespace Toolbox
                     int maxTop = Math.Max(1, total - _rows);
                     int pos = (int)Math.Round(span * (_top / (double)maxTop));
                     var bar = new RectangleF(ClientSize.Width - BarW - 4, PadY + Math.Max(0, Math.Min(span, pos)), BarW, thumb);
-                    using (var b = new SolidBrush(Color.FromArgb(150, Theme.Weak)))
+                    using (var b = new SolidBrush(Color.FromArgb(150, 0x60, 0x66, 0x6E)))
                     using (var p = Glyph.RoundedRect(bar, 3))
                         g.FillPath(b, p);
                 }

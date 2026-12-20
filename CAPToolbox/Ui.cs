@@ -9,9 +9,11 @@ namespace Toolbox
 {
     public static class Theme
     {
-        // ================== v1.5.62：明暗两套调色板 ==================
-        // 所有颜色 token 都改成「属性」：浅色返回原值，深色返回对应暗色值。
-        // 自绘控件在 OnPaint 里现取 Theme.X，所以切模式后整窗重建即整屏换色。
+        // ================== v1.5.65：明暗两套调色板 ==================
+        // 深色以 Arous（Chuhao830/Arous，resources/theme.json + frontend/theme.rs）为蓝本：
+        //   窗口底 #202020（中性深灰）→ 卡片/表头/控件都在这层底上叠 3.5%~12% 的白，
+        //   层级靠亮度递进，分隔线是 7%/12% 白的发丝线，悬停是白色低透明度叠加。
+        //   浅色值与 v1.5.61 完全一致，一个像素都不改。
         private static Color _teal = Color.FromArgb(0x13, 0xA8, 0x9A);
         private static Color _tealDark = Color.FromArgb(0x0C, 0x7C, 0x72);
         private static Color _tealLight = Color.FromArgb(0xE4, 0xF5, 0xF2);
@@ -26,71 +28,56 @@ namespace Toolbox
         public static Color TealLl => _tealLl;
 
         public static Color Green => Dark ? C(0x4F, 0xD1, 0x8B) : C(0x2E, 0xAE, 0x6B);
-        public static Color GreenLight => Dark ? C(0x24, 0x33, 0x2B) : C(0xE1, 0xF4, 0xEA);
-        public static Color Blue => Dark ? C(0x8E, 0xB2, 0xFF) : C(0x3B, 0x6F, 0xE0);
-        public static Color BlueLight => Dark ? C(0x25, 0x2B, 0x36) : C(0xE4, 0xEC, 0xFD);
-
-        // ================== v1.5.64：深色改用 Arous 的 Fluent 分层调色板 ==================
-        // 做法（Arous src-gpui/src/frontend/theme.rs + resources/theme.json）：
-        //   ① 窗口底是中性深灰 #202020，不是蓝灰；② 卡片/控件不是「另一种实色」，
-        //      而是同一个窗口底上叠一层 3.5%~12% 的白（on_card = window-bg ⊕ layer ⊕ control），
-        //      所以层级靠亮度递进而不是靠描边；③ 分隔线是 7%/12% 白，永远发丝级；
-        //   ④ 悬停是白色低透明度叠加，不引入第二种彩色。
-        // 这里把同一套换算结果预先算成不透明色写死，WinForms 没有 alpha 合成也能得到同样的观感。
+        public static Color GreenLight => Dark ? C(0x23, 0x33, 0x2B) : C(0xE1, 0xF4, 0xEA);
+        public static Color Blue => Dark ? C(0x7F, 0xA6, 0xFF) : C(0x3B, 0x6F, 0xE0);
+        public static Color BlueLight => Dark ? C(0x24, 0x2C, 0x3B) : C(0xE4, 0xEC, 0xFD);
 
         // 文字
-        public static Color Ink => Dark ? C(0xF1, 0xF2, 0xF6) : C(0x1B, 0x1C, 0x22);
+        public static Color Ink => Dark ? C(0xF1, 0xF2, 0xF6) : C(0x22, 0x28, 0x2E);
         public static Color Ink2 => Dark ? C(0xA9, 0xAD, 0xBB) : C(0x5B, 0x5F, 0x6D);
         public static Color Ink3 => Dark ? C(0x6F, 0x73, 0x84) : C(0x8E, 0x92, 0xA0);
         public static Color Sub => Dark ? C(0xA9, 0xAD, 0xBB) : C(0x5F, 0x6A, 0x72);
-        public static Color Weak => Dark ? C(0x7E, 0x82, 0x93) : C(0x98, 0xA2, 0xA9);
+        public static Color Weak => Dark ? C(0x80, 0x84, 0x95) : C(0x98, 0xA2, 0xA9);
 
-        // 线（7% / 12% 白叠在 #202020 上）
+        // 线（深色=7%/12% 白叠在 #202020 上）
         public static Color Line => Dark ? C(0x30, 0x30, 0x30) : C(0xDD, 0xE3, 0xE5);
         public static Color Line2 => Dark ? C(0x2A, 0x2A, 0x2A) : C(0xE9, 0xEE, 0xF0);
 
-        // 面（亮度递进：窗口 20 → 卡片 28 → 抬升 2D → 控件 35）
+        // 面（深色亮度递进：窗口 20 → 卡片 28 → 抬升 2D → 控件 35）
         public static Color PageBg => Dark ? C(0x20, 0x20, 0x20) : C(0xF3, 0xF3, 0xF3);
-        /// <summary>卡片 / 表格 / 输入框的底色（浅色=白，深色=窗口底叠 3.5% 白）。</summary>
+        /// <summary>卡片 / 表格 / 输入框的底色（浅色=白，深色=窗口底 ⊕ 3.5% 白）。</summary>
         public static Color CardBg => Dark ? C(0x28, 0x28, 0x28) : Color.White;
         public static Color CardLine => Dark ? C(0x30, 0x30, 0x30) : C(0xEC, 0xEC, 0xEC);
         public static Color CardLineStrong => Dark ? C(0x3B, 0x3B, 0x3B) : C(0xD4, 0xD6, 0xDB);
-        /// <summary>抬升一层的面：表头、提示条、弹出层。</summary>
-        public static Color RaisedBg => Dark ? C(0x2D, 0x2D, 0x2D) : Color.White;
         public static Color HeadBg => Dark ? C(0x2D, 0x2D, 0x2D) : C(0xF4, 0xF6, 0xF7);
         public static Color ColHeadBg => Dark ? C(0x2D, 0x2D, 0x2D) : C(0xF7, 0xF8, 0xFA);
         public static Color AxisBg => Dark ? C(0x1D, 0x1E, 0x21) : C(0xFA, 0xFB, 0xFC);
-        public static Color CellLine => Dark ? C(0x30, 0x30, 0x30) : C(0xE6, 0xE7, 0xEA);
-        public static Color ResultBg => Dark ? C(0x25, 0x25, 0x25) : C(0xF8, 0xFA, 0xF9);
+        public static Color CellLine => Dark ? C(0x33, 0x33, 0x33) : C(0xE6, 0xE7, 0xEA);
+        public static Color ResultBg => Dark ? C(0x26, 0x26, 0x26) : C(0xF8, 0xFA, 0xF9);
         public static Color ResultLine => Dark ? C(0x37, 0x37, 0x37) : C(0xE6, 0xEB, 0xE9);
-        public static Color TipBg => Dark ? C(0x2D, 0x2D, 0x2D) : C(0xEC, 0xEE, 0xF1);
-        public static Color TipLine => Dark ? C(0x3B, 0x3B, 0x3B) : C(0xE2, 0xE5, 0xE9);
+        public static Color TipBg => Dark ? C(0x2B, 0x2B, 0x2B) : C(0xEC, 0xEE, 0xF1);
+        public static Color TipLine => Dark ? C(0x3A, 0x3A, 0x3A) : C(0xE2, 0xE5, 0xE9);
         public static Color Panel => Dark ? C(0x24, 0x24, 0x24) : C(0xF7, 0xFA, 0xFA);
-        /// <summary>悬停底：深色下是白色低透明度叠加，不带任何色相。</summary>
-        public static Color HoverTint => Dark ? C(0x32, 0x32, 0x32) : C(0xF6, 0xFA, 0xF9);
-        /// <summary>牙型图 / 示意图的画布底（沉到窗口底下一层）。</summary>
-        public static Color DiagramBg => Dark ? C(0x1C, 0x1D, 0x20) : C(0xFC, 0xFE, 0xFE);
+        /// <summary>悬停底：深色下是白色 4.5% 叠加（Arous hover），不带色相。</summary>
+        public static Color HoverTint => Dark ? C(0x2C, 0x2C, 0x2C) : C(0xF6, 0xFA, 0xF9);
+        /// <summary>牙型图 / 示意图画布底（深色沉到窗口底下一层）。</summary>
+        public static Color DiagramBg => Dark ? C(0x1B, 0x1C, 0x1F) : C(0xFC, 0xFE, 0xFE);
         /// <summary>禁用态填充（控件面 6% 白）。</summary>
-        public static Color DisabledBg => Dark ? C(0x35, 0x35, 0x35) : C(0xF0, 0xF1, 0xF3);
-        /// <summary>弹出层 / 提示浮层（Arous flyout rgb(40 41 48 / .92) 的不透明化）。</summary>
-        public static Color FlyoutBg => Dark ? C(0x2A, 0x2B, 0x31) : C(0xFA, 0xFA, 0xFC);
-        public static Color FlyoutLine => Dark ? C(0x3B, 0x3D, 0x44) : C(0xD9, 0xDA, 0xDD);
+        public static Color DisabledBg => Dark ? C(0x30, 0x30, 0x30) : C(0xF0, 0xF1, 0xF3);
 
-        // 语义色 / 强调色上文字（压在主题色实底上的字永远是白的）
+        // 彩色实底块（公差矩阵常用/优先带）。深色下用「深一档的同色 + 白字」，
+        // 不用 Arous 的浅彩字块——矩阵是数据表，色块要一眼分得清，白字要读得出。
+        public static Color ChipBlue => Dark ? C(0x2F, 0x5B, 0xC8) : C(0x3B, 0x6F, 0xE0);
+        public static Color ChipGreen => Dark ? C(0x1F, 0x8B, 0x57) : C(0x2E, 0xAE, 0x6B);
+
+        // 语义色 / 强调色上文字
         public static Color White => Color.White;
         public static Color OnAccent => Color.White;
-        public static Color Warn => Dark ? C(0xF4, 0xB4, 0x46) : C(0xBE, 0x78, 0x14);
-        public static Color Red => Dark ? C(0xFF, 0x6A, 0x5C) : C(0xC0, 0x39, 0x2B);
-        public static Color UpBlue => Dark ? C(0x4C, 0xC2, 0xFF) : C(0x1F, 0x6F, 0xB2);
+        public static Color Warn => Dark ? C(0xE8, 0xB2, 0x4C) : C(0xBE, 0x78, 0x14);
+        public static Color Red => Dark ? C(0xF1, 0x75, 0x6A) : C(0xC0, 0x39, 0x2B);
+        public static Color UpBlue => Dark ? C(0x6F, 0xB6, 0xE8) : C(0x1F, 0x6F, 0xB2);
         /// <summary>深墨字（原 #22282E 的语义替代，表格/图注常用）。</summary>
         public static Color DeepInk => Dark ? C(0xDD, 0xE3, 0xE7) : C(0x22, 0x28, 0x2E);
-
-        // ---- v1.5.64：彩色实底块在深色下的处理（Arous 式）----
-        // 浅色：主题绿/蓝直接做底、白字（原样不动）；
-        // 深色：底色上只叠 22% 的彩（暗底柔色块），字用提亮后的彩，白字压在亮彩上会糊。
-        public static Color ChipFill(Color c) => Dark ? Mix(CardBg, c, 0.22) : c;
-        public static Color ChipInk(Color c) => Dark ? Mix(c, Color.White, 0.16) : Color.White;
-        public static Color ChipLine(Color c) => Dark ? Mix(CardBg, c, 0.45) : c;
 
         private static Color C(int r, int g, int b) => Color.FromArgb(r, g, b);
 
@@ -103,10 +90,11 @@ namespace Toolbox
 
         private static void RebuildAccent()
         {
-            // 深色下「主题深色」要往亮走（否则深青压在深灰底上看不见），浅色下往黑压 38%
-            _tealDark = Dark ? Mix(_teal, Color.White, 0.46) : Mix(_teal, Theme.Ink, 0.38);
-            _tealLight = Mix(_teal, Dark ? CardBg : Color.White, Dark ? 0.84 : 0.88);
-            _tealLl = Mix(_teal, Dark ? CardBg : Color.White, Dark ? 0.92 : 0.95);
+            // 浅色：主题深色往黑压 38%、浅底往白混 88%/95%（v1.5.61 原值）
+            // 深色：主题深色往白提 45%（暗底上深青不可见），浅底改成往卡片底压
+            _tealDark = Dark ? Mix(_teal, Color.White, 0.45) : Mix(_teal, C(0x22, 0x28, 0x2E), 0.38);
+            _tealLight = Mix(_teal, Dark ? C(0x28, 0x28, 0x28) : Color.White, Dark ? 0.86 : 0.88);
+            _tealLl = Mix(_teal, Dark ? C(0x28, 0x28, 0x28) : Color.White, Dark ? 0.93 : 0.95);
         }
 
         public static void ApplyTheme(string key)
@@ -1211,8 +1199,9 @@ namespace Toolbox
             {
                 using (var g = Graphics.FromImage(bmp))
                 {
-                    g.Clear(Theme.CardBg);
-                    TextRenderer.DrawText(g, text, f, new Rectangle(0, 0, w, boxH), Theme.Ink,
+                    // 固定白底黑字测墨迹：与主题无关，深色/浅色同一套垂直居中结果
+                    g.Clear(Color.White);
+                    TextRenderer.DrawText(g, text, f, new Rectangle(0, 0, w, boxH), Color.Black,
                         TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.NoPadding |
                         TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
                 }
@@ -1238,110 +1227,6 @@ namespace Toolbox
         }
     }
 
-    /// <summary>
-    /// v1.5.63（用户：牙套类型下拉框换成自绘卡片下拉）：
-    /// 完全自绘的「选择卡」——圆角细边 + 左侧文字 + 右侧箭头，点开走 CardDropDown 卡片弹层，
-    /// 不再依赖原生 ComboBox 外框（原来 RoundFrame + ComboCap 的 R 角会被原生控件顶穿）。
-    /// 数据与选中项仍由内部隐藏的 ComboBox 承担，SelectedIndexChanged 照常生效。
-    /// </summary>
-    public class CardSelect : Control
-    {
-        private static void FillRoundRect(Graphics g, float x, float y, float w, float h, int radius, Color c)
-        {
-            if (w <= 0 || h <= 0) return;
-            using (var path = Glyph.RoundedRect(new RectangleF(x, y, w, h), radius))
-            using (var b = new SolidBrush(c))
-                g.FillPath(b, path);
-        }
-
-        private readonly ComboBox _cb;
-        private bool _hover, _down;
-
-        public CardSelect(ComboBox cb)
-        {
-            _cb = cb;
-            Cursor = Cursors.Hand;
-            Height = 30;
-            TabStop = true;
-            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
-                     ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw |
-                     ControlStyles.Selectable, true);
-            if (cb != null)
-            {
-                cb.SelectedIndexChanged += (s, e) => Invalidate();
-                cb.TextChanged += (s, e) => Invalidate();
-                cb.EnabledChanged += (s, e) => Invalidate();
-            }
-        }
-
-        protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); _hover = true; Invalidate(); }
-        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); _hover = false; Invalidate(); }
-
-        protected override void OnMouseDown(MouseEventArgs e)
-        {
-            base.OnMouseDown(e);
-            if (_cb == null || !_cb.Enabled) return;
-            _down = true; Invalidate();
-            CardDropDown.Toggle(_cb, Width, this);
-        }
-
-        protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); _down = false; Invalidate(); }
-
-        protected override void OnKeyDown(KeyEventArgs e)
-        {
-            base.OnKeyDown(e);
-            if (_cb == null) return;
-            if (e.KeyCode == Keys.F4 || (e.Alt && (e.KeyCode == Keys.Down || e.KeyCode == Keys.Up)) || e.KeyCode == Keys.Space)
-            {
-                e.Handled = true; e.SuppressKeyPress = true;
-                CardDropDown.Toggle(_cb, Width, this);
-            }
-        }
-
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            var g = e.Graphics;
-            bool en = _cb != null && _cb.Enabled;
-            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
-
-            // v1.5.63：边框用「边色圆角块 + 内层底色」两层画，避免 Pen 描边压到最后一像素被裁（R 角断裂/缺边）
-            Color bc = !en ? Theme.CardLine : (_hover || _down ? Theme.TealDark : Theme.CardLineStrong);
-            FillRoundRect(g, 0f, 0f, Width, Height, Theme.RadiusControl, bc);
-            FillRoundRect(g, 1f, 1f, Width - 2f, Height - 2f, Math.Max(0, Theme.RadiusControl - 1),
-                          en ? Theme.CardBg : Theme.DisabledBg);
-
-            string txt = _cb == null ? "" : (_cb.GetItemText(_cb.SelectedItem) ?? "");
-            if (txt.Length == 0 && _cb != null) txt = _cb.Text;
-            if (txt.Length > 0)
-            {
-                using (var f = Theme.F(10.5f))
-                {
-                    var ik = TextInk.Measure(txt, f, Height);
-                    int ty = (Height - ik.Height) / 2 - ik.Top;
-                    TextRenderer.DrawText(g, txt, f, new Rectangle(12, ty, Math.Max(6, Width - 12 - 26), Height),
-                        en ? Theme.Ink : Theme.Weak,
-                        TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.SingleLine |
-                        TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
-                }
-            }
-
-            float cx = Width - 13f + 0.5f, cy = Height / 2f + 0.5f;
-            using (var p = new Pen(!en ? Theme.Weak : (_hover || _down ? Theme.TealDark : Theme.Ink3), 1.5f)
-            { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
-                g.DrawLines(p, new[]
-                {
-                    new PointF(cx - 3.5f, cy - 1.8f),
-                    new PointF(cx, cy + 1.8f),
-                    new PointF(cx + 3.5f, cy - 1.8f)
-                });
-        }
-    }
-
-    /// <summary>
-    /// 下拉框右侧箭头覆盖层：原生 ComboBox 的箭头块是系统绘制的浅灰方块（方角、无法设圆角），
-    /// 这里用一层白底覆盖层把它盖住，改画与全站一致的细箭头；点击覆盖层直接展开下拉。
-    /// </summary>
     public class ComboCap : Control
     {
         private readonly ComboBox _cb;

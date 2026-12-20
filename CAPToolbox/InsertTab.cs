@@ -14,7 +14,6 @@ namespace Toolbox
     public class InsertTab : UserControl
     {
         private ComboBox _cbType;
-        private CardSelect _selType;   // v1.5.63：自绘卡片下拉
         private PlainBox _txt;
         private InsertGridBox _grid;
         private Label _foot;
@@ -73,11 +72,7 @@ namespace Toolbox
             PlainBox.SetCue(_txt, "搜索规格，如 M6 / 1/4");
             _txt.TextChanged += (s, e) => LoadRows();
             headRight.Controls.Add(l1);
-            // v1.5.63：牙套类型改用完全自绘的卡片选择器（原来包在原生 ComboBox 外壳里，R 角会被顶穿）
-            _cbType.Visible = false;
-            headRight.Controls.Add(_cbType);
-            _selType = new CardSelect(_cbType) { Left = 72, Top = 5, Width = 150, Height = 30, Name = "inserttype", AccessibleName = "inserttype" };
-            headRight.Controls.Add(_selType);
+            headRight.Controls.Add(RoundInputs.WrapField(_cbType, new Rectangle(72, 5, 150, 30)));
             headRight.Controls.Add(RoundInputs.WrapField(_txt, new Rectangle(232, 5, 238, 30)));
             head.Controls.Add(ico);
             head.Controls.Add(title);
@@ -88,14 +83,14 @@ namespace Toolbox
             // ---- 表格卡 ----
             var card = new RoundPanel
             {
-                Dock = DockStyle.Fill, FillColor = Theme.CardBg, BorderColor = Theme.CardLine, Radius = -1,
+                Dock = DockStyle.Fill, FillColor = Color.White, BorderColor = Theme.CardLine, Radius = -1,
                 Padding = new Padding(12, 10, 12, 10)
             };
             var inner = new Panel { Dock = DockStyle.Fill, BackColor = Theme.CardLine, Padding = new Padding(1) };
 
             _foot = new Label
             {
-                Dock = DockStyle.Bottom, Height = 30, BackColor = Theme.CardBg,
+                Dock = DockStyle.Bottom, Height = 30, BackColor = Color.White,
                 Font = Theme.F(9f), ForeColor = Theme.Weak,
                 TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(4, 0, 0, 0), Text = ""
             };

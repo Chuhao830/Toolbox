@@ -1052,28 +1052,6 @@ jobs:
                     Start-Sleep -Milliseconds 500
                   }
                 } catch { Write-Host ("insert spark shot failed: $_") }
-                # v1.5.63：牙套类型自绘卡片下拉——点开后整屏取证（弹层是独立窗口，窗口截图抓不到）
-                try {
-                  if ($winU -ne $null) {
-                    $wrS2 = $winU.Current.BoundingRectangle
-                    [W32.Win32Mouse]::SetCursorPos([int]($wrS2.Left + 927), [int]($wrS2.Top + 152)) | Out-Null
-                    Start-Sleep -Milliseconds 300
-                    [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
-                    Start-Sleep -Milliseconds 60
-                    [W32.Win32Mouse]::mouse_event(0x0004,0,0,0,[System.IntPtr]::Zero)
-                    Start-Sleep -Milliseconds 900
-                    try {
-                      $bmpS2 = New-Object System.Drawing.Bitmap $scr.Width, $scr.Height
-                      $gS2 = [System.Drawing.Graphics]::FromImage($bmpS2)
-                      $gS2.CopyFromScreen(0, 0, 0, 0, (New-Object System.Drawing.Size $scr.Width, $scr.Height))
-                      $bmpS2.Save((Join-Path (Get-Location) ".build/shots/u_49_insert_type_list.png"))
-                      $gS2.Dispose(); $bmpS2.Dispose()
-                      Write-Host "insert type list shot saved"
-                    } catch { Write-Host ("insert type screen shot failed: " + $_) }
-                    [System.Windows.Forms.SendKeys]::SendWait("{ESC}")
-                    Start-Sleep -Milliseconds 400
-                  }
-                } catch { Write-Host ("insert type dropdown shot failed: " + $_) }
                 # v1.5.36: 独立方块表 + 滚轮滚动后细条要跟着动（上一版细条不跟滚轮）
                 try {
                   if ($winU -ne $null) {
