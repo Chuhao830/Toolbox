@@ -506,8 +506,6 @@ namespace Toolbox
             {
                 float ri = 0.58f * rho, Ai = 1.2247f * ri, Bi = 0.7071f * ri;
                 g.DrawLines(pen, EPts(near, nr, Ai, ax, Bi, 0, 2 * Math.PI, 140)); // 孔口
-                // 通孔：透过孔口可见的远端孔口下半（可见线，实线）
-                g.DrawLines(pen, EPts(far, nr, Ai, ax, Bi, Math.PI * 0.15, Math.PI * 0.85, 40));
                 // d：自孔口下缘竖直引出，避开 D 尺寸线
                 var p0 = new PointF(near.X - ax.X * Bi, near.Y - ax.Y * Bi);
                 var p1 = new PointF(p0.X, near.Y + 96f);
