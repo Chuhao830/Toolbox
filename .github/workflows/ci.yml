@@ -1428,8 +1428,13 @@ jobs:
               Save-Shot2 $p6 "dk_00_tolerance"
               $winD = $null
               try {
-                $condD = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $p6.Id)
-                $winD = [System.Windows.Automation.AutomationElement]::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Children, $condD)
+                $p6.Refresh()
+                if ($p6.MainWindowHandle -ne [IntPtr]::Zero) {
+                  $winD = [System.Windows.Automation.AutomationElement]::FromHandle($p6.MainWindowHandle)
+                } else {
+                  $condD = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $p6.Id)
+                  $winD = [System.Windows.Automation.AutomationElement]::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Children, $condD)
+                }
               } catch { Write-Host ("dark window lookup failed: " + $_) }
               if ($winD -ne $null) {
                 foreach ($tD in @(

@@ -486,7 +486,6 @@ namespace Toolbox
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
                      ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            BackColor = Color.Transparent;
             Cursor = Cursors.Hand;
         }
 
