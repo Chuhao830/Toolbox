@@ -143,21 +143,29 @@ namespace Toolbox
             {
                 if (AppConfig.IsSingleFile)
                 {
-                    MessageBox.Show("单文件版为零写入设计，不生成 data 目录。\r\n如需便携数据目录，请使用「免解压便携版」（解压后数据保存在程序同级 data 文件夹）。",
+                    MessageBox.Show("单文件版不生成 data 目录（材料库等内置在 exe 里）。\r\n设置与偏好保存在 %LocalAppData%\\Toolbox\\config.json，下次启动继续有效。\r\n如需程序同级的便携数据目录，请使用「免解压便携版」。",
                         "数据目录", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
                 AppConfig.EnsureDataDir();
                 TryOpen(AppConfig.DataDir);
             });
-            AddDataRow(dataCard, 18, 128, "配置文件", ".\\config.json", "圆角、主题色、托盘等偏好，自动保存", "恢复默认", () =>
+            AddDataRow(dataCard, 18, 128, "配置文件",
+                AppConfig.IsSingleFile ? "%LocalAppData%\\Toolbox\\config.json" : ".\\config.json",
+                "圆角、主题色、托盘等偏好，改动即保存，下次启动继续生效", "恢复默认", () =>
             {
                 if (MessageBox.Show("确定恢复全部设置为默认值吗？（圆角=直角界面、主题=青绿、托盘=开）", "恢复默认",
                         MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
                 {
                     AppConfig.Current = new AppConfig();
                     AppConfig.Current.Save();
-                    MessageBox.Show("已恢复默认，重启程序后完全生效。", "工具箱");
+                    // 立即生效，不必重启（与点选主题/圆角同一路径）
+                    Theme.ApplyTheme(AppConfig.Current.Theme);
+                    LoadState();
+                    _chkTray.Checked = AppConfig.Current.MinimizeToTray;
+                    ThemeChanged?.Invoke();
+                    AppearanceChanged?.Invoke();
+                    MessageBox.Show("已恢复默认设置，并已立即生效；下次启动同样保持。", "工具箱");
                 }
             });
 

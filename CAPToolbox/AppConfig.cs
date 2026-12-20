@@ -6,7 +6,8 @@ using Microsoft.Win32;
 namespace Toolbox
 {
     /// <summary>
-    /// 便携配置：config.json 与 data\ 均放在 exe 同目录，不写系统盘 / 注册表。
+    /// 便携配置。便携文件夹版把 config.json 与 data\ 放在 exe 同目录（绿色便携，不写系统盘 / 注册表）；
+    /// 单文件版不往 exe 目录写东西，配置文件放 %LocalAppData%\Toolbox\config.json，设置同样跨次启动保留。
     /// 字段：圆角模式、主题色、关闭按钮最小化到托盘、首次托盘提示、仓库地址。
     /// </summary>
     public class AppConfig
@@ -56,7 +57,29 @@ namespace Toolbox
             }
         }
 
-        public static string ConfigPath => Path.Combine(ExeDir, "config.json");
+        /// <summary>
+        /// 配置文件位置：
+        /// 便携文件夹版（免解压 zip，含 Toolbox.dll）写程序同级的 config.json（绿色便携）；
+        /// 单文件版不往桌面/exe 目录写东西，改写到 %LocalAppData%\Toolbox\config.json，
+        /// 这样换版本、挪位置后主题/圆角/托盘等设置依然保留（下次启动继续生效）。
+        /// </summary>
+        public static string ConfigPath
+        {
+            get
+            {
+                if (IsSingleFile)
+                {
+                    try
+                    {
+                        string dir = Path.Combine(
+                            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Toolbox");
+                        return Path.Combine(dir, "config.json");
+                    }
+                    catch { return Path.Combine(ExeDir, "config.json"); }
+                }
+                return Path.Combine(ExeDir, "config.json");
+            }
+        }
         public static string DataDir => Path.Combine(ExeDir, "data");
 
         public static AppConfig Current { get; set; } = new AppConfig();
@@ -83,11 +106,14 @@ namespace Toolbox
 
         public void Save()
         {
-            if (IsSingleFile) return;   // 单文件版零写入：偏好仅本次运行生效，不写 config.json
+            // v1.5.58 起：单文件版也持久化设置（写到 %LocalAppData%\Toolbox\config.json），
+            // 保证主题色、圆角、关闭按钮最小化到托盘等选项下次启动继续有效。
             try
             {
-                Directory.CreateDirectory(ExeDir);
-                File.WriteAllText(ConfigPath, JsonSerializer.Serialize(this, JsonOpt));
+                string path = ConfigPath;
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                File.WriteAllText(path, JsonSerializer.Serialize(this, JsonOpt));
+                Current = this;
             }
             catch (Exception ex) { DiagLog.Write("保存 config.json 失败: " + ex.Message); }
         }
