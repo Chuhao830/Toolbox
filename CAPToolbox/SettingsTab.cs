@@ -503,6 +503,15 @@ namespace Toolbox
             return Math.Max(0, Math.Min(n - 1, i));
         }
 
+        /// <summary>层叠填充：先按边色铺整块，再铺内层——保证 1px 边框四边都不被裁剪。</summary>
+        private static void FillRound(Graphics g, RectangleF r, int radius, Color c)
+        {
+            if (r.Width <= 0 || r.Height <= 0) return;
+            using (var path = Glyph.RoundedRect(r, radius))
+            using (var b = new SolidBrush(c))
+                g.FillPath(b, path);
+        }
+
         private RectangleF SegRect(int i)
         {
             int n = Math.Max(1, Labels.Length);
@@ -548,15 +557,14 @@ namespace Toolbox
             g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
 
-            // 组底：浅灰（深色下更深一档）+ 发丝边
-            var outer = new RectangleF(1f, 1f, Math.Max(0, Width - 2), Math.Max(0, Height - 2));
-            using (var path = Glyph.RoundedRect(outer, Theme.RadiusControl))
-            {
-                using (var b = new SolidBrush(Theme.Dark ? Color.FromArgb(0x1A, 0x1E, 0x22) : Color.FromArgb(0xF7, 0xF7, 0xF8)))
-                    g.FillPath(b, path);
-                using (var p = new Pen(Theme.Dark ? Theme.CardLine : Color.FromArgb(0xDC, 0xDD, 0xE0), 1.2f))
-                    g.DrawPath(p, path);
-            }
+            // 组底：浅灰（深色下更深一档）+ 发丝边。
+            // v1.5.63：边框改成「先填边色圆角块、再填内层底色」两层画法——
+            // 用 Pen 描边时右/下边正好压在控件最后一像素上，会被裁掉，这就是用户看到的「缺失边界」。
+            Color frame = Theme.Dark ? Theme.CardLine : Color.FromArgb(0xDC, 0xDD, 0xE0);
+            Color fill = Theme.Dark ? Color.FromArgb(0x1A, 0x1E, 0x22) : Color.FromArgb(0xF7, 0xF7, 0xF8);
+            FillRound(g, new RectangleF(0f, 0f, Width, Height), Theme.RadiusControl, frame);
+            FillRound(g, new RectangleF(1f, 1f, Math.Max(0, Width - 2), Math.Max(0, Height - 2)),
+                      Math.Max(0, Theme.RadiusControl - 1), fill);
 
             int sel = IndexOf(_sel);
             for (int i = 0; i < Labels.Length; i++)
@@ -565,18 +573,13 @@ namespace Toolbox
                 bool on = i == sel;
                 if (on)
                 {
-                    using (var path = Glyph.RoundedRect(r, Theme.RadiusSmall))
-                    {
-                        using (var b = new SolidBrush(Theme.Dark ? Color.FromArgb(0x2F, 0x37, 0x3E) : Theme.CardBg)) g.FillPath(b, path);
-                        using (var p = new Pen(Theme.Dark ? Color.FromArgb(0x46, 0x51, 0x5A) : Color.FromArgb(0xD9, 0xDA, 0xDD), 1f))
-                            g.DrawPath(p, path);
-                    }
+                    FillRound(g, r, Theme.RadiusSmall, Theme.Dark ? Color.FromArgb(0x46, 0x51, 0x5A) : Color.FromArgb(0xD9, 0xDA, 0xDD));
+                    FillRound(g, new RectangleF(r.X + 1, r.Y + 1, Math.Max(0, r.Width - 2), Math.Max(0, r.Height - 2)),
+                              Math.Max(0, Theme.RadiusSmall - 1), Theme.Dark ? Color.FromArgb(0x2F, 0x37, 0x3E) : Theme.CardBg);
                 }
                 else if (i == _hover)
                 {
-                    using (var path = Glyph.RoundedRect(r, Theme.RadiusSmall))
-                    using (var b = new SolidBrush(Theme.Dark ? Theme.HeadBg : Color.FromArgb(0xEE, 0xEF, 0xF1)))
-                        g.FillPath(b, path);
+                    FillRound(g, r, Theme.RadiusSmall, Theme.Dark ? Theme.HeadBg : Color.FromArgb(0xEE, 0xEF, 0xF1));
                 }
                 Color fg = on ? Theme.Ink : Theme.Sub;
                 using (var f = Theme.F(9.6f, on ? FontStyle.Bold : FontStyle.Regular))

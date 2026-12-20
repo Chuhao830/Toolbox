@@ -1222,6 +1222,14 @@ namespace Toolbox
     /// </summary>
     public class CardSelect : Control
     {
+        private static void FillRoundRect(Graphics g, float x, float y, float w, float h, int radius, Color c)
+        {
+            if (w <= 0 || h <= 0) return;
+            using (var path = Glyph.RoundedRect(new RectangleF(x, y, w, h), radius))
+            using (var b = new SolidBrush(c))
+                g.FillPath(b, path);
+        }
+
         private readonly ComboBox _cb;
         private bool _hover, _down;
 
@@ -1273,13 +1281,11 @@ namespace Toolbox
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
             g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
 
-            var rc = new RectangleF(0.5f, 0.5f, Math.Max(0, Width - 1), Math.Max(0, Height - 1));
-            using (var path = Glyph.RoundedRect(rc, Theme.RadiusControl))
-            {
-                using (var b = new SolidBrush(en ? Theme.CardBg : Theme.DisabledBg)) g.FillPath(b, path);
-                Color bc = !en ? Theme.CardLine : (_hover || _down ? Theme.TealDark : Theme.CardLineStrong);
-                using (var p = new Pen(bc, 1f)) g.DrawPath(p, path);
-            }
+            // v1.5.63：边框用「边色圆角块 + 内层底色」两层画，避免 Pen 描边压到最后一像素被裁（R 角断裂/缺边）
+            Color bc = !en ? Theme.CardLine : (_hover || _down ? Theme.TealDark : Theme.CardLineStrong);
+            FillRoundRect(g, 0f, 0f, Width, Height, Theme.RadiusControl, bc);
+            FillRoundRect(g, 1f, 1f, Width - 2f, Height - 2f, Math.Max(0, Theme.RadiusControl - 1),
+                          en ? Theme.CardBg : Theme.DisabledBg);
 
             string txt = _cb == null ? "" : (_cb.GetItemText(_cb.SelectedItem) ?? "");
             if (txt.Length == 0 && _cb != null) txt = _cb.Text;
