@@ -199,6 +199,9 @@ namespace Toolbox
                 {
                     if (DiagLog.Path != null)
                         DiagLog.Write("换色完成 " + sw.ElapsedMilliseconds + " ms，改写属性 " + n + " 处（未重建控件树）");
+                    string perf = Environment.GetEnvironmentVariable("TOOLBOX_PERF");
+                    if (!string.IsNullOrEmpty(perf))
+                        System.IO.File.AppendAllText(perf, "colormode-recolor " + sw.ElapsedMilliseconds + " ms (attrs " + n + ", 未重建)\r\n");
                 }
                 catch { }
             }
