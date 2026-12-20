@@ -553,7 +553,7 @@ namespace Toolbox
             var q1 = new PointF(c.X - ux.X * R, c.Y - ux.Y * R);
             var q2 = new PointF(c.X + ux.X * R, c.Y + ux.Y * R);
             DimLine(g, pd, b, f, q1, q2, "D", 0f,
-                new PointF(c.X, c.Y - 24f));
+                new PointF(c.X - 12f, c.Y - 30f));
         }
 
         // 圆锥：轴线竖直；底圆在正等测中为水平椭圆（长轴 1.22ρ 水平、短轴 0.70ρ 竖直），
@@ -639,7 +639,7 @@ namespace Toolbox
             }
             var e1 = new PointF(c.X + ux.X * tmin, c.Y + ux.Y * tmin);
             var e2 = new PointF(c.X + ux.X * tmax, c.Y + ux.Y * tmax);
-            DimLine(g, pd, b, f, e1, e2, "D", 0f, new PointF(c.X, c.Y + 122f - 12f));
+            DimLine(g, pd, b, f, e1, e2, "D", 0f, new PointF(e1.X - 18f, e1.Y - 12f));
 
             // d：内径，自孔口轮廓左缘引出
             var lft = new PointF(c.X - 1.2247f * (R - r), c.Y);
