@@ -1030,25 +1030,25 @@ jobs:
                     Write-Host "user-size shot u_43_insert saved"
                   }
                 } catch { Write-Host ("insert v1535 shot failed: $_") }
-                # v1.5.61: 火花塞（火星塞）螺套分类 —— 直接把类型下拉选到最后一项
+                # v1.5.61: 火花塞（火星塞）螺套分类 —— 搜索框输入 M14，应同时列出火花塞 M14×1.25 与粗/细牙 M14
                 try {
                   if ($winU -ne $null) {
                     $wrS = $winU.Current.BoundingRectangle
-                    [W32.Win32Mouse]::SetCursorPos([int]($wrS.Left + 927), [int]($wrS.Top + 152)) | Out-Null
+                    [W32.Win32Mouse]::SetCursorPos([int]($wrS.Left + 1105), [int]($wrS.Top + 152)) | Out-Null
                     Start-Sleep -Milliseconds 250
                     [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
                     Start-Sleep -Milliseconds 80
                     [W32.Win32Mouse]::mouse_event(0x0004,0,0,0,[System.IntPtr]::Zero)
-                    Start-Sleep -Milliseconds 600
-                    [System.Windows.Forms.SendKeys]::SendWait("{END}")
                     Start-Sleep -Milliseconds 400
-                    [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
+                    [System.Windows.Forms.SendKeys]::SendWait("^a")
+                    Start-Sleep -Milliseconds 120
+                    [System.Windows.Forms.SendKeys]::SendWait("M14")
                     Start-Sleep -Milliseconds 900
                     Save-Shot2 $p4 "u_45_insert_spark"
                     Write-Host "user-size shot u_45_insert_spark saved"
-                    [System.Windows.Forms.SendKeys]::SendWait("{HOME}")
-                    Start-Sleep -Milliseconds 400
-                    [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
+                    [System.Windows.Forms.SendKeys]::SendWait("^a")
+                    Start-Sleep -Milliseconds 120
+                    [System.Windows.Forms.SendKeys]::SendWait("{BACKSPACE}")
                     Start-Sleep -Milliseconds 500
                   }
                 } catch { Write-Host ("insert spark shot failed: $_") }
