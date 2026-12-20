@@ -517,8 +517,7 @@ namespace Toolbox
             if (tube)
             {
                 float ri = rho * 0.58f;
-                IsoEllipse(g, pen, near, ri, MAJ);   // 近端孔口
-                IsoEllipse(g, pen, far, ri, MAJ);    // 透过内孔可见的远端孔口
+                IsoEllipse(g, pen, near, ri, MAJ);   // 端面孔口（内壁不可见部分不画，避免像“透明”透视）
                 // d：自内孔右缘引到端面之外
                 var q = new PointF(near.X + ux.X * 0.70f * ri, near.Y + ux.Y * 0.70f * ri);
                 var qe = new PointF(near.X + ux.X * (0.70f * rho + 36), near.Y + ux.Y * (0.70f * rho + 36));
@@ -588,8 +587,8 @@ namespace Toolbox
         // 圆环（严格正等轴测：按法线垂直于视线 N·(1,−1,1)=0 求轮廓线，得到外轮廓 + 内孔两条闭合曲线）
         private void DrawTorus(Graphics g, Pen pen, Pen pd, Pen ph, Brush b, Font f)
         {
-            var c = new PointF(320, 228);
-            float R = 96, r = 40;                    // 中径 / 管半径：外径 D = 2(R+r) = 272，内径 d = 2(R−r) = 112
+            var c = new PointF(320, 212);
+            float R = 115, r = 45;                   // 中径 / 管半径：外径 D = 2(R+r) = 320，内径 d = 2(R−r) = 140（与体积公式同口径）
             float minX = float.MaxValue, maxX = float.MinValue, maxY = float.MinValue;
             float hMinX = float.MaxValue, hMinXy = 0f;
             for (int k = 0; k < 2; k++)
