@@ -1443,7 +1443,8 @@ jobs:
                   @{ n = $tabMass; f = "dk_03_mass" },
                   @{ n = $tabIns;  f = "dk_04_insert" },
                   @{ n = $tabUnit; f = "dk_05_unit" },
-                  @{ n = $tabTol;  f = "dk_06_tolerance" }
+                  @{ n = $tabTol;  f = "dk_06_tolerance" },
+                  @{ n = $tabBolt; f = "dk_07_bolt" }
                 )) {
                   try {
                     $cD2 = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $tD.n)
@@ -1461,6 +1462,21 @@ jobs:
                   } catch { Write-Host ("dark tab shot failed: " + $_) }
                 }
               }
+              # 公差页的「配合公差」子页（深色下 6 图 + 结果卡）
+              try {
+                $cFit = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $tabFit)
+                $elsFit = $winD.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cFit)
+                foreach ($eFit in $elsFit) {
+                  $rFit = $eFit.Current.BoundingRectangle
+                  if ((-not $eFit.Current.IsOffscreen) -and $rFit.Width -gt 0 -and $rFit.Height -gt 0) {
+                    $eFit.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                    Start-Sleep -Seconds 2
+                    Save-Shot2 $p6 "dk_08_fit"
+                    Write-Host "dark shot dk_08_fit"
+                    break
+                  }
+                }
+              } catch { Write-Host ("dark fit shot failed: " + $_) }
               Stop-Process -Id $p6.Id -Force -ErrorAction SilentlyContinue
               Write-Host "DARK SMOKE DONE"
             } catch { Write-Host "dark block failed (non-blocking): $_" }

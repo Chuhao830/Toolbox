@@ -552,7 +552,7 @@ namespace Toolbox
             var outer = new RectangleF(0.5f, 0.5f, Math.Max(0, Width - 1), Math.Max(0, Height - 1));
             using (var path = Glyph.RoundedRect(outer, Theme.RadiusControl))
             {
-                using (var b = new SolidBrush(Theme.Dark ? Theme.PageBg : Color.FromArgb(0xF7, 0xF7, 0xF8)))
+                using (var b = new SolidBrush(Theme.Dark ? Color.FromArgb(0x1A, 0x1E, 0x22) : Color.FromArgb(0xF7, 0xF7, 0xF8)))
                     g.FillPath(b, path);
                 using (var p = new Pen(Theme.Dark ? Theme.CardLine : Color.FromArgb(0xE3, 0xE4, 0xE6), 1f))
                     g.DrawPath(p, path);
@@ -567,8 +567,8 @@ namespace Toolbox
                 {
                     using (var path = Glyph.RoundedRect(r, Theme.RadiusSmall))
                     {
-                        using (var b = new SolidBrush(Theme.CardBg)) g.FillPath(b, path);
-                        using (var p = new Pen(Theme.Dark ? Theme.CardLineStrong : Color.FromArgb(0xD9, 0xDA, 0xDD), 1f))
+                        using (var b = new SolidBrush(Theme.Dark ? Color.FromArgb(0x2F, 0x37, 0x3E) : Theme.CardBg)) g.FillPath(b, path);
+                        using (var p = new Pen(Theme.Dark ? Color.FromArgb(0x46, 0x51, 0x5A) : Color.FromArgb(0xD9, 0xDA, 0xDD), 1f))
                             g.DrawPath(p, path);
                     }
                 }
