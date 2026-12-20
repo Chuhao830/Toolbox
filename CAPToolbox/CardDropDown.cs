@@ -163,10 +163,18 @@ namespace Toolbox
             // 卡片外框：先铺一整块主题色圆角块，再铺内层底色，留出 1px 边。
             // 不用 Pen 描边——Region 圆角 + 抗锯齿会把描边削掉半边，就是用户看到的「R 角断裂/缺边」。
             g.Clear(Theme.CardBg);
-            // 内缩 0.5px：贴在第 0 行/列的边只覆盖半个像素，抗锯齿会把它冲淡成「看不清的边」。
-            FillRound(g, new RectangleF(0.5f, 0.5f, ClientSize.Width - 1, ClientSize.Height - 1), Rr, Theme.Teal);
-            FillRound(g, new RectangleF(1.5f, 1.5f, Math.Max(1, ClientSize.Width - 3), Math.Max(1, ClientSize.Height - 3)),
-                      RrI, Theme.CardBg);
+            // 边框同样不开抗锯齿：整数像素铺边色、再铺内层底色，圆角用轮廓裁剪。
+            // 抗锯齿画 1px 边在非整数缩放下会被摊成两行半透明，看着就是「边发白/缺一边」。
+            g.SmoothingMode = SmoothingMode.None;
+            g.PixelOffsetMode = PixelOffsetMode.None;
+            using (var clip = Glyph.RoundedRect(new Rectangle(0, 0, ClientSize.Width, ClientSize.Height), Rr))
+            {
+                g.SetClip(clip, System.Drawing.Drawing2D.CombineMode.Intersect);
+                using (var b = new SolidBrush(Theme.Teal)) g.FillRectangle(b, 0, 0, ClientSize.Width, ClientSize.Height);
+                using (var b = new SolidBrush(Theme.CardBg))
+                    g.FillRectangle(b, 1, 1, Math.Max(1, ClientSize.Width - 2), Math.Max(1, ClientSize.Height - 2));
+                g.ResetClip();
+            }
 
             int sel = _cb.SelectedIndex;
             using (var bSel = new SolidBrush(Theme.Teal))

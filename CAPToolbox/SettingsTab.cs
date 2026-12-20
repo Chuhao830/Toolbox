@@ -569,15 +569,18 @@ namespace Toolbox
             int sx0 = (int)Math.Round(sel * (double)W / n);
             int sx1 = (int)Math.Round((sel + 1) * (double)W / n);
 
-            // 关键：贴边填充一律内缩 0.5px，并关掉半像素偏移。
-            // 否则落在 y=0 的那条边只覆盖半个像素，抗锯齿会把它混成接近白色——
-            // 表现就是「上边框看不见 / 少一条边」，这也是前几版反复修不好的根因。
-            if (R < 2)
-            {
-                // 直角界面：纯整数像素块，不开抗锯齿，四边都是实打实的 1px。
-                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.None;
-                g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.None;
+            // 全部关掉抗锯齿、只用整数像素块填色，圆角靠「把绘制裁进圆角轮廓」实现。
+            // 原因：抗锯齿画 1px 细线，一旦窗口处在非整数缩放（125%/150%），细线会被摊到
+            // 两个像素上、各覆盖一半，看上去就是「边框发白、上边整条不见了」。
+            // 关掉 AA 后每条边都是实打实的整像素，任何缩放下都不会淡、不会缺。
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.None;
+            g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.None;
 
+            using (var clip = Glyph.RoundedRect(new Rectangle(0, 0, W, H), R))
+            {
+                g.SetClip(clip, System.Drawing.Drawing2D.CombineMode.Intersect);
+
+                // 外框 + 底色
                 using (var b = new SolidBrush(border)) g.FillRectangle(b, 0, 0, W, H);
                 using (var b = new SolidBrush(track)) g.FillRectangle(b, 1, 1, W - 2, H - 2);
 
@@ -592,40 +595,19 @@ namespace Toolbox
                 if (_hover >= 0 && _hover != sel)
                 {
                     int hx0 = (int)Math.Round(_hover * (double)W / n), hx1 = (int)Math.Round((_hover + 1) * (double)W / n);
-                    using (var b = new SolidBrush(hovBg)) g.FillRectangle(b, hx0 + 1, 1, hx1 - hx0 - 2, H - 2);
+                    using (var b = new SolidBrush(hovBg)) g.FillRectangle(b, hx0 + 1, 1, Math.Max(0, hx1 - hx0 - 2), H - 2);
                 }
 
                 // 选中格：白底 + 1px 左右边（上/下边就是容器自己的上下边，天然连成完整一圈）
-                using (var b = new SolidBrush(selBg)) g.FillRectangle(b, sx0 + 1, 1, Math.Max(0, sx1 - sx0 - 2), H - 2);
+                using (var b = new SolidBrush(selBg))
+                    g.FillRectangle(b, sx0 + 1, 1, Math.Max(0, sx1 - sx0 - 2), H - 2);
                 using (var b = new SolidBrush(border))
                 {
                     if (sx0 > 0) g.FillRectangle(b, sx0, 1, 1, H - 2);
                     if (sx1 - 1 < W - 1) g.FillRectangle(b, sx1 - 1, 1, 1, H - 2);
                 }
-            }
-            else
-            {
-                // 圆角界面：层叠填充画圆角块（坐标带 0.5px 内缩，四边同样满 1px），
-                // 选中段是内缩 3px 的药丸，圆角半径比轨道小 1，两层同心。
-                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-                g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
 
-                FillRound(g, new RectangleF(0.5f, 0.5f, W - 1, H - 1), R, border);
-                FillRound(g, new RectangleF(1.5f, 1.5f, W - 3, H - 3), Math.Max(1, R - 1), track);
-
-                int pr = Math.Max(1, Theme.RadiusSmall - 1);
-                var pill = new RectangleF(sx0 + 3, 3, Math.Max(4, sx1 - sx0 - 6), Math.Max(4, H - 6));
-                if (sel >= 0)
-                {
-                    FillRound(g, pill, pr, border);
-                    FillRound(g, new RectangleF(pill.X + 1, pill.Y + 1, Math.Max(1, pill.Width - 2), Math.Max(1, pill.Height - 2)),
-                              Math.Max(1, pr - 1), selBg);
-                }
-                if (_hover >= 0 && _hover != sel)
-                {
-                    int hx0 = (int)Math.Round(_hover * (double)W / n), hx1 = (int)Math.Round((_hover + 1) * (double)W / n);
-                    FillRound(g, new RectangleF(hx0 + 3, 3, Math.Max(4, hx1 - hx0 - 6), Math.Max(4, H - 6)), pr, hovBg);
-                }
+                g.ResetClip();
             }
 
             for (int i = 0; i < n; i++)
