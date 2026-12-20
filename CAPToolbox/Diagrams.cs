@@ -619,7 +619,8 @@ namespace Toolbox
                 }
             }
             g.DrawLines(pen, outer.ToArray());
-            g.DrawLines(pen, inner.ToArray());
+            // 孔口：内赤道圆（φ=180°，即最窄处 d=2(R−r)）的正等测投影，与环心同心
+            g.DrawLines(pen, EPts(c, new PointF(1f, 0f), 1.2247f * (R - r), new PointF(0f, 1f), 0.7071f * (R - r), 0, 2 * Math.PI, 160));
 
             using (var cl = new Pen(Color.FromArgb(0xA8, 0xB2, 0xB8), 1.1f) { DashStyle = DashStyle.DashDot })
             {
@@ -641,8 +642,7 @@ namespace Toolbox
             DimLine(g, pd, b, f, e1, e2, "D", 0f, new PointF(c.X, c.Y + 122f - 12f));
 
             // d：内径，自孔口轮廓左缘引出
-            float xmin = float.MaxValue; PointF lft = c;
-            foreach (var q in inner) if (q.X < xmin) { xmin = q.X; lft = q; }
+            var lft = new PointF(c.X - 1.2247f * (R - r), c.Y);
             g.DrawLine(pd, lft, new PointF(lft.X - 34f, lft.Y));
             Label(g, "d", f, b, new PointF(lft.X - 52f, lft.Y - 11f), 0f);
         }
