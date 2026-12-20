@@ -63,9 +63,9 @@ namespace Toolbox
             var headRight = new Panel { Dock = DockStyle.Right, Width = 470, BackColor = Theme.PageBg };
             var l1 = new Label { Text = "牙套类型", Left = 0, Top = 0, Width = 70, Height = 40, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(10.5f), ForeColor = Theme.Sub };
             _cbType = new ComboBox { Left = 72, Top = 5, Width = 150, Height = 30, DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(10.5f), FlatStyle = FlatStyle.Flat, IntegralHeight = false };
-            // v1.5.61：数据源（ThreadData.Inserts）只有 公制粗牙/公制细牙/UNC/UNF 四类，
-            // 之前多列的「火星塞」无对应数据，选中即空表，已去掉。
-            _cbType.Items.AddRange(new object[] { "全部", "公制粗牙", "公制细牙", "UNC", "UNF" });
+            // v1.5.61：类型与数据源一一对应（公制粗牙/公制细牙/UNC/UNF/火花塞），
+            // 下拉里不再出现没有数据的条目，避免选中即空表。
+            _cbType.Items.AddRange(new object[] { "全部", "公制粗牙", "公制细牙", "UNC", "UNF", "火花塞" });
             _cbType.SelectedIndex = 0;
             _cbType.SelectedIndexChanged += (s, e) => LoadRows();
             _txt = new PlainBox { Left = 232, Top = 5, Width = 238, Height = 30, Font = Theme.F(10.5f), BorderStyle = BorderStyle.FixedSingle };

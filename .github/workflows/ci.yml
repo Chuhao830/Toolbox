@@ -1030,6 +1030,31 @@ jobs:
                     Write-Host "user-size shot u_43_insert saved"
                   }
                 } catch { Write-Host ("insert v1535 shot failed: $_") }
+                # v1.5.61: 火花塞（火星塞）螺套分类 —— 点搜索框后 Shift+Tab 回类型下拉，End 选最后一项
+                try {
+                  if ($winU -ne $null) {
+                    $wrS = $winU.Current.BoundingRectangle
+                    [W32.Win32Mouse]::SetCursorPos([int]($wrS.Left + 1105), [int]($wrS.Top + 152)) | Out-Null
+                    Start-Sleep -Milliseconds 200
+                    [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
+                    Start-Sleep -Milliseconds 60
+                    [W32.Win32Mouse]::mouse_event(0x0004,0,0,0,[System.IntPtr]::Zero)
+                    Start-Sleep -Milliseconds 500
+                    [System.Windows.Forms.SendKeys]::SendWait("+{TAB}")
+                    Start-Sleep -Milliseconds 300
+                    [System.Windows.Forms.SendKeys]::SendWait("{END}")
+                    Start-Sleep -Milliseconds 400
+                    [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
+                    Start-Sleep -Milliseconds 900
+                    Save-Shot2 $p4 "u_44_insert_spark"
+                    Write-Host "user-size shot u_44_insert_spark saved"
+                    # 复位为「全部」
+                    [System.Windows.Forms.SendKeys]::SendWait("{HOME}")
+                    Start-Sleep -Milliseconds 300
+                    [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
+                    Start-Sleep -Milliseconds 500
+                  }
+                } catch { Write-Host ("insert spark shot failed: $_") }
                 # v1.5.36: 独立方块表 + 滚轮滚动后细条要跟着动（上一版细条不跟滚轮）
                 try {
                   if ($winU -ne $null) {
