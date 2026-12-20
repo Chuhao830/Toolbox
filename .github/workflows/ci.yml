@@ -1462,8 +1462,18 @@ jobs:
                   } catch { Write-Host ("dark tab shot failed: " + $_) }
                 }
               }
-              # 公差页的「配合公差」子页（深色下 6 图 + 结果卡）
+              # 公差页的「配合公差」子页（深色下 6 图 + 结果卡）——先回到公差页，否则该按钮不可见
               try {
+                $cTol = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $tabTol)
+                $elsTol = $winD.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cTol)
+                foreach ($eTol in $elsTol) {
+                  $rTol = $eTol.Current.BoundingRectangle
+                  if ((-not $eTol.Current.IsOffscreen) -and $rTol.Width -gt 0 -and $rTol.Height -gt 0) {
+                    $eTol.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                    Start-Sleep -Seconds 2
+                    break
+                  }
+                }
                 $cFit = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $tabFit)
                 $elsFit = $winD.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cFit)
                 foreach ($eFit in $elsFit) {
