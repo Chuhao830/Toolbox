@@ -509,6 +509,8 @@ namespace Toolbox
             g.DrawLine(pen, t1a, new PointF(far.X + nr.X * A, far.Y + nr.Y * A));
             g.DrawLine(pen, t2a, new PointF(far.X - nr.X * A, far.Y - nr.Y * A));
             g.DrawLines(pen, EPts(near, nr, A, ax, B, 0, 2 * Math.PI, 160));      // 近端面整椭圆
+            // 远端面：位于轮廓之外的外侧半圈属于可见轮廓，用粗实线补齐（远端内孔不可见，不画）
+            g.DrawLines(pen, EPts(far, nr, A, ax, B, Math.PI, 2 * Math.PI, 90));
 
             if (tube)
             {
