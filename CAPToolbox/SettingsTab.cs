@@ -549,12 +549,12 @@ namespace Toolbox
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
 
             // 组底：浅灰（深色下更深一档）+ 发丝边
-            var outer = new RectangleF(0.5f, 0.5f, Math.Max(0, Width - 1), Math.Max(0, Height - 1));
+            var outer = new RectangleF(1f, 1f, Math.Max(0, Width - 2), Math.Max(0, Height - 2));
             using (var path = Glyph.RoundedRect(outer, Theme.RadiusControl))
             {
                 using (var b = new SolidBrush(Theme.Dark ? Color.FromArgb(0x1A, 0x1E, 0x22) : Color.FromArgb(0xF7, 0xF7, 0xF8)))
                     g.FillPath(b, path);
-                using (var p = new Pen(Theme.Dark ? Theme.CardLine : Color.FromArgb(0xE3, 0xE4, 0xE6), 1f))
+                using (var p = new Pen(Theme.Dark ? Theme.CardLine : Color.FromArgb(0xDC, 0xDD, 0xE0), 1.2f))
                     g.DrawPath(p, path);
             }
 

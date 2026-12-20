@@ -1052,6 +1052,28 @@ jobs:
                     Start-Sleep -Milliseconds 500
                   }
                 } catch { Write-Host ("insert spark shot failed: $_") }
+                # v1.5.63：牙套类型自绘卡片下拉——点开后整屏取证（弹层是独立窗口，窗口截图抓不到）
+                try {
+                  if ($winU -ne $null) {
+                    $wrS2 = $winU.Current.BoundingRectangle
+                    [W32.Win32Mouse]::SetCursorPos([int]($wrS2.Left + 927), [int]($wrS2.Top + 152)) | Out-Null
+                    Start-Sleep -Milliseconds 300
+                    [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
+                    Start-Sleep -Milliseconds 60
+                    [W32.Win32Mouse]::mouse_event(0x0004,0,0,0,[System.IntPtr]::Zero)
+                    Start-Sleep -Milliseconds 900
+                    try {
+                      $bmpS2 = New-Object System.Drawing.Bitmap $scr.Width, $scr.Height
+                      $gS2 = [System.Drawing.Graphics]::FromImage($bmpS2)
+                      $gS2.CopyFromScreen(0, 0, 0, 0, (New-Object System.Drawing.Size $scr.Width, $scr.Height))
+                      $bmpS2.Save((Join-Path (Get-Location) ".build/shots/u_49_insert_type_list.png"))
+                      $gS2.Dispose(); $bmpS2.Dispose()
+                      Write-Host "insert type list shot saved"
+                    } catch { Write-Host ("insert type screen shot failed: " + $_) }
+                    [System.Windows.Forms.SendKeys]::SendWait("{ESC}")
+                    Start-Sleep -Milliseconds 400
+                  }
+                } catch { Write-Host ("insert type dropdown shot failed: " + $_) }
                 # v1.5.36: 独立方块表 + 滚轮滚动后细条要跟着动（上一版细条不跟滚轮）
                 try {
                   if ($winU -ne $null) {
@@ -1423,6 +1445,8 @@ jobs:
             # === v1.5.62：深色主题取证（同一 exe，配置里 ColorMode=dark）===
             try {
               '{"RadiusMode":"round","ColorMode":"dark"}' | Set-Content -Path $cfg4 -Encoding UTF8
+              $env:TOOLBOX_PERF = (Join-Path (Get-Location) ".build/shots/perf.txt")
+              Remove-Item $env:TOOLBOX_PERF -Force -ErrorAction SilentlyContinue
               $p6 = Start-Process -FilePath $exe -PassThru -ArgumentList "--shot-w=1266","--shot-h=833"
               Start-Sleep -Seconds 12
               Save-Shot2 $p6 "dk_00_tolerance"
@@ -1488,6 +1512,41 @@ jobs:
                 }
               } catch { Write-Host ("dark fit shot failed: " + $_) }
               Stop-Process -Id $p6.Id -Force -ErrorAction SilentlyContinue
+              # 切主题耗时自测：浅色启动 → 设置页点「深色」→ 记耗时 + 换色后截图
+              $env:TOOLBOX_PERF = $null
+              '{"RadiusMode":"round","ColorMode":"light"}' | Set-Content -Path $cfg4 -Encoding UTF8
+              $env:TOOLBOX_PERF = (Join-Path (Get-Location) ".build/shots/perf_switch.txt")
+              Remove-Item $env:TOOLBOX_PERF -Force -ErrorAction SilentlyContinue
+              $p7 = Start-Process -FilePath $exe -PassThru -ArgumentList "--shot-w=1266","--shot-h=833"
+              Start-Sleep -Seconds 10
+              $p7.Refresh()
+              if ($p7.MainWindowHandle -ne [IntPtr]::Zero) {
+                $winS = [System.Windows.Automation.AutomationElement]::FromHandle($p7.MainWindowHandle)
+                $cS = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $tabSet)
+                $elsS = $winS.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cS)
+                foreach ($eS in $elsS) {
+                  $rS = $eS.Current.BoundingRectangle
+                  if ((-not $eS.Current.IsOffscreen) -and $rS.Width -gt 0 -and $rS.Height -gt 0) {
+                    $eS.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                    Start-Sleep -Seconds 2
+                    break
+                  }
+                }
+                $wr7 = New-Object W32.Win32+RECT
+                $hr7 = [W32.Win32]::GetWindowRect($p7.MainWindowHandle, [ref]$wr7)
+                $bx = [int]($wr7.Left + 1040); $by = [int]($wr7.Top + 268)
+                [W32.Win32Mouse]::SetCursorPos($bx, $by) | Out-Null
+                Start-Sleep -Milliseconds 300
+                [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
+                Start-Sleep -Milliseconds 60
+                [W32.Win32Mouse]::mouse_event(0x0004,0,0,0,[System.IntPtr]::Zero)
+                Start-Sleep -Milliseconds 700
+                Save-Shot2 $p7 "sw_01_after_dark"
+                Write-Host "switch-to-dark shot saved"
+              }
+              Stop-Process -Id $p7.Id -Force -ErrorAction SilentlyContinue
+              if (Test-Path $env:TOOLBOX_PERF) { Get-Content $env:TOOLBOX_PERF | ForEach-Object { Write-Host ("PERF " + $_) } }
+              $env:TOOLBOX_PERF = $null
               Write-Host "DARK SMOKE DONE"
             } catch { Write-Host "dark block failed (non-blocking): $_" }
 

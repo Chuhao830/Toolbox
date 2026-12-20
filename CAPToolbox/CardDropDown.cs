@@ -22,7 +22,9 @@ namespace Toolbox
         private int _hover = -1, _top, _shownAt;
         private bool _activated;
 
-        public static void Toggle(ComboBox cb, int width)
+        private static Control _anchor;   // v1.5.63：宿主不是 RoundFrame 时（如钢丝螺套的牙套类型），按外框控件定位
+
+        public static void Toggle(ComboBox cb, int width, Control anchor = null)
         {
             if (cb == null || cb.Items.Count == 0) return;
             if (_open != null)
@@ -33,6 +35,7 @@ namespace Toolbox
                 try { old.Close(); } catch { }
                 if (same) return;      // 再点一次 = 收起
             }
+            _anchor = anchor;
             var d = new CardDropDown(cb, width);
             _open = d;
             d.ShowDrop();
@@ -80,7 +83,7 @@ namespace Toolbox
         private void ShowDrop()
         {
             // 卡片与下拉外壳左右对齐（原生 ComboBox 在外壳里有 4px 内缩，直接用它的坐标会错开）
-            var host = (Control)HostOf(_cb) ?? _cb;
+            var host = (Control)HostOf(_cb) ?? _anchor ?? _cb;
             int hx = host.PointToScreen(Point.Empty).X;
             int hyTop = host.PointToScreen(Point.Empty).Y;
             int hyBottom = host.PointToScreen(new Point(0, host.Height)).Y;

@@ -1215,6 +1215,100 @@ namespace Toolbox
     }
 
     /// <summary>
+    /// v1.5.63（用户：牙套类型下拉框换成自绘卡片下拉）：
+    /// 完全自绘的「选择卡」——圆角细边 + 左侧文字 + 右侧箭头，点开走 CardDropDown 卡片弹层，
+    /// 不再依赖原生 ComboBox 外框（原来 RoundFrame + ComboCap 的 R 角会被原生控件顶穿）。
+    /// 数据与选中项仍由内部隐藏的 ComboBox 承担，SelectedIndexChanged 照常生效。
+    /// </summary>
+    public class CardSelect : Control
+    {
+        private readonly ComboBox _cb;
+        private bool _hover, _down;
+
+        public CardSelect(ComboBox cb)
+        {
+            _cb = cb;
+            Cursor = Cursors.Hand;
+            Height = 30;
+            TabStop = true;
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
+                     ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw |
+                     ControlStyles.Selectable, true);
+            if (cb != null)
+            {
+                cb.SelectedIndexChanged += (s, e) => Invalidate();
+                cb.TextChanged += (s, e) => Invalidate();
+                cb.EnabledChanged += (s, e) => Invalidate();
+            }
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); _hover = true; Invalidate(); }
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); _hover = false; Invalidate(); }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            if (_cb == null || !_cb.Enabled) return;
+            _down = true; Invalidate();
+            CardDropDown.Toggle(_cb, Width, this);
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); _down = false; Invalidate(); }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            base.OnKeyDown(e);
+            if (_cb == null) return;
+            if (e.KeyCode == Keys.F4 || (e.Alt && (e.KeyCode == Keys.Down || e.KeyCode == Keys.Up)) || e.KeyCode == Keys.Space)
+            {
+                e.Handled = true; e.SuppressKeyPress = true;
+                CardDropDown.Toggle(_cb, Width, this);
+            }
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            bool en = _cb != null && _cb.Enabled;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
+
+            var rc = new RectangleF(0.5f, 0.5f, Math.Max(0, Width - 1), Math.Max(0, Height - 1));
+            using (var path = Glyph.RoundedRect(rc, Theme.RadiusControl))
+            {
+                using (var b = new SolidBrush(en ? Theme.CardBg : Theme.DisabledBg)) g.FillPath(b, path);
+                Color bc = !en ? Theme.CardLine : (_hover || _down ? Theme.TealDark : Theme.CardLineStrong);
+                using (var p = new Pen(bc, 1f)) g.DrawPath(p, path);
+            }
+
+            string txt = _cb == null ? "" : (_cb.GetItemText(_cb.SelectedItem) ?? "");
+            if (txt.Length == 0 && _cb != null) txt = _cb.Text;
+            if (txt.Length > 0)
+            {
+                using (var f = Theme.F(10.5f))
+                {
+                    var ik = TextInk.Measure(txt, f, Height);
+                    int ty = (Height - ik.Height) / 2 - ik.Top;
+                    TextRenderer.DrawText(g, txt, f, new Rectangle(12, ty, Math.Max(6, Width - 12 - 26), Height),
+                        en ? Theme.Ink : Theme.Weak,
+                        TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.SingleLine |
+                        TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+                }
+            }
+
+            float cx = Width - 13f + 0.5f, cy = Height / 2f + 0.5f;
+            using (var p = new Pen(!en ? Theme.Weak : (_hover || _down ? Theme.TealDark : Theme.Ink3), 1.5f)
+            { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+                g.DrawLines(p, new[]
+                {
+                    new PointF(cx - 3.5f, cy - 1.8f),
+                    new PointF(cx, cy + 1.8f),
+                    new PointF(cx + 3.5f, cy - 1.8f)
+                });
+        }
+    }
+
+    /// <summary>
     /// 下拉框右侧箭头覆盖层：原生 ComboBox 的箭头块是系统绘制的浅灰方块（方角、无法设圆角），
     /// 这里用一层白底覆盖层把它盖住，改画与全站一致的细箭头；点击覆盖层直接展开下拉。
     /// </summary>

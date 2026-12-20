@@ -10,6 +10,10 @@ namespace Toolbox
     {
         private TabBar _tabStrip;
         private UserControl[] _pages;
+        // v1.5.63：各标签页改为「首次进入才创建」，切明暗时只重建当前页——
+        // 原来一次性重建 7 个页（含公差矩阵、螺纹 432 行），深色切换会卡顿并出现明显闪烁。
+        private Func<UserControl>[] _pageFactory;
+        private Panel _content;
         private NotifyIcon _tray;
         private bool _reallyExit;
         private readonly int _shotWidth;   // CI 截图钩子：>0 时强制窗口宽度；普通用户为 0，零影响
@@ -18,6 +22,7 @@ namespace Toolbox
         private readonly bool _shotTip;
         private readonly string _shotProfiles;
         private readonly bool _shotShowAll;
+        private int _startTab;                 // v1.5.63：重建时先建这一页，其余按需创建
 
         public MainForm(int shotWidth = 0, int shotHeight = 0, bool shotTip = false, string shotProfiles = null, bool shotShowAll = false)
         {
@@ -49,6 +54,7 @@ namespace Toolbox
                 WindowState = FormWindowState.Maximized;
             Font = Theme.F(9.5f);
             BackColor = Theme.PageBg;
+            DoubleBuffered = true;   // v1.5.63：切主题/切页不闪
             try { Icon = Glyph.MakeAppIcon(Theme.Teal); } catch { }
 
             BuildUi();
@@ -70,31 +76,25 @@ namespace Toolbox
                 Sub = ""
             };
 
-            _pages = new UserControl[]
+            _pages = new UserControl[7];
+            _pageFactory = new Func<UserControl>[]
             {
-                new ToleranceTab { Dock = DockStyle.Fill },
-                new ThreadTab { Dock = DockStyle.Fill },
-                new InsertTab { Dock = DockStyle.Fill },    // v1.5.29：钢丝螺套独立主选项卡
-                new BoltTab { Dock = DockStyle.Fill },      // v1.5.18：内六角螺栓规格表
-                new MassTab { Dock = DockStyle.Fill },
-                new UnitTab { Dock = DockStyle.Fill },      // v1.5.28：中英单位换算
-                new SettingsTab { Dock = DockStyle.Fill }
+                () => new ToleranceTab(),
+                () => new ThreadTab(),
+                () => new InsertTab(),    // v1.5.29：钢丝螺套独立主选项卡
+                () => new BoltTab(),      // v1.5.18：内六角螺栓规格表
+                () => new MassTab(),
+                () => new UnitTab(),      // v1.5.28：中英单位换算
+                () => new SettingsTab()
             };
-            ((SettingsTab)_pages[6]).AppearanceChanged += OnAppearanceChanged;
-            ((SettingsTab)_pages[6]).ThemeChanged += ReloadForTheme;   // v1.5.15：主题色立即生效
 
             // 标签条（4 张独立 Arous 卡片式 Tab，UIA 可逐页切换）
             string[] names = { "公差查询", "螺纹查询", "钢丝螺套", "螺栓查询", "质量计算", "单位换算", "设置" };
             _tabStrip = new TabBar(names) { Dock = DockStyle.Top };
             _tabStrip.TabChanged += SelectTab;
 
-            // 内容区（Fill）
-            var content = new Panel { Dock = DockStyle.Fill, BackColor = Theme.PageBg };
-            foreach (var p in _pages)
-            {
-                p.Dock = DockStyle.Fill;
-                content.Controls.Add(p);
-            }
+            // 内容区（Fill）。双缓冲面板：切页/切主题不再逐帧擦白
+            _content = new BufferedPanel { Dock = DockStyle.Fill, BackColor = Theme.PageBg };
 
             // 托盘
             _tray = new NotifyIcon
@@ -111,11 +111,11 @@ namespace Toolbox
             _tray.DoubleClick += (s, e) => ShowWindow();
 
             // 停靠顺序：Fill 先加，Top 后加
-            Controls.Add(content);
+            Controls.Add(_content);
             Controls.Add(_tabStrip);
             Controls.Add(header);
 
-            SelectTab(0);
+            SelectTab(_startTab);
         }
 
         /// <summary>
@@ -125,6 +125,10 @@ namespace Toolbox
         public void ReloadForTheme()
         {
             int idx = _tabStrip != null ? _tabStrip.SelectedIndex : 0;
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            // v1.5.63：重建期间锁住窗口重绘，避免「先白一下再变深色」的可见切换过程
+            bool locked = false;
+            try { locked = LockWindowUpdate(Handle); } catch { }
             SuspendLayout();
             var olds = new System.Collections.Generic.List<Control>();
             foreach (Control c in Controls) olds.Add(c);
@@ -135,15 +139,27 @@ namespace Toolbox
                 _tray = null;
             }
             foreach (var c in olds) { try { c.Dispose(); } catch { } }
+            _startTab = idx;
             BuildUi();
             if (idx > 0) SelectTab(idx);
             try { Theme.ApplyWindowCorner(this, AppConfig.Current.EffectiveRadius); } catch { }
             try { Theme.ApplyWindowDark(this); } catch { }   // v1.5.62：标题栏跟随明暗
             try { Theme.ApplyRadius(this); } catch { }
             ResumeLayout(true);
+            try { if (locked) LockWindowUpdate(IntPtr.Zero); } catch { }
             Invalidate(true);
             Update();
+            // v1.5.63：CI/自测用耗时日志（只在设置了 TOOLBOX_PERF 时写，正常使用零影响）
+            try
+            {
+                string perf = Environment.GetEnvironmentVariable("TOOLBOX_PERF");
+                if (!string.IsNullOrEmpty(perf))
+                    System.IO.File.AppendAllText(perf, "theme-apply " + sw.ElapsedMilliseconds + " ms (tab " + idx + ")\r\n");
+            } catch { }
         }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool LockWindowUpdate(IntPtr hWndLock);
 
         protected override void OnLoad(EventArgs e)
         {
@@ -224,7 +240,8 @@ namespace Toolbox
             base.OnShown(e);
             if (!string.IsNullOrEmpty(_shotProfiles)) SaveProfileShots(_shotProfiles);
             RunFieldSelfTest();
-            if (_shotShowAll && _pages.Length > 0 && _pages[0] is ToleranceTab tol0) tol0.ShowAllForShot();
+            var tol0 = _pages != null && _pages.Length > 0 ? _pages[0] as ToleranceTab : null;
+            if (_shotShowAll && tol0 != null) tol0.ShowAllForShot();
             if (_shotTip)
             {
                 // CI 专用：把提示条打成常驻，任何一张截图都能核对它在标题右侧的位置
@@ -312,12 +329,40 @@ namespace Toolbox
 
         private void SelectTab(int idx)
         {
-            if (idx < 0 || idx >= _pages.Length) return;
+            if (idx < 0 || _pages == null || idx >= _pages.Length) return;
             for (int i = 0; i < _pages.Length; i++)
-                _pages[i].Visible = i == idx;
-            _pages[idx].BringToFront();
+                if (_pages[i] != null) _pages[i].Visible = i == idx;
+            var page = EnsurePage(idx);
+            if (page != null)
+            {
+                page.Visible = true;
+                page.BringToFront();
+            }
             _tabStrip.Select(idx);
-            try { RoundInputs.Apply(_pages[idx]); } catch { }   // 幂等兜底：动态/懒建输入控件切到该页时补圆角包裹
+            try { RoundInputs.Apply(page); } catch { }   // 幂等兜底：动态/懒建输入控件切到该页时补圆角包裹
+        }
+
+        /// <summary>v1.5.63：按需创建标签页（首帧只建当前页，切明暗只重建当前页）。</summary>
+        private UserControl EnsurePage(int idx)
+        {
+            if (idx < 0 || _pages == null || idx >= _pages.Length || _pageFactory == null) return null;
+            if (_pages[idx] != null) return _pages[idx];
+            try
+            {
+                var page = _pageFactory[idx]();
+                page.Dock = DockStyle.Fill;
+                page.Visible = false;
+                if (_content != null) _content.Controls.Add(page);
+                _pages[idx] = page;
+                var st = page as SettingsTab;
+                if (st != null)
+                {
+                    st.AppearanceChanged += OnAppearanceChanged;
+                    st.ThemeChanged += ReloadForTheme;   // v1.5.15：主题色立即生效
+                }
+                return page;
+            }
+            catch (Exception ex) { DiagLog.Write("建页失败 idx=" + idx + " : " + ex); return null; }
         }
 
         private void OnAppearanceChanged()
@@ -577,5 +622,11 @@ namespace Toolbox
                 TextInk.DrawCentered(g, Text, tf, new Rectangle(8, 0, Math.Max(10, Width - 16), Height), tc);
             }
         }
+    }
+
+    /// <summary>v1.5.63：双缓冲内容面板（切页、切明暗时不出现逐帧擦白）。</summary>
+    internal sealed class BufferedPanel : Panel
+    {
+        public BufferedPanel() { DoubleBuffered = true; }
     }
 }
