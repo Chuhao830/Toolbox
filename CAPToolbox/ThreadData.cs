@@ -30,7 +30,7 @@ namespace Toolbox
 
     public class InsertRow
     {
-        public string Type;       // 公制粗牙/公制细牙/UNC/UNF/火星塞
+        public string Type;       // 公制粗牙/公制细牙/UNC/UNF
         public string Designation;
         public double Min, Max, Drill;
         public string C1D, C15D, C2D, C25D, C3D; // 1D/1.5D/2D/2.5D/3D 圈数
