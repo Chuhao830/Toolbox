@@ -563,67 +563,60 @@ namespace Toolbox
             int W = Width, H = Height;
             if (W < 8 || H < 8) return;
 
-            // 整圈边框再内缩 1px 画：控件最上面那一行像素在部分宿主/缩放组合下会被裁掉，
-            // 把边框压在边缘就永远少一条边。留 1px 余量后四边都画在控件内部，无论怎样都不会缺。
-            const int M = 1;
-            int IW = W - M * 2, IH = H - M * 2;
-
             int n = Math.Max(1, Labels.Length);
             int sel = IndexOf(_sel);
             int R = Math.Max(0, Theme.RadiusControl);
-            int sx0 = (int)Math.Round(sel * (double)IW / n);
-            int sx1 = (int)Math.Round((sel + 1) * (double)IW / n);
+            int sx0 = (int)Math.Round(sel * (double)W / n);
+            int sx1 = (int)Math.Round((sel + 1) * (double)W / n);
 
-            // 全部关掉抗锯齿、只用整数像素块填色，圆角靠「把绘制裁进圆角轮廓」实现。
-            // 原因：抗锯齿画 1px 细线，一旦窗口处在非整数缩放（125%/150%），细线会被摊到
-            // 两个像素上、各覆盖一半，看上去就是「边框发白」。
-            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.None;
-            g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.None;
+            // 与卡片/圆角选项同一套描边写法（0.5px 内缩 + Pen 1px + AA），这套写法在本界面里
+            // 四边都是完整的；之前「先铺边色再铺内色」的填充法在这种缩放环境下顶边会整条丢失。
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
 
-            using (var bg = new SolidBrush(Theme.CardBg)) g.FillRectangle(bg, 0, 0, W, H);
-
-            using (var clip = Glyph.RoundedRect(new Rectangle(M, M, IW, IH), R))
+            using (var bTrack = new SolidBrush(track))
+            using (var bSel = new SolidBrush(selBg))
+            using (var bHov = new SolidBrush(hovBg))
+            using (var pen = new Pen(border, 1f))
             {
-                g.SetClip(clip, System.Drawing.Drawing2D.CombineMode.Intersect);
+                g.FillRectangle(bTrack, 0, 0, W, H);
 
-                // 外框 + 底色
-                using (var b = new SolidBrush(border)) g.FillRectangle(b, M, M, IW, IH);
-                using (var b = new SolidBrush(track)) g.FillRectangle(b, M + 1, M + 1, IW - 2, IH - 2);
-
-                // 分隔线（与选中格相邻的那条留给选中格自己画，避免两道线叠成 2px）
+                // 未选中段之间的分隔线
                 for (int i = 1; i < n; i++)
                 {
-                    int x = (int)Math.Round(i * (double)IW / n);
+                    int x = (int)Math.Round(i * (double)W / n);
                     if (x == sx0 || x == sx1) continue;
-                    using (var b = new SolidBrush(border)) g.FillRectangle(b, M + x, M + 1, 1, IH - 2);
+                    using (var bp = new Pen(border, 1f))
+                        g.DrawLine(bp, x + 0.5f, 1f, x + 0.5f, H - 1f);
                 }
 
                 if (_hover >= 0 && _hover != sel)
                 {
-                    int hx0 = (int)Math.Round(_hover * (double)IW / n), hx1 = (int)Math.Round((_hover + 1) * (double)IW / n);
-                    using (var b = new SolidBrush(hovBg))
-                        g.FillRectangle(b, M + hx0 + 1, M + 1, Math.Max(0, hx1 - hx0 - 2), IH - 2);
+                    int hx0 = (int)Math.Round(_hover * (double)W / n), hx1 = (int)Math.Round((_hover + 1) * (double)W / n);
+                    g.FillRectangle(bHov, hx0 + 1, 1, Math.Max(0, hx1 - hx0 - 2), H - 2);
                 }
 
-                // 选中格：白底 + 1px 左右边（上/下边就是容器自己的上下边，天然连成完整一圈）
-                using (var b = new SolidBrush(selBg))
-                    g.FillRectangle(b, M + sx0 + 1, M + 1, Math.Max(0, sx1 - sx0 - 2), IH - 2);
-                using (var b = new SolidBrush(border))
+                // 选中段：白底 + 完整 1px 描边
+                var sr = new RectangleF(sx0 + 0.5f, 0.5f, Math.Max(2, sx1 - sx0 - 1), H - 1);
+                using (var p = Glyph.RoundedRect(sr, Math.Min(R, 3)))
                 {
-                    if (sx0 > 0) g.FillRectangle(b, M + sx0, M + 1, 1, IH - 2);
-                    if (sx1 - 1 < IW - 1) g.FillRectangle(b, M + sx1 - 1, M + 1, 1, IH - 2);
+                    g.FillPath(bSel, p);
+                    g.DrawPath(pen, p);
                 }
 
-                g.ResetClip();
+                // 外框
+                using (var p = Glyph.RoundedRect(new RectangleF(0.5f, 0.5f, W - 1, H - 1), R))
+                    g.DrawPath(pen, p);
             }
 
             for (int i = 0; i < n; i++)
             {
-                int x0 = M + (int)Math.Round(i * (double)IW / n);
-                int x1 = M + (int)Math.Round((i + 1) * (double)IW / n);
+                int x0 = (int)Math.Round(i * (double)W / n);
+                int x1 = (int)Math.Round((i + 1) * (double)W / n);
                 Color fg = i == sel ? Theme.Ink : Theme.Sub;
                 using (var f = Theme.F(9.6f, i == sel ? FontStyle.Bold : FontStyle.Regular))
-                    TextInk.DrawCentered(g, Labels[i], f, new Rectangle(x0, M, x1 - x0, IH), fg);
+                    TextInk.DrawCentered(g, Labels[i], f, new Rectangle(x0, 0, x1 - x0, H), fg);
             }
         }
     }
