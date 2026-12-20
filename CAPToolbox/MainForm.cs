@@ -142,13 +142,17 @@ namespace Toolbox
             _startTab = idx;
             BuildUi();
             if (idx > 0) SelectTab(idx);
-            try { Theme.ApplyWindowCorner(this, AppConfig.Current.EffectiveRadius); } catch { }
-            try { Theme.ApplyWindowDark(this); } catch { }   // v1.5.62：标题栏跟随明暗
             try { Theme.ApplyRadius(this); } catch { }
             ResumeLayout(true);
             try { if (locked) LockWindowUpdate(IntPtr.Zero); } catch { }
+            // v1.5.73：窗口属性必须放在 LockWindowUpdate 解除之后——锁着重绘时设完属性，
+            // 标题栏的重绘请求会被丢掉，就成了「点一下窗口才变色」。
+            try { Theme.ApplyWindowCorner(this, AppConfig.Current.EffectiveRadius); } catch { }
+            try { Theme.ApplyWindowDark(this); } catch { }   // v1.5.62：标题栏跟随明暗
             Invalidate(true);
             Update();
+            // 再补一次（布局/激活状态落定后再刷一遍边框），普通用户零感知
+            try { BeginInvoke((Action)(() => { try { Theme.RefreshWindowFrame(this); } catch { } })); } catch { }
             // v1.5.63：CI/自测用耗时日志（只在设置了 TOOLBOX_PERF 时写，正常使用零影响）
             try
             {

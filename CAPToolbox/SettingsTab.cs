@@ -558,10 +558,11 @@ namespace Toolbox
             var g = e.Graphics;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
 
-            Color border = Theme.Dark ? Color.FromArgb(0x4A, 0x4A, 0x4A) : Color.FromArgb(0xD9, 0xDA, 0xDD);
-            Color track = Theme.Dark ? Color.FromArgb(0x24, 0x24, 0x24) : Color.FromArgb(0xF7, 0xF7, 0xF8);
-            Color selBg = Theme.Dark ? Color.FromArgb(0x3A, 0x3A, 0x3A) : Color.White;
-            Color hovBg = Theme.Dark ? Color.FromArgb(0x2E, 0x2E, 0x2E) : Color.FromArgb(0xEE, 0xEF, 0xF1);
+            // 深色跟随 v1.5.73 的新色板：轨道=控件面、选中=比轨道再抬一档、边框=卡片边
+            Color border = Theme.Dark ? Theme.CardLine : Color.FromArgb(0xD9, 0xDA, 0xDD);
+            Color track = Theme.Dark ? Theme.Panel : Color.FromArgb(0xF7, 0xF7, 0xF8);
+            Color selBg = Theme.Dark ? Color.FromArgb(0x3A, 0x3E, 0x44) : Color.White;
+            Color hovBg = Theme.Dark ? Theme.HoverTint : Color.FromArgb(0xEE, 0xEF, 0xF1);
 
             int W = Width, H = Height;
             if (W < 8 || H < 8) return;

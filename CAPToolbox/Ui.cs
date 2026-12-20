@@ -39,36 +39,38 @@ namespace Toolbox
         public static Color Sub => Dark ? C(0xA9, 0xAD, 0xBB) : C(0x5F, 0x6A, 0x72);
         public static Color Weak => Dark ? C(0x80, 0x84, 0x95) : C(0x98, 0xA2, 0xA9);
 
-        // 线（深色=7%/12% 白叠在 #202020 上）
-        public static Color Line => Dark ? C(0x30, 0x30, 0x30) : C(0xDD, 0xE3, 0xE5);
-        public static Color Line2 => Dark ? C(0x2A, 0x2A, 0x2A) : C(0xE9, 0xEE, 0xF0);
+        // 线：深色改由「面」的相对亮度决定，网格线要能看清一格一格（v1.5.73 拉开层次）
+        public static Color Line => Dark ? C(0x35, 0x38, 0x3D) : C(0xDD, 0xE3, 0xE5);
+        public static Color Line2 => Dark ? C(0x2C, 0x2E, 0x33) : C(0xE9, 0xEE, 0xF0);
 
-        // 面（深色亮度递进：窗口 20 → 卡片 28 → 抬升 2D → 控件 35）
-        public static Color PageBg => Dark ? C(0x20, 0x20, 0x20) : C(0xF3, 0xF3, 0xF3);
-        /// <summary>卡片 / 表格 / 输入框的底色（浅色=白，深色=窗口底 ⊕ 3.5% 白）。</summary>
-        public static Color CardBg => Dark ? C(0x28, 0x28, 0x28) : Color.White;
-        public static Color CardLine => Dark ? C(0x30, 0x30, 0x30) : C(0xEC, 0xEC, 0xEC);
-        public static Color CardLineStrong => Dark ? C(0x3B, 0x3B, 0x3B) : C(0xD4, 0xD6, 0xDB);
-        public static Color HeadBg => Dark ? C(0x2D, 0x2D, 0x2D) : C(0xF4, 0xF6, 0xF7);
-        public static Color ColHeadBg => Dark ? C(0x2D, 0x2D, 0x2D) : C(0xF7, 0xF8, 0xFA);
-        public static Color AxisBg => Dark ? C(0x1D, 0x1E, 0x21) : C(0xFA, 0xFB, 0xFC);
-        public static Color CellLine => Dark ? C(0x33, 0x33, 0x33) : C(0xE6, 0xE7, 0xEA);
-        public static Color ResultBg => Dark ? C(0x26, 0x26, 0x26) : C(0xF8, 0xFA, 0xF9);
-        public static Color ResultLine => Dark ? C(0x37, 0x37, 0x37) : C(0xE6, 0xEB, 0xE9);
-        public static Color TipBg => Dark ? C(0x2B, 0x2B, 0x2B) : C(0xEC, 0xEE, 0xF1);
-        public static Color TipLine => Dark ? C(0x3A, 0x3A, 0x3A) : C(0xE2, 0xE5, 0xE9);
-        public static Color Panel => Dark ? C(0x24, 0x24, 0x24) : C(0xF7, 0xFA, 0xFA);
-        /// <summary>悬停底：深色下是白色 4.5% 叠加（Arous hover），不带色相。</summary>
-        public static Color HoverTint => Dark ? C(0x2C, 0x2C, 0x2C) : C(0xF6, 0xFA, 0xF9);
+        // 面：v1.5.73 用户反馈「深色各区域分色区别不明显」，改成分层更明确的梯子：
+        //   页面 18 → 卡片 22 → 控件面/输入 27 → 表头 2C → 网格 35，两两相差 10 个单位以上；
+        //   结果区改成比卡片更暗的「凹槽」1E，示意图底最暗 16。
+        public static Color PageBg => Dark ? C(0x18, 0x19, 0x1C) : C(0xF3, 0xF3, 0xF3);
+        /// <summary>卡片 / 表格 / 输入框的底色（浅色=白，深色=比页面抬升一档）。</summary>
+        public static Color CardBg => Dark ? C(0x22, 0x23, 0x27) : Color.White;
+        public static Color CardLine => Dark ? C(0x3B, 0x3E, 0x45) : C(0xEC, 0xEC, 0xEC);
+        public static Color CardLineStrong => Dark ? C(0x47, 0x4A, 0x52) : C(0xD4, 0xD6, 0xDB);
+        public static Color HeadBg => Dark ? C(0x2C, 0x2E, 0x33) : C(0xF4, 0xF6, 0xF7);
+        public static Color ColHeadBg => Dark ? C(0x2C, 0x2E, 0x33) : C(0xF7, 0xF8, 0xFA);
+        public static Color AxisBg => Dark ? C(0x16, 0x17, 0x1A) : C(0xFA, 0xFB, 0xFC);
+        public static Color CellLine => Dark ? C(0x35, 0x38, 0x3D) : C(0xE6, 0xE7, 0xEA);
+        public static Color ResultBg => Dark ? C(0x1E, 0x1F, 0x22) : C(0xF8, 0xFA, 0xF9);
+        public static Color ResultLine => Dark ? C(0x3B, 0x3E, 0x45) : C(0xE6, 0xEB, 0xE9);
+        public static Color TipBg => Dark ? C(0x2A, 0x2C, 0x31) : C(0xEC, 0xEE, 0xF1);
+        public static Color TipLine => Dark ? C(0x3B, 0x3E, 0x45) : C(0xE2, 0xE5, 0xE9);
+        public static Color Panel => Dark ? C(0x27, 0x2A, 0x2E) : C(0xF7, 0xFA, 0xFA);
+        /// <summary>悬停底：深色下比控件面再抬一档，鼠标扫过能看出反馈。</summary>
+        public static Color HoverTint => Dark ? C(0x2E, 0x31, 0x36) : C(0xF6, 0xFA, 0xF9);
         /// <summary>牙型图 / 示意图画布底（深色沉到窗口底下一层）。</summary>
-        public static Color DiagramBg => Dark ? C(0x1B, 0x1C, 0x1F) : C(0xFC, 0xFE, 0xFE);
-        /// <summary>禁用态填充（控件面 6% 白）。</summary>
-        public static Color DisabledBg => Dark ? C(0x30, 0x30, 0x30) : C(0xF0, 0xF1, 0xF3);
+        public static Color DiagramBg => Dark ? C(0x16, 0x17, 0x1A) : C(0xFC, 0xFE, 0xFE);
+        /// <summary>禁用态填充。</summary>
+        public static Color DisabledBg => Dark ? C(0x2F, 0x32, 0x36) : C(0xF0, 0xF1, 0xF3);
 
         // 彩色实底块（公差矩阵常用/优先带）。深色下用「深一档的同色 + 白字」，
         // 不用 Arous 的浅彩字块——矩阵是数据表，色块要一眼分得清，白字要读得出。
-        public static Color ChipBlue => Dark ? C(0x2F, 0x5B, 0xC8) : C(0x3B, 0x6F, 0xE0);
-        public static Color ChipGreen => Dark ? C(0x1F, 0x8B, 0x57) : C(0x2E, 0xAE, 0x6B);
+        public static Color ChipBlue => Dark ? C(0x35, 0x63, 0xD6) : C(0x3B, 0x6F, 0xE0);
+        public static Color ChipGreen => Dark ? C(0x22, 0x93, 0x5C) : C(0x2E, 0xAE, 0x6B);
 
         // 语义色 / 强调色上文字
         public static Color White => Color.White;
@@ -93,8 +95,8 @@ namespace Toolbox
             // 浅色：主题深色往黑压 38%、浅底往白混 88%/95%（v1.5.61 原值）
             // 深色：主题深色往白提 45%（暗底上深青不可见），浅底改成往卡片底压
             _tealDark = Dark ? Mix(_teal, Color.White, 0.45) : Mix(_teal, C(0x22, 0x28, 0x2E), 0.38);
-            _tealLight = Mix(_teal, Dark ? C(0x28, 0x28, 0x28) : Color.White, Dark ? 0.86 : 0.88);
-            _tealLl = Mix(_teal, Dark ? C(0x28, 0x28, 0x28) : Color.White, Dark ? 0.93 : 0.95);
+            _tealLight = Mix(_teal, Dark ? C(0x22, 0x23, 0x27) : Color.White, Dark ? 0.86 : 0.88);
+            _tealLl = Mix(_teal, Dark ? C(0x22, 0x23, 0x27) : Color.White, Dark ? 0.93 : 0.95);
         }
 
         public static void ApplyTheme(string key)
@@ -124,6 +126,27 @@ namespace Toolbox
                 // 深色下边框跟着变暗，浅色保持系统值。
                 int corner = 2;
                 DwmSetWindowAttribute(form.Handle, 33, ref corner, sizeof(int));
+                // v1.5.73：DWM 只改属性不会自己重画非客户区，表现就是「切了深色，标题栏还是浅的，
+                // 点一下窗口/任务栏回来才变」。这里显式让窗口重算边框并立刻重画标题栏。
+                RefreshWindowFrame(form);
+            }
+            catch { }
+        }
+
+        /// <summary>
+        /// 强制 DWM 重算并重画窗口边框（标题栏）：SWP_FRAMECHANGED 让系统重算非客户区，
+        /// RedrawWindow(RDW_FRAME|UPDATENOW) 让它当场画出来，不用等鼠标去点窗口。
+        /// </summary>
+        public static void RefreshWindowFrame(Form form)
+        {
+            if (form == null) return;
+            try
+            {
+                if (!form.IsHandleCreated) return;
+                SetWindowPos(form.Handle, IntPtr.Zero, 0, 0, 0, 0,
+                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+                RedrawWindow(form.Handle, IntPtr.Zero, IntPtr.Zero,
+                    RDW_FRAME | RDW_INVALIDATE | RDW_UPDATENOW | RDW_ALLCHILDREN);
             }
             catch { }
         }
@@ -261,6 +284,17 @@ namespace Toolbox
         // ---------------- 圆角 / DWM ----------------
         [DllImport("dwmapi.dll")]
         private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int val, int size);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)]
+        private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint flags);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool RedrawWindow(IntPtr hWnd, IntPtr rect, IntPtr rgn, uint flags);
+
+        private const uint SWP_NOSIZE = 0x0001, SWP_NOMOVE = 0x0002, SWP_NOZORDER = 0x0004,
+                           SWP_NOACTIVATE = 0x0010, SWP_FRAMECHANGED = 0x0020;
+        private const uint RDW_INVALIDATE = 0x0001, RDW_UPDATENOW = 0x0100, RDW_ALLCHILDREN = 0x0080,
+                           RDW_FRAME = 0x0400;
 
         /// <summary>
         /// v1.5.9 D7/D15：窗口外框两态都交系统圆角（DWM），不做自绘 Region——
