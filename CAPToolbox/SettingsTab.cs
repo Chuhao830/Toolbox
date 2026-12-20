@@ -598,7 +598,9 @@ namespace Toolbox
                 }
 
                 // 选中段：白底 + 完整 1px 描边
-                var sr = new RectangleF(sx0 + 0.5f, 0.5f, Math.Max(2, sx1 - sx0 - 1), H - 1);
+                // 整体下移 1px：这个控件最上面那一行像素画不上去（同宿主下 pen/fill 都不落笔），
+                // 所以把上下边压在 1.5 与 H-0.5，顶边就不会被吃掉。
+                var sr = new RectangleF(sx0 + 0.5f, 1.5f, Math.Max(2, sx1 - sx0 - 1), H - 2);
                 using (var p = Glyph.RoundedRect(sr, Math.Min(R, 3)))
                 {
                     g.FillPath(bSel, p);
@@ -606,7 +608,7 @@ namespace Toolbox
                 }
 
                 // 外框
-                using (var p = Glyph.RoundedRect(new RectangleF(0.5f, 0.5f, W - 1, H - 1), R))
+                using (var p = Glyph.RoundedRect(new RectangleF(0.5f, 1.5f, W - 1, H - 2), R))
                     g.DrawPath(pen, p);
             }
 
