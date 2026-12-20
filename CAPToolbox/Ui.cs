@@ -191,6 +191,16 @@ namespace Toolbox
                         var bd = tr(rp.BorderColor); if (bd != rp.BorderColor) { rp.BorderColor = bd; n++; }
                         rp.Invalidate();
                     }
+                    var bt = c as RoundButton;
+                    if (bt != null && bt.Image != null)
+                    {
+                        var sp2 = Glyph.SpecOf(bt.Image);
+                        if (sp2 != null)
+                        {
+                            var nc2 = tr(sp2.Color);
+                            if (nc2 != sp2.Color) { bt.Image = Glyph.Make(sp2.Kind, nc2, sp2.Size, sp2.Stroke); n++; }
+                        }
+                    }
                     var rf = c as RoundFrame;
                     if (rf != null)
                     {
@@ -199,6 +209,22 @@ namespace Toolbox
                         rf.Invalidate();
                     }
                     // PlainBox 把 ForeColor 重定向到内部 _ink，上面的 ForeColor 翻译已覆盖
+
+                    // 图标是预渲染位图（颜色烤在图里），必须按「当初的颜色」重画一遍
+                    var pic = c as PictureBox;
+                    if (pic != null && pic.Image != null)
+                    {
+                        var sp = Glyph.SpecOf(pic.Image);
+                        if (sp != null)
+                        {
+                            var nc = tr(sp.Color);
+                            if (nc != sp.Color)
+                            {
+                                pic.Image = Glyph.Make(sp.Kind, nc, sp.Size, sp.Stroke);
+                                n++;
+                            }
+                        }
+                    }
                 }
                 catch { }
                 foreach (Control ch in c.Controls) walk(ch);

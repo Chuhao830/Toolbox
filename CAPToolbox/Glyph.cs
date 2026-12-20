@@ -30,7 +30,29 @@ namespace Toolbox
         /// 生成线性图标位图。按 DPI 感知创建物理像素（size*dpiScale），高 DPI 下不被拉伸模糊；
         /// dpiScale&lt;=0 时自动取系统 DPI。
         /// </summary>
+        /// <summary>v1.5.78：图标位图是按颜色烤好的，换肤时要知道「这张图当初是什么颜色画的」才能重画。</summary>
+        public sealed class IconSpec
+        {
+            public GlyphKind Kind; public Color Color; public int Size; public float Stroke;
+        }
+
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Image, IconSpec> Specs =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<Image, IconSpec>();
+
+        public static IconSpec SpecOf(Image img)
+        {
+            IconSpec sp;
+            return img != null && Specs.TryGetValue(img, out sp) ? sp : null;
+        }
+
         public static Bitmap Make(GlyphKind kind, Color color, int size = 24, float stroke = 1.7f, float dpiScale = 0f)
+        {
+            var produced = MakeCore(kind, color, size, stroke, dpiScale);
+            Specs.Add(produced, new IconSpec { Kind = kind, Color = color, Size = size, Stroke = stroke });
+            return produced;
+        }
+
+        private static Bitmap MakeCore(GlyphKind kind, Color color, int size, float stroke, float dpiScale)
         {
             if (dpiScale <= 0f) dpiScale = CurrentDpiScale();
             int px = Math.Max(1, (int)Math.Round(size * dpiScale));
