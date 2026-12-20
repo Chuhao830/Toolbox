@@ -506,6 +506,8 @@ namespace Toolbox
             {
                 float ri = 0.58f * rho, Ai = 1.2247f * ri, Bi = 0.7071f * ri;
                 g.DrawLines(pen, EPts(near, nr, Ai, ax, Bi, 0, 2 * Math.PI, 140)); // 孔口
+                // 通孔：透过孔口可见的远端孔口下半（可见线，实线）
+                g.DrawLines(pen, EPts(far, nr, Ai, ax, Bi, Math.PI * 0.15, Math.PI * 0.85, 40));
                 // d：自孔口下缘竖直引出，避开 D 尺寸线
                 var p0 = new PointF(near.X - ax.X * Bi, near.Y - ax.Y * Bi);
                 var p1 = new PointF(p0.X, near.Y + 96f);
@@ -586,7 +588,7 @@ namespace Toolbox
             var mn = new PointF(0f, 1f);
 
             g.DrawLines(pen, EPts(c, mx, Ao, mn, Bo, 0, 2 * Math.PI, 180));           // 外轮廓
-            var hc = new PointF(c.X, c.Y - r);
+            var hc = new PointF(c.X, c.Y - 0.28f * r);
             g.DrawLines(pen, EPts(hc, mx, Ai, mn, Bi, 0, 2 * Math.PI, 160));          // 孔口上缘
 
             using (var cl = new Pen(Color.FromArgb(0xA8, 0xB2, 0xB8), 1.1f) { DashStyle = DashStyle.DashDot })
