@@ -1403,6 +1403,17 @@ jobs:
             Write-Host "USER-SIZE SMOKE DONE"
           } catch { Write-Host "user-size block failed (non-blocking): $_" }
 
+      - name: 质量页示意图取证（轴测比例/标注核对）
+        if: always()
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path .build/shots | Out-Null
+          try {
+            $exe = (Resolve-Path ".build/folder/Toolbox.exe").Path
+            & $exe "--shot-shapes=.build/shots"
+            Get-ChildItem ".build/shots/s*.png" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host ("shape shot: " + $_.Name) }
+          } catch { Write-Host ("shape shots failed (non-blocking): " + $_) }
+
       - name: 上传启动截图
         if: always()
         uses: actions/upload-artifact@v4

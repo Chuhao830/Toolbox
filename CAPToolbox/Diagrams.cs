@@ -1,7 +1,9 @@
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 using System.Globalization;
+using System.IO;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 
@@ -420,91 +422,179 @@ namespace Toolbox
             DimLine(g, pd, b, f, new PointF(528, 304), new PointF(528, 217), "H", 0, new PointF(552, 262));
         }
 
-        // 圆柱 / 圆柱管（轴线水平）
+        // ---------- 正等轴测公共部分（GB/T 4458.3-2013，简化系数 p=q=r=1） ----------
+        // 轴测轴：X 向右上 30°、Y 向右下 30°、Z 竖直；坐标面上的圆投影为椭圆，长轴 1.22d、短轴 0.70d。
+        private const float C30 = 0.8660254f;
+
+        /// <summary>坐标面上圆的正等测椭圆（rho 为圆的真实半径，majorDeg 为长轴方向）。</summary>
+        private static void IsoEllipse(Graphics g, Pen p, PointF c, float rho, float majorDeg)
+        {
+            float a = 1.22f * rho, b = 0.70f * rho;
+            var st = g.Save();
+            g.TranslateTransform(c.X, c.Y);
+            if (majorDeg != 0f) g.RotateTransform(majorDeg);
+            g.DrawEllipse(p, -a, -b, 2 * a, 2 * b);
+            g.Restore(st);
+        }
+
+        /// <summary>同一椭圆的局部角度弧（用于被遮挡的后半弧，start/sweep 为椭圆局部角度）。</summary>
+        private static void IsoArc(Graphics g, Pen p, PointF c, float rho, float majorDeg, float start, float sweep)
+        {
+            float a = 1.22f * rho, b = 0.70f * rho;
+            var st = g.Save();
+            g.TranslateTransform(c.X, c.Y);
+            if (majorDeg != 0f) g.RotateTransform(majorDeg);
+            g.DrawArc(p, -a, -b, 2 * a, 2 * b, start, sweep);
+            g.Restore(st);
+        }
+
+        /// <summary>过圆心、沿轴测轴方向量取的线性尺寸（轴测图中尺寸线平行于轴测轴）。</summary>
+        private void DimAxial(Graphics g, Pen pd, Brush b, Font f, PointF c, float deg, float halfLen, string label, float offUp)
+        {
+            double rad = deg * Math.PI / 180.0;
+            var d = new PointF((float)Math.Cos(rad), (float)Math.Sin(rad));
+            var n = new PointF(-d.Y, d.X);   // 线的左法向
+            var p1 = new PointF(c.X - d.X * halfLen, c.Y - d.Y * halfLen);
+            var p2 = new PointF(c.X + d.X * halfLen, c.Y + d.Y * halfLen);
+            DimLine(g, pd, b, f, p1, p2, label, deg, new PointF(c.X + n.X * offUp, c.Y + n.Y * offUp));
+        }
+
+        // 圆柱 / 圆柱管（正等测：轴线沿 X 轴测轴，端面为侧平面椭圆，长轴向左上倾 60°）
         private void DrawCylinder(Graphics g, Pen pen, Pen pd, Pen ph, Brush b, Font f, bool tube)
         {
-            float cx = 320, cy = 235, len = 300, r = 92;
-            float xL = cx - len / 2, xR = cx + len / 2;
-            // 上下母线
-            g.DrawLine(pen, xL, cy - r, xR, cy - r);
-            g.DrawLine(pen, xL, cy + r, xR, cy + r);
-            // 左端面（远，虚线半弧）+ 右端面（近，实线椭圆）
-            g.DrawEllipse(pen, xL - 26, cy - r, 52, 2 * r);
-            g.DrawEllipse(pen, xR - 26, cy - r, 52, 2 * r);
-            using (var dash = new Pen(Color.FromArgb(0x9A, 0xA4, 0xAB), 1.5f) { DashStyle = DashStyle.Dash })
-                g.DrawArc(dash, xL - 26, cy - r, 52, 2 * r, 90, 180);
-            // 中心线
-            using (var cl = new Pen(Color.FromArgb(0xB9, 0xC2, 0xC7), 1.1f) { DashStyle = DashStyle.DashDot })
-                g.DrawLine(cl, xL - 44, cy, xR + 44, cy);
+            var c = new PointF(330, 225);
+            float len = 240, rho = 75;              // 轴线长 / 圆半径（D = 150）
+            var ux = new PointF(C30, -0.5f);
+            var far = new PointF(c.X - ux.X * len / 2f, c.Y - ux.Y * len / 2f);
+            var near = new PointF(c.X + ux.X * len / 2f, c.Y + ux.Y * len / 2f);
+            float hb = 0.70f * rho;                 // 椭圆在垂直轴向方向上的半高
+            var n = new PointF(0.5f, C30);          // 垂直 X 轴测轴的下侧法向
+
+            // 两条可见母线（两端椭圆的公切线）
+            g.DrawLine(pen, far.X + n.X * hb, far.Y + n.Y * hb, near.X + n.X * hb, near.Y + n.Y * hb);
+            g.DrawLine(pen, far.X - n.X * hb, far.Y - n.Y * hb, near.X - n.X * hb, near.Y - n.Y * hb);
+            // 近端整椭圆、远端被遮挡的后半弧（局部 30° 为朝外方向，故取 -60°~120°）
+            IsoEllipse(g, pen, near, rho, 120f);
+            IsoArc(g, ph, far, rho, 120f, -60f, 180f);
 
             if (tube)
             {
-                float ri = r * 0.52f;
-                g.DrawEllipse(pen, xR - 26, cy - ri, 52, 2 * ri);
-                using (var dash = new Pen(Color.FromArgb(0x9A, 0xA4, 0xAB), 1.3f) { DashStyle = DashStyle.Dash })
-                    g.DrawEllipse(dash, xL - 26, cy - ri, 52, 2 * ri);
-                DimLine(g, pd, b, f, new PointF(xR + 30, cy - ri), new PointF(xR + 96, cy - ri), "d", 0, new PointF(xR + 70, cy - ri - 14));
-                DimLine(g, pd, b, f, new PointF(xR + 30, cy - r), new PointF(xR + 96, cy - r), "D", 0, new PointF(xR + 70, cy - r - 14));
+                float ri = rho * 0.60f;
+                float hbi = 0.70f * ri;
+                IsoEllipse(g, pen, near, ri, 120f);
+                // 内孔远端的可见母线与整椭圆（孔壁可见）
+                g.DrawLine(pen, far.X + n.X * hbi, far.Y + n.Y * hbi, near.X + n.X * hbi, near.Y + n.Y * hbi);
+                g.DrawLine(pen, far.X - n.X * hbi, far.Y - n.Y * hbi, near.X - n.X * hbi, near.Y - n.Y * hbi);
+                IsoEllipse(g, ph, far, ri, 120f);
+                DimAxial(g, pd, b, f, near, 30f, rho, "D", hb + 26);
+                DimAxial(g, pd, b, f, near, -30f, ri, "d", -(hbi + 22));
             }
             else
             {
-                DimLine(g, pd, b, f, new PointF(xR + 30, cy - r), new PointF(xR + 30, cy + r), "D", 0, new PointF(xR + 58, cy));
+                DimAxial(g, pd, b, f, near, 30f, rho, "D", hb + 26);
             }
-            // L 长度
-            g.DrawLine(pd, xL, cy + r, xL, cy + r + 34);
-            g.DrawLine(pd, xR, cy + r, xR, cy + r + 34);
-            DimLine(g, pd, b, f, new PointF(xL, cy + r + 34), new PointF(xR, cy + r + 34), "L", 0, new PointF(cx, cy + r + 58));
+
+            // L：轴线长度，标在下方，沿 X 轴测轴
+            float oy = hb + 40;
+            var a1 = new PointF(far.X, far.Y + oy);
+            var a2 = new PointF(near.X, near.Y + oy);
+            g.DrawLine(pd, far.X + n.X * hb, far.Y + n.Y * hb, a1.X, a1.Y);
+            g.DrawLine(pd, near.X + n.X * hb, near.Y + n.Y * hb, a2.X, a2.Y);
+            DimLine(g, pd, b, f, a1, a2, "L", -30f, new PointF((a1.X + a2.X) / 2f + 4, (a1.Y + a2.Y) / 2f + 16));
         }
 
-        // 球
+        // 球（正等测：轮廓为圆，直径 1.22D；赤道为水平面椭圆，长轴水平）
         private void DrawSphere(Graphics g, Pen pen, Pen pd, Pen ph, Brush b, Font f)
         {
-            float cx = 320, cy = 235, r = 120;
-            g.DrawEllipse(pen, cx - r, cy - r, 2 * r, 2 * r);
-            // 赤道椭圆（虚线）+ 竖直中心线
-            using (var dash = new Pen(Color.FromArgb(0x9A, 0xA4, 0xAB), 1.4f) { DashStyle = DashStyle.Dash })
-                g.DrawEllipse(dash, cx - r, cy - r * 0.32f, 2 * r, r * 0.64f);
-            using (var cl = new Pen(Color.FromArgb(0xB9, 0xC2, 0xC7), 1.1f) { DashStyle = DashStyle.DashDot })
-                g.DrawLine(cl, cx, cy - r - 24, cx, cy + r + 24);
-            DimLine(g, pd, b, f, new PointF(cx - r, cy + r + 30), new PointF(cx + r, cy + r + 30), "D", 0, new PointF(cx, cy + r + 54));
-        }
-
-        // 圆锥（轴线竖直）
-        private void DrawCone(Graphics g, Pen pen, Pen pd, Pen ph, Brush b, Font f)
-        {
-            float cx = 320, baseY = 330, apexY = 110, r = 120;
-            // 底椭圆
-            g.DrawEllipse(pen, cx - r, baseY - 34, 2 * r, 68);
-            // 两母线
-            g.DrawLine(pen, cx, apexY, cx - r, baseY);
-            g.DrawLine(pen, cx, apexY, cx + r, baseY);
-            // 底后半弧虚线
-            using (var dash = new Pen(Color.FromArgb(0x9A, 0xA4, 0xAB), 1.4f) { DashStyle = DashStyle.Dash })
-                g.DrawArc(dash, cx - r, baseY - 34, 2 * r, 68, 180, 180);
-            // 中心线
-            using (var cl = new Pen(Color.FromArgb(0xB9, 0xC2, 0xC7), 1.1f) { DashStyle = DashStyle.DashDot })
-                g.DrawLine(cl, cx, apexY - 20, cx, baseY + 40);
-            // L 高
-            g.DrawLine(pd, cx + r + 20, apexY, cx + r + 56, apexY);
-            g.DrawLine(pd, cx + r + 20, baseY, cx + r + 56, baseY);
-            DimLine(g, pd, b, f, new PointF(cx + r + 56, apexY), new PointF(cx + r + 56, baseY), "L", 0, new PointF(cx + r + 82, (apexY + baseY) / 2));
-            // D 底径
-            DimLine(g, pd, b, f, new PointF(cx - r, baseY + 52), new PointF(cx + r, baseY + 52), "D", 0, new PointF(cx, baseY + 76));
-        }
-
-        // 圆环体（俯视：外圆 + 内圆 + 中心线）
-        private void DrawTorus(Graphics g, Pen pen, Pen pd, Pen ph, Brush b, Font f)
-        {
-            float cx = 320, cy = 235, R = 130, r = 52;
-            g.DrawEllipse(pen, cx - R, cy - R, 2 * R, 2 * R);
-            g.DrawEllipse(pen, cx - r, cy - r, 2 * r, 2 * r);
+            var c = new PointF(320, 230);
+            float R = 120;                         // 轮廓圆半径 = 1.22D/2
+            g.DrawEllipse(pen, c.X - R, c.Y - R, 2 * R, 2 * R);
+            IsoEllipse(g, pen, c, R / 1.22f, 0f);  // 赤道：短轴/长轴 = 0.574
             using (var cl = new Pen(Color.FromArgb(0xB9, 0xC2, 0xC7), 1.1f) { DashStyle = DashStyle.DashDot })
             {
-                g.DrawLine(cl, cx - R - 24, cy, cx + R + 24, cy);
-                g.DrawLine(cl, cx, cy - R - 24, cx, cy + R + 24);
+                g.DrawLine(cl, c.X, c.Y - R - 22, c.X, c.Y + R + 22);
+                g.DrawLine(cl, c.X - R - 22, c.Y, c.X + R + 22, c.Y);
             }
-            DimLine(g, pd, b, f, new PointF(cx - R, cy + R + 30), new PointF(cx + R, cy + R + 30), "D", 0, new PointF(cx, cy + R + 54));
-            DimLine(g, pd, b, f, new PointF(cx - r, cy - r - 26), new PointF(cx + r, cy - r - 26), "d", 0, new PointF(cx, cy - r - 48));
+            DimLine(g, pd, b, f, new PointF(c.X - R, c.Y + R + 30), new PointF(c.X + R, c.Y + R + 30), "D", 0, new PointF(c.X, c.Y + R + 54));
+        }
+
+        // 圆锥（正等测：轴线竖直，底圆为水平面椭圆，母线为过锥顶的底椭圆切线）
+        private void DrawCone(Graphics g, Pen pen, Pen pd, Pen ph, Brush b, Font f)
+        {
+            var c = new PointF(320, 330);          // 底面中心
+            float rho = 100, h = 240;               // 底半径 D=200，锥高
+            float a = 1.22f * rho, bb = 0.70f * rho;
+            var apex = new PointF(c.X, c.Y - h);
+            // 切点：x = a²m/h，y = -b²/h（m = √(h²−b²)/a）
+            float m = (float)(Math.Sqrt(h * h - bb * bb) / a);
+            float xt = a * a * m / h;
+            float yt = -bb * bb / h;
+            // 底椭圆：前半实线、后半虚线
+            IsoArc(g, pen, c, rho, 0f, 0f, 180f);
+            IsoArc(g, ph, c, rho, 0f, 180f, 180f);
+            // 两条母线到切点
+            g.DrawLine(pen, apex, new PointF(c.X - xt, c.Y + m * xt - h));
+            g.DrawLine(pen, apex, new PointF(c.X + xt, c.Y + m * xt - h));
+            using (var cl = new Pen(Color.FromArgb(0xB9, 0xC2, 0xC7), 1.1f) { DashStyle = DashStyle.DashDot })
+                g.DrawLine(cl, c.X, apex.Y - 20, c.X, c.Y + bb + 30);
+            // L 高（右侧，平行于 Z 轴测轴）
+            float lx = c.X + a + 30;
+            g.DrawLine(pd, apex.X + 8, apex.Y, lx, apex.Y);
+            g.DrawLine(pd, c.X + a, c.Y, lx, c.Y);
+            DimLine(g, pd, b, f, new PointF(lx, apex.Y), new PointF(lx, c.Y), "L", 0, new PointF(lx + 24, (apex.Y + c.Y) / 2));
+            // D 底径（下方，平行于水平方向）
+            DimLine(g, pd, b, f, new PointF(c.X - a, c.Y + bb + 34), new PointF(c.X + a, c.Y + bb + 34), "D", 0, new PointF(c.X, c.Y + bb + 58));
+        }
+
+        // 圆环（正等测：外赤道 + 顶脊 + 内孔口 + 被遮挡的底脊）
+        private void DrawTorus(Graphics g, Pen pen, Pen pd, Pen ph, Brush b, Font f)
+        {
+            var c = new PointF(320, 240);
+            float R = 115, r = 45;                  // 中径 / 管半径：外径 D=2(R+r)=320，内径 d=2(R−r)=140
+            IsoEllipse(g, pen, c, R + r, 0f);                        // 外赤道（轮廓）
+            IsoEllipse(g, pen, new PointF(c.X, c.Y - r), R, 0f);     // 顶脊（z = +r）
+            IsoEllipse(g, pen, c, R - r, 0f);                        // 内孔口（喉部）
+            IsoArc(g, ph, new PointF(c.X, c.Y + r), R, 0f, 180f, 180f);  // 底脊被遮挡的后半弧
+            // D：外径，下方
+            float aOut = 1.22f * (R + r), bOut = 0.70f * (R + r);
+            DimLine(g, pd, b, f, new PointF(c.X - aOut, c.Y + bOut + 30), new PointF(c.X + aOut, c.Y + bOut + 30), "D", 0, new PointF(c.X, c.Y + bOut + 54));
+            // d：内径，沿 Y 轴测轴过圆心
+            DimAxial(g, pd, b, f, c, 30f, R - r, "d", -(0.70f * (R - r) + 24));
+        }
+    }
+
+    /// <summary>
+    /// v1.5.57：CI 取证钩子。把质量页 6 个示意图离屏渲染成 PNG（--shot-shapes=&lt;dir&gt;），
+    /// 便于在无交互环境下核对轴测比例与标注，普通运行不受影响。
+    /// </summary>
+    internal static class ShapeShots
+    {
+        public static void SaveAll(string dir, int w, int h)
+        {
+            string[] names = { "s0_box", "s1_cyl", "s2_tube", "s3_sphere", "s4_cone", "s5_torus" };
+            Directory.CreateDirectory(dir);
+            for (int i = 0; i < 6; i++)
+            {
+                using (var box = new MassShapeBox { Shape = i, Size = new Size(w, h) })
+                using (var host = new Form
+                {
+                    FormBorderStyle = FormBorderStyle.None, ShowInTaskbar = false,
+                    StartPosition = FormStartPosition.Manual, Location = new Point(-4000, -4000),
+                    Size = new Size(w, h), BackColor = Color.White
+                })
+                {
+                    host.Controls.Add(box);
+                    host.Show();
+                    Application.DoEvents();
+                    using (var bmp = new Bitmap(w, h))
+                    {
+                        box.DrawToBitmap(bmp, new Rectangle(0, 0, w, h));
+                        bmp.Save(Path.Combine(dir, names[i] + ".png"), ImageFormat.Png);
+                    }
+                    host.Hide();
+                    host.Controls.Remove(box);
+                }
+            }
         }
     }
 }
