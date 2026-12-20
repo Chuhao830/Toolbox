@@ -1423,6 +1423,8 @@ jobs:
             # === v1.5.62：深色主题取证（同一 exe，配置里 ColorMode=dark）===
             try {
               '{"RadiusMode":"round","ColorMode":"dark"}' | Set-Content -Path $cfg4 -Encoding UTF8
+              # v1.5.81：光标挪到屏幕角落，避免 hover 底色干扰「换肤结果 vs 冷启动」的逐像素比对
+              [W32.Win32Mouse]::SetCursorPos(2, 2) | Out-Null
               $env:TOOLBOX_PERF = (Join-Path (Get-Location) ".build/shots/perf.txt")
               Remove-Item $env:TOOLBOX_PERF -Force -ErrorAction SilentlyContinue
               $p6 = Start-Process -FilePath $exe -PassThru -ArgumentList "--shot-w=1266","--shot-h=833"
@@ -1518,6 +1520,7 @@ jobs:
                 [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
                 Start-Sleep -Milliseconds 60
                 [W32.Win32Mouse]::mouse_event(0x0004,0,0,0,[System.IntPtr]::Zero)
+                [W32.Win32Mouse]::SetCursorPos(2, 2) | Out-Null   # 换肤后挪开光标，去掉 hover 底色
                 # v1.5.76：切换瞬间连拍 8 张（每 60ms 一张），用于核对有没有「中间态闪烁」
                 for ($bi=0; $bi -lt 8; $bi++) { Save-Shot2 $p7 ("swb_" + $bi.ToString("00")) ; Start-Sleep -Milliseconds 60 }
                 Start-Sleep -Milliseconds 300

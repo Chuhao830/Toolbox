@@ -191,6 +191,17 @@ namespace Toolbox
                         var bd = tr(rp.BorderColor); if (bd != rp.BorderColor) { rp.BorderColor = bd; n++; }
                         rp.Invalidate();
                     }
+                    var btn = c as Button;
+                    if (btn != null && btn.FlatStyle == FlatStyle.Flat)
+                    {
+                        var fa = btn.FlatAppearance;
+                        var bd0 = fa.BorderColor; var bd1 = tr(bd0);
+                        if (bd1 != bd0) { fa.BorderColor = bd1; n++; }
+                        var mo0 = fa.MouseOverBackColor; var mo1 = tr(mo0);
+                        if (mo0.A == 255 && mo1 != mo0) { fa.MouseOverBackColor = mo1; n++; }
+                        var md0 = fa.MouseDownBackColor; var md1 = tr(md0);
+                        if (md0.A == 255 && md1 != md0) { fa.MouseDownBackColor = md1; n++; }
+                    }
                     var bt = c as RoundButton;
                     if (bt != null && bt.Image != null)
                     {
