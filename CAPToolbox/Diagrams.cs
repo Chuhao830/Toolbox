@@ -572,13 +572,15 @@ namespace Toolbox
             var mx = new PointF(1f, 0f);
             var mn = new PointF(0f, 1f);
 
-            g.DrawLines(pen, EPts(c, mx, A, mn, B, 0, Math.PI, 90));
-            g.DrawLines(ph, EPts(c, mx, A, mn, B, Math.PI, 2 * Math.PI, 90));
-
-            float yt = -B * B / h;                                     // 切点纵坐标（相对底圆心）
+            float yt = -B * B / h;                                     // 素线与底圆的切点纵坐标（相对底圆心）
             float xt = A * (float)Math.Sqrt(1 - yt * yt / (B * B));
             g.DrawLine(pen, apex, new PointF(c.X - xt, c.Y + yt));
             g.DrawLine(pen, apex, new PointF(c.X + xt, c.Y + yt));
+
+            // 底圆：可见/不可见的分界点就是两条素线的切点（不是椭圆左右端点）
+            float al = (float)Math.Asin(Math.Max(-1f, Math.Min(1f, yt / B)));
+            g.DrawLines(pen, EPts(c, mx, A, mn, B, al, Math.PI - al, 130));            // 下方可见弧（粗实线）
+            g.DrawLines(ph, EPts(c, mx, A, mn, B, Math.PI - al, 2 * Math.PI + al, 90));// 上方被遮弧（细虚线）
 
             using (var cl = new Pen(Color.FromArgb(0xA8, 0xB2, 0xB8), 1.1f) { DashStyle = DashStyle.DashDot })
                 g.DrawLine(cl, c.X, apex.Y - 16f, c.X, c.Y + B + 16f);
