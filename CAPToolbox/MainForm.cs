@@ -174,22 +174,41 @@ namespace Toolbox
             } catch { }
         }
 
+
+        /// <summary>
+        /// v1.5.78 Arous 式换肤：不销毁、不重建、不重排任何控件，只把「旧 token 色 → 新 token 色」
+        /// 翻译到整棵控件树上，再整窗画一次。切换耗时是个位数毫秒，没有中间态。
+        /// </summary>
+        public void SwitchColorMode()
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            try
+            {
+                bool toDark = AppConfig.Current.EffectiveColorMode == "dark";
+                if (toDark == Theme.Dark) return;
+                var map = Theme.BuildModeMap(toDark);
+                Theme.ApplyColorMode(toDark ? "dark" : "light");
+                int n = Theme.RecolorTree(this, map);
+                try { Theme.ApplyWindowCorner(this, AppConfig.Current.EffectiveRadius); } catch { }
+                try { Theme.ApplyWindowDark(this); } catch { }
+                try { Theme.RefreshWindowFrame(this); } catch { }
+                Invalidate(true);
+                Update();
+                sw.Stop();
+                try
+                {
+                    if (DiagLog.Path != null)
+                        DiagLog.Write("换色完成 " + sw.ElapsedMilliseconds + " ms，改写属性 " + n + " 处（未重建控件树）");
+                }
+                catch { }
+            }
+            catch (Exception ex) { try { DiagLog.Write("换色失败: " + ex); } catch { } }
+        }
+
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         private static extern bool LockWindowUpdate(IntPtr hWndLock);
 
         private const int WM_SETREDRAW = 0x000B;
-
-        /// <summary>v1.5.77：客户区整块合成（WS_EX_COMPOSITED）。重建控件树后整页一次性上屏，
-        /// 而不是子控件一块块刷——这是「切换像渐变一样慢慢变色」的根治办法。</summary>
-        protected override CreateParams CreateParams
-        {
-            get
-            {
-                var cp = base.CreateParams;
-                cp.ExStyle |= 0x02000000;   // WS_EX_COMPOSITED
-                return cp;
-            }
-        }
 
         private int _paintCount;
         private string _perfFile;
@@ -425,6 +444,7 @@ namespace Toolbox
                 {
                     st.AppearanceChanged += OnAppearanceChanged;
                     st.ThemeChanged += ReloadForTheme;   // v1.5.15：主题色立即生效
+                    st.ColorModeChanged += SwitchColorMode;   // v1.5.78：明暗切换只换色不重建
                 }
                 return page;
             }

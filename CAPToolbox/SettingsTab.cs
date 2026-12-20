@@ -69,8 +69,8 @@ namespace Toolbox
                 if (AppConfig.Current.ColorMode == mode) return;
                 AppConfig.Current.ColorMode = mode;
                 AppConfig.Current.Save();
-                Theme.ApplyColorMode(AppConfig.Current.EffectiveColorMode);
-                ThemeChanged?.Invoke();   // MainForm：整窗重建，立即换色
+                // v1.5.78：Arous 式换肤——不重建控件树，只把颜色映射改写，一帧完成
+                ColorModeChanged?.Invoke();
             };
             appearance.Controls.Add(_segColor);
             // v1.5.72：Controls.Add 是追加到集合末尾＝z 序最下层，会被上方「描述」透明标签的
@@ -413,6 +413,9 @@ namespace Toolbox
         /// <summary>主题色变更（v1.5.15）：MainForm 收到后整窗重建，立即生效。</summary>
         public event Action ThemeChanged;
 
+        /// <summary>v1.5.78：仅明暗变化（不重建控件树，走 MainForm.SwitchColorMode）。</summary>
+        public event Action ColorModeChanged;
+
         private void SelectRadius(string mode)
         {
             if (AppConfig.Current.RadiusMode == mode) return;
@@ -559,9 +562,9 @@ namespace Toolbox
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
 
             // 深色跟随 v1.5.73 的新色板：轨道=控件面、选中=比轨道再抬一档、边框=卡片边
-            Color border = Theme.Dark ? Theme.CardLine : Color.FromArgb(0xD9, 0xDA, 0xDD);
-            Color track = Theme.Dark ? Theme.Panel : Color.FromArgb(0xF7, 0xF7, 0xF8);
-            Color selBg = Theme.Dark ? Color.FromArgb(0x3A, 0x3E, 0x44) : Color.White;
+            Color border = Theme.CardLine;
+            Color track = Theme.Panel;
+            Color selBg = Theme.Dark ? Color.FromArgb(0x3B, 0x3B, 0x3B) : Color.White;
             Color hovBg = Theme.Dark ? Theme.HoverTint : Color.FromArgb(0xEE, 0xEF, 0xF1);
 
             int W = Width, H = Height;

@@ -33,55 +33,180 @@ namespace Toolbox
         public static Color BlueLight => Dark ? C(0x24, 0x2C, 0x3B) : C(0xE4, 0xEC, 0xFD);
 
         // 文字
-        public static Color Ink => Dark ? C(0xF1, 0xF2, 0xF6) : C(0x22, 0x28, 0x2E);
+        public static Color Ink => Dark ? C(0xF1, 0xF2, 0xF6) : C(0x1B, 0x1C, 0x22);
         public static Color Ink2 => Dark ? C(0xA9, 0xAD, 0xBB) : C(0x5B, 0x5F, 0x6D);
         public static Color Ink3 => Dark ? C(0x6F, 0x73, 0x84) : C(0x8E, 0x92, 0xA0);
         public static Color Sub => Dark ? C(0xA9, 0xAD, 0xBB) : C(0x5F, 0x6A, 0x72);
         public static Color Weak => Dark ? C(0x80, 0x84, 0x95) : C(0x98, 0xA2, 0xA9);
 
         // 线：深色改由「面」的相对亮度决定，网格线要能看清一格一格（v1.5.73 拉开层次）
-        public static Color Line => Dark ? C(0x35, 0x38, 0x3D) : C(0xDD, 0xE3, 0xE5);
-        public static Color Line2 => Dark ? C(0x2C, 0x2E, 0x33) : C(0xE9, 0xEE, 0xF0);
+        public static Color Line => Dark ? C(0x30, 0x30, 0x30) : C(0xDD, 0xE3, 0xE5);
+        public static Color Line2 => Dark ? C(0x2A, 0x2A, 0x2A) : C(0xE9, 0xEE, 0xF0);
 
         // 面：v1.5.73 用户反馈「深色各区域分色区别不明显」，改成分层更明确的梯子：
         //   页面 18 → 卡片 22 → 控件面/输入 27 → 表头 2C → 网格 35，两两相差 10 个单位以上；
         //   结果区改成比卡片更暗的「凹槽」1E，示意图底最暗 16。
-        public static Color PageBg => Dark ? C(0x14, 0x15, 0x19) : C(0xF3, 0xF3, 0xF3);
+        public static Color PageBg => Dark ? C(0x20, 0x20, 0x20) : C(0xF3, 0xF3, 0xF3);
         /// <summary>卡片 / 表格 / 输入框的底色（浅色=白，深色=比页面抬升一档）。</summary>
-        public static Color CardBg => Dark ? C(0x22, 0x23, 0x27) : Color.White;
-        public static Color CardLine => Dark ? C(0x3B, 0x3E, 0x45) : C(0xEC, 0xEC, 0xEC);
-        public static Color CardLineStrong => Dark ? C(0x47, 0x4A, 0x52) : C(0xD4, 0xD6, 0xDB);
-        public static Color HeadBg => Dark ? C(0x2C, 0x2E, 0x33) : C(0xF4, 0xF6, 0xF7);
-        public static Color ColHeadBg => Dark ? C(0x2C, 0x2E, 0x33) : C(0xF7, 0xF8, 0xFA);
-        public static Color AxisBg => Dark ? C(0x11, 0x12, 0x15) : C(0xFA, 0xFB, 0xFC);
-        public static Color CellLine => Dark ? C(0x35, 0x38, 0x3D) : C(0xE6, 0xE7, 0xEA);
-        public static Color ResultBg => Dark ? C(0x1B, 0x1C, 0x20) : C(0xF8, 0xFA, 0xF9);
-        public static Color ResultLine => Dark ? C(0x3B, 0x3E, 0x45) : C(0xE6, 0xEB, 0xE9);
-        public static Color TipBg => Dark ? C(0x2A, 0x2C, 0x31) : C(0xEC, 0xEE, 0xF1);
-        public static Color TipLine => Dark ? C(0x3B, 0x3E, 0x45) : C(0xE2, 0xE5, 0xE9);
-        public static Color Panel => Dark ? C(0x27, 0x2A, 0x2E) : C(0xF7, 0xFA, 0xFA);
+        public static Color CardBg => Dark ? C(0x28, 0x28, 0x28) : Color.White;
+        public static Color CardLine => Dark ? C(0x37, 0x37, 0x37) : C(0xEC, 0xEC, 0xEC);
+        public static Color CardLineStrong => Dark ? C(0x42, 0x42, 0x42) : C(0xD4, 0xD6, 0xDB);
+        public static Color HeadBg => Dark ? C(0x2D, 0x2D, 0x2D) : C(0xF4, 0xF6, 0xF7);
+        public static Color ColHeadBg => Dark ? C(0x2D, 0x2D, 0x2D) : C(0xF7, 0xF8, 0xFA);
+        public static Color AxisBg => Dark ? C(0x1D, 0x1E, 0x21) : C(0xFA, 0xFB, 0xFC);
+        public static Color CellLine => Dark ? C(0x37, 0x37, 0x37) : C(0xE6, 0xE7, 0xEA);
+        public static Color ResultBg => Dark ? C(0x1D, 0x1E, 0x21) : C(0xF8, 0xFA, 0xF9);
+        public static Color ResultLine => Dark ? C(0x30, 0x30, 0x30) : C(0xE6, 0xEB, 0xE9);
+        public static Color TipBg => Dark ? C(0x2C, 0x2D, 0x34) : C(0xEC, 0xEE, 0xF1);
+        public static Color TipLine => Dark ? C(0x3B, 0x3B, 0x3B) : C(0xE2, 0xE5, 0xE9);
+        public static Color Panel => Dark ? C(0x2D, 0x2D, 0x2D) : C(0xF7, 0xFA, 0xFA);
         /// <summary>悬停底：深色下比控件面再抬一档，鼠标扫过能看出反馈。</summary>
-        public static Color HoverTint => Dark ? C(0x2E, 0x31, 0x36) : C(0xF6, 0xFA, 0xF9);
+        public static Color HoverTint => Dark ? C(0x32, 0x32, 0x32) : C(0xF6, 0xFA, 0xF9);
         /// <summary>牙型图 / 示意图画布底（深色沉到窗口底下一层）。</summary>
-        public static Color DiagramBg => Dark ? C(0x11, 0x12, 0x15) : C(0xFC, 0xFE, 0xFE);
+        public static Color DiagramBg => Dark ? C(0x26, 0x26, 0x26) : C(0xFC, 0xFE, 0xFE);
         /// <summary>禁用态填充。</summary>
-        public static Color DisabledBg => Dark ? C(0x2F, 0x32, 0x36) : C(0xF0, 0xF1, 0xF3);
+        public static Color DisabledBg => Dark ? C(0x33, 0x33, 0x33) : C(0xF0, 0xF1, 0xF3);
 
         // 彩色实底块（公差矩阵常用/优先带）。深色下用「深一档的同色 + 白字」，
         // 不用 Arous 的浅彩字块——矩阵是数据表，色块要一眼分得清，白字要读得出。
-        public static Color ChipBlue => Dark ? C(0x35, 0x63, 0xD6) : C(0x3B, 0x6F, 0xE0);
-        public static Color ChipGreen => Dark ? C(0x22, 0x93, 0x5C) : C(0x2E, 0xAE, 0x6B);
+        public static Color ChipBlue => Dark ? C(0x2C, 0x6E, 0x9E) : C(0x3B, 0x6F, 0xE0);
+        public static Color ChipGreen => Dark ? C(0x1E, 0x80, 0x55) : C(0x2E, 0xAE, 0x6B);
 
         // 语义色 / 强调色上文字
         public static Color White => Color.White;
         public static Color OnAccent => Color.White;
-        public static Color Warn => Dark ? C(0xE8, 0xB2, 0x4C) : C(0xBE, 0x78, 0x14);
-        public static Color Red => Dark ? C(0xF1, 0x75, 0x6A) : C(0xC0, 0x39, 0x2B);
-        public static Color UpBlue => Dark ? C(0x6F, 0xB6, 0xE8) : C(0x1F, 0x6F, 0xB2);
+        public static Color Warn => Dark ? C(0xF4, 0xB4, 0x46) : C(0xBE, 0x78, 0x14);
+        public static Color Red => Dark ? C(0xFF, 0x6A, 0x5C) : C(0xC0, 0x39, 0x2B);
+        public static Color UpBlue => Dark ? C(0x8E, 0xB2, 0xFF) : C(0x1F, 0x6F, 0xB2);
         /// <summary>深墨字（原 #22282E 的语义替代，表格/图注常用）。</summary>
-        public static Color DeepInk => Dark ? C(0xDD, 0xE3, 0xE7) : C(0x22, 0x28, 0x2E);
+        public static Color DeepInk => Dark ? C(0xE4, 0xE6, 0xEC) : C(0x1B, 0x1C, 0x22);
 
         private static Color C(int r, int g, int b) => Color.FromArgb(r, g, b);
+
+        // ===== v1.5.78：Arous 式换肤 —— 不重建控件树，只把颜色按「旧色 → 新色」映射改写 =====
+
+        /// <summary>所有与明暗相关的 token（新增 token 记得往这里加一行，否则它不会跟着切换）。</summary>
+        private static readonly System.Collections.Generic.KeyValuePair<string, Func<Color>>[] TokenList =
+        {
+            new System.Collections.Generic.KeyValuePair<string, Func<Color>>("Teal", () => Teal),
+            new System.Collections.Generic.KeyValuePair<string, Func<Color>>("TealDark", () => TealDark),
+            new System.Collections.Generic.KeyValuePair<string, Func<Color>>("TealLight", () => TealLight),
+            new System.Collections.Generic.KeyValuePair<string, Func<Color>>("TealLl", () => TealLl),
+            new System.Collections.Generic.KeyValuePair<string, Func<Color>>("Green", () => Green),
+            new System.Collections.Generic.KeyValuePair<string, Func<Color>>("GreenLight", () => GreenLight),
+            new System.Collections.Generic.KeyValuePair<string, Func<Color>>("Blue", () => Blue),
+            new System.Collections.Generic.KeyValuePair<string, Func<Color>>("BlueLight", () => BlueLight),
+            new System.Collections.Generic.KeyValuePair<string, Func<Color>>("Ink", () => Ink),
+            new System.Collections.Generic.KeyValuePair<string, Func<Color>>("Ink2", () => Ink2),
+            new System.Collections.Generic.KeyValuePair<string, Func<Color>>("Ink3", () => Ink3),
+            new System.Collections.Generic.KeyValuePair<string, Func<Color>>("Sub", () => Sub),
+            new System.Collections.Generic.KeyValuePair<string, Func<Color>>("Weak", () => Weak),
+            new System.Collections.Generic.KeyValuePair<string, Func<Color>>("Line", () => Line),
+            new System.Collections.Generic.KeyValuePair<string, Func<Color>>("Line2", () => Line2),
+            new System.Collections.Generic.KeyValuePair<string, Func<Color>>("PageBg", () => PageBg),
+            new System.Collections.Generic.KeyValuePair<string, Func<Color>>("CardBg", () => CardBg),
+            new System.Collections.Generic.KeyValuePair<string, Func<Color>>("CardLine", () => CardLine),
+            new System.Collections.Generic.KeyValuePair<string, Func<Color>>("CardLineStrong", () => CardLineStrong),
+            new System.Collections.Generic.KeyValuePair<string, Func<Color>>("HeadBg", () => HeadBg),
+            new System.Collections.Generic.KeyValuePair<string, Func<Color>>("ColHeadBg", () => ColHeadBg),
+            new System.Collections.Generic.KeyValuePair<string, Func<Color>>("AxisBg", () => AxisBg),
+            new System.Collections.Generic.KeyValuePair<string, Func<Color>>("CellLine", () => CellLine),
+            new System.Collections.Generic.KeyValuePair<string, Func<Color>>("ResultBg", () => ResultBg),
+            new System.Collections.Generic.KeyValuePair<string, Func<Color>>("ResultLine", () => ResultLine),
+            new System.Collections.Generic.KeyValuePair<string, Func<Color>>("TipBg", () => TipBg),
+            new System.Collections.Generic.KeyValuePair<string, Func<Color>>("TipLine", () => TipLine),
+            new System.Collections.Generic.KeyValuePair<string, Func<Color>>("Panel", () => Panel),
+            new System.Collections.Generic.KeyValuePair<string, Func<Color>>("HoverTint", () => HoverTint),
+            new System.Collections.Generic.KeyValuePair<string, Func<Color>>("DiagramBg", () => DiagramBg),
+            new System.Collections.Generic.KeyValuePair<string, Func<Color>>("DisabledBg", () => DisabledBg),
+            new System.Collections.Generic.KeyValuePair<string, Func<Color>>("ChipBlue", () => ChipBlue),
+            new System.Collections.Generic.KeyValuePair<string, Func<Color>>("ChipGreen", () => ChipGreen),
+            new System.Collections.Generic.KeyValuePair<string, Func<Color>>("Warn", () => Warn),
+            new System.Collections.Generic.KeyValuePair<string, Func<Color>>("Red", () => Red),
+            new System.Collections.Generic.KeyValuePair<string, Func<Color>>("UpBlue", () => UpBlue),
+            new System.Collections.Generic.KeyValuePair<string, Func<Color>>("DeepInk", () => DeepInk),
+        };
+
+        /// <summary>某一模式下的全部 token 值（按名字）。</summary>
+        public static System.Collections.Generic.Dictionary<string, Color> SnapshotTokens(bool dark)
+        {
+            bool old = Dark;
+            Dark = dark;
+            RebuildAccent();
+            var d = new System.Collections.Generic.Dictionary<string, Color>();
+            foreach (var kv in TokenList) d[kv.Key] = kv.Value();
+            Dark = old;
+            RebuildAccent();
+            return d;
+        }
+
+        /// <summary>
+        /// 目标模式的换色表：当前模式的token值 → 目标模式的token值。
+        /// 用「值」做键，所以任何控件只要当初是用 token 上的色，就能被精确翻译。
+        /// </summary>
+        public static System.Collections.Generic.Dictionary<Color, Color> BuildModeMap(bool toDark)
+        {
+            var from = SnapshotTokens(!toDark);
+            var to = SnapshotTokens(toDark);
+            var map = new System.Collections.Generic.Dictionary<Color, Color>();
+            foreach (var kv in from)
+            {
+                Color a = kv.Value, b;
+                if (!to.TryGetValue(kv.Key, out b)) continue;
+                if (a == b) continue;
+                if (a.A != 255 || b.A != 255) continue;
+                if (!map.ContainsKey(a)) map[a] = b;   // 同色冲突取先出现的
+            }
+            return map;
+        }
+
+        /// <summary>
+        /// Arous 式换肤：递归改写控件树上的颜色属性，不创建/不销毁/不重排任何控件。
+        /// 自绘控件本来就在 Paint 里读 Theme.*，换完 token 下次重绘自动是新色。
+        /// </summary>
+        public static int RecolorTree(Control root, System.Collections.Generic.Dictionary<Color, Color> map)
+        {
+            if (root == null || map == null || map.Count == 0) return 0;
+            int n = 0;
+            Action<Control> walk = null;
+            Func<Color, Color> tr = c =>
+            {
+                Color v;
+                return (c.A == 255 && map.TryGetValue(c, out v)) ? v : c;
+            };
+            walk = c =>
+            {
+                if (c == null) return;
+                try
+                {
+                    var bc = c.BackColor;
+                    if (bc.A == 255) { var nb = tr(bc); if (nb != bc) { c.BackColor = nb; n++; } }
+                    var fc = c.ForeColor;
+                    if (fc.A == 255) { var nf = tr(fc); if (nf != fc) { c.ForeColor = nf; n++; } }
+
+                    var rp = c as RoundPanel;
+                    if (rp != null)
+                    {
+                        var f = tr(rp.FillColor); if (f != rp.FillColor) { rp.FillColor = f; n++; }
+                        var bd = tr(rp.BorderColor); if (bd != rp.BorderColor) { rp.BorderColor = bd; n++; }
+                        rp.Invalidate();
+                    }
+                    var rf = c as RoundFrame;
+                    if (rf != null)
+                    {
+                        var f = tr(rf.FillColor); if (f != rf.FillColor) { rf.FillColor = f; n++; }
+                        var bd = tr(rf.BorderColor); if (bd != rf.BorderColor) { rf.BorderColor = bd; n++; }
+                        rf.Invalidate();
+                    }
+                    // PlainBox 把 ForeColor 重定向到内部 _ink，上面的 ForeColor 翻译已覆盖
+                }
+                catch { }
+                foreach (Control ch in c.Controls) walk(ch);
+            };
+            walk(root);
+            return n;
+        }
+
 
         /// <summary>应用明暗模式（system 已在 AppConfig 里解析成 light/dark）。</summary>
         public static void ApplyColorMode(string mode)
@@ -95,8 +220,8 @@ namespace Toolbox
             // 浅色：主题深色往黑压 38%、浅底往白混 88%/95%（v1.5.61 原值）
             // 深色：主题深色往白提 45%（暗底上深青不可见），浅底改成往卡片底压
             _tealDark = Dark ? Mix(_teal, Color.White, 0.45) : Mix(_teal, C(0x22, 0x28, 0x2E), 0.38);
-            _tealLight = Mix(_teal, Dark ? C(0x22, 0x23, 0x27) : Color.White, Dark ? 0.86 : 0.88);
-            _tealLl = Mix(_teal, Dark ? C(0x22, 0x23, 0x27) : Color.White, Dark ? 0.93 : 0.95);
+            _tealLight = Mix(_teal, Dark ? C(0x28, 0x28, 0x28) : Color.White, Dark ? 0.86 : 0.88);
+            _tealLl = Mix(_teal, Dark ? C(0x28, 0x28, 0x28) : Color.White, Dark ? 0.93 : 0.95);
         }
 
         public static void ApplyTheme(string key)
