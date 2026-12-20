@@ -630,6 +630,8 @@ namespace Toolbox
             g.DrawLines(pen, outer.ToArray());
             // 孔口：内赤道圆（φ=180°，即最窄处 d=2(R−r)）的正等测投影，与环心同心
             g.DrawLines(pen, EPts(c, new PointF(1f, 0f), 1.2247f * (R - r), new PointF(0f, 1f), 0.7071f * (R - r), 0, 2 * Math.PI, 160));
+            // 隐藏：环体下侧内缘（孔的下口，沿 Z 轴下移 r），被环体挡住 → 细虚线
+            g.DrawLines(ph, EPts(new PointF(c.X, c.Y + r), new PointF(1f, 0f), 1.2247f * (R - r), new PointF(0f, 1f), 0.7071f * (R - r), 0, 2 * Math.PI, 140));
 
             using (var cl = new Pen(Color.FromArgb(0xA8, 0xB2, 0xB8), 1.1f) { DashStyle = DashStyle.DashDot })
             {
