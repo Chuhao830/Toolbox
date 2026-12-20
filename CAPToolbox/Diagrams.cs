@@ -581,7 +581,7 @@ namespace Toolbox
             // L：轴线高度，尺寸线竖直（Z 轴），尺寸界线沿 X 轴测轴（右下 30°）引出
             var ux = new PointF(C30, 0.5f);
             var top = new PointF(c.X, apex.Y);
-            var bot = new PointF(c.X, c.Y);
+            var bot = new PointF(c.X + A, c.Y);   // 底圆右缘，避免尺寸界线穿过图形
             float lx = c.X + A + 46f;
             float k1 = (lx - top.X) / ux.X;
             var la = new PointF(lx, top.Y + ux.Y * k1);
