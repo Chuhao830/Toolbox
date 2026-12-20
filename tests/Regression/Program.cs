@@ -80,7 +80,12 @@ internal static class Regression
             EqI($"螺纹类[{i + 1}] {ThreadData.Categories[i].Split(' ')[0]} 条数={catCounts[i]}", c, catCounts[i]);
         }
         EqI("螺纹 Build 合计 432 条", total, 432);
-        EqI("钢丝螺套 Inserts 62 条", ThreadData.Inserts().Count, 62);
+        EqI("钢丝螺套 Inserts 66 条", ThreadData.Inserts().Count, 66);
+        var spark = ThreadData.Inserts().FindAll(r => r.Type == "火花塞");
+        EqI("火花塞螺套 4 条", spark.Count, 4);
+        var m14s = spark.Find(r => r.Designation == "M14×1.25");
+        Check("M14×1.25 火花塞螺套存在", m14s != null);
+        if (m14s != null) Eq("M14×1.25 钻头 14.3", m14s.Drill, 14.3);
 
         var m1 = FindExact(ThreadData.Categories[0], "M1×0.25");
         Check("M1×0.25 存在", m1 != null);

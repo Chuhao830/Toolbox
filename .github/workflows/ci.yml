@@ -26,7 +26,7 @@ jobs:
         with:
           dotnet-version: 8.0.x
 
-      - name: 数据回归（84 项断言：公差/配合 + 螺纹 432 条 + 牙套 62 + 材料）
+      - name: 数据回归（86 项断言：公差/配合 + 螺纹 432 条 + 牙套 66（含火花塞 4） + 材料）
         run: dotnet run --project tests/Regression/Regression.csproj -c Release
 
       - name: 编译主工程（WinForms / net8.0-windows）
