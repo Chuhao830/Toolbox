@@ -526,7 +526,7 @@ namespace Toolbox
             float R = 118;
             g.DrawEllipse(pen, c.X - R, c.Y - R, 2 * R, 2 * R);
             IsoArc(g, pen, c, R / 1.22f, 0f, 0f, 180f);   // 赤道前半（实线）
-            DimLine(g, pd, b, f, new PointF(c.X - R, c.Y + R + 32), new PointF(c.X + R, c.Y + R + 32), "D", 0, new PointF(c.X, c.Y + R + 32));
+            DimLine(g, pd, b, f, new PointF(c.X - R, c.Y + R + 34), new PointF(c.X + R, c.Y + R + 34), "D", 0, new PointF(c.X, c.Y + R + 17));
         }
 
         // 圆锥（正等测：轴线竖直；底圆前半实线、后半虚线；母线接底椭圆切点）
@@ -548,9 +548,9 @@ namespace Toolbox
             g.DrawLine(pd, apex.X + 8, apex.Y, lx, apex.Y);
             g.DrawLine(pd, c.X + a, c.Y, lx, c.Y);
             DimLine(g, pd, b, f, new PointF(lx, apex.Y), new PointF(lx, c.Y), "L", 0, new PointF(lx, (apex.Y + c.Y) / 2f));
-            DimLine(g, pd, b, f, new PointF(c.X - a, c.Y + bb2 + 66), new PointF(c.X + a, c.Y + bb2 + 66), "D", 0, new PointF(c.X, c.Y + bb2 + 66));
-            g.DrawLine(pd, new PointF(c.X - a, c.Y), new PointF(c.X - a, c.Y + bb2 + 72));
-            g.DrawLine(pd, new PointF(c.X + a, c.Y), new PointF(c.X + a, c.Y + bb2 + 72));
+            DimLine(g, pd, b, f, new PointF(c.X - a, c.Y + bb2 + 46), new PointF(c.X + a, c.Y + bb2 + 46), "D", 0, new PointF(c.X, c.Y + bb2 + 29));
+            g.DrawLine(pd, new PointF(c.X - a, c.Y), new PointF(c.X - a, c.Y + bb2 + 52));
+            g.DrawLine(pd, new PointF(c.X + a, c.Y), new PointF(c.X + a, c.Y + bb2 + 52));
         }
 
         // 圆环（制图惯例：外轮廓 + 孔口 + 轴线。外轮廓按正等测真实轮廓解算，孔口为顶面内缘椭圆）
@@ -591,7 +591,7 @@ namespace Toolbox
             float aOut = 1.22f * (R + r), bOut = 0.70f * (R + r);
             g.DrawLine(pd, new PointF(c.X - aOut, c.Y + bOut - 6), new PointF(c.X - aOut, c.Y + bOut + 40));
             g.DrawLine(pd, new PointF(c.X + aOut, c.Y + bOut - 6), new PointF(c.X + aOut, c.Y + bOut + 40));
-            DimLine(g, pd, b, f, new PointF(c.X - aOut, c.Y + bOut + 34), new PointF(c.X + aOut, c.Y + bOut + 34), "D", 0, new PointF(c.X, c.Y + bOut + 34));
+            DimLine(g, pd, b, f, new PointF(c.X - aOut, c.Y + bOut + 34), new PointF(c.X + aOut, c.Y + bOut + 34), "D", 0, new PointF(c.X, c.Y + bOut + 17));
 
             // d：内径（孔口左缘引出）
             var rim = new PointF(c.X - 1.22f * (R - r), c.Y - r);
