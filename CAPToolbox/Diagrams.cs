@@ -526,8 +526,8 @@ namespace Toolbox
             float tD = EHit(nr, A, ax, B, uy);
             var d1 = new PointF(near.X - uy.X * tD, near.Y - uy.Y * tD);
             var d2 = new PointF(near.X + uy.X * tD, near.Y + uy.Y * tD);
-            DimLine(g, pd, b, f, d1, d2, "D", -30f,
-                new PointF(d2.X + uy.X * 28f, d2.Y + uy.Y * 28f));
+            DimLine(g, pd, b, f, d1, d2, "D", 0f,
+                new PointF(d2.X + 26f, d2.Y - 10f));
 
             // L：轴线长度，尺寸线沿 X 轴测轴、移到形体下方，尺寸界线竖直（沿 Z 轴）
             float dyL = 72f;
@@ -537,7 +537,7 @@ namespace Toolbox
             var l2 = new PointF(v2.X, v2.Y + dyL);
             g.DrawLine(pd, v1, l1);
             g.DrawLine(pd, v2, l2);
-            DimLine(g, pd, b, f, l1, l2, "L", 30f,
+            DimLine(g, pd, b, f, l1, l2, "L", 0f,
                 new PointF((l1.X + l2.X) / 2f, (l1.Y + l2.Y) / 2f + 22f));
         }
 
@@ -552,16 +552,16 @@ namespace Toolbox
             var ux = new PointF(C30, 0.5f);
             var q1 = new PointF(c.X - ux.X * R, c.Y - ux.Y * R);
             var q2 = new PointF(c.X + ux.X * R, c.Y + ux.Y * R);
-            DimLine(g, pd, b, f, q1, q2, "D", 30f,
-                new PointF(q2.X + 26f, q2.Y + 15f));
+            DimLine(g, pd, b, f, q1, q2, "D", 0f,
+                new PointF(c.X, c.Y - 24f));
         }
 
         // 圆锥：轴线竖直；底圆在正等测中为水平椭圆（长轴 1.22ρ 水平、短轴 0.70ρ 竖直），
         // 前半可见为粗实线、后半不可见为细虚线；素线为顶点到底椭圆的切线。
         private void DrawCone(Graphics g, Pen pen, Pen pd, Pen ph, Brush b, Font f)
         {
-            var c = new PointF(320, 332);
-            float rho = 106f, h = 232f;
+            var c = new PointF(320, 318);
+            float rho = 96f, h = 212f;
             float A = 1.2247f * rho, B = 0.7071f * rho;
             var apex = new PointF(c.X, c.Y - h);
             var mx = new PointF(1f, 0f);
@@ -588,13 +588,13 @@ namespace Toolbox
             var lb = new PointF(lx, bot.Y + ux.Y * k1);
             g.DrawLine(pd, top, la);
             g.DrawLine(pd, bot, lb);
-            DimLine(g, pd, b, f, la, lb, "L", 90f, new PointF(lx + 22f, (la.Y + lb.Y) / 2f));
+            DimLine(g, pd, b, f, la, lb, "L", 0f, new PointF(lx + 22f, (la.Y + lb.Y) / 2f));
 
             // D：底圆直径，尺寸线沿 X 轴测轴（右下 30°）通过圆心
             float tD = EHit(mx, A, mn, B, ux);
             var e1 = new PointF(c.X - ux.X * tD, c.Y - ux.Y * tD);
             var e2 = new PointF(c.X + ux.X * tD, c.Y + ux.Y * tD);
-            DimLine(g, pd, b, f, e1, e2, "D", 30f, new PointF(c.X - 6f, c.Y - 26f));
+            DimLine(g, pd, b, f, e1, e2, "D", 0f, new PointF(c.X - 26f, c.Y - 20f));
         }
 
         // 圆环：制图惯例画法——外轮廓（外赤道椭圆）+ 孔口（顶面内缘椭圆，向上移一个管半径）+ 中心线十字
@@ -622,7 +622,7 @@ namespace Toolbox
             float tD = EHit(mx, Ao, mn, Bo, ux);
             var e1 = new PointF(c.X - ux.X * tD, c.Y - ux.Y * tD);
             var e2 = new PointF(c.X + ux.X * tD, c.Y + ux.Y * tD);
-            DimLine(g, pd, b, f, e1, e2, "D", 30f, new PointF(e1.X - 24f, e1.Y - 14f));
+            DimLine(g, pd, b, f, e1, e2, "D", 0f, new PointF(e1.X - 22f, e1.Y - 10f));
 
             // d：内径（孔口左缘引出）
             var rim = new PointF(hc.X - Ai, hc.Y);
