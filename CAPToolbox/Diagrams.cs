@@ -518,9 +518,9 @@ namespace Toolbox
                 IsoEllipse(g, pen, far, ri, MAJ);    // 透过内孔可见的远端孔口
                 // d：自内孔左上缘引出标注
                 var q = new PointF(near.X - uy.X * ii, near.Y - uy.Y * ii);
-                var qe = new PointF(q.X - 18, q.Y - 26);
+                var qe = new PointF(q.X - 26, q.Y - 40);
                 g.DrawLine(pd, q, qe);
-                TextBmp.Draw(g, "d", f, b.Col(), BackColor, qe.X - 12, qe.Y - 8, 0f);
+                TextBmp.Draw(g, "d", f, b.Col(), BackColor, qe.X - 4, qe.Y - 12, 0f);
             }
 
             // D：过近端面圆心、沿 Y 轴测轴，标签落在椭圆外侧
@@ -594,7 +594,9 @@ namespace Toolbox
                 g.DrawLine(cl, c.X, c.Y - ro - 26, c.X, c.Y + ro + 26);
             }
             DimLine(g, pd, b, f, new PointF(c.X - ro, c.Y + ro + 34), new PointF(c.X + ro, c.Y + ro + 34), "D", 0, new PointF(c.X, c.Y + ro + 58));
-            DimLine(g, pd, b, f, new PointF(c.X - ri, c.Y), new PointF(c.X + ri, c.Y), "d", 0, new PointF(c.X + 4, c.Y - 24));
+            g.DrawLine(pd, new PointF(c.X - ro, c.Y + ro - 6), new PointF(c.X - ro, c.Y + ro + 40));
+            g.DrawLine(pd, new PointF(c.X + ro, c.Y + ro - 6), new PointF(c.X + ro, c.Y + ro + 40));
+            DimLine(g, pd, b, f, new PointF(c.X - ri, c.Y), new PointF(c.X + ri, c.Y), "d", 0, new PointF(c.X + 2, c.Y - 30));
         }
     }
 
