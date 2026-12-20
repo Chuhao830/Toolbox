@@ -428,11 +428,11 @@ namespace Toolbox
             // L（沿 A-B，外侧左下）
             g.DrawLine(pd, A, new PointF(130, 290));
             g.DrawLine(pd, B, new PointF(341, 412));
-            DimLine(g, pd, b, f, new PointF(130, 290), new PointF(341, 412), "L", 30, new PointF(219, 378));
+            DimLine(g, pd, b, f, new PointF(130, 290), new PointF(341, 412), "L", 0, new PointF(216, 396));
             // W（沿 B-C，外侧右下）
             g.DrawLine(pd, B, new PointF(381, 412));
             g.DrawLine(pd, C, new PointF(507, 339));
-            DimLine(g, pd, b, f, new PointF(381, 412), new PointF(507, 339), "W", -30, new PointF(460, 400));
+            DimLine(g, pd, b, f, new PointF(381, 412), new PointF(507, 339), "W", 0, new PointF(478, 396));
             // H（沿 C-Ct，右侧）
             g.DrawLine(pd, C, new PointF(534, 304));
             g.DrawLine(pd, Ct, new PointF(534, 217));
