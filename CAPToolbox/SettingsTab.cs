@@ -557,33 +557,40 @@ namespace Toolbox
             g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
 
-            // 组底：浅灰（深色下更深一档）+ 发丝边。
-            // v1.5.63：边框改成「先填边色圆角块、再填内层底色」两层画法——
-            // 用 Pen 描边时右/下边正好压在控件最后一像素上，会被裁掉，这就是用户看到的「缺失边界」。
-            Color frame = Theme.Dark ? Theme.CardLine : Color.FromArgb(0xDC, 0xDD, 0xE0);
-            Color fill = Theme.Dark ? Color.FromArgb(0x24, 0x24, 0x24) : Color.FromArgb(0xF7, 0xF7, 0xF8);
-            FillRound(g, new RectangleF(0f, 0f, Width, Height), Theme.RadiusControl, frame);
-            FillRound(g, new RectangleF(1f, 1f, Math.Max(0, Width - 2), Math.Max(0, Height - 2)),
-                      Math.Max(0, Theme.RadiusControl - 1), fill);
+            // 组件（Fluent 分段控件）：外层轨道 = 一个圆角块，选中段 = 轨道内缩 3px 的「药丸」。
+            // 全部用「先铺边色、再铺内色」的层叠填充，坐标取整——不用 Pen 描边，
+            // 因此不会出现描边压在最后一像素被裁掉（缺边）或圆角处两道线错位（R 角断裂）。
+            int R = Theme.RadiusControl;
+            FillRound(g, new RectangleF(0, 0, Width, Height), R,
+                      Theme.Dark ? Theme.CardLine : Color.FromArgb(0xDC, 0xDD, 0xE0));
+            FillRound(g, new RectangleF(1, 1, Math.Max(0, Width - 2), Math.Max(0, Height - 2)), Math.Max(0, R - 1),
+                      Theme.Dark ? Color.FromArgb(0x24, 0x24, 0x24) : Color.FromArgb(0xF7, 0xF7, 0xF8));
 
+            int n = Math.Max(1, Labels.Length);
             int sel = IndexOf(_sel);
-            for (int i = 0; i < Labels.Length; i++)
+            for (int i = 0; i < n; i++)
             {
-                var r = SegRect(i);
-                bool on = i == sel;
-                if (on)
+                int x0 = (int)Math.Round(i * (double)Width / n);
+                int x1 = (int)Math.Round((i + 1) * (double)Width / n);
+                int r = Theme.RadiusSmall;
+                // 药丸内缩 3px（左右各 3、上下各 3），圆角比轨道小 2——两层的同心圆角才不会互相啃边
+                var pill = new RectangleF(x0 + 3, 3, Math.Max(4, x1 - x0 - 6), Math.Max(4, Height - 6));
+                int pr = Math.Max(0, r - 2 < 2 ? r : r - 2);
+
+                if (i == sel)
                 {
-                    FillRound(g, r, Theme.RadiusSmall, Theme.Dark ? Color.FromArgb(0x4F, 0x4F, 0x4F) : Color.FromArgb(0xD9, 0xDA, 0xDD));
-                    FillRound(g, new RectangleF(r.X + 1, r.Y + 1, Math.Max(0, r.Width - 2), Math.Max(0, r.Height - 2)),
-                              Math.Max(0, Theme.RadiusSmall - 1), Theme.Dark ? Color.FromArgb(0x3D, 0x3D, 0x3D) : Theme.CardBg);
+                    FillRound(g, pill, pr, Theme.Dark ? Color.FromArgb(0x4A, 0x4A, 0x4A) : Color.FromArgb(0xD9, 0xDA, 0xDD));
+                    FillRound(g, new RectangleF(pill.X + 1, pill.Y + 1, Math.Max(1, pill.Width - 2), Math.Max(1, pill.Height - 2)),
+                              Math.Max(0, pr - 1), Theme.Dark ? Color.FromArgb(0x3A, 0x3A, 0x3A) : Color.White);
                 }
                 else if (i == _hover)
                 {
-                    FillRound(g, r, Theme.RadiusSmall, Theme.Dark ? Theme.HeadBg : Color.FromArgb(0xEE, 0xEF, 0xF1));
+                    FillRound(g, pill, pr, Theme.Dark ? Color.FromArgb(0x2E, 0x2E, 0x2E) : Color.FromArgb(0xEE, 0xEF, 0xF1));
                 }
-                Color fg = on ? Theme.Ink : Theme.Sub;
-                using (var f = Theme.F(9.6f, on ? FontStyle.Bold : FontStyle.Regular))
-                    TextInk.DrawCentered(g, Labels[i], f, Rectangle.Round(r), fg);
+
+                Color fg = i == sel ? Theme.Ink : Theme.Sub;
+                using (var f = Theme.F(9.6f, i == sel ? FontStyle.Bold : FontStyle.Regular))
+                    TextInk.DrawCentered(g, Labels[i], f, new Rectangle(x0, 0, x1 - x0, Height), fg);
             }
         }
     }

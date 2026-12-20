@@ -159,8 +159,13 @@ namespace Toolbox
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
-            g.PixelOffsetMode = PixelOffsetMode.Half;   // 1px 描边压在单像素上，四边一样粗、不发虚
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+            // 卡片外框：先铺一整块主题色圆角块，再铺内层底色，留出 1px 边。
+            // 不用 Pen 描边——Region 圆角 + 抗锯齿会把描边削掉半边，就是用户看到的「R 角断裂/缺边」。
             g.Clear(Theme.CardBg);
+            FillRound(g, new RectangleF(0, 0, ClientSize.Width, ClientSize.Height), Rr, Theme.Teal);
+            FillRound(g, new RectangleF(1, 1, Math.Max(1, ClientSize.Width - 2), Math.Max(1, ClientSize.Height - 2)),
+                      RrI, Theme.CardBg);
 
             int sel = _cb.SelectedIndex;
             using (var bSel = new SolidBrush(Theme.Teal))
@@ -207,26 +212,17 @@ namespace Toolbox
                 }
             }
 
-            // v1.5.39（用户：下拉卡片「缺失边」反复没修好）：Region 会把压在边界上的抗锯齿描边削掉半边，
-            // 再叠一层 DPI 缩放，某一条边就会整条消失。改成：描边内缩 1px 走抗锯齿圆角 + 四条直边
-            // 用像素对齐的实心 1px 补一遍（不着抗锯齿），任何缩放下四条边都是同一条实线。
-            float rr2 = Math.Max(0, Theme.RadiusControl - 1);
-            using (var pen = new Pen(Theme.Teal, 1f))
-            using (var path = Glyph.RoundedRect(new RectangleF(1f, 1f, ClientSize.Width - 2.5f, ClientSize.Height - 2.5f), rr2))
-                g.DrawPath(pen, path);
+        }
 
-            var sm0 = g.SmoothingMode;
-            g.SmoothingMode = SmoothingMode.None;
-            using (var bs = new SolidBrush(Theme.Teal))
-            {
-                int w0 = ClientSize.Width, h0 = ClientSize.Height;
-                int rrI = (int)Math.Round(rr2);
-                g.FillRectangle(bs, rrI, 0, Math.Max(0, w0 - rrI * 2), 1);           // 上
-                g.FillRectangle(bs, rrI, h0 - 1, Math.Max(0, w0 - rrI * 2), 1);       // 下
-                g.FillRectangle(bs, 0, rrI, 1, Math.Max(0, h0 - rrI * 2));            // 左
-                g.FillRectangle(bs, w0 - 1, rrI, 1, Math.Max(0, h0 - rrI * 2));       // 右
-            }
-            g.SmoothingMode = sm0;
+        private static int Rr { get { return Math.Max(0, Theme.RadiusControl); } }
+        private static int RrI { get { return Math.Max(0, Theme.RadiusControl - 1); } }
+
+        private static void FillRound(Graphics g, RectangleF r, int radius, Color c)
+        {
+            if (r.Width <= 0 || r.Height <= 0) return;
+            using (var path = Glyph.RoundedRect(r, radius))
+            using (var b = new SolidBrush(c))
+                g.FillPath(b, path);
         }
 
         private bool NeedBar { get { return _cb.Items.Count > _rows; } }
