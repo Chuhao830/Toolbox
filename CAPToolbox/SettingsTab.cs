@@ -553,41 +553,85 @@ namespace Toolbox
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
-            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
 
-            // 组件（Fluent 分段控件）：外层轨道 = 一个圆角块，选中段 = 轨道内缩 3px 的「药丸」。
-            // 全部用「先铺边色、再铺内色」的层叠填充，坐标取整——不用 Pen 描边，
-            // 因此不会出现描边压在最后一像素被裁掉（缺边）或圆角处两道线错位（R 角断裂）。
-            int R = Theme.RadiusControl;
-            FillRound(g, new RectangleF(0, 0, Width, Height), R,
-                      Theme.Dark ? Theme.CardLine : Color.FromArgb(0xDC, 0xDD, 0xE0));
-            FillRound(g, new RectangleF(1, 1, Math.Max(0, Width - 2), Math.Max(0, Height - 2)), Math.Max(0, R - 1),
-                      Theme.Dark ? Color.FromArgb(0x24, 0x24, 0x24) : Color.FromArgb(0xF7, 0xF7, 0xF8));
+            Color border = Theme.Dark ? Color.FromArgb(0x4A, 0x4A, 0x4A) : Color.FromArgb(0xD9, 0xDA, 0xDD);
+            Color track = Theme.Dark ? Color.FromArgb(0x24, 0x24, 0x24) : Color.FromArgb(0xF7, 0xF7, 0xF8);
+            Color selBg = Theme.Dark ? Color.FromArgb(0x3A, 0x3A, 0x3A) : Color.White;
+            Color hovBg = Theme.Dark ? Color.FromArgb(0x2E, 0x2E, 0x2E) : Color.FromArgb(0xEE, 0xEF, 0xF1);
+
+            int W = Width, H = Height;
+            if (W < 6 || H < 6) return;
 
             int n = Math.Max(1, Labels.Length);
             int sel = IndexOf(_sel);
+            int R = Math.Max(0, Theme.RadiusControl);
+            int sx0 = (int)Math.Round(sel * (double)W / n);
+            int sx1 = (int)Math.Round((sel + 1) * (double)W / n);
+
+            // 关键：贴边填充一律内缩 0.5px，并关掉半像素偏移。
+            // 否则落在 y=0 的那条边只覆盖半个像素，抗锯齿会把它混成接近白色——
+            // 表现就是「上边框看不见 / 少一条边」，这也是前几版反复修不好的根因。
+            if (R < 2)
+            {
+                // 直角界面：纯整数像素块，不开抗锯齿，四边都是实打实的 1px。
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.None;
+                g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.None;
+
+                using (var b = new SolidBrush(border)) g.FillRectangle(b, 0, 0, W, H);
+                using (var b = new SolidBrush(track)) g.FillRectangle(b, 1, 1, W - 2, H - 2);
+
+                // 分隔线（与选中格相邻的那条留给选中格自己画，避免两道线叠成 2px）
+                for (int i = 1; i < n; i++)
+                {
+                    int x = (int)Math.Round(i * (double)W / n);
+                    if (x == sx0 || x == sx1) continue;
+                    using (var b = new SolidBrush(border)) g.FillRectangle(b, x, 1, 1, H - 2);
+                }
+
+                if (_hover >= 0 && _hover != sel)
+                {
+                    int hx0 = (int)Math.Round(_hover * (double)W / n), hx1 = (int)Math.Round((_hover + 1) * (double)W / n);
+                    using (var b = new SolidBrush(hovBg)) g.FillRectangle(b, hx0 + 1, 1, hx1 - hx0 - 2, H - 2);
+                }
+
+                // 选中格：白底 + 1px 左右边（上/下边就是容器自己的上下边，天然连成完整一圈）
+                using (var b = new SolidBrush(selBg)) g.FillRectangle(b, sx0 + 1, 1, Math.Max(0, sx1 - sx0 - 2), H - 2);
+                using (var b = new SolidBrush(border))
+                {
+                    if (sx0 > 0) g.FillRectangle(b, sx0, 1, 1, H - 2);
+                    if (sx1 - 1 < W - 1) g.FillRectangle(b, sx1 - 1, 1, 1, H - 2);
+                }
+            }
+            else
+            {
+                // 圆角界面：层叠填充画圆角块（坐标带 0.5px 内缩，四边同样满 1px），
+                // 选中段是内缩 3px 的药丸，圆角半径比轨道小 1，两层同心。
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
+
+                FillRound(g, new RectangleF(0.5f, 0.5f, W - 1, H - 1), R, border);
+                FillRound(g, new RectangleF(1.5f, 1.5f, W - 3, H - 3), Math.Max(1, R - 1), track);
+
+                int pr = Math.Max(1, Theme.RadiusSmall - 1);
+                var pill = new RectangleF(sx0 + 3, 3, Math.Max(4, sx1 - sx0 - 6), Math.Max(4, H - 6));
+                if (sel >= 0)
+                {
+                    FillRound(g, pill, pr, border);
+                    FillRound(g, new RectangleF(pill.X + 1, pill.Y + 1, Math.Max(1, pill.Width - 2), Math.Max(1, pill.Height - 2)),
+                              Math.Max(1, pr - 1), selBg);
+                }
+                if (_hover >= 0 && _hover != sel)
+                {
+                    int hx0 = (int)Math.Round(_hover * (double)W / n), hx1 = (int)Math.Round((_hover + 1) * (double)W / n);
+                    FillRound(g, new RectangleF(hx0 + 3, 3, Math.Max(4, hx1 - hx0 - 6), Math.Max(4, H - 6)), pr, hovBg);
+                }
+            }
+
             for (int i = 0; i < n; i++)
             {
-                int x0 = (int)Math.Round(i * (double)Width / n);
-                int x1 = (int)Math.Round((i + 1) * (double)Width / n);
-                int r = Theme.RadiusSmall;
-                // 药丸内缩 3px（左右各 3、上下各 3），圆角比轨道小 2——两层的同心圆角才不会互相啃边
-                var pill = new RectangleF(x0 + 3, 3, Math.Max(4, x1 - x0 - 6), Math.Max(4, Height - 6));
-                int pr = Math.Max(0, r - 2 < 2 ? r : r - 2);
-
-                if (i == sel)
-                {
-                    FillRound(g, pill, pr, Theme.Dark ? Color.FromArgb(0x4A, 0x4A, 0x4A) : Color.FromArgb(0xD9, 0xDA, 0xDD));
-                    FillRound(g, new RectangleF(pill.X + 1, pill.Y + 1, Math.Max(1, pill.Width - 2), Math.Max(1, pill.Height - 2)),
-                              Math.Max(0, pr - 1), Theme.Dark ? Color.FromArgb(0x3A, 0x3A, 0x3A) : Color.White);
-                }
-                else if (i == _hover)
-                {
-                    FillRound(g, pill, pr, Theme.Dark ? Color.FromArgb(0x2E, 0x2E, 0x2E) : Color.FromArgb(0xEE, 0xEF, 0xF1));
-                }
-
+                int x0 = (int)Math.Round(i * (double)W / n);
+                int x1 = (int)Math.Round((i + 1) * (double)W / n);
                 Color fg = i == sel ? Theme.Ink : Theme.Sub;
                 using (var f = Theme.F(9.6f, i == sel ? FontStyle.Bold : FontStyle.Regular))
                     TextInk.DrawCentered(g, Labels[i], f, new Rectangle(x0, 0, x1 - x0, Height), fg);

@@ -163,8 +163,9 @@ namespace Toolbox
             // 卡片外框：先铺一整块主题色圆角块，再铺内层底色，留出 1px 边。
             // 不用 Pen 描边——Region 圆角 + 抗锯齿会把描边削掉半边，就是用户看到的「R 角断裂/缺边」。
             g.Clear(Theme.CardBg);
-            FillRound(g, new RectangleF(0, 0, ClientSize.Width, ClientSize.Height), Rr, Theme.Teal);
-            FillRound(g, new RectangleF(1, 1, Math.Max(1, ClientSize.Width - 2), Math.Max(1, ClientSize.Height - 2)),
+            // 内缩 0.5px：贴在第 0 行/列的边只覆盖半个像素，抗锯齿会把它冲淡成「看不清的边」。
+            FillRound(g, new RectangleF(0.5f, 0.5f, ClientSize.Width - 1, ClientSize.Height - 1), Rr, Theme.Teal);
+            FillRound(g, new RectangleF(1.5f, 1.5f, Math.Max(1, ClientSize.Width - 3), Math.Max(1, ClientSize.Height - 3)),
                       RrI, Theme.CardBg);
 
             int sel = _cb.SelectedIndex;
