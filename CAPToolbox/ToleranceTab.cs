@@ -1253,11 +1253,12 @@ namespace Toolbox
                         else { topCode = letter.ToUpperInvariant() + hGrade.ToString(CultureInfo.InvariantCulture); botCode = "h" + row.G.ToString(CultureInfo.InvariantCulture); }
 
                         var txtBrush = pref ? bWhiteTxt : bInk;
-                        var loBrush = pref ? bWhiteTxt : bSub;
                         // 上代号（粗体，主色）——v1.5.36（用户：上下两行往中线靠、字放大）：
                         // 按实测文字高度把两行整体居中摆放，不再一贴顶一贴底。
+                        // v1.5.60（用户：格子里上下是两种字体，要像结果卡那样只有一种）：
+                        // 上下两行统一同一字体（Segoe UI 14px 粗体）、同一颜色（正文墨色；优先格纯白），只靠横线区分。
                         var szTop = g.MeasureString(topCode, fNumB);
-                        var szBot = g.MeasureString(botCode, fNum);
+                        var szBot = g.MeasureString(botCode, fNumB);
                         float midY = cell.Y + cell.Height / 2f;
                         float topY = midY - 1.5f - szTop.Height;
                         txt.Add(topCode, fNumB, txtBrush.Col(), new RectangleF(cell.X, topY, cell.Width, szTop.Height));
@@ -1269,9 +1270,8 @@ namespace Toolbox
                         float barDevY = (float)Math.Round((cell.Y + cell.Height / 2f) * scale) / scale;
                         using (var barBrush = new SolidBrush(pref ? Color.White : Theme.Ink3))
                             g.FillRectangle(barBrush, barX1, barDevY, barX2 - barX1, 1f / scale);
-                        // 下代号（常规，次级灰；优先格仍为白）
-                        // v1.5.53（用户：格子内小字加粗一点，粗体字不变）：下排小字改用同尺寸粗体，颜色仍是次级灰
-                        txt.Add(botCode, fNumB, loBrush.Col(), new RectangleF(cell.X, midY + 1.5f, cell.Width, szBot.Height));
+                        // 下代号：与上代号完全同字体、同字号、同颜色（v1.5.60）；优先格纯白
+                        txt.Add(botCode, fNumB, txtBrush.Col(), new RectangleF(cell.X, midY + 1.5f, cell.Width, szBot.Height));
 
                         if (ri == SelRow && ci == SelCol)
                         {
