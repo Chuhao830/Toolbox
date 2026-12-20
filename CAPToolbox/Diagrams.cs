@@ -493,49 +493,52 @@ namespace Toolbox
         {
             var c = new PointF(322, 236);
             float len = 250, rho = 62;               // 轴线长 / 圆半径（D = 124）
-            const float MAJ = 60f;                   // 侧平面椭圆长轴方向（垂直 X 轴测轴）
-            var ux = new PointF(C30, -0.5f);         // X 轴测轴（轴线）
-            var uy = new PointF(0.866f, 0.5f);       // Y 轴测轴（端面内、水平偏下 30°）
-            var up = new PointF(0.5f, C30);          // 垂直轴线的方向（母线偏移用）
+            const float MAJ = 120f;                  // 端面椭圆长轴方向 = 轴线方向 + 90°
+            const float AXL = 30f;                   // 轴线沿 X 轴测轴（与长方体 L 边同向：右下 30°）
+            var ux = new PointF(C30, 0.5f);          // X 轴测轴
+            var uy = new PointF(C30, -0.5f);         // Y 轴测轴（端面内、右上 30°）
+            var up = new PointF(-0.5f, C30);         // 垂直轴线、朝下的一侧
             var far = new PointF(c.X - ux.X * len / 2f, c.Y - ux.Y * len / 2f);
             var near = new PointF(c.X + ux.X * len / 2f, c.Y + ux.Y * len / 2f);
-            float iy = IsoIntercept(rho, MAJ, 30f);  // 沿 Y 轴测轴到圆心的距离（直径端点）
+            float iy = IsoIntercept(rho, MAJ, -30f); // 沿 Y 轴测轴到圆心的距离（直径端点）
+            float aa = 1.22f * rho;                  // 轮廓母线到轴线的距离（= 长半轴）
 
-            // 两条可见母线：两端椭圆的公切点连线
-            var fp1 = IsoTangentPoint(far, rho, MAJ, 60f); var np1 = IsoTangentPoint(near, rho, MAJ, 60f);
-            var fp2 = IsoTangentPoint(far, rho, MAJ, 240f); var np2 = IsoTangentPoint(near, rho, MAJ, 240f);
+            // 两条可见母线：端面椭圆长短轴端点处的公切线
+            var fp1 = new PointF(far.X + up.X * aa, far.Y + up.Y * aa);
+            var fp2 = new PointF(far.X - up.X * aa, far.Y - up.Y * aa);
+            var np1 = new PointF(near.X + up.X * aa, near.Y + up.Y * aa);
+            var np2 = new PointF(near.X - up.X * aa, near.Y - up.Y * aa);
             g.DrawLine(pen, fp1, np1);
             g.DrawLine(pen, fp2, np2);
-            // 近端整椭圆实线；远端被本体遮挡的后半弧虚线（端点在公切点上，与母线自然接合）
+            // 近端整椭圆实线；远端的后半弧虚线（端点在公切点上，与母线自然接合）
             IsoEllipse(g, pen, near, rho, MAJ);
             IsoArc(g, ph, far, rho, MAJ, 0f, 180f);
 
             if (tube)
             {
                 float ri = rho * 0.58f;
-                float ii = IsoIntercept(ri, MAJ, 30f);
                 IsoEllipse(g, pen, near, ri, MAJ);   // 近端孔口
                 IsoEllipse(g, pen, far, ri, MAJ);    // 透过内孔可见的远端孔口
-                // d：自内孔左上缘引出标注
-                var q = new PointF(near.X - uy.X * ii, near.Y - uy.Y * ii);
-                var qe = new PointF(q.X - 26, q.Y - 40);
+                // d：自内孔右缘引到端面之外
+                var q = new PointF(near.X + ux.X * 0.70f * ri, near.Y + ux.Y * 0.70f * ri);
+                var qe = new PointF(near.X + ux.X * (0.70f * rho + 36), near.Y + ux.Y * (0.70f * rho + 36));
                 g.DrawLine(pd, q, qe);
-                TextBmp.Draw(g, "d", f, b.Col(), BackColor, qe.X - 4, qe.Y - 12, 0f);
+                TextBmp.Draw(g, "d", f, b.Col(), BackColor, qe.X + 4, qe.Y - 8, 0f);
             }
 
             // D：过近端面圆心、沿 Y 轴测轴，标签落在椭圆外侧
             DimLine(g, pd, b, f,
                 new PointF(near.X - uy.X * iy, near.Y - uy.Y * iy),
                 new PointF(near.X + uy.X * iy, near.Y + uy.Y * iy),
-                "D", 30f, new PointF(near.X + uy.X * (iy + 34) + up.X * 16, near.Y + uy.Y * (iy + 34) + up.Y * 16));
+                "D", -30f, new PointF(near.X + uy.X * (iy + 30), near.Y + uy.Y * (iy + 30)));
 
             // L：轴线长度，尺寸线沿 X 轴测轴、整体下移，两端尺寸界线沿垂直轴线方向
-            float oy = 38;
+            float oy = 34;
             var a1 = new PointF(fp1.X + up.X * oy, fp1.Y + up.Y * oy);
             var a2 = new PointF(np1.X + up.X * oy, np1.Y + up.Y * oy);
             g.DrawLine(pd, fp1, a1);
             g.DrawLine(pd, np1, a2);
-            DimLine(g, pd, b, f, a1, a2, "L", -30f,
+            DimLine(g, pd, b, f, a1, a2, "L", 30f,
                 new PointF((a1.X + a2.X) / 2f + up.X * 20, (a1.Y + a2.Y) / 2f + up.Y * 20));
         }
 
@@ -582,21 +585,44 @@ namespace Toolbox
             DimLine(g, pd, b, f, new PointF(c.X - a, c.Y + bb + 34), new PointF(c.X + a, c.Y + bb + 34), "D", 0, new PointF(c.X, c.Y + bb + 58));
         }
 
-        // 圆环（俯视：外圆 + 内孔圆 + 中心线。圆环的轴测轮廓是包络曲线，示意图保持主视习惯更易辨认）
+        // 圆环（严格正等轴测：按法线垂直于视线 N·(1,−1,1)=0 求轮廓线，得到外轮廓 + 内孔两条闭合曲线）
         private void DrawTorus(Graphics g, Pen pen, Pen pd, Pen ph, Brush b, Font f)
         {
-            var c = new PointF(320, 222);
-            float ro = 140, ri = 64;                 // 外径 D=280，内径 d=128
-            g.DrawEllipse(pen, c.X - ro, c.Y - ro, 2 * ro, 2 * ro);
-            g.DrawEllipse(pen, c.X - ri, c.Y - ri, 2 * ri, 2 * ri);
-            using (var cl = new Pen(Color.FromArgb(0xB9, 0xC2, 0xC7), 1.1f) { DashStyle = DashStyle.DashDot })
+            var c = new PointF(320, 228);
+            float R = 96, r = 40;                    // 中径 / 管半径：外径 D = 2(R+r) = 272，内径 d = 2(R−r) = 112
+            float minX = float.MaxValue, maxX = float.MinValue, maxY = float.MinValue;
+            float hMinX = float.MaxValue, hMinXy = 0f;
+            for (int k = 0; k < 2; k++)
             {
-                g.DrawLine(cl, c.X, c.Y - ro - 26, c.X, c.Y + ro + 26);
+                var pts = new System.Collections.Generic.List<PointF>();
+                for (int i = 0; i <= 360; i += 2)
+                {
+                    double th = i * Math.PI / 180.0;
+                    // 视线沿 (1,−1,1)，N ∝ (cosφcosθ, cosφsinθ, sinφ) ⇒ tanφ = sinθ − cosθ
+                    double ph2 = Math.Atan(Math.Sin(th) - Math.Cos(th)) + k * Math.PI;
+                    double rad = R + r * Math.Cos(ph2);
+                    double X = rad * Math.Cos(th), Y = rad * Math.Sin(th), Z = r * Math.Sin(ph2);
+                    var sp = new PointF(c.X + (float)(C30 * X + C30 * Y),
+                                        c.Y + (float)(0.5 * X - 0.5 * Y - Z));
+                    pts.Add(sp);
+                    if (k == 0)
+                    {
+                        minX = Math.Min(minX, sp.X); maxX = Math.Max(maxX, sp.X); maxY = Math.Max(maxY, sp.Y);
+                    }
+                    else if (sp.X < hMinX) { hMinX = sp.X; hMinXy = sp.Y; }
+                }
+                g.DrawLines(pen, pts.ToArray());
             }
-            DimLine(g, pd, b, f, new PointF(c.X - ro, c.Y + ro + 34), new PointF(c.X + ro, c.Y + ro + 34), "D", 0, new PointF(c.X, c.Y + ro + 58));
-            g.DrawLine(pd, new PointF(c.X - ro, c.Y + ro - 6), new PointF(c.X - ro, c.Y + ro + 40));
-            g.DrawLine(pd, new PointF(c.X + ro, c.Y + ro - 6), new PointF(c.X + ro, c.Y + ro + 40));
-            DimLine(g, pd, b, f, new PointF(c.X - ri, c.Y), new PointF(c.X + ri, c.Y), "d", 0, new PointF(c.X + 2, c.Y - 30));
+            // D：外径，标在下方
+            float dy = maxY + 30;
+            g.DrawLine(pd, new PointF(minX, maxY - 6), new PointF(minX, dy + 6));
+            g.DrawLine(pd, new PointF(maxX, maxY - 6), new PointF(maxX, dy + 6));
+            DimLine(g, pd, b, f, new PointF(minX, dy), new PointF(maxX, dy), "D", 0, new PointF(c.X, dy + 26));
+            // d：内径，自内孔左缘向左引出
+            var q = new PointF(hMinX, hMinXy);
+            var qe = new PointF(q.X - 34, q.Y);
+            g.DrawLine(pd, q, qe);
+            TextBmp.Draw(g, "d", f, b.Col(), BackColor, qe.X - 14, qe.Y - 8, 0f);
         }
     }
 
