@@ -85,6 +85,13 @@ namespace Toolbox
         /// <summary>深墨字（原 #22282E 的语义替代，表格/图注常用）。</summary>
         public static Color DeepInk => Dark ? C(0xDD, 0xE3, 0xE7) : C(0x22, 0x28, 0x2E);
 
+        // ---- v1.5.64：彩色实底块在深色下的处理（Arous 式）----
+        // 浅色：主题绿/蓝直接做底、白字（原样不动）；
+        // 深色：底色上只叠 22% 的彩（暗底柔色块），字用提亮后的彩，白字压在亮彩上会糊。
+        public static Color ChipFill(Color c) => Dark ? Mix(CardBg, c, 0.22) : c;
+        public static Color ChipInk(Color c) => Dark ? Mix(c, Color.White, 0.16) : Color.White;
+        public static Color ChipLine(Color c) => Dark ? Mix(CardBg, c, 0.45) : c;
+
         private static Color C(int r, int g, int b) => Color.FromArgb(r, g, b);
 
         /// <summary>应用明暗模式（system 已在 AppConfig 里解析成 light/dark）。</summary>

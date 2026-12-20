@@ -806,8 +806,8 @@ namespace Toolbox
             g.Clear(BackColor);
             using (var f = Theme.F(9.75f))
             using (var b = new SolidBrush(Theme.Sub))
-            using (var bb = new SolidBrush(Theme.Blue))
-            using (var bg = new SolidBrush(Theme.Green))
+            using (var bb = new SolidBrush(Theme.ChipFill(Theme.Blue)))
+            using (var bg = new SolidBrush(Theme.ChipFill(Theme.Green)))
             {
                 var s1 = "常用公差带"; var s2 = "优先选用公差带";
                 // v1.5.15：按墨迹宽 + 4px 余量算，右端再留 4px，保证最后一个字（“带”）完整不被裁边
@@ -971,10 +971,11 @@ namespace Toolbox
             using (var penBorder = new Pen(Theme.CardLine, 1f / scale))
             using (var penSel = new Pen(Theme.TealDark, 2.5f / scale))
             using (var bWhite = new SolidBrush(Theme.CardBg))
-            using (var bBlue = new SolidBrush(Theme.Blue))
-            using (var bGreen = new SolidBrush(Theme.Green))
+            using (var bBlue = new SolidBrush(Theme.ChipFill(Theme.Blue)))
+            using (var bGreen = new SolidBrush(Theme.ChipFill(Theme.Green)))
             using (var bInk = new SolidBrush(Theme.DeepInk))
-            using (var bWhiteTxt = new SolidBrush(Color.White))
+            using (var bBlueTxt = new SolidBrush(Theme.ChipInk(Theme.Blue)))
+            using (var bGreenTxt = new SolidBrush(Theme.ChipInk(Theme.Green)))
             {
                 // 格子圆角跟随全局设置：直角模式=0，圆角模式取较小半径（不写死 R 角）
                 float cellR = Theme.RadiusSmall;   // 极限页错落矩阵格子：跟随全局（圆角态 3 / 直角态 0）
@@ -992,7 +993,7 @@ namespace Toolbox
                         bool pref = Hole ? Tol.PrefHole.Contains(code) : ToleranceTab.PrefAxis.Contains(code);
                         bool common = Hole ? Tol.CommonHole.Contains(code) : ToleranceTab.CommonAxis.Contains(code);
                         Brush bg = pref ? bGreen : common ? bBlue : bWhite;
-                        Brush fg = (pref || common) ? bWhiteTxt : bInk;
+                        Brush fg = pref ? bGreenTxt : common ? bBlueTxt : bInk;
 
                         var path = RoundRect(rect, cellR);
                         g.FillPath(bg, path);
@@ -1162,13 +1163,13 @@ namespace Toolbox
             using (var bAxis = new SolidBrush(Theme.AxisBg))
             using (var bZone = new SolidBrush(Theme.AxisBg))
             using (var bWhite = new SolidBrush(Theme.CardBg))
-            using (var bGreen = new SolidBrush(Theme.Green))
+            using (var bGreen = new SolidBrush(Theme.ChipFill(Theme.Green)))
             using (var bInk = new SolidBrush(Theme.Ink))
             using (var bSub = new SolidBrush(Theme.Ink2))
-            using (var bWhiteTxt = new SolidBrush(Color.White))
+            using (var bWhiteTxt = new SolidBrush(Theme.ChipInk(Theme.Green)))
             using (var penCell = new Pen(Theme.CellLine, 1f / scale))
             using (var penZone = new Pen(Theme.CardLineStrong, 1.2f / scale))
-            using (var penPref = new Pen(Theme.Green, 1f / scale))
+            using (var penPref = new Pen(Theme.ChipLine(Theme.Green), 1f / scale))
             using (var penSel = new Pen(Theme.TealDark, 2.5f / scale))
             using (var penBar = new Pen(Theme.Ink3, 1f / scale))
             using (var penBarW = new Pen(Color.FromArgb(0xCC, 0xFF, 0xFF, 0xFF), 1f / scale))
@@ -1266,7 +1267,7 @@ namespace Toolbox
                         // 颜色统一（绿格纯白、灰格 Ink3），所有格子完全一致。
                         float barX1 = cell.X + 9f, barX2 = cell.Right - 9f;
                         float barDevY = (float)Math.Round((cell.Y + cell.Height / 2f) * scale) / scale;
-                        using (var barBrush = new SolidBrush(pref ? Color.White : Theme.Ink3))
+                        using (var barBrush = new SolidBrush(pref ? Theme.ChipInk(Theme.Green) : Theme.Ink3))
                             g.FillRectangle(barBrush, barX1, barDevY, barX2 - barX1, 1f / scale);
                         // 下代号（粗体、次级灰；优先格仍为白）——恢复 v1.5.59 观感
                         var loBrush = pref ? bWhiteTxt : bSub;
@@ -1337,7 +1338,7 @@ namespace Toolbox
             using (var fCap = new Font("Microsoft YaHei UI", 10.5f, FontStyle.Regular, GraphicsUnit.Pixel))
             using (var bInk = new SolidBrush(Theme.Ink))
             using (var bSub = new SolidBrush(Theme.Ink2))
-            using (var bGreen = new SolidBrush(Theme.Green))
+            using (var bGreen = new SolidBrush(Theme.ChipFill(Theme.Green)))
             using (var bClear = new SolidBrush(Theme.TealDark))
             using (var bCap = new SolidBrush(Theme.Ink3))
             {
