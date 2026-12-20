@@ -532,7 +532,7 @@ namespace Toolbox
                 "D", -30f, new PointF(near.X + uy.X * (iy + 30), near.Y + uy.Y * (iy + 30)));
 
             // L：轴线长度，尺寸线沿 X 轴测轴、整体下移，两端尺寸界线沿垂直轴线方向
-            float oy = 34;
+            float oy = 48;
             var a1 = new PointF(fp1.X + up.X * oy, fp1.Y + up.Y * oy);
             var a2 = new PointF(np1.X + up.X * oy, np1.Y + up.Y * oy);
             g.DrawLine(pd, fp1, a1);
