@@ -585,7 +585,10 @@ namespace Toolbox
 
             // 轴线（细点画线）
             using (var cl = new Pen(Color.FromArgb(0xA8, 0xB2, 0xB8), 1.1f) { DashStyle = DashStyle.DashDot })
+            {
                 g.DrawLine(cl, c.X, c.Y - 1.22f * (R + r) - 16, c.X, c.Y + 0.70f * (R + r) + 20);
+                g.DrawLine(cl, c.X - 1.22f * (R + r) - 16, c.Y, c.X + 1.22f * (R + r) + 16, c.Y);
+            }
 
             // D：外径（下方）
             float aOut = 1.22f * (R + r), bOut = 0.70f * (R + r);
