@@ -1523,6 +1523,35 @@ jobs:
                 Start-Sleep -Milliseconds 300
                 Save-Shot2 $p7 "sw_01_after_dark"
                 Write-Host "switch-to-dark burst + final shot saved"
+                # v1.5.80：换肤后逐页取证——和「直接以深色启动」的同页截图逐像素必须一致
+                try {
+                  $rootSW = [System.Windows.Automation.AutomationElement]::RootElement
+                  $pidSW = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $p7.Id)
+                  $winSW = $rootSW.FindFirst([System.Windows.Automation.TreeScope]::Children, $pidSW)
+                  if ($winSW -ne $null) {
+                    $pairsSW = @(
+                      @{ n = $tabTol;  f = "sw_02_tolerance" },
+                      @{ n = $tabThr;  f = "sw_03_thread" },
+                      @{ n = $tabMass; f = "sw_04_mass" },
+                      @{ n = $tabUnit; f = "sw_05_unit" }
+                    )
+                    foreach ($pairSW in $pairsSW) {
+                      $cSW = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $pairSW.n)
+                      $elsSW = $winSW.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cSW)
+                      $elSW = $null
+                      foreach ($eSW in $elsSW) {
+                        $rSW = $eSW.Current.BoundingRectangle
+                        if ((-not $eSW.Current.IsOffscreen) -and $rSW.Width -gt 0 -and $rSW.Height -gt 0) { $elSW = $eSW; break }
+                      }
+                      if ($elSW -ne $null) {
+                        $elSW.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                        Start-Sleep -Milliseconds 1200
+                        Save-Shot2 $p7 $pairSW.f
+                        Write-Host ("switch shot " + $pairSW.f + " saved")
+                      } else { Write-Host ("switch: tab not found " + $pairSW.n) }
+                    }
+                  }
+                } catch { Write-Host ("switch page shots failed: " + $_) }
               }
               Stop-Process -Id $p7.Id -Force -ErrorAction SilentlyContinue
               if (Test-Path $env:TOOLBOX_PERF) { Get-Content $env:TOOLBOX_PERF | ForEach-Object { Write-Host ("PERF " + $_) } }
