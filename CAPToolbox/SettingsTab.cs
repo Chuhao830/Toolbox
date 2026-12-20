@@ -17,6 +17,7 @@ namespace Toolbox
         private readonly bool[] _radiusHover = new bool[2];
         private readonly Panel[] _swatches = new Panel[5];
         private CheckBox _chkTray;
+        private SegTheme _segColor;   // v1.5.62：主题明暗（跟随系统 / 浅色 / 深色）
         private Label _lblCurTheme;
 
         public SettingsTab()
@@ -43,7 +44,35 @@ namespace Toolbox
 
             // 左列：界面外观卡
             var leftCol = new Panel { Left = 28, Top = 66, Width = 620, Height = 560, BackColor = Theme.PageBg };
-            var appearance = MakeCard(leftCol, 0, 0, 620, 300, "界面外观", "直角 / 圆角两态，切换后立即生效。", GlyphKind.Gear);
+            var appearance = MakeCard(leftCol, 0, 0, 620, 268, "界面外观", "明暗与圆角两态，切换后立即生效。", GlyphKind.Gear);
+
+            // v1.5.62：主题（明暗）行——图标 + 标题 + 右侧三段选择器，与用户给的样式一致
+            var iconD = new PictureBox
+            {
+                Left = 16, Top = 58, Width = 22, Height = 22, SizeMode = PictureBoxSizeMode.Zoom,
+                Image = Glyph.Make(GlyphKind.Theme, Theme.Ink, 22, 1.6f)
+            };
+            appearance.Controls.Add(iconD);
+            var colorLab = new Label { Text = "主题", Left = 46, Top = 57, AutoSize = true, Font = Theme.F(10.5f, FontStyle.Bold), ForeColor = Theme.Ink };
+            appearance.Controls.Add(colorLab);
+            _segColor = new SegTheme
+            {
+                Left = 300, Top = 52, Width = 300, Height = 34,
+                Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                Values = new[] { "system", "light", "dark" },
+                Labels = new[] { "跟随系统", "浅色", "深色" },
+                Name = "colormode", AccessibleName = "colormode"
+            };
+            _segColor.Picked += idx =>
+            {
+                string mode = _segColor.Values[idx];
+                if (AppConfig.Current.ColorMode == mode) return;
+                AppConfig.Current.ColorMode = mode;
+                AppConfig.Current.Save();
+                Theme.ApplyColorMode(AppConfig.Current.EffectiveColorMode);
+                ThemeChanged?.Invoke();   // MainForm：整窗重建，立即换色
+            };
+            appearance.Controls.Add(_segColor);
 
             // 两个圆角选项（v1.5.9 去掉「跟随系统」）
             string[] keys = { "square", "round" };
@@ -52,8 +81,8 @@ namespace Toolbox
                 int idx = i;
                 var opt = new Panel
                 {
-                    Left = 18 + i * 196, Top = 60, Width = 184, Height = 92,
-                    BackColor = Color.White, Cursor = Cursors.Hand, Tag = keys[i],
+                    Left = 18 + i * 196, Top = 108, Width = 184, Height = 92,
+                    BackColor = Theme.CardBg, Cursor = Cursors.Hand, Tag = keys[i],
                     Name = "radius_" + keys[i], AccessibleName = "radius_" + keys[i]   // UIA 可定位（CI 点选/悬停取证）
                 };
                 opt.Paint += (s, e) => DrawRadiusOption(opt, e, idx);
@@ -66,7 +95,7 @@ namespace Toolbox
 
 
             // 主题色（v1.5.9：系统判定卡删除后上移到 y=178）
-            var themeLab = new Label { Text = "主题色", Left = 18, Top = 178, AutoSize = true, Font = Theme.F(10f, FontStyle.Bold), ForeColor = Theme.Ink };
+            var themeLab = new Label { Text = "主题色", Left = 18, Top = 224, AutoSize = true, Font = Theme.F(10f, FontStyle.Bold), ForeColor = Theme.Ink };
             appearance.Controls.Add(themeLab);
             for (int i = 0; i < AppConfig.Themes.Length; i++)
             {
@@ -74,8 +103,8 @@ namespace Toolbox
                 // v1.5.4：色板改圆形（Panel 白底与卡片融合，Paint 自绘圆；原 Panel 矩形背景把圆盖成直角方块）
                 var sw = new Panel
                 {
-                    Left = 84 + i * 38, Top = 174, Width = 26, Height = 26,
-                    BackColor = Color.White,
+                    Left = 84 + i * 38, Top = 220, Width = 26, Height = 26,
+                    BackColor = Theme.CardBg,
                     Cursor = Cursors.Hand, Tag = AppConfig.Themes[i].Key,
                     Name = "theme_" + AppConfig.Themes[i].Key,
                     AccessibleName = "theme_" + AppConfig.Themes[i].Key,   // UIA 可定位（CI 点色板验证即时生效）
@@ -109,11 +138,11 @@ namespace Toolbox
                 _swatches[i] = sw;
                 appearance.Controls.Add(sw);
             }
-            _lblCurTheme = new Label { Left = 280, Top = 178, AutoSize = true, Font = Theme.F(10f), ForeColor = Theme.Sub };
+            _lblCurTheme = new Label { Left = 280, Top = 224, AutoSize = true, Font = Theme.F(10f), ForeColor = Theme.Sub };
             appearance.Controls.Add(_lblCurTheme);
 
             // 托盘开关卡（单列布局下位于外观卡下方，y 由 LayoutSettings 统一重排）
-            var trayCard = MakeCard(leftCol, 0, 272, 620, 122, "关闭按钮行为", "点 X 不退出，最小化到托盘继续运行。", GlyphKind.Info);
+            var trayCard = MakeCard(leftCol, 0, 284, 620, 122, "关闭按钮行为", "点 X 不退出，最小化到托盘继续运行。", GlyphKind.Info);
             _chkTray = new RoundCheckBox
             {
                 Left = 20, Top = 66, Width = 560, Height = 26,
@@ -154,12 +183,13 @@ namespace Toolbox
                 AppConfig.IsSingleFile ? "%LocalAppData%\\Toolbox\\config.json" : ".\\config.json",
                 "圆角、主题色、托盘等偏好，改动即保存，下次启动继续生效", "恢复默认", () =>
             {
-                if (MessageBox.Show("确定恢复全部设置为默认值吗？（圆角=直角界面、主题=青绿、托盘=开）", "恢复默认",
+                if (MessageBox.Show("确定恢复全部设置为默认值吗？（明暗=跟随系统、圆角=直角界面、主题色=青绿、托盘=开）", "恢复默认",
                         MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
                 {
                     AppConfig.Current = new AppConfig();
                     AppConfig.Current.Save();
                     // 立即生效，不必重启（与点选主题/圆角同一路径）
+                    Theme.ApplyColorMode(AppConfig.Current.EffectiveColorMode);
                     Theme.ApplyTheme(AppConfig.Current.Theme);
                     LoadState();
                     _chkTray.Checked = AppConfig.Current.MinimizeToTray;
@@ -214,10 +244,10 @@ namespace Toolbox
             {
                 int W = scroll.ClientSize.Width;
                 const int M = 28, GAP = 16;
-                const int AppH = 216;    // 外观卡（v1.5.9：两选项 + 主题色，无系统判定行）
-                const int TrayY = 232;   // 托盘卡在 leftCol 内的 y（AppH + GAP）
+                const int AppH = 268;    // v1.5.62：外观卡 = 主题（明暗）行 + 圆角两态 + 主题色
+                const int TrayY = AppH + GAP;   // 托盘卡在 leftCol 内的 y
                 const int TrayH = 122;
-                const int LeftH = TrayY + TrayH;                 // 354
+                const int LeftH = TrayY + TrayH;                 // 284 + 122 = 406
                 const int DataH = 210;
                 const int AboutY = 226;
                 const int AboutH = 316;
@@ -250,13 +280,15 @@ namespace Toolbox
                 aboutCard.Size = new Size(colW, AboutH);
 
                 // 两个形态选项卡等宽填满外观卡（v1.5.9：去掉跟随系统后为两列）
-                const int optPad = 18, optGap = 12, optTop = 60, optH = 92;
+                const int optPad = 18, optGap = 12, optTop = 108, optH = 92;
                 int optW = (colW - 2 * optPad - optGap) / 2;
                 for (int i = 0; i < _radiusOpts.Length; i++)
                 {
                     _radiusOpts[i].Location = new Point(optPad + i * (optW + optGap), optTop);
                     _radiusOpts[i].Size = new Size(optW, optH);
                 }
+                // 主题行的选择器贴右侧（卡内右内边距 18），主题色文字/色板位置固定
+                if (_segColor != null) _segColor.Location = new Point(Math.Max(18, colW - 18 - _segColor.Width), 52);
 
                 int totalH = cardsY + LeftH + GAP + RightH + M;
                 if (canvas.Width != W || canvas.Height != totalH) canvas.Size = new Size(W, totalH);
@@ -275,7 +307,7 @@ namespace Toolbox
         private Panel MakeCard(Control parent, int x, int y, int w, int h, string title, string desc, GlyphKind icon)
         {
             // v1.5.3：统一为 RoundPanel 圆角黑框白卡片（与螺纹/质量页一致），替代原直角系统边框
-            var card = new RoundPanel { Left = x, Top = y, Width = w, Height = h, BackColor = Color.White, FillColor = Color.White, BorderColor = Theme.CardLine, Radius = -1 };
+            var card = new RoundPanel { Left = x, Top = y, Width = w, Height = h, BackColor = Theme.CardBg, FillColor = Theme.CardBg, BorderColor = Theme.CardLine, Radius = -1 };
             // v1.5.27：去掉卡片标题前的小图标（用户：图标多余），标题左移到 16，与下方描述同一条左缘
             var t = new Label { Left = 16, Top = 11, AutoSize = true, Font = Theme.F(10.5f, FontStyle.Bold), ForeColor = Theme.Ink, Text = title };
             card.Controls.Add(t);
@@ -326,13 +358,13 @@ namespace Toolbox
             bool sel = AppConfig.Current.RadiusMode == (string)opt.Tag;
             var rect = new RectangleF(0.5f, 0.5f, opt.Width - 1, opt.Height - 1);
             // v1.5.4：选项卡圆角跟随全局（原 DrawRectangle 写死直角）；先铺父底色让弧外四角融合
-            Color corner = opt.Parent != null && opt.Parent.BackColor != Color.Transparent ? opt.Parent.BackColor : Color.White;
+            Color corner = opt.Parent != null && opt.Parent.BackColor != Color.Transparent ? opt.Parent.BackColor : Theme.CardBg;
             using (var b0 = new SolidBrush(corner))
                 g.FillRectangle(b0, opt.ClientRectangle);
             using (var path = Glyph.RoundedRect(rect, Theme.RadiusPanel))
             {
                 // v1.5.27（用户：选中时色块填充、同主选项卡）：选中 = 主题色实底块，未选中/悬停仍是白卡与极浅青
-                using (var br = new SolidBrush(sel ? Theme.Teal : (_radiusHover[idx] ? Color.FromArgb(0xF6, 0xFA, 0xF9) : Color.White)))
+                using (var br = new SolidBrush(sel ? Theme.Teal : (_radiusHover[idx] ? Theme.HoverTint : Theme.CardBg)))
                     g.FillPath(br, path);
                 // v1.5.10：笔宽统一 1px（1.4 在奇数坐标会落成 2px，两张卡的"分界线"看着一粗一细）；
                 // 选中只靠颜色 + 浅底区分，粗细永远一致。
@@ -410,6 +442,7 @@ namespace Toolbox
             foreach (var p in _radiusOpts) p.Invalidate();
             foreach (var s in _swatches) s.Invalidate();
             _lblCurTheme.Text = "当前：" + ThemeName(AppConfig.Current.Theme);
+            if (_segColor != null) _segColor.SelectedValue = AppConfig.Current.ColorMode;
         }
 
         private static void TryOpen(string path)
@@ -426,6 +459,130 @@ namespace Toolbox
                 }
             }
             catch (Exception ex) { MessageBox.Show("无法打开：" + ex.Message, "工具箱"); }
+        }
+    }
+
+    /// <summary>
+    /// v1.5.62：设置页的「主题」三段选择器（跟随系统 / 浅色 / 深色）。
+    /// 造型按用户给的样式：一组浅灰底细边圆角框，被选中那一段是白底 + 细边 + 深墨粗字。
+    /// </summary>
+    public class SegTheme : Control
+    {
+        public string[] Values = { "system", "light", "dark" };
+        public string[] Labels = { "跟随系统", "浅色", "深色" };
+        public event Action<int> Picked;
+
+        private string _sel = "system";
+        private int _hover = -1;
+        private int _down = -1;
+
+        public string SelectedValue
+        {
+            get => _sel;
+            set { if (value != null) { _sel = value; Invalidate(); } }
+        }
+
+        public SegTheme()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
+                     ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            BackColor = Color.Transparent;
+            Cursor = Cursors.Hand;
+        }
+
+        private int IndexOf(string v)
+        {
+            for (int i = 0; i < Values.Length; i++) if (Values[i] == v) return i;
+            return 0;
+        }
+
+        private int Hit(Point p)
+        {
+            int n = Math.Max(1, Labels.Length);
+            int w = Width / n;
+            int i = w <= 0 ? 0 : p.X / w;
+            return Math.Max(0, Math.Min(n - 1, i));
+        }
+
+        private RectangleF SegRect(int i)
+        {
+            int n = Math.Max(1, Labels.Length);
+            float w = Width / (float)n;
+            return new RectangleF(i * w + 1.5f, 2.5f, w - 3f, Height - 5f);
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            int h = Hit(e.Location);
+            if (h != _hover) { _hover = h; Invalidate(); }
+        }
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+            if (_hover != -1) { _hover = -1; Invalidate(); }
+        }
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            _down = Hit(e.Location);
+            Invalidate();
+        }
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            base.OnMouseUp(e);
+            int i = Hit(e.Location);
+            _down = -1;
+            Invalidate();
+            if (i < 0 || i >= Values.Length) return;
+            string v = Values[i];
+            if (v == _sel) return;
+            _sel = v;
+            Invalidate();
+            Picked?.Invoke(i);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+
+            // 组底：浅灰（深色下更深一档）+ 发丝边
+            var outer = new RectangleF(0.5f, 0.5f, Math.Max(0, Width - 1), Math.Max(0, Height - 1));
+            using (var path = Glyph.RoundedRect(outer, Theme.RadiusControl))
+            {
+                using (var b = new SolidBrush(Theme.Dark ? Theme.PageBg : Color.FromArgb(0xF7, 0xF7, 0xF8)))
+                    g.FillPath(b, path);
+                using (var p = new Pen(Theme.Dark ? Theme.CardLine : Color.FromArgb(0xE3, 0xE4, 0xE6), 1f))
+                    g.DrawPath(p, path);
+            }
+
+            int sel = IndexOf(_sel);
+            for (int i = 0; i < Labels.Length; i++)
+            {
+                var r = SegRect(i);
+                bool on = i == sel;
+                if (on)
+                {
+                    using (var path = Glyph.RoundedRect(r, Theme.RadiusSmall))
+                    {
+                        using (var b = new SolidBrush(Theme.CardBg)) g.FillPath(b, path);
+                        using (var p = new Pen(Theme.Dark ? Theme.CardLineStrong : Color.FromArgb(0xD9, 0xDA, 0xDD), 1f))
+                            g.DrawPath(p, path);
+                    }
+                }
+                else if (i == _hover)
+                {
+                    using (var path = Glyph.RoundedRect(r, Theme.RadiusSmall))
+                    using (var b = new SolidBrush(Theme.Dark ? Theme.HeadBg : Color.FromArgb(0xEE, 0xEF, 0xF1)))
+                        g.FillPath(b, path);
+                }
+                Color fg = on ? Theme.Ink : Theme.Sub;
+                using (var f = Theme.F(9.6f, on ? FontStyle.Bold : FontStyle.Regular))
+                    TextInk.DrawCentered(g, Labels[i], f, Rectangle.Round(r), fg);
+            }
         }
     }
 }

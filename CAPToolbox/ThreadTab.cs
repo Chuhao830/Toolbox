@@ -40,8 +40,8 @@ namespace Toolbox
         public ThreadTab()
         {
             Dock = DockStyle.Fill;
-            BackColor = Color.White;
-            _boltGray = Glyph.Make(GlyphKind.Bolt, Color.FromArgb(0x8A, 0x95, 0x9B), 22, 1.7f);
+            BackColor = Theme.CardBg;
+            _boltGray = Glyph.Make(GlyphKind.Bolt, Theme.Ink3, 22, 1.7f);
             _boltWhite = Glyph.Make(GlyphKind.Bolt, Color.White, 22, 1.7f);
             BuildUi();
             LoadCategory(0);
@@ -106,12 +106,12 @@ namespace Toolbox
             var listCard = new RoundPanel
             {
                 Dock = DockStyle.Right, Width = 300, Radius = -1,
-                FillColor = Color.White, BorderColor = Theme.CardLine,   // Arous 浅灰细边
+                FillColor = Theme.CardBg, BorderColor = Theme.CardLine,   // Arous 浅灰细边
                 Margin = new Padding(16, 0, 0, 0),
                 Padding = new Padding(10)   // 子控件内缩到圆角弧以内（RoundPanel 已无 Region 裁剪）
             };
 
-            var searchBar = new Panel { Dock = DockStyle.Top, Height = 44, BackColor = Color.White, Padding = new Padding(0, 4, 0, 8) };
+            var searchBar = new Panel { Dock = DockStyle.Top, Height = 44, BackColor = Theme.CardBg, Padding = new Padding(0, 4, 0, 8) };
             txtSearch = new PlainBox { Dock = DockStyle.Fill, Font = Theme.F(10.5f), BorderStyle = BorderStyle.FixedSingle };
             PlainBox.SetCue(txtSearch, "搜索规格，如 M3 / G1/2 / E5");
             txtSearch.TextChanged += (s, e) => ApplyFilter();
@@ -126,7 +126,7 @@ namespace Toolbox
             specList = new SmoothList
             {
                 Dock = DockStyle.Fill,
-                Font = Theme.F(11.5f), RowH = 45, BackColor = Color.White
+                Font = Theme.F(11.5f), RowH = 45, BackColor = Theme.CardBg
             };
             specList.RowPaint = SpecRowPaint;
             specList.SelectedIndexChanged += (s, e) =>
@@ -164,11 +164,11 @@ namespace Toolbox
             var profileBox = new RoundPanel
             {
                 Dock = DockStyle.Fill, Radius = -1,
-                FillColor = Color.FromArgb(0xF6, 0xFB, 0xFA), BorderColor = Theme.CardLine,   // Arous 浅灰细边
+                FillColor = Theme.DiagramBg, BorderColor = Theme.CardLine,   // Arous 浅灰细边
                 Padding = new Padding(10),  // 内缩到圆角内，浅青底与牙型图同色
                 Margin = new Padding(0, 0, 0, 16)   // v1.5.3：与下方尺寸表留 16px 白间距，板块明确分离不挤叠
             };
-            profile = new ThreadProfileBox { Dock = DockStyle.Fill, BackColor = Color.FromArgb(0xF6, 0xFB, 0xFA) };
+            profile = new ThreadProfileBox { Dock = DockStyle.Fill, BackColor = Theme.DiagramBg };
             profileBox.Controls.Add(profile);
 
             // Dock 布局：Fill 先加（最后填充剩余），Bottom 按从下到上顺序后加
@@ -202,7 +202,7 @@ namespace Toolbox
             var tableCard = new RoundPanel
             {
                 Dock = DockStyle.Fill, Radius = -1,
-                FillColor = Color.White, BorderColor = Theme.CardLine,
+                FillColor = Theme.CardBg, BorderColor = Theme.CardLine,
                 Margin = new Padding(0, 0, 16, 0),
                 Padding = new Padding(10)
             };
@@ -250,10 +250,10 @@ namespace Toolbox
                 _dimCells[c, 0] = Cell("", c == 0 ? fHead0 : fHead, Theme.Sub, headBg);
                 dimTlp.Controls.Add(_dimCells[c, 0], c, 0);
             }
-            _dimCells[0, 1] = Cell("", fVal, Theme.Ink, Color.FromArgb(0xFA, 0xFC, 0xFC));
-            _dimCells[1, 1] = Cell("", fVal, Theme.Ink, Color.White);
-            _dimCells[2, 1] = Cell("", fVal, Theme.Ink, Color.White);
-            _dimCells[3, 1] = Cell("", fVal, Theme.Ink, Color.White);
+            _dimCells[0, 1] = Cell("", fVal, Theme.Ink, Theme.AxisBg);
+            _dimCells[1, 1] = Cell("", fVal, Theme.Ink, Theme.CardBg);
+            _dimCells[2, 1] = Cell("", fVal, Theme.Ink, Theme.CardBg);
+            _dimCells[3, 1] = Cell("", fVal, Theme.Ink, Theme.CardBg);
             for (int c = 0; c < 4; c++) dimTlp.Controls.Add(_dimCells[c, 1], c, 1);
 
             _dimCells[0, 2] = Cell("", fHead, Theme.Sub, subBg);
@@ -265,7 +265,7 @@ namespace Toolbox
 
             for (int c = 0; c < 4; c++)
             {
-                _dimCells[c, 3] = Cell("", fBig, Theme.TealDark, Color.White);
+                _dimCells[c, 3] = Cell("", fBig, Theme.TealDark, Theme.CardBg);
                 dimTlp.Controls.Add(_dimCells[c, 3], c, 3);
             }
             _dimCells[0, 4] = Cell("", fSub, Theme.Sub, subBg);
@@ -387,7 +387,7 @@ namespace Toolbox
             var panel = new RoundPanel
             {
                 Dock = DockStyle.Right, Width = 214, Radius = -1,
-                FillColor = Color.White, BorderColor = Theme.CardLine,   // Arous 浅灰细边
+                FillColor = Theme.CardBg, BorderColor = Theme.CardLine,   // Arous 浅灰细边
                 Padding = new Padding(10)   // 子控件内缩到圆角内（RoundPanel 已无 Region 裁剪）
             };
 
@@ -397,7 +397,7 @@ namespace Toolbox
                 TextAlign = ContentAlignment.MiddleCenter, Font = Theme.F(10.1f, FontStyle.Bold),
                 ForeColor = Color.White, BackColor = Theme.Teal
             };
-            var body = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(0, 6, 0, 0) };
+            var body = new Panel { Dock = DockStyle.Fill, BackColor = Theme.CardBg, Padding = new Padding(0, 6, 0, 0) };
 
             // 标准径大数字（v1.5.2：1px 纯黑边框——黑底+1px Padding，内部浅青底）
             // v1.5.37：面板总高只有 150，原「标准径 54 + 范围 54 + 脚注 64」必然溢出，
@@ -419,11 +419,11 @@ namespace Toolbox
 
             // 钻孔径范围（两行；v1.5.2：1px 纯黑边框——黑底+1px Padding，内部白底）
             tpRange = new Panel { Dock = DockStyle.Top, Height = 48, BackColor = Theme.CardLine, Padding = new Padding(1) };
-            var r1 = new Panel { Dock = DockStyle.Top, Height = 23, BackColor = Color.White };
+            var r1 = new Panel { Dock = DockStyle.Top, Height = 23, BackColor = Theme.CardBg };
             lblMinLab = new Label { Text = "最小钻孔径", Dock = DockStyle.Left, Width = 82, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(9.2f), ForeColor = Theme.Sub, Padding = new Padding(8, 0, 0, 0) };
             lblMinVal = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleRight, Font = Theme.F(10.8f, FontStyle.Bold), ForeColor = Theme.Ink, Padding = new Padding(0, 0, 8, 0), Text = "–" };
             r1.Controls.Add(lblMinVal); r1.Controls.Add(lblMinLab);
-            var r2 = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
+            var r2 = new Panel { Dock = DockStyle.Fill, BackColor = Theme.CardBg };
             lblMaxLab = new Label { Text = "最大钻孔径", Dock = DockStyle.Left, Width = 82, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(9.2f), ForeColor = Theme.Sub, Padding = new Padding(8, 0, 0, 0) };
             lblMaxVal = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleRight, Font = Theme.F(10.8f, FontStyle.Bold), ForeColor = Theme.Ink, Padding = new Padding(0, 0, 8, 0), Text = "–" };
             var sep = new Panel { Dock = DockStyle.Top, Height = 1, BackColor = Theme.CellLine };
@@ -433,7 +433,7 @@ namespace Toolbox
 
             // 补充说明（无范围时显示）
             // v1.5.37（用户：文字异常遮盖）：说明区改成 Fill——只吃剩下的空间，写多少都不会压到别的块上
-            tpExtra = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Visible = false };   // 不再参与显示（面板高度不够）
+            tpExtra = new Panel { Dock = DockStyle.Fill, BackColor = Theme.CardBg, Visible = false };   // 不再参与显示（面板高度不够）
             lblTapInfo = new Label { Dock = DockStyle.Fill, Font = Theme.F(8.6f), ForeColor = Theme.Sub, Padding = new Padding(3, 3, 3, 1), Text = "" };
             tpExtra.Controls.Add(lblTapInfo);
 
@@ -511,12 +511,12 @@ namespace Toolbox
             else
             {
                 using (var path = Glyph.RoundedRect(rr, radius))
-                using (var bg = new SolidBrush(hover ? Color.FromArgb(0xF3, 0xF7, 0xF6) : Color.White))
+                using (var bg = new SolidBrush(hover ? Theme.HoverTint : Theme.CardBg))
                     g.FillPath(bg, path);
                 using (var pen = new Pen(Theme.CellLine, 1))   // 浅灰分隔线（两端内缩，不顶到圆角）
                     g.DrawLine(pen, bounds.X + 14, bounds.Bottom - 1, bounds.Right - 14, bounds.Bottom - 1);
             }
-            Color fg = sel ? Color.White : Color.FromArgb(0x3A, 0x44, 0x4B);
+            Color fg = sel ? Color.White : Theme.DeepInk;
             var icon = sel ? _boltWhite : _boltGray;
             g.DrawImage(icon, bounds.X + 14, bounds.Y + (bounds.Height - 22) / 2, 22, 22);
             using (var f = Theme.F(11.5f, sel ? FontStyle.Bold : FontStyle.Regular))

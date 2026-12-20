@@ -20,7 +20,7 @@ namespace Toolbox
         {
             DoubleBuffered = true;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            BackColor = Color.FromArgb(0xFC, 0xFE, 0xFE);
+            BackColor = Theme.DiagramBg;
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -41,13 +41,13 @@ namespace Toolbox
 
             // v1.5.2 第三轮：牙型图所有线条统一为纯黑、同一粗细（设计坐标 1.2f，经等比缩放后约 1 设备像素）；
             // 仅保留实/虚线型以区分可见轮廓、内螺纹与参考线（工程制图语义），消除原先 2.1/1.4/1.2/1px 与多色造成的粗细明暗杂乱。
-            using (var penRef = new Pen(Color.Black, 1.0f) { DashStyle = DashStyle.Dash, DashPattern = new float[] { 6, 4 } })
-            using (var penOuter = new Pen(Color.Black, 1.0f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
-            using (var penInner = new Pen(Color.Black, 1.0f) { DashStyle = DashStyle.Dash, DashPattern = new float[] { 5, 4 }, LineJoin = LineJoin.Round })
-            using (var penDim = new Pen(Color.Black, 1.0f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
-            using (var penAng = new Pen(Color.Black, 1.0f))
-            using (var bText = new SolidBrush(Color.Black))
-            using (var bSub = new SolidBrush(Color.Black))
+            using (var penRef = new Pen(Theme.Ink, 1.0f) { DashStyle = DashStyle.Dash, DashPattern = new float[] { 6, 4 } })
+            using (var penOuter = new Pen(Theme.Ink, 1.0f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+            using (var penInner = new Pen(Theme.Ink, 1.0f) { DashStyle = DashStyle.Dash, DashPattern = new float[] { 5, 4 }, LineJoin = LineJoin.Round })
+            using (var penDim = new Pen(Theme.Ink, 1.0f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+            using (var penAng = new Pen(Theme.Ink, 1.0f))
+            using (var bText = new SolidBrush(Theme.Ink))
+            using (var bSub = new SolidBrush(Theme.Ink))
             using (var f14 = new Font("Segoe UI", 14f, FontStyle.Regular, GraphicsUnit.Pixel))
             using (var f135 = new Font("Segoe UI", 13.5f, FontStyle.Regular, GraphicsUnit.Pixel))
             using (var f15 = new Font("Segoe UI", 15f, FontStyle.Regular, GraphicsUnit.Pixel))
@@ -169,7 +169,7 @@ namespace Toolbox
                 if (isTaper)
                 {
                     float cx = 250, cy = 8, cw = 118, ch = 24;
-                    using (var penCone = new Pen(Color.Black, 1.0f))
+                    using (var penCone = new Pen(Theme.Ink, 1.0f))
                     {
                         // 锥形轴向剖面（上下母线向右侧收敛，锥度做了夸张示意）
                         g.DrawLines(penCone, new[]
@@ -179,7 +179,7 @@ namespace Toolbox
                             new PointF(cx, cy)
                         });
                     }
-                    using (var penCL = new Pen(Color.Black, 1.0f) { DashStyle = DashStyle.DashDot })
+                    using (var penCL = new Pen(Theme.Ink, 1.0f) { DashStyle = DashStyle.DashDot })
                         g.DrawLine(penCL, cx - 8, cy + ch / 2, cx + cw + 8, cy + ch / 2);
                     using (var fTaper = new Font("Microsoft YaHei UI", 12.5f, FontStyle.Bold, GraphicsUnit.Pixel))
                         txt.AddAt("锥管 · 1:16（约 1°47′）", fTaper, bSub.Col(), cx + cw + 14, cy + 2);
@@ -224,7 +224,7 @@ namespace Toolbox
                     // 锯齿螺纹的 3° 是「陡牙侧（承力侧，近乎径向）」，30° 是「缓牙侧」。
                     // 折线 (200,140)→(290,52) 是缓牙侧（长），(300,52)→(324,140) 是陡牙侧（短），
                     // 所以 30° 标在左（缓侧牙根角）、3° 标在右（陡侧牙根角），文字各自贴在弧外侧空白里。
-                    using (var penGuide = new Pen(Color.Black, 1.0f) { DashStyle = DashStyle.Dash, DashPattern = new float[] { 4, 3 } })
+                    using (var penGuide = new Pen(Theme.Ink, 1.0f) { DashStyle = DashStyle.Dash, DashPattern = new float[] { 4, 3 } })
                     {
                         g.DrawLine(penGuide, 200, 140, 200, 96);    // 缓牙侧牙根处的法线
                         g.DrawLine(penGuide, 324, 140, 324, 96);    // 陡牙侧牙根处的法线
@@ -305,7 +305,7 @@ namespace Toolbox
         private static void RotText(Graphics g, string t, Font f, Brush b, float cx, float cy, float deg)
         {
             // v1.5.57：GDI 不能旋转文字，改为「ClearType 画到位图 → 旋转贴回」，观感与旁边直排字一致
-            TextBmp.Draw(g, t, f, b.Col(), Color.FromArgb(0xFC, 0xFE, 0xFE), cx, cy, deg);
+            TextBmp.Draw(g, t, f, b.Col(), Theme.DiagramBg, cx, cy, deg);
         }
         private void DrawHint(Graphics g, string t)
         {
@@ -338,7 +338,7 @@ namespace Toolbox
         {
             DoubleBuffered = true;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            BackColor = Color.White;
+            BackColor = Theme.CardBg;
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -346,7 +346,7 @@ namespace Toolbox
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-            g.Clear(Color.White);
+            g.Clear(Theme.DiagramBg);
 
             // 统一映射到 640×470 设计坐标系并居中缩放
             float scale = Math.Min(Width / 640f, Height / 470f);
@@ -356,10 +356,10 @@ namespace Toolbox
             g.ScaleTransform(scale, scale);
             _txt = new TextLayer(g, scale, scale, ox, oy);   // 尺寸字母走 GDI 整数像素（清晰）
 
-            using (var pen = new Pen(Color.FromArgb(0x22, 0x28, 0x2E), 2.2f))
-            using (var penDim = new Pen(Color.FromArgb(0x3A, 0x44, 0x4B), 1.3f))
-            using (var penHide = new Pen(Color.FromArgb(0x8A, 0x95, 0x9C), 1.3f) { DashStyle = DashStyle.Custom, DashPattern = new float[] { 5f, 3f } })
-            using (var brush = new SolidBrush(Color.FromArgb(0x3A, 0x44, 0x4B)))
+            using (var pen = new Pen(Theme.Ink, 2.2f))
+            using (var penDim = new Pen(Theme.DeepInk, 1.3f))
+            using (var penHide = new Pen(Theme.Ink3, 1.3f) { DashStyle = DashStyle.Custom, DashPattern = new float[] { 5f, 3f } })
+            using (var brush = new SolidBrush(Theme.DeepInk))
             using (var fDim = new Font("Segoe UI", 22f, FontStyle.Italic))
             using (var fLab = new Font("Segoe UI", 15f, FontStyle.Regular))
             {
@@ -584,7 +584,7 @@ namespace Toolbox
             g.DrawLines(pen, EPts(c, mx, A, mn, B, al, Math.PI - al, 130));            // 下方可见弧（粗实线）
             g.DrawLines(ph, EPts(c, mx, A, mn, B, Math.PI - al, 2 * Math.PI + al, 90));// 上方被遮弧（细虚线）
 
-            using (var cl = new Pen(Color.FromArgb(0xA8, 0xB2, 0xB8), 1.1f) { DashStyle = DashStyle.DashDot })
+            using (var cl = new Pen(Theme.Ink3, 1.1f) { DashStyle = DashStyle.DashDot })
                 g.DrawLine(cl, c.X, apex.Y - 16f, c.X, c.Y + B + 16f);
 
             // L：轴线高度，尺寸线竖直（Z 轴），尺寸界线沿 X 轴测轴（右下 30°）引出
@@ -619,7 +619,7 @@ namespace Toolbox
             g.DrawLines(pen, EPts(c, mx, Ao, mn, Bo, 0, 2 * Math.PI, 180));   // 外圆
             g.DrawLines(pen, EPts(c, mx, Ai, mn, Bi, 0, 2 * Math.PI, 160));   // 内圆（孔口），与外圆同心
 
-            using (var cl = new Pen(Color.FromArgb(0xA8, 0xB2, 0xB8), 1.1f) { DashStyle = DashStyle.DashDot })
+            using (var cl = new Pen(Theme.Ink3, 1.1f) { DashStyle = DashStyle.DashDot })
             {
                 g.DrawLine(cl, c.X, c.Y - Bo - 18f, c.X, c.Y + Bo + 18f);
                 g.DrawLine(cl, c.X - Ao - 18f, c.Y, c.X + Ao + 18f, c.Y);
@@ -656,7 +656,7 @@ namespace Toolbox
                 {
                     FormBorderStyle = FormBorderStyle.None, ShowInTaskbar = false,
                     StartPosition = FormStartPosition.Manual, Location = new Point(-4000, -4000),
-                    Size = new Size(w, h), BackColor = Color.White
+                    Size = new Size(w, h), BackColor = Theme.CardBg
                 })
                 {
                     host.Controls.Add(box);

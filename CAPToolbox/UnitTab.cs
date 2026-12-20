@@ -192,11 +192,11 @@ namespace Toolbox
             // ---- 主卡 ----
             var card = new RoundPanel
             {
-                Dock = DockStyle.Fill, FillColor = Color.White, BorderColor = Theme.CardLine, Radius = -1,
+                Dock = DockStyle.Fill, FillColor = Theme.CardBg, BorderColor = Theme.CardLine, Radius = -1,
                 Padding = new Padding(14, 12, 14, 12)
             };
 
-            _chips = new UnitChipBar(Groups) { Dock = DockStyle.Top, Height = 36, BackColor = Color.White };
+            _chips = new UnitChipBar(Groups) { Dock = DockStyle.Top, Height = 36, BackColor = Theme.CardBg };
             _chips.Selected = 0;
             _chips.Changed += idx =>
             {
@@ -208,7 +208,7 @@ namespace Toolbox
             };
 
             // ---- 左右两栏（双向）----
-            _conv = new Panel { Dock = DockStyle.Top, Height = 126, BackColor = Color.White };
+            _conv = new Panel { Dock = DockStyle.Top, Height = 126, BackColor = Theme.CardBg };
             _paneA = MakePane(_conv, "源数值（可直接改）", out _txtA, out _cbA);
             _paneB = MakePane(_conv, "目标数值（可直接改）", out _txtB, out _cbB);
             // v1.5.30（用户：这个框加大到同左右两侧等高，常用件、方便选择）：⇄ 拉成与两行等高的大按钮
@@ -218,7 +218,7 @@ namespace Toolbox
             _conv.Controls.Add(_swap);
             _conv.Resize += (s, e) => LayoutConv();
 
-            _grid = new UnitGridBox { Dock = DockStyle.Fill, BackColor = Color.White };
+            _grid = new UnitGridBox { Dock = DockStyle.Fill, BackColor = Theme.CardBg };
             _grid.RowClicked += i =>
             {
                 if (i < 0 || _group == null || i >= _group.Units.Count) return;
@@ -254,12 +254,12 @@ namespace Toolbox
 
         private Panel MakePane(Panel host, string caption, out PlainBox txt, out ComboBox cb)
         {
-            var pane = new Panel { BackColor = Color.White };
+            var pane = new Panel { BackColor = Theme.CardBg };
             var lab = new Label { Text = caption, Left = 2, Top = 0, AutoSize = true, Font = Theme.F(9.3f, FontStyle.Bold), ForeColor = Theme.Sub };
             txt = new PlainBox
             {
                 BorderStyle = BorderStyle.None, Font = new Font("Segoe UI", 15f, FontStyle.Bold),
-                TextAlign = HorizontalAlignment.Left, BackColor = Color.White, ForeColor = Theme.Ink
+                TextAlign = HorizontalAlignment.Left, BackColor = Theme.CardBg, ForeColor = Theme.Ink
             };
             var fa = RoundInputs.WrapField(txt, new Rectangle(0, 20, 240, 36));
             cb = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
@@ -405,7 +405,7 @@ namespace Toolbox
             _widths = new int[groups.Length];
             for (int i = 0; i < groups.Length; i++) _names[i] = groups[i].Name;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            BackColor = Color.White;
+            BackColor = Theme.CardBg;
             Cursor = Cursors.Hand;
         }
 
@@ -437,7 +437,7 @@ namespace Toolbox
                     var rect = new RectangleF(x + 0.5f, top + 0.5f, w - 1, h - 1);
                     using (var path = Glyph.RoundedRect(rect, Theme.RadiusControl))
                     {
-                        using (var bb = new SolidBrush(sel ? Theme.Teal : (i == _hover ? Color.FromArgb(0xF6, 0xFA, 0xF9) : Color.White)))
+                        using (var bb = new SolidBrush(sel ? Theme.Teal : (i == _hover ? Theme.HoverTint : Theme.CardBg)))
                             g.FillPath(bb, path);
                         using (var pen = new Pen(sel ? Theme.TealDark : (i == _hover ? Theme.CardLineStrong : Theme.CardLine), 1f))
                             g.DrawPath(pen, path);
@@ -506,7 +506,7 @@ namespace Toolbox
         {
             DoubleBuffered = true;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            BackColor = Color.White;
+            BackColor = Theme.CardBg;
         }
 
         private int ColW(int i)
@@ -536,7 +536,7 @@ namespace Toolbox
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.PixelOffsetMode = PixelOffsetMode.Half;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
-            g.Clear(Color.White);
+            g.Clear(Theme.CardBg);
 
             int rad = Theme.RadiusControl;
             string[] heads = { "单位", "符号", "换算值" };
@@ -547,7 +547,7 @@ namespace Toolbox
             using (var fr = Theme.F(10.2f))
             using (var bb = new SolidBrush(Theme.Ink))
             using (var br = new SolidBrush(Theme.Ink2))
-            using (var bsel = new SolidBrush(Color.White))
+            using (var bsel = new SolidBrush(Theme.CardBg))
             {
                 for (int c = 0; c < 3; c++)
                 {
@@ -566,7 +566,7 @@ namespace Toolbox
                     {
                         var r = new Rectangle(ColX(c), RowY(i), ColW(c), RowH);
                         Block(g, r,
-                              sel ? Theme.Teal : (hov ? Color.FromArgb(0xF6, 0xFA, 0xF9) : Color.White),
+                              sel ? Theme.Teal : (hov ? Theme.HoverTint : Theme.CardBg),
                               sel ? Theme.TealDark : (hov ? Theme.CardLineStrong : Theme.CardLine), rad);
                         string txt = c == 0 ? cell.Cn : c == 1 ? cell.Sym : cell.Val;
                         if (c == 0 && cell.Input) txt = "● " + txt;      // 源单位加圆点标记

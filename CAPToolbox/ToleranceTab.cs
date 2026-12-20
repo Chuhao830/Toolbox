@@ -116,7 +116,7 @@ namespace Toolbox
             // 主卡：公差带图 + 右下浅底圆角结果面板（_float 作为 _map 子控件，由 OnPaint 回调按真实尺寸定位）
             var mainCard = new RoundPanel
             {
-                Dock = DockStyle.Fill, BackColor = Color.White, FillColor = Color.White,
+                Dock = DockStyle.Fill, BackColor = Theme.CardBg, FillColor = Theme.CardBg,
                 BorderColor = Theme.CardLine, Radius = -1, Padding = new Padding(12, 10, 12, 10)
             };
             _map = new BandMapBox { Dock = DockStyle.Fill };
@@ -129,10 +129,10 @@ namespace Toolbox
             // 选项卡：两行参数（查询类型/基本偏差/公差等级/公称尺寸 + 显示全部代号），右侧视图切换与图例
             var optCard = new RoundPanel
             {
-                Dock = DockStyle.Top, Height = 80, BackColor = Color.White, FillColor = Color.White,
+                Dock = DockStyle.Top, Height = 80, BackColor = Theme.CardBg, FillColor = Theme.CardBg,
                 BorderColor = Theme.CardLine, Radius = -1, Padding = new Padding(14, 8, 14, 8)
             };
-            var topBar = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
+            var topBar = new Panel { Dock = DockStyle.Fill, BackColor = Theme.CardBg };
             BuildParams(topBar);
 
             _swLim = new ModeSwitch { Size = new Size(236, 30), Location = new Point(0, 3) };
@@ -146,8 +146,8 @@ namespace Toolbox
             // v1.5.5：WinForms 对 Dock 控件忽略 Margin（官方文档明确），原 Margin 14 灰缝从未生效，
             // 导致筛选卡与公差带图卡紧贴、用户反馈“底部没有区分边界”。改用显式灰色间隔条。
             // v1.5.6：卡间灰缝加宽到 18 并略加深（232 vs 页面底 243），让筛选卡与主卡分层清晰可辨
-            var gapTop = new Panel { Dock = DockStyle.Top, Height = 18, BackColor = Color.FromArgb(0xE8, 0xEA, 0xEE) };
-            var gapBottom = new Panel { Dock = DockStyle.Bottom, Height = 18, BackColor = Color.FromArgb(0xE8, 0xEA, 0xEE) };
+            var gapTop = new Panel { Dock = DockStyle.Top, Height = 18, BackColor = Theme.PageBg };
+            var gapBottom = new Panel { Dock = DockStyle.Bottom, Height = 18, BackColor = Theme.PageBg };
 
             // Dock 顺序（后加先停靠）：tip 占底 → opt 占顶 → 上/下间隔条 → main 填中间
             wrap.Controls.Add(mainCard);
@@ -250,7 +250,7 @@ namespace Toolbox
             var sep = new Panel
             {
                 Left = x, Top = 7, Width = 1, Height = 22,
-                BackColor = Color.FromArgb(0xC4, 0xCE, 0xD0)
+                BackColor = Theme.CardLineStrong
             };
             bar.Controls.Add(sep);
         }
@@ -262,7 +262,7 @@ namespace Toolbox
             _float = new Panel
             {
                 Size = new Size(372, 84),
-                BackColor = Color.White
+                BackColor = Theme.CardBg
             };
             // 仅作数据载体（不加入控件树），Text 由 ComputeLimit 更新、FloatPaint 读取绘制
             _lblNom = new Label { Font = new Font("Segoe UI", 30f, FontStyle.Bold, GraphicsUnit.Point), ForeColor = Theme.Ink, Text = "100" };
@@ -272,7 +272,7 @@ namespace Toolbox
             var copyBtn = _copyBtn = new RoundButton
             {
                 Size = new Size(30, 30), Location = new Point(334, 27), FlatStyle = FlatStyle.Flat,
-                BackColor = Color.White, Cursor = Cursors.Hand, Text = "",
+                BackColor = Theme.CardBg, Cursor = Cursors.Hand, Text = "",
                 Image = Glyph.Make(GlyphKind.Copy, Theme.Ink2, 16, 1.7f), ImageAlign = ContentAlignment.MiddleCenter
             };
             copyBtn.FlatAppearance.BorderColor = Theme.CardLineStrong;
@@ -290,7 +290,7 @@ namespace Toolbox
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
             // 四角铺白（与 BandMapBox 白底一致），再画 Arous 浅底圆角结果面板（替代旧黑框）
-            g.Clear(Color.White);
+            g.Clear(Theme.CardBg);
             var panelRect = new RectangleF(0.5f, 0.5f, _float.Width - 1, _float.Height - 1);
             using (var path = BandMapBox.RoundRect(panelRect, Theme.RadiusPanel))
             using (var bPanel = new SolidBrush(Theme.ResultBg))
@@ -395,7 +395,7 @@ namespace Toolbox
             // 主卡：配合矩阵 + 右下空白内自绘结果面板
             var mainCard = new RoundPanel
             {
-                Dock = DockStyle.Fill, BackColor = Color.White, FillColor = Color.White,
+                Dock = DockStyle.Fill, BackColor = Theme.CardBg, FillColor = Theme.CardBg,
                 BorderColor = Theme.CardLine, Radius = -1, Padding = new Padding(16, 14, 16, 14)
             };
             _matrix = new FitMatrixBox { Dock = DockStyle.Fill };
@@ -406,7 +406,7 @@ namespace Toolbox
             // 选项卡：左侧「基孔/基轴 + 公称尺寸」，右侧「极限偏差/配合公差」视图切换
             var optCard = new RoundPanel
             {
-                Dock = DockStyle.Top, Height = 54, BackColor = Color.White, FillColor = Color.White,
+                Dock = DockStyle.Top, Height = 54, BackColor = Theme.CardBg, FillColor = Theme.CardBg,
                 BorderColor = Theme.CardLine, Radius = -1
             };
             _swFit = new ModeSwitch { Size = new Size(250, 30), Location = new Point(0, 12) };
@@ -420,8 +420,8 @@ namespace Toolbox
 
             // v1.5.5：Dock 控件 Margin 无效，用显式间隔条制造 14px 灰缝（同极限偏差视图）
             // v1.5.6：卡间灰缝加宽到 18 并略加深（232 vs 页面底 243），让筛选卡与主卡分层清晰可辨
-            var gapTop = new Panel { Dock = DockStyle.Top, Height = 18, BackColor = Color.FromArgb(0xE8, 0xEA, 0xEE) };
-            var gapBottom = new Panel { Dock = DockStyle.Bottom, Height = 18, BackColor = Color.FromArgb(0xE8, 0xEA, 0xEE) };
+            var gapTop = new Panel { Dock = DockStyle.Top, Height = 18, BackColor = Theme.PageBg };
+            var gapBottom = new Panel { Dock = DockStyle.Bottom, Height = 18, BackColor = Theme.PageBg };
 
             // Dock 顺序（后加先停靠）：tip 占底 → opt 占顶 → 上/下间隔条 → main 填中间
             wrap.Controls.Add(mainCard);
@@ -679,7 +679,7 @@ namespace Toolbox
         public ModeSwitch()
         {
             DoubleBuffered = true;
-            BackColor = Color.White;
+            BackColor = Theme.CardBg;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             _btns = new ModeBtn[2];
             for (int i = 0; i < 2; i++)
@@ -739,7 +739,7 @@ namespace Toolbox
             g.Clear(BackColor);
             if (_sepX > 0)
             {
-                using (var penSep = new Pen(Color.FromArgb(0xC4, 0xCC, 0xD0), 1f))
+                using (var penSep = new Pen(Theme.CardLineStrong, 1f))
                     g.DrawLine(penSep, _sepX, 6, _sepX, Height - 9);
             }
             if (Selected >= 0 && Selected < 2)
@@ -758,9 +758,9 @@ namespace Toolbox
                 Text = text;
                 FlatStyle = FlatStyle.Flat;
                 FlatAppearance.BorderSize = 0;
-                FlatAppearance.MouseOverBackColor = Color.White;
-                FlatAppearance.MouseDownBackColor = Color.White;
-                BackColor = Color.White;
+                FlatAppearance.MouseOverBackColor = Theme.CardBg;
+                FlatAppearance.MouseDownBackColor = Theme.CardBg;
+                BackColor = Theme.CardBg;
                 SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             }
 
@@ -793,7 +793,7 @@ namespace Toolbox
         {
             DoubleBuffered = true;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            BackColor = Color.White;
+            BackColor = Theme.CardBg;
         }
         protected override void OnPaint(PaintEventArgs e)
         {
@@ -858,7 +858,7 @@ namespace Toolbox
         {
             DoubleBuffered = true;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            BackColor = Color.White;
+            BackColor = Theme.CardBg;
             RecalcSize();
         }
 
@@ -968,12 +968,12 @@ namespace Toolbox
 
             using (var f = new Font("Segoe UI", cellPx, FontStyle.Bold, GraphicsUnit.Pixel))   // v1.5.53：格子代号加粗
             using (var sfCell = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
-            using (var penBorder = new Pen(Color.FromArgb(0xC7, 0xD0, 0xD4), 1f / scale))
+            using (var penBorder = new Pen(Theme.CardLine, 1f / scale))
             using (var penSel = new Pen(Theme.TealDark, 2.5f / scale))
-            using (var bWhite = new SolidBrush(Color.White))
+            using (var bWhite = new SolidBrush(Theme.CardBg))
             using (var bBlue = new SolidBrush(Theme.Blue))
             using (var bGreen = new SolidBrush(Theme.Green))
-            using (var bInk = new SolidBrush(Color.FromArgb(0x3A, 0x44, 0x4B)))
+            using (var bInk = new SolidBrush(Theme.DeepInk))
             using (var bWhiteTxt = new SolidBrush(Color.White))
             {
                 // 格子圆角跟随全局设置：直角模式=0，圆角模式取较小半径（不写死 R 角）
@@ -1097,7 +1097,7 @@ namespace Toolbox
         {
             DoubleBuffered = true;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            BackColor = Color.White;
+            BackColor = Theme.CardBg;
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -1161,7 +1161,7 @@ namespace Toolbox
             using (var bCol = new SolidBrush(Theme.ColHeadBg))
             using (var bAxis = new SolidBrush(Theme.AxisBg))
             using (var bZone = new SolidBrush(Theme.AxisBg))
-            using (var bWhite = new SolidBrush(Color.White))
+            using (var bWhite = new SolidBrush(Theme.CardBg))
             using (var bGreen = new SolidBrush(Theme.Green))
             using (var bInk = new SolidBrush(Theme.Ink))
             using (var bSub = new SolidBrush(Theme.Ink2))
@@ -1320,7 +1320,7 @@ namespace Toolbox
             _copyHit = new RectangleF(_ox + btnLogical.X * _scale, _oy + btnLogical.Y * _scale,
                                      btnLogical.Width * _scale, btnLogical.Height * _scale);
             using (var btnPath = Glyph.RoundedRect(btnLogical, Theme.RadiusControl))
-            using (var bBtn = new SolidBrush(Color.White))
+            using (var bBtn = new SolidBrush(Theme.CardBg))
             using (var pBtn = new Pen(Theme.CardLine, 1f))
             {
                 g.FillPath(bBtn, btnPath);
@@ -1502,7 +1502,7 @@ namespace Toolbox
         {
             DoubleBuffered = true;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            BackColor = Color.White;
+            BackColor = Theme.CardBg;
             Cursor = Cursors.Hand;
         }
         protected override void OnPaint(PaintEventArgs e)
@@ -1527,7 +1527,7 @@ namespace Toolbox
                 }
                 else
                 {
-                    using (var p = new Pen(Color.FromArgb(0x8A, 0x95, 0x9B), 1.4f))
+                    using (var p = new Pen(Theme.Ink3, 1.4f))
                         g.DrawPath(p, path);
                 }
             }
@@ -1587,13 +1587,13 @@ namespace Toolbox
             DoubleBuffered = true;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
                      ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            BackColor = Color.White;
+            BackColor = Theme.CardBg;
 
             _edit = new PlainBox
             {
                 Font = Theme.F(12f, FontStyle.Bold),
                 TextAlign = HorizontalAlignment.Left,
-                BackColor = Color.White,
+                BackColor = Theme.CardBg,
                 ForeColor = Theme.Ink,
                 Name = "NominalValueEdit"   // UIA AutomationId，供 CI 定位公称尺寸输入框
             };
@@ -1708,7 +1708,7 @@ namespace Toolbox
     {
         // -1 = 跟随全局 Theme.CornerRadius（设置页直角/圆角实时生效）；>=0 = 显式半径
         public int Radius = -1;
-        public Color FillColor = Color.White;
+        public Color FillColor = Theme.CardBg;
         public Color BorderColor = Theme.Line;
 
         public int EffectiveRadius => Radius < 0 ? Theme.CornerRadius : Radius;
@@ -1718,7 +1718,7 @@ namespace Toolbox
             // v1.5.2：不再用 Region 硬裁剪——Region 边缘是 1-bit 像素掩码、无抗锯齿，是 Win11 下 R 角锯齿根源。
             // 改为 OnPaint 抗锯齿自绘；子控件由使用方通过 Padding 内缩到圆角弧以内，避免溢出。
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            BackColor = Color.White;
+            BackColor = Theme.CardBg;
         }
 
         protected override void OnResize(EventArgs eventargs)

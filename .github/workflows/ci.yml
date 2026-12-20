@@ -1420,6 +1420,46 @@ jobs:
               } else { Write-Host "u: bolt tab not found under orange theme" }
             } catch { Write-Host "u: bolt orange shot failed (non-blocking): $_" }
 
+            # === v1.5.62：深色主题取证（同一 exe，配置里 ColorMode=dark）===
+            try {
+              '{"RadiusMode":"round","ColorMode":"dark"}' | Set-Content -Path $cfg4 -Encoding UTF8
+              $p6 = Start-Process -FilePath $exe -PassThru -ArgumentList "--shot-w=1266","--shot-h=833"
+              Start-Sleep -Seconds 12
+              Save-Shot2 $p6 "dk_00_tolerance"
+              $winD = $null
+              try {
+                $condD = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $p6.Id)
+                $winD = [System.Windows.Automation.AutomationElement]::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Children, $condD)
+              } catch { Write-Host ("dark window lookup failed: " + $_) }
+              if ($winD -ne $null) {
+                foreach ($tD in @(
+                  @{ n = $tabSet;  f = "dk_01_settings" },
+                  @{ n = $tabThr;  f = "dk_02_thread" },
+                  @{ n = $tabMass; f = "dk_03_mass" },
+                  @{ n = $tabIns;  f = "dk_04_insert" },
+                  @{ n = $tabUnit; f = "dk_05_unit" },
+                  @{ n = $tabTol;  f = "dk_06_tolerance" }
+                )) {
+                  try {
+                    $cD2 = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $tD.n)
+                    $elsD = $winD.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cD2)
+                    foreach ($eD in $elsD) {
+                      $rD = $eD.Current.BoundingRectangle
+                      if ((-not $eD.Current.IsOffscreen) -and $rD.Width -gt 0 -and $rD.Height -gt 0) {
+                        $eD.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                        Start-Sleep -Seconds 2
+                        Save-Shot2 $p6 $tD.f
+                        Write-Host ("dark shot " + $tD.f)
+                        break
+                      }
+                    }
+                  } catch { Write-Host ("dark tab shot failed: " + $_) }
+                }
+              }
+              Stop-Process -Id $p6.Id -Force -ErrorAction SilentlyContinue
+              Write-Host "DARK SMOKE DONE"
+            } catch { Write-Host "dark block failed (non-blocking): $_" }
+
             Stop-Process -Id $p4.Id -Force -ErrorAction SilentlyContinue
             if ($hadCfg4) { Set-Content -Path $cfg4 -Value $bakCfg4 -Encoding UTF8 } else { Remove-Item $cfg4 -Force -ErrorAction SilentlyContinue }
             Write-Host "USER-SIZE SMOKE DONE"

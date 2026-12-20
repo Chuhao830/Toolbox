@@ -92,12 +92,12 @@ namespace Toolbox
             // ---- 表格卡片 ----
             var card = new RoundPanel
             {
-                Dock = DockStyle.Fill, FillColor = Color.White, BorderColor = Theme.CardLine, Radius = -1,
+                Dock = DockStyle.Fill, FillColor = Theme.CardBg, BorderColor = Theme.CardLine, Radius = -1,
                 Padding = new Padding(14, 12, 14, 12)
             };
 
-            var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Color.White };
-            var thinBar = new ScrollThinBar { Target = scroll, BackColor = Color.White };   // 底色跟卡片同白，避免露出一条灰带
+            var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Theme.CardBg };
+            var thinBar = new ScrollThinBar { Target = scroll, BackColor = Theme.CardBg };   // 底色跟卡片同白，避免露出一条灰带
             _table = new BoltTableBox(Data) { Left = 0, Top = 0 };
             scroll.Controls.Add(_table);
             card.Controls.Add(scroll);
@@ -168,7 +168,7 @@ namespace Toolbox
         private const int Gap = 5;            // 块与块之间的缝（横竖等距，行也断开）
         private const int HeadCellH = 34;     // 表头块高度（v1.5.53：去掉英文副行，只留中文单行）
         private const int RowCellH = 22;      // 数据块高度
-        private static readonly Color TabHoverFill = Color.FromArgb(0xF6, 0xFA, 0xF9);   // 与未选中 Tab 的悬停底色同一色值
+        private static Color TabHoverFill => Theme.HoverTint;   // 与未选中 Tab 的悬停底色同一色值
         private int _dbgPaint;
         private int _hoverRow = -1, _hoverCol = -1;   // 悬停：只加深该格描边
         private int _selRow = -1, _selCol = -1;       // 选中：单格，配色与主选项卡选中态一致
@@ -178,7 +178,7 @@ namespace Toolbox
             _rows = rows;
             DoubleBuffered = true;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            BackColor = Color.White;
+            BackColor = Theme.CardBg;
             Width = TotalW;
             Height = TotalH;
         }
@@ -271,7 +271,7 @@ namespace Toolbox
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.PixelOffsetMode = PixelOffsetMode.Half;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
-            g.Clear(Color.White);
+            g.Clear(Theme.CardBg);
 
             int rad = Theme.RadiusControl;   // 直角 0 / 圆角 4
             int stretch = Width - TotalW;    // 控件若被外层改窄/改宽，差值补到最后一列，右缘永远贴控件右边
@@ -300,7 +300,7 @@ namespace Toolbox
             using (var br = new SolidBrush(Theme.Ink2))
             {
                 using (var fsel = Theme.F(10.2f, FontStyle.Bold))
-                using (var bsel = new SolidBrush(Color.White))
+                using (var bsel = new SolidBrush(Theme.CardBg))
                 {
                     for (int i = 0; i < _rows.Length; i++)
                     {
@@ -321,7 +321,7 @@ namespace Toolbox
                             }
                             else
                             {
-                                Block(g, rr, hover ? TabHoverFill : Color.White, hover ? Theme.CardLineStrong : Theme.CardLine, rad);   // 悬停 = 与 TabButton 同源的极浅底 + 加深描边
+                                Block(g, rr, hover ? TabHoverFill : Theme.CardBg, hover ? Theme.CardLineStrong : Theme.CardLine, rad);   // 悬停 = 与 TabButton 同源的极浅底 + 加深描边
                                 Center(g, cells[c], c == 0 ? fb : fr, c == 0 ? bb : br, rr);
                             }
                         }
@@ -360,7 +360,7 @@ namespace Toolbox
         {
             if (string.IsNullOrEmpty(text)) return;
             var sc = b as SolidBrush;
-            TextInk.DrawCentered(g, text, f, rect, sc != null ? sc.Color : Color.Black);
+            TextInk.DrawCentered(g, text, f, rect, sc != null ? sc.Color : Theme.Ink);
         }
     }
 }

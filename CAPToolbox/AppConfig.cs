@@ -14,6 +14,7 @@ namespace Toolbox
     {
         public string RadiusMode { get; set; } = "square";   // v1.5.9 起两态手动互换：square（直角）/ round（圆角），不再有 auto
         public string Theme { get; set; } = "teal";        // teal / blue / green / orange / gray
+        public string ColorMode { get; set; } = "system";   // v1.5.62：system（跟随系统）/ light（浅色）/ dark（深色）
         public bool MinimizeToTray { get; set; } = true;   // 方案 B：X 最小化到托盘
         public bool ShowTrayHint { get; set; } = false;     // v1.5.15 起不再弹气泡（字段保留兼容旧配置）
         public string RepoUrl { get; set; } = "https://github.com/Chuhao830/Toolbox";
@@ -142,6 +143,36 @@ namespace Toolbox
         }
 
         public static bool IsWin11 => WindowsBuild >= 22000;
+
+        /// <summary>系统当前是否为「深色应用模式」（Win10 1809+ 设置 → 个性化 → 颜色 → 默认应用模式）。</summary>
+        public static bool SystemPrefersDark
+        {
+            get
+            {
+                try
+                {
+                    using (var k = Registry.CurrentUser.OpenSubKey(
+                        @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"))
+                    {
+                        var v = k == null ? null : k.GetValue("AppsUseLightTheme");
+                        if (v is int i) return i == 0;
+                    }
+                }
+                catch { }
+                return false;
+            }
+        }
+
+        /// <summary>实际生效的明暗：system 时读系统设置，否则按用户所选（v1.5.62）。</summary>
+        public string EffectiveColorMode
+        {
+            get
+            {
+                if (ColorMode == "dark") return "dark";
+                if (ColorMode == "light") return "light";
+                return SystemPrefersDark ? "dark" : "light";
+            }
+        }
 
         /// <summary>实际生效的圆角：v1.5.9 起只有两态手动切换，square=直角、round=圆角（旧配置里的 auto 一律按直角处理）。</summary>
         public string EffectiveRadius

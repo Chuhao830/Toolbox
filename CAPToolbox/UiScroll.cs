@@ -122,7 +122,7 @@ namespace Toolbox
             int r = Theme.CornerRadius > 0 ? ThumbRadius : 0;
             g.SmoothingMode = r > 0 ? SmoothingMode.AntiAlias : SmoothingMode.None;
             using (var path = r > 0 ? Glyph.RoundedRect(rect, r) : RectPath(rect))
-            using (var b = new SolidBrush(Color.FromArgb(_alpha, 0x60, 0x66, 0x6E)))
+            using (var b = new SolidBrush(Color.FromArgb(_alpha, Theme.Weak)))
                 g.FillPath(b, path);
         }
 
@@ -201,7 +201,7 @@ namespace Toolbox
             DoubleBuffered = true;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
                      ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            BackColor = Color.White;
+            BackColor = Theme.CardBg;
             _timer = new Timer { Interval = 50 };
             _timer.Tick += (s, e) => Tick();
             _timer.Start();
@@ -376,7 +376,7 @@ namespace Toolbox
                 int r = Theme.CornerRadius > 0 ? 3 : 0;
                 g.SmoothingMode = r > 0 ? SmoothingMode.AntiAlias : SmoothingMode.None;
                 using (var path = r > 0 ? Glyph.RoundedRect(rect, r) : RectPath(rect))
-                using (var b = new SolidBrush(Color.FromArgb(_alpha, 0x60, 0x66, 0x6E)))
+                using (var b = new SolidBrush(Color.FromArgb(_alpha, Theme.Weak)))
                     g.FillPath(b, path);
             }
         }
@@ -410,7 +410,7 @@ namespace Toolbox
         public GridThinBar()
         {
             Width = BarW + BarPad + 4;
-            BackColor = Color.White;
+            BackColor = Theme.CardBg;
             SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint |
                      ControlStyles.AllPaintingInWmPaint | ControlStyles.ResizeRedraw, true);
             _timer = new Timer { Interval = 50 };
@@ -483,7 +483,7 @@ namespace Toolbox
             var rect = new RectangleF(Width - BarW - BarPad, pos + 4, BarW, h);
             int r = Theme.CornerRadius > 0 ? 3 : 0;
             g.SmoothingMode = r > 0 ? System.Drawing.Drawing2D.SmoothingMode.AntiAlias : System.Drawing.Drawing2D.SmoothingMode.None;
-            using (var b = new SolidBrush(Color.FromArgb(_alpha, 0x60, 0x66, 0x6E)))
+            using (var b = new SolidBrush(Color.FromArgb(_alpha, Theme.Weak)))
             {
                 if (r > 0) using (var p = Glyph.RoundedRect(rect, r)) g.FillPath(b, p);
                 else g.FillRectangle(b, rect);
@@ -545,7 +545,7 @@ namespace Toolbox
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
                      ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            BackColor = Color.White;
+            BackColor = Theme.CardBg;
             _timer = new Timer { Interval = 60 };
             _timer.Tick += (s, e) => Tick();
             _timer.Start();
@@ -620,7 +620,7 @@ namespace Toolbox
             var sfL = new StringFormat { Alignment = StringAlignment.Near, LineAlignment = StringAlignment.Center };
 
             using (var bHead = new SolidBrush(Theme.ColHeadBg))
-            using (var bWhite = new SolidBrush(Color.White))
+            using (var bWhite = new SolidBrush(Theme.CardBg))
             using (var bSel = new SolidBrush(Theme.Teal))
             using (var bHover = new SolidBrush(Theme.TealLight))
             using (var bInk = new SolidBrush(Theme.Ink))
@@ -691,7 +691,7 @@ namespace Toolbox
                 int rr = Theme.CornerRadius > 0 ? 3 : 0;
                 g.SmoothingMode = rr > 0 ? System.Drawing.Drawing2D.SmoothingMode.AntiAlias
                                          : System.Drawing.Drawing2D.SmoothingMode.None;
-                using (var b = new SolidBrush(Color.FromArgb(_alpha, 0x60, 0x66, 0x6E)))
+                using (var b = new SolidBrush(Color.FromArgb(_alpha, Theme.Weak)))
                 {
                     if (rr > 0) using (var p = Glyph.RoundedRect(bar, rr)) g.FillPath(b, p);
                     else g.FillRectangle(b, bar);

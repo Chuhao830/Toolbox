@@ -9,49 +9,91 @@ namespace Toolbox
 {
     public static class Theme
     {
-        // 动态主题色（启动时由 AppConfig 应用；切换后重启生效）
-        public static Color Teal = Color.FromArgb(0x13, 0xA8, 0x9A);
-        public static Color TealDark = Color.FromArgb(0x0C, 0x7C, 0x72);
-        public static Color TealLight = Color.FromArgb(0xE4, 0xF5, 0xF2);
-        public static Color TealLl = Color.FromArgb(0xF2, 0xFA, 0xF9);
-        public static Color Green = Color.FromArgb(0x2E, 0xAE, 0x6B);
-        public static Color GreenLight = Color.FromArgb(0xE1, 0xF4, 0xEA);
-        public static Color Blue = Color.FromArgb(0x3B, 0x6F, 0xE0);
-        public static Color BlueLight = Color.FromArgb(0xE4, 0xEC, 0xFD);
-        public static Color Ink = Color.FromArgb(0x22, 0x28, 0x2E);
-        public static Color Sub = Color.FromArgb(0x5F, 0x6A, 0x72);
-        public static Color Weak = Color.FromArgb(0x98, 0xA2, 0xA9);
-        public static Color Line = Color.FromArgb(0xDD, 0xE3, 0xE5);
-        public static Color Line2 = Color.FromArgb(0xE9, 0xEE, 0xF0);
-        // v1.5.3：Arous 风格卡片化 token——灰底 + 白卡 + 1px 中性细边 + 12px 圆角 + 充足留白
-        public static Color PageBg = Color.FromArgb(0xF3, 0xF3, 0xF3);    // 窗口灰底（Arous window-bg）
-        public static Color CardLine = Color.FromArgb(0xEC, 0xEC, 0xEC);  // 卡片 1px 细边（v1.5.9 D4：由 E6E7EA 减淡到 Fluent 发丝边 ≈rgba(0,0,0,0.075)）
-        public static Color CardLineStrong = Color.FromArgb(0xD4, 0xD6, 0xDB); // 分隔线 / 输入下划线
-        public static Color Ink2 = Color.FromArgb(0x5B, 0x5F, 0x6D);       // 次级文字
-        public static Color Ink3 = Color.FromArgb(0x8E, 0x92, 0xA0);      // 弱化文字 / 图标
-        public static Color HeadBg = Color.FromArgb(0xF4, 0xF6, 0xF7);     // 矩阵角头 / 行头底
-        public static Color ColHeadBg = Color.FromArgb(0xF7, 0xF8, 0xFA);  // 矩阵列头底
-        public static Color AxisBg = Color.FromArgb(0xFA, 0xFB, 0xFC);     // 矩阵轴标题 / 分区行底
-        public static Color CellLine = Color.FromArgb(0xE6, 0xE7, 0xEA);  // 矩阵格子细线
-        public static Color ResultBg = Color.FromArgb(0xF8, 0xFA, 0xF9);  // 结果面板浅底
-        public static Color ResultLine = Color.FromArgb(0xE6, 0xEB, 0xE9); // 结果面板细边
-        public static Color TipBg = Color.FromArgb(0xEC, 0xEE, 0xF1);      // 底部提示条灰底
-        public static Color TipLine = Color.FromArgb(0xE2, 0xE5, 0xE9);    // 底部提示条细边
-        public static Color Panel = Color.FromArgb(0xF7, 0xFA, 0xFA);
-        public static Color White = Color.White;
-        public static Color Warn = Color.FromArgb(0xBE, 0x78, 0x14);
-        public static Color Red = Color.FromArgb(0xC0, 0x39, 0x2B);
-        public static Color UpBlue = Color.FromArgb(0x1F, 0x6F, 0xB2);
+        // ================== v1.5.62：明暗两套调色板 ==================
+        // 所有颜色 token 都改成「属性」：浅色返回原值，深色返回对应暗色值。
+        // 自绘控件在 OnPaint 里现取 Theme.X，所以切模式后整窗重建即整屏换色。
+        private static Color _teal = Color.FromArgb(0x13, 0xA8, 0x9A);
+        private static Color _tealDark = Color.FromArgb(0x0C, 0x7C, 0x72);
+        private static Color _tealLight = Color.FromArgb(0xE4, 0xF5, 0xF2);
+        private static Color _tealLl = Color.FromArgb(0xF2, 0xFA, 0xF9);
+
+        /// <summary>当前是否深色（由 AppConfig.ColorMode 经 ApplyColorMode 解析写入）。</summary>
+        public static bool Dark { get; private set; }
+
+        public static Color Teal => _teal;
+        public static Color TealDark => _tealDark;
+        public static Color TealLight => _tealLight;
+        public static Color TealLl => _tealLl;
+
+        public static Color Green => Dark ? C(0x4C, 0xC9, 0x8A) : C(0x2E, 0xAE, 0x6B);
+        public static Color GreenLight => Dark ? C(0x1E, 0x35, 0x2B) : C(0xE1, 0xF4, 0xEA);
+        public static Color Blue => Dark ? C(0x6E, 0x9B, 0xFF) : C(0x3B, 0x6F, 0xE0);
+        public static Color BlueLight => Dark ? C(0x1E, 0x2A, 0x3F) : C(0xE4, 0xEC, 0xFD);
+
+        // 文字
+        public static Color Ink => Dark ? C(0xE8, 0xEC, 0xEF) : C(0x22, 0x28, 0x2E);
+        public static Color Ink2 => Dark ? C(0xAF, 0xB8, 0xBF) : C(0x5B, 0x5F, 0x6D);
+        public static Color Ink3 => Dark ? C(0x85, 0x8E, 0x96) : C(0x8E, 0x92, 0xA0);
+        public static Color Sub => Dark ? C(0xA6, 0xB0, 0xB7) : C(0x5F, 0x6A, 0x72);
+        public static Color Weak => Dark ? C(0x79, 0x83, 0x8A) : C(0x98, 0xA2, 0xA9);
+
+        // 线
+        public static Color Line => Dark ? C(0x33, 0x3B, 0x42) : C(0xDD, 0xE3, 0xE5);
+        public static Color Line2 => Dark ? C(0x2C, 0x33, 0x3A) : C(0xE9, 0xEE, 0xF0);
+
+        // 面
+        public static Color PageBg => Dark ? C(0x18, 0x1C, 0x20) : C(0xF3, 0xF3, 0xF3);
+        /// <summary>卡片 / 表格 / 输入框的底色（浅色=白，深色=深灰板）。</summary>
+        public static Color CardBg => Dark ? C(0x22, 0x27, 0x2C) : Color.White;
+        public static Color CardLine => Dark ? C(0x2E, 0x35, 0x3B) : C(0xEC, 0xEC, 0xEC);
+        public static Color CardLineStrong => Dark ? C(0x3C, 0x44, 0x4B) : C(0xD4, 0xD6, 0xDB);
+        public static Color HeadBg => Dark ? C(0x26, 0x2C, 0x32) : C(0xF4, 0xF6, 0xF7);
+        public static Color ColHeadBg => Dark ? C(0x26, 0x2C, 0x32) : C(0xF7, 0xF8, 0xFA);
+        public static Color AxisBg => Dark ? C(0x1F, 0x24, 0x29) : C(0xFA, 0xFB, 0xFC);
+        public static Color CellLine => Dark ? C(0x31, 0x38, 0x40) : C(0xE6, 0xE7, 0xEA);
+        public static Color ResultBg => Dark ? C(0x1E, 0x23, 0x28) : C(0xF8, 0xFA, 0xF9);
+        public static Color ResultLine => Dark ? C(0x2F, 0x38, 0x3E) : C(0xE6, 0xEB, 0xE9);
+        public static Color TipBg => Dark ? C(0x23, 0x2A, 0x30) : C(0xEC, 0xEE, 0xF1);
+        public static Color TipLine => Dark ? C(0x2F, 0x37, 0x3E) : C(0xE2, 0xE5, 0xE9);
+        public static Color Panel => Dark ? C(0x1F, 0x25, 0x2B) : C(0xF7, 0xFA, 0xFA);
+        /// <summary>极浅青悬停底（选项卡 / 按钮 / 色块）。</summary>
+        public static Color HoverTint => Dark ? C(0x22, 0x30, 0x2E) : C(0xF6, 0xFA, 0xF9);
+        /// <summary>牙型图 / 示意图的画布底。</summary>
+        public static Color DiagramBg => Dark ? C(0x1D, 0x22, 0x26) : C(0xFC, 0xFE, 0xFE);
+        /// <summary>禁用态填充。</summary>
+        public static Color DisabledBg => Dark ? C(0x2A, 0x31, 0x37) : C(0xF0, 0xF1, 0xF3);
+
+        // 语义色 / 强调色上文字（压在主题色实底上的字永远是白的）
+        public static Color White => Color.White;
+        public static Color OnAccent => Color.White;
+        public static Color Warn => Dark ? C(0xE0, 0xA6, 0x3C) : C(0xBE, 0x78, 0x14);
+        public static Color Red => Dark ? C(0xE4, 0x70, 0x5F) : C(0xC0, 0x39, 0x2B);
+        public static Color UpBlue => Dark ? C(0x5F, 0xA8, 0xE8) : C(0x1F, 0x6F, 0xB2);
+        /// <summary>深墨字（原 #22282E 的语义替代，表格/图注常用）。</summary>
+        public static Color DeepInk => Dark ? C(0xDD, 0xE3, 0xE7) : C(0x22, 0x28, 0x2E);
+
+        private static Color C(int r, int g, int b) => Color.FromArgb(r, g, b);
+
+        /// <summary>应用明暗模式（system 已在 AppConfig 里解析成 light/dark）。</summary>
+        public static void ApplyColorMode(string mode)
+        {
+            Dark = mode == "dark";
+            RebuildAccent();
+        }
+
+        private static void RebuildAccent()
+        {
+            // 深色下「主题深色」要往亮走（否则深青压在深灰底上看不见），浅色下往黑压 38%
+            _tealDark = Dark ? Mix(_teal, Color.White, 0.34) : Mix(_teal, Theme.Ink, 0.38);
+            _tealLight = Mix(_teal, Dark ? CardBg : Color.White, Dark ? 0.80 : 0.88);
+            _tealLl = Mix(_teal, Dark ? CardBg : Color.White, Dark ? 0.90 : 0.95);
+        }
 
         public static void ApplyTheme(string key)
         {
             var (r, g, b) = AppConfig.ThemeRgb(key);
-            Teal = Color.FromArgb(r, g, b);
-            // 深色：向黑压 18%
-            TealDark = Color.FromArgb((int)(r * 0.62), (int)(g * 0.62), (int)(b * 0.62));
-            // 浅底：向白混 88%
-            TealLight = Mix(Teal, Color.White, 0.88);
-            TealLl = Mix(Teal, Color.White, 0.95);
+            _teal = Color.FromArgb(r, g, b);
+            RebuildAccent();
         }
 
         private static Color Mix(Color a, Color b, double t)
@@ -60,6 +102,18 @@ namespace Toolbox
             int G = (int)(a.G + (b.G - a.G) * t);
             int B = (int)(a.B + (b.B - a.B) * t);
             return Color.FromArgb(R, G, B);
+        }
+
+        /// <summary>v1.5.62：标题栏跟随明暗（Win10 1809+ DWMWA_USE_IMMERSIVE_DARK_MODE=20，旧版 19 兜底）。</summary>
+        public static void ApplyWindowDark(Form form)
+        {
+            try
+            {
+                int on = Dark ? 1 : 0;
+                int hr = DwmSetWindowAttribute(form.Handle, 20, ref on, sizeof(int));
+                if (hr != 0) DwmSetWindowAttribute(form.Handle, 19, ref on, sizeof(int));
+            }
+            catch { }
         }
 
         public static Font F(float size = 9f, FontStyle style = FontStyle.Regular)
@@ -76,7 +130,7 @@ namespace Toolbox
         {
             c.FlatStyle = FlatStyle.Flat;
             c.Font = F(9.5f);
-            c.BackColor = Color.White;
+            c.BackColor = Theme.CardBg;
             c.ForeColor = Ink;
             c.DropDownStyle = ComboBoxStyle.DropDownList;
             c.Height = 30;
@@ -86,7 +140,7 @@ namespace Toolbox
         {
             t.BorderStyle = BorderStyle.FixedSingle;
             t.Font = F(9.5f);
-            t.BackColor = Color.White;
+            t.BackColor = Theme.CardBg;
             t.ForeColor = Ink;
         }
 
@@ -109,7 +163,7 @@ namespace Toolbox
             }
             else
             {
-                b.BackColor = Color.White;
+                b.BackColor = Theme.CardBg;
                 b.ForeColor = TealDark;
                 b.FlatAppearance.BorderColor = Teal;
                 b.FlatAppearance.BorderSize = 1;
@@ -144,7 +198,7 @@ namespace Toolbox
         {
             return new Panel
             {
-                BackColor = Color.White,
+                BackColor = Theme.CardBg,
                 BorderStyle = BorderStyle.FixedSingle,
                 Padding = new Padding(10)
             };
@@ -502,7 +556,7 @@ namespace Toolbox
             if (StyleMode == 1)
             {
                 // 主按钮：实底主题色，悬停/按下加深
-                bg = !Enabled ? Color.FromArgb(240, 241, 243) : (_hover || _pressed) ? Theme.TealDark : Theme.Teal;
+                bg = !Enabled ? Theme.DisabledBg : (_hover || _pressed) ? Theme.TealDark : Theme.Teal;
                 bc = bg; bs = 0;
                 _fg = Enabled ? Color.White : Theme.Ink3;
             }
@@ -511,16 +565,16 @@ namespace Toolbox
                 // 次要按钮（v1.5.26）：与卡片 / 未选中选项卡同一套「白底 + CardLine 发丝边 + Ink 深墨字」，
                 // 悬停只是极浅青底 + 加深边（同 TabButton 悬停），不再用主题色描边
                 // ——用户：设置页那几个按钮要跟卡片一个样式，整体格式统一。
-                if (!Enabled) { bg = Color.FromArgb(240, 241, 243); bc = Theme.CardLineStrong; bs = 1; _fg = Theme.Ink3; }
+                if (!Enabled) { bg = Theme.DisabledBg; bc = Theme.CardLineStrong; bs = 1; _fg = Theme.Ink3; }
                 // 悬停/按下走同一套「主题色色块」：悬停浅青实底，按下主题色实底白字（与主选项卡选中同一配色）
                 else if (_pressed) { bg = Theme.Teal; bc = Theme.TealDark; bs = 1; _fg = Color.White; }
                 else if (_hover) { bg = Theme.TealLight; bc = Theme.TealDark; bs = 1; _fg = Theme.TealDark; }
-                else { bg = Color.White; bc = Theme.CardLine; bs = 1; _fg = Theme.Ink; }
+                else { bg = Theme.CardBg; bc = Theme.CardLine; bs = 1; _fg = Theme.Ink; }
             }
             else
             {
                 bg = BackColor;
-                if (!Enabled) bg = Color.FromArgb(240, 241, 243);
+                if (!Enabled) bg = Theme.DisabledBg;
                 else if (_hover && FlatAppearance.MouseOverBackColor != Color.Empty) bg = FlatAppearance.MouseOverBackColor;
                 bc = Enabled ? FlatAppearance.BorderColor : Theme.CardLineStrong;
                 bs = FlatAppearance.BorderSize;
@@ -587,7 +641,7 @@ namespace Toolbox
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
                      ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             Cursor = Cursors.Hand;
-            BackColor = Color.White;
+            BackColor = Theme.CardBg;
         }
         protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); _hover = true; Invalidate(); }
         protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); _hover = false; _pressed = false; Invalidate(); }
@@ -599,12 +653,12 @@ namespace Toolbox
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.PixelOffsetMode = PixelOffsetMode.Half;
-            using (var b0 = new SolidBrush(Parent != null ? Parent.BackColor : Color.White)) g.FillRectangle(b0, ClientRectangle);
+            using (var b0 = new SolidBrush(Parent != null ? Parent.BackColor : Theme.CardBg)) g.FillRectangle(b0, ClientRectangle);
 
             var rect = new RectangleF(0.5f, 0.5f, Math.Max(0, Width - 1), Math.Max(0, Height - 1));
             using (var path = Glyph.RoundedRect(rect, Theme.RadiusControl))
             {
-                Color bg = _pressed ? Theme.Teal : _hover ? Theme.TealLight : Color.White;
+                Color bg = _pressed ? Theme.Teal : _hover ? Theme.TealLight : Theme.CardBg;
                 Color bc = (_pressed || _hover) ? Theme.TealDark : Theme.CardLine;
                 using (var bb = new SolidBrush(bg)) g.FillPath(bb, path);
                 using (var pp = new Pen(bc, 1f)) g.DrawPath(pp, path);
@@ -654,7 +708,7 @@ namespace Toolbox
             float by = (Height - box) / 2f;
             var boxRect = new RectangleF(2, by, box, box);
             int r = EffectiveRadius;
-            Color boxBg = Checked ? Theme.Teal : Color.White;
+            Color boxBg = Checked ? Theme.Teal : Theme.CardBg;
             using (var path = Glyph.RoundedRect(boxRect, r))
             {
                 using (var bb = new SolidBrush(boxBg))
@@ -689,7 +743,7 @@ namespace Toolbox
     {
         public int Radius = -1;
         public Color BorderColor = Theme.CardLineStrong;
-        public Color FillColor = Color.White;
+        public Color FillColor = Theme.CardBg;
         public int BorderSize = 1;
         public int EffectiveRadius => Radius < 0 ? Theme.RadiusControl : Radius;
 
@@ -730,7 +784,7 @@ namespace Toolbox
             var cb = sender as ComboBox;
             if (cb == null) return;
             bool sel = (e.State & DrawItemState.Selected) != 0 && (e.State & DrawItemState.ComboBoxEdit) == 0;
-            using (var bgB = new SolidBrush(sel ? Theme.Teal : Color.White))
+            using (var bgB = new SolidBrush(sel ? Theme.Teal : Theme.CardBg))
                 e.Graphics.FillRectangle(bgB, e.Bounds);
             string txt = e.Index >= 0 && e.Index < cb.Items.Count ? cb.GetItemText(cb.Items[e.Index]) : cb.Text;
             if (string.IsNullOrEmpty(txt)) return;
@@ -784,7 +838,7 @@ namespace Toolbox
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
                      ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            BackColor = Color.White;
+            BackColor = Theme.CardBg;
             SyncPadding();
         }
         /// <summary>
@@ -1133,8 +1187,8 @@ namespace Toolbox
             {
                 using (var g = Graphics.FromImage(bmp))
                 {
-                    g.Clear(Color.White);
-                    TextRenderer.DrawText(g, text, f, new Rectangle(0, 0, w, boxH), Color.Black,
+                    g.Clear(Theme.CardBg);
+                    TextRenderer.DrawText(g, text, f, new Rectangle(0, 0, w, boxH), Theme.Ink,
                         TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.NoPadding |
                         TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
                 }
@@ -1176,7 +1230,7 @@ namespace Toolbox
         {
             _cb = cb;
             Cursor = Cursors.Hand;
-            BackColor = Color.White;
+            BackColor = Theme.CardBg;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
                      ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             if (cb != null)
@@ -1204,7 +1258,7 @@ namespace Toolbox
         {
             var g = e.Graphics;
             bool en = _cb != null && _cb.Enabled;
-            using (var b = new SolidBrush(_hover && en ? Color.FromArgb(0xF4, 0xF7, 0xF7) : Color.White))
+            using (var b = new SolidBrush(_hover && en ? Theme.HoverTint : Theme.CardBg))
                 g.FillRectangle(b, ClientRectangle);
 
             g.SmoothingMode = SmoothingMode.AntiAlias;

@@ -58,7 +58,7 @@ namespace Toolbox
         };
         private static readonly double[] UnitMm = { 1, 10, 1000, 25.4 }; // mm cm m inch
         private static readonly string[] UnitNames = { "mm", "cm", "m", "inch" };
-        private static readonly Color FicoColor = Color.FromArgb(0x4A, 0x55, 0x5C);
+        private static Color FicoColor => Theme.Sub;
         private Bitmap _pencilGray, _pencilWhite;
         private int _customIdx = -1;           // 自定义材质在材质下拉里的下标（-1 = 还没有）
         private string _customName = "";
@@ -83,7 +83,7 @@ namespace Toolbox
             var left = new RoundPanel
             {
                 Dock = DockStyle.Left, Width = 472, AutoScroll = true,
-                BackColor = Color.White, FillColor = Color.White, BorderColor = Theme.CardLine, Radius = -1,
+                BackColor = Theme.CardBg, FillColor = Theme.CardBg, BorderColor = Theme.CardLine, Radius = -1,
                 Margin = new Padding(0, 0, 7, 0)
             };
             int y = 18;
@@ -124,7 +124,7 @@ namespace Toolbox
             btnCustomMat = new RoundButton
             {
                 Left = 267, Top = 3, Width = 34, Height = 30, FlatStyle = FlatStyle.Flat,
-                BackColor = Color.White, Cursor = Cursors.Hand,
+                BackColor = Theme.CardBg, Cursor = Cursors.Hand,
                 Image = _pencilGray,
                 ImageAlign = ContentAlignment.MiddleCenter, Text = ""
             };
@@ -190,7 +190,7 @@ namespace Toolbox
             var right = new RoundPanel
             {
                 Dock = DockStyle.Fill,
-                BackColor = Color.White, FillColor = Color.White, BorderColor = Theme.CardLine, Radius = -1,
+                BackColor = Theme.CardBg, FillColor = Theme.CardBg, BorderColor = Theme.CardLine, Radius = -1,
                 Padding = new Padding(20, 12, 20, 10),
                 Margin = new Padding(7, 0, 0, 0)
             };
@@ -199,7 +199,7 @@ namespace Toolbox
             var resultRow = new TableLayoutPanel
             {
                 Dock = DockStyle.Bottom, Height = 92, ColumnCount = 3, RowCount = 1,
-                BackColor = Color.White, Padding = new Padding(0, 4, 0, 2)
+                BackColor = Theme.CardBg, Padding = new Padding(0, 4, 0, 2)
             };
             resultRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
             resultRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 1f));
@@ -217,8 +217,8 @@ namespace Toolbox
             var extLink = new RoundButton
             {
                 FlatStyle = FlatStyle.Flat, Size = new Size(30, 30),
-                BackColor = Color.White, Cursor = Cursors.Hand,
-                Image = Glyph.Make(GlyphKind.External, Color.FromArgb(0x5A, 0x66, 0x6D), 20, 1.7f),
+                BackColor = Theme.CardBg, Cursor = Cursors.Hand,
+                Image = Glyph.Make(GlyphKind.External, Theme.Sub, 20, 1.7f),
                 ImageAlign = ContentAlignment.MiddleCenter, Text = ""
             };
             extLink.FlatAppearance.BorderSize = 0;
@@ -233,12 +233,12 @@ namespace Toolbox
                 Font = Theme.F(16.5f, FontStyle.Bold), ForeColor = Theme.Ink
             };
 
-            var diagramHost = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
-            diagram = new MassShapeBox { Dock = DockStyle.Fill, Shape = 0, BackColor = Color.White };
+            var diagramHost = new Panel { Dock = DockStyle.Fill, BackColor = Theme.CardBg };
+            diagram = new MassShapeBox { Dock = DockStyle.Fill, Shape = 0, BackColor = Theme.CardBg };
             lblVol = new Label
             {
                 AutoSize = true, Font = new Font("Georgia", 17f, FontStyle.Italic, GraphicsUnit.Point),
-                ForeColor = Color.FromArgb(0x2B, 0x33, 0x38), Text = "V = 1008 cm³"
+                ForeColor = Theme.DeepInk, Text = "V = 1008 cm³"
             };
             diagramHost.Controls.Add(diagram);
             diagramHost.Controls.Add(lblVol);
@@ -487,7 +487,7 @@ namespace Toolbox
         {
             if (btnCustomMat == null) return;
             _customOn = _customIdx >= 0 && cbMat.SelectedIndex == _customIdx;
-            btnCustomMat.BackColor = _customOn ? Theme.Teal : Color.White;
+            btnCustomMat.BackColor = _customOn ? Theme.Teal : Theme.CardBg;
             btnCustomMat.FlatAppearance.BorderColor = _customOn ? Theme.TealDark : Theme.CardLineStrong;
             btnCustomMat.FlatAppearance.MouseOverBackColor = _customOn ? Theme.TealDark : Theme.TealLight;
             btnCustomMat.Image = _customOn ? _pencilWhite : _pencilGray;
@@ -534,7 +534,7 @@ namespace Toolbox
             StartPosition = FormStartPosition.CenterParent;
             MaximizeBox = false; MinimizeBox = false; ShowInTaskbar = false;
             ClientSize = new Size(380, 196);
-            BackColor = Color.White;
+            BackColor = Theme.CardBg;
             Font = Theme.F(10f);
 
             var title = new Label
@@ -595,7 +595,7 @@ namespace Toolbox
         {
             DoubleBuffered = true;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
-            BackColor = Color.White;
+            BackColor = Theme.CardBg;
             Cursor = Cursors.Hand;
         }
 
@@ -609,7 +609,7 @@ namespace Toolbox
             using (var fNum = new Font("Segoe UI", 30f, FontStyle.Regular, GraphicsUnit.Point))
             using (var fUnit = new Font("Segoe UI", 13.5f, FontStyle.Regular, GraphicsUnit.Point))
             using (var bNum = new SolidBrush(Theme.Teal))
-            using (var bUnit = new SolidBrush(Color.FromArgb(0x4A, 0x55, 0x5C)))
+            using (var bUnit = new SolidBrush(Theme.Sub))
             {
                 var szNum = g.MeasureString(Value, fNum);
                 var szUnit = g.MeasureString(Unit, fUnit);

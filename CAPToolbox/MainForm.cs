@@ -138,6 +138,7 @@ namespace Toolbox
             BuildUi();
             if (idx > 0) SelectTab(idx);
             try { Theme.ApplyWindowCorner(this, AppConfig.Current.EffectiveRadius); } catch { }
+            try { Theme.ApplyWindowDark(this); } catch { }   // v1.5.62：标题栏跟随明暗
             try { Theme.ApplyRadius(this); } catch { }
             ResumeLayout(true);
             Invalidate(true);
@@ -161,6 +162,7 @@ namespace Toolbox
             catch { }
             try { RoundInputs.Apply(this); } catch { }   // 统一把输入控件包进圆角容器（仅一次，幂等）
             try { Theme.ApplyWindowCorner(this, AppConfig.Current.EffectiveRadius); } catch { }
+            try { Theme.ApplyWindowDark(this); } catch { }   // v1.5.62：标题栏跟随明暗
             try { Theme.ApplyRadius(this); } catch { }
         }
 
@@ -288,7 +290,7 @@ namespace Toolbox
                     {
                         FormBorderStyle = FormBorderStyle.None, ShowInTaskbar = false,
                         StartPosition = FormStartPosition.Manual, Location = new Point(-4000, -4000),
-                        Size = new Size(920, 300), BackColor = Color.White
+                        Size = new Size(920, 300), BackColor = Theme.CardBg
                     })
                     {
                         host.Controls.Add(box);
@@ -321,6 +323,7 @@ namespace Toolbox
         private void OnAppearanceChanged()
         {
             try { Theme.ApplyWindowCorner(this, AppConfig.Current.EffectiveRadius); } catch { }
+            try { Theme.ApplyWindowDark(this); } catch { }   // v1.5.62：标题栏跟随明暗
             try { Theme.ApplyRadius(this); } catch { }
         }
 
@@ -423,7 +426,7 @@ namespace Toolbox
     internal class TabButton : Button
     {
         // v1.5.8：未选中步骤标签专用深灰（在 243 页面底上对比约 7.5:1，明显优于 Theme.Sub 的偏淡观感）
-        private static readonly Color TabInactiveText = Color.FromArgb(0x4A, 0x56, 0x5E);
+        private static Color TabInactiveText => Theme.Sub;
 
         public int Num { get; }
         private bool _active;
@@ -550,12 +553,12 @@ namespace Toolbox
             }
             else if (_hover)
             {
-                fill = Color.FromArgb(0xF6, 0xFA, 0xF9);                                    // 未选中 hover：极浅青
+                fill = Theme.HoverTint;                                    // 未选中 hover：极浅青
                 border = Theme.CardLineStrong;                                              // 描边加深
             }
             else
             {
-                fill = Color.White;                                                         // 未选中：白卡
+                fill = Theme.CardBg;                                                         // 未选中：白卡
                 border = Theme.CardLine;                                                    // Arous 1px 细边
             }
 

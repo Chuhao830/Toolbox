@@ -24,8 +24,12 @@ namespace Toolbox
             {
                 AppConfig.Load();
                 AppConfig.EnsureDataDir();
+                // v1.5.62：先定明暗（system 时读系统设置），再算主题色——深色下主题色要往亮派生
+                if ((Safe(() => Environment.GetEnvironmentVariable("TOOLBOX_SHOT_DARK")) ?? "") == "1")
+                    AppConfig.Current.ColorMode = "dark";   // CI 截图钩子：强制深色取证
+                Theme.ApplyColorMode(AppConfig.Current.EffectiveColorMode);
                 Theme.ApplyTheme(AppConfig.Current.Theme);
-                DiagLog.Write("配置已加载: " + AppConfig.ConfigPath + "  圆角=" + AppConfig.Current.EffectiveRadius + "  主题=" + AppConfig.Current.Theme + "  托盘=" + AppConfig.Current.MinimizeToTray);
+                DiagLog.Write("配置已加载: " + AppConfig.ConfigPath + "  圆角=" + AppConfig.Current.EffectiveRadius + "  主题=" + AppConfig.Current.Theme + "  明暗=" + AppConfig.Current.EffectiveColorMode + "  托盘=" + AppConfig.Current.MinimizeToTray);
             }
             catch (Exception ex) { DiagLog.Write("配置/主题初始化失败(继续默认): " + ex.Message); }
             DiagLog.Write("================ 工具箱 启动 ================");

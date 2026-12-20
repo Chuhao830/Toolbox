@@ -9,7 +9,7 @@ namespace Toolbox
     public enum GlyphKind
     {
         Bolt, Wrench, Cube, Copy, Warn, Bulb, Search, Folder, Gear,
-        External, Pencil, Database, Check, Info, Close, Minus, Plus, Tag, Chart, Grid, Coil
+        External, Pencil, Database, Check, Info, Close, Minus, Plus, Tag, Chart, Grid, Coil, Theme
     }
 
     /// <summary>统一 24×24 线性图标（GDI+ 矢量绘制，颜色/尺寸参数化，无外部资源）。</summary>
@@ -77,6 +77,7 @@ namespace Toolbox
                 case GlyphKind.Chart: DrawChart(g, pen); break;
                 case GlyphKind.Grid: DrawGrid(g, pen); break;
                 case GlyphKind.Coil: DrawCoil(g, pen); break;
+                case GlyphKind.Theme: DrawTheme(g, pen); break;
             }
         }
 
@@ -338,6 +339,13 @@ namespace Toolbox
             path.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
             path.CloseFigure();
             return path;
+        }
+
+        /// <summary>v1.5.62：主题（明暗）图标——圆 + 垂直直径线，与「主题」行左侧图标一致。</summary>
+        private static void DrawTheme(Graphics g, Pen pen)
+        {
+            g.DrawEllipse(pen, 4.2f, 4.2f, 15.6f, 15.6f);
+            g.DrawLine(pen, 12f, 4.6f, 12f, 19.4f);
         }
     }
 }

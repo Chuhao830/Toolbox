@@ -50,7 +50,7 @@ namespace Toolbox
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
                      ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw |
                      ControlStyles.Selectable, true);
-            BackColor = Color.White;
+            BackColor = Theme.CardBg;
             ForeColor = Theme.Ink;
             Cursor = Cursors.IBeam;
             Font = Theme.F(10.5f);
