@@ -597,37 +597,54 @@ namespace Toolbox
             DimLine(g, pd, b, f, e1, e2, "D", 0f, new PointF(c.X - 26f, c.Y - 20f));
         }
 
-        // 圆环：制图惯例画法——外轮廓（外赤道椭圆）+ 孔口（顶面内缘椭圆，向上移一个管半径）+ 中心线十字
+        // 圆环：按正等测真实投影轮廓解算——外轮廓（曲面外法线垂直于视线的点集）
+        // 与孔口轮廓（内壁法线垂直于视线的点集），两者都是严格的正等测投影曲线。
         private void DrawTorus(Graphics g, Pen pen, Pen pd, Pen ph, Brush b, Font f)
         {
             var c = new PointF(320, 226);
-            float R = 108f, r = 34f;                                  // 外径 2(R+r)、内径 2(R−r)
-            float Ao = 1.2247f * (R + r), Bo = 0.7071f * (R + r);
-            float Ai = 1.2247f * (R - r), Bi = 0.7071f * (R - r);
-            var mx = new PointF(1f, 0f);
-            var mn = new PointF(0f, 1f);
-
-            g.DrawLines(pen, EPts(c, mx, Ao, mn, Bo, 0, 2 * Math.PI, 180));           // 外轮廓
-            var hc = new PointF(c.X, c.Y - r);                 // 顶面内缘圆：沿 Z 轴测轴上移 r
-            g.DrawLines(pen, EPts(hc, mx, Ai, mn, Bi, 0, 2 * Math.PI, 160));          // 孔口上缘
+            float R = 108f, r = 34f;
+            var outer = new System.Collections.Generic.List<PointF>();
+            var inner = new System.Collections.Generic.List<PointF>();
+            for (int i = 0; i < 360; i++)
+            {
+                double th = i * Math.PI / 180.0;
+                double k = Math.Cos(th) - Math.Sin(th);     // 视线 (1,−1,1) 下的法线条件
+                for (int fam = 0; fam < 2; fam++)
+                {
+                    double phi = Math.Atan(-k) + fam * Math.PI;
+                    double rad = R + r * Math.Cos(phi), Z = r * Math.Sin(phi);
+                    double X = rad * Math.Cos(th), Y = rad * Math.Sin(th);
+                    var q = new PointF(c.X + (float)(C30 * (X - Y)), c.Y + (float)(0.5 * (X + Y) - Z));
+                    (fam == 0 ? outer : inner).Add(q);
+                }
+            }
+            g.DrawLines(pen, outer.ToArray());
+            g.DrawLines(pen, inner.ToArray());
 
             using (var cl = new Pen(Color.FromArgb(0xA8, 0xB2, 0xB8), 1.1f) { DashStyle = DashStyle.DashDot })
             {
-                g.DrawLine(cl, c.X, c.Y - Bo - 18f, c.X, c.Y + Bo + 18f);
-                g.DrawLine(cl, c.X - Ao - 18f, c.Y, c.X + Ao + 18f, c.Y);
+                g.DrawLine(cl, c.X, c.Y - 122f, c.X, c.Y + 122f);
+                g.DrawLine(cl, c.X - 170f, c.Y, c.X + 170f, c.Y);
             }
 
-            // D：外径，尺寸线沿 X 轴测轴（右下 30°）通过中心
+            // D：外径，尺寸线沿 X 轴测轴（右下 30°），端点为外轮廓在该方向的极值点
             var ux = new PointF(C30, 0.5f);
-            float tD = EHit(mx, Ao, mn, Bo, ux);
-            var e1 = new PointF(c.X - ux.X * tD, c.Y - ux.Y * tD);
-            var e2 = new PointF(c.X + ux.X * tD, c.Y + ux.Y * tD);
-            DimLine(g, pd, b, f, e1, e2, "D", 0f, new PointF(e1.X - 22f, e1.Y - 10f));
+            float tmax = float.MinValue, tmin = float.MaxValue;
+            foreach (var q in outer)
+            {
+                float t = (q.X - c.X) * ux.X + (q.Y - c.Y) * ux.Y;
+                if (t > tmax) tmax = t;
+                if (t < tmin) tmin = t;
+            }
+            var e1 = new PointF(c.X + ux.X * tmin, c.Y + ux.Y * tmin);
+            var e2 = new PointF(c.X + ux.X * tmax, c.Y + ux.Y * tmax);
+            DimLine(g, pd, b, f, e1, e2, "D", 0f, new PointF(c.X, c.Y + 122f - 12f));
 
-            // d：内径（孔口左缘引出）
-            var rim = new PointF(hc.X - Ai, hc.Y);
-            g.DrawLine(pd, rim, new PointF(rim.X - 34f, rim.Y));
-            Label(g, "d", f, b, new PointF(rim.X - 52f, rim.Y - 11f), 0f);
+            // d：内径，自孔口轮廓左缘引出
+            float xmin = float.MaxValue; PointF lft = c;
+            foreach (var q in inner) if (q.X < xmin) { xmin = q.X; lft = q; }
+            g.DrawLine(pd, lft, new PointF(lft.X - 34f, lft.Y));
+            Label(g, "d", f, b, new PointF(lft.X - 52f, lft.Y - 11f), 0f);
         }
     }
 
