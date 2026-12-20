@@ -126,10 +126,16 @@ namespace Toolbox
         {
             int idx = _tabStrip != null ? _tabStrip.SelectedIndex : 0;
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            // v1.5.76：WM_SETREDRAW(0) 比 LockWindowUpdate 可靠得多（后者在 DWM 合成下
-            // 挡不住子控件的逐块重绘，这就是「切换多次闪烁」的来源）。整窗停止重绘 → 重建 → 一次画出。
-            bool locked = false;
-            try { SendMessage(Handle, WM_SETREDRAW, IntPtr.Zero, IntPtr.Zero); locked = true; } catch { }
+            // v1.5.77：两条一起用，缺一不可。
+            //  · WM_SETREDRAW(0)：压住「本窗口」的重绘；
+            //  · LockWindowUpdate ：压住「所有子窗口」的重绘——新建的子控件一创建就会自己
+            //    WM_PAINT 到屏幕上，只关父窗口重绘是挡不住的（这就是重建期间画面被逐块改色、
+            //    看起来像「渐变/闪烁」的真正原因）。
+            // 解锁之后再由 WS_EX_COMPOSITED（见 CreateParams）把整个客户区一次性合成上屏。
+            _paintCount = 0;
+            bool lockOk = false, redrawOff = false;
+            try { lockOk = LockWindowUpdate(Handle); } catch { }
+            try { SendMessage(Handle, WM_SETREDRAW, IntPtr.Zero, IntPtr.Zero); redrawOff = true; } catch { }
             SuspendLayout();
             var olds = new System.Collections.Generic.List<Control>();
             foreach (Control c in Controls) olds.Add(c);
@@ -145,7 +151,8 @@ namespace Toolbox
             if (idx > 0) SelectTab(idx);
             try { Theme.ApplyRadius(this); } catch { }
             ResumeLayout(false);
-            try { if (locked) SendMessage(Handle, WM_SETREDRAW, (IntPtr)1, IntPtr.Zero); } catch { }
+            try { if (redrawOff) SendMessage(Handle, WM_SETREDRAW, (IntPtr)1, IntPtr.Zero); } catch { }
+            try { if (lockOk) LockWindowUpdate(IntPtr.Zero); } catch { }
             PerformLayout();
             // v1.5.73：窗口属性必须放在 LockWindowUpdate 解除之后——锁着重绘时设完属性，
             // 标题栏的重绘请求会被丢掉，就成了「点一下窗口才变色」。
@@ -156,12 +163,14 @@ namespace Toolbox
             // v1.5.76：标题栏刷新只做一次（70ms，等 DWM 把属性落定），并且只刷边框不刷客户区。
             // v1.5.75 的 0ms/60ms/220ms 三遍连刷是「多次闪烁」的直接来源。
             ScheduleFrameRepair(70);
+            SchedulePaintProbe(600);
             // v1.5.63：CI/自测用耗时日志（只在设置了 TOOLBOX_PERF 时写，正常使用零影响）
             try
             {
                 string perf = Environment.GetEnvironmentVariable("TOOLBOX_PERF");
                 if (!string.IsNullOrEmpty(perf))
                     System.IO.File.AppendAllText(perf, "theme-apply " + sw.ElapsedMilliseconds + " ms (tab " + idx + ")\r\n");
+                _perfFile = perf;
             } catch { }
         }
 
@@ -169,6 +178,40 @@ namespace Toolbox
         private static extern bool LockWindowUpdate(IntPtr hWndLock);
 
         private const int WM_SETREDRAW = 0x000B;
+
+        /// <summary>v1.5.77：客户区整块合成（WS_EX_COMPOSITED）。重建控件树后整页一次性上屏，
+        /// 而不是子控件一块块刷——这是「切换像渐变一样慢慢变色」的根治办法。</summary>
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                var cp = base.CreateParams;
+                cp.ExStyle |= 0x02000000;   // WS_EX_COMPOSITED
+                return cp;
+            }
+        }
+
+        private int _paintCount;
+        private string _perfFile;
+
+        protected override void WndProc(ref Message m)
+        {
+            if (m.Msg == 0x000F) _paintCount++;   // WM_PAINT：量切换期间到底画了几次
+            base.WndProc(ref m);
+        }
+
+        /// <summary>v1.5.77：自测用——切换后统计客户区被绘制了几次（只有 TOOLBOX_PERF 时写）。</summary>
+        private void SchedulePaintProbe(int ms)
+        {
+            if (string.IsNullOrEmpty(_perfFile)) return;
+            var t = new System.Windows.Forms.Timer { Interval = ms };
+            t.Tick += (s2, e2) =>
+            {
+                t.Stop(); t.Dispose();
+                try { System.IO.File.AppendAllText(_perfFile, "paints-after-switch " + _paintCount + "\r\n"); } catch { }
+            };
+            t.Start();
+        }
 
         /// <summary>v1.5.75：延迟补刷标题栏 + 像素自检（失败只记诊断日志）。</summary>
         private void ScheduleFrameRepair(int ms)
