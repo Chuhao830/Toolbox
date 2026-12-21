@@ -647,7 +647,7 @@ jobs:
               $pidSQ = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $p2.Id)
               $winSQ = $rootSQ.FindFirst([System.Windows.Automation.TreeScope]::Children, $pidSQ)
               if ($winSQ -ne $null) {
-                foreach ($pairSQ in @(@{ n = $tabThr; f = "sq_10_thread" }, @{ n = $tabMass; f = "sq_11_mass" })) {
+                foreach ($pairSQ in @(@{ n = $tabThr; f = "sq_10_thread" }, @{ n = $tabMass; f = "sq_11_mass" }, @{ n = $tabIns; f = "sq_12_insert" })) {
                   $cSQ = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $pairSQ.n)
                   $elsSQ = $winSQ.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cSQ)
                   $elSQ = $null
@@ -686,7 +686,7 @@ jobs:
               $pidRT = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $p3.Id)
               $winRT = $rootRT.FindFirst([System.Windows.Automation.TreeScope]::Children, $pidRT)
               if ($winRT -ne $null) {
-                foreach ($pair in @(@{ n = $tabThr; f = "rd_10_thread" }, @{ n = $tabMass; f = "rd_11_mass" })) {
+                foreach ($pair in @(@{ n = $tabThr; f = "rd_10_thread" }, @{ n = $tabMass; f = "rd_11_mass" }, @{ n = $tabIns; f = "rd_12_insert" })) {
                   try {
                     $condT = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $pair.n)
                     $elsT = $winRT.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condT)

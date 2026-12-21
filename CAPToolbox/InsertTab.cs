@@ -86,7 +86,9 @@ namespace Toolbox
                 Dock = DockStyle.Fill, FillColor = Theme.CardBg, BorderColor = Theme.CardLine, Radius = -1,
                 Padding = new Padding(12, 10, 12, 10)
             };
-            var inner = new Panel { Dock = DockStyle.Fill, BackColor = Theme.CardLine, Padding = new Padding(1) };
+            // v1.5.85（用户：角要跟随主题变化）：原来这里还有一层 inner 灰框（普通 Panel，四角永远直角），
+            // 在圆角模式下就是表格左下角那颗方角。删掉它，表格与「共 N 条」直接落在卡片内边距里，
+            // 四角只由 RoundPanel 负责，随主题 0 / 6px 变化。
 
             _foot = new Label
             {
@@ -107,9 +109,8 @@ namespace Toolbox
                 HeadH = 34, RowH = 32, Gap = 3
             };
 
-            inner.Controls.Add(_grid);
-            inner.Controls.Add(_foot);
-            card.Controls.Add(inner);
+            card.Controls.Add(_grid);
+            card.Controls.Add(_foot);
 
             var note = new Label
             {

@@ -194,28 +194,20 @@ namespace Toolbox
         // 尺寸表（5 行 × 4 列，TableLayoutPanel）
         private void BuildDimTable(Panel host)
         {
-            // v1.5.2：统一 1px 纯黑网格——gridHost 黑底 + dimTlp 黑底作线色，
-            // 单元格用不对称 Margin(1,1,0,0) 只在左上留 1px 黑缝，相邻格的缝只由一侧 Margin 贡献，
-            // 彻底替代“每格自绘矩形、相邻边框重叠”导致的半像素发灰 / 时粗时细 / 错位重叠。
-            // v1.5.4：尺寸表包入圆角卡片（原 gridHost 是直角裸表，与其他 RoundPanel 卡片风格割裂）。
-            // 外层 RoundPanel 提供跟随全局的圆角 + 白卡底 + 内边距；内层 gridHost 仍用 CellLine 作 1px 网格缝。
+            // v1.5.85（用户：格子全部单独细分，R角跟随设置变化）：不再是「黑底 TableLayoutPanel + 1px 缝」的连体网格，
+            // 改成每格一块独立圆角小块——格间 3px 白缝，块自身的 1px 发丝边与圆角由 FaintCell 自绘，
+            // 圆角实时读 Theme.RadiusSmall（直角 0 / 圆角 3），与钢丝螺套页同一套语言。
             var tableCard = new RoundPanel
             {
                 Dock = DockStyle.Fill, Radius = -1,
                 FillColor = Theme.CardBg, BorderColor = Theme.CardLine,
                 Margin = new Padding(0, 0, 16, 0),
-                Padding = new Padding(10)
-            };
-            var gridHost = new Panel
-            {
-                Dock = DockStyle.Fill, BackColor = Theme.CellLine,
-                Margin = new Padding(0),
-                Padding = new Padding(1, 1, 0, 0)   // 左上 1px 浅灰缝；右下外框由末行/末列 cell 的 margin 提供
+                Padding = new Padding(8)
             };
             dimTlp = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill, ColumnCount = 4, RowCount = 5,
-                BackColor = Theme.CellLine, CellBorderStyle = TableLayoutPanelCellBorderStyle.None,
+                BackColor = Theme.CardBg, CellBorderStyle = TableLayoutPanelCellBorderStyle.None,
                 Margin = new Padding(0)
             };
             // 第一列加宽到 30%，容纳“公称尺寸 M×螺距 P / 最小底孔径（咬合率）”，其余三列等宽
@@ -274,8 +266,7 @@ namespace Toolbox
             _dimCells[3, 4] = Cell("", fHead, Theme.Sub, subBg);
             for (int c = 0; c < 4; c++) dimTlp.Controls.Add(_dimCells[c, 4], c, 4);
 
-            gridHost.Controls.Add(dimTlp);
-            tableCard.Controls.Add(gridHost);
+            tableCard.Controls.Add(dimTlp);
             host.Controls.Add(tableCard);
         }
 
@@ -298,12 +289,29 @@ namespace Toolbox
 
             protected override void OnPaint(PaintEventArgs e)
             {
+                var g = e.Graphics;
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
+
+                // v1.5.85：每格自绘成一块独立圆角小块（圆角实时读全局令牌），1px 发丝边，四边完整
+                var rect = new RectangleF(0.5f, 0.5f, Math.Max(0, Width - 1), Math.Max(0, Height - 1));
+                if (rect.Width > 2 && rect.Height > 2)
+                {
+                    using (var path = Glyph.RoundedRect(rect, Theme.RadiusSmall))
+                    {
+                        using (var b = new SolidBrush(BackColor)) g.FillPath(b, path);
+                        using (var p = new Pen(Theme.CellLine, 1f)) g.DrawPath(p, path);
+                    }
+                }
+
+                var body = new Rectangle(3, 2, Math.Max(1, Width - 6), Math.Max(1, Height - 4));
+                const TextFormatFlags flBody = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter |
+                                               TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix;
                 if (string.IsNullOrEmpty(FaintMark) || MarkFont == null)
                 {
-                    base.OnPaint(e);
+                    TextRenderer.DrawText(g, Text, Font, body, ForeColor, flBody);
                     return;
                 }
-                e.Graphics.Clear(BackColor);
                 const TextFormatFlags fl = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix |
                                            TextFormatFlags.SingleLine | TextFormatFlags.NoClipping;
                 var sv = TextRenderer.MeasureText(Text, Font, Size.Empty, fl);
@@ -311,21 +319,21 @@ namespace Toolbox
                 int total = sv.Width + sm.Width - 1;
                 int x = (Width - total) / 2;
                 int yv = (Height - sv.Height) / 2;
-                TextRenderer.DrawText(e.Graphics, Text, Font, new Point(x, yv), ForeColor, fl);
-                TextRenderer.DrawText(e.Graphics, FaintMark, MarkFont, new Point(x + sv.Width - 1, yv - 1), MarkColor, fl);
+                TextRenderer.DrawText(g, Text, Font, new Point(x, yv), ForeColor, fl);
+                TextRenderer.DrawText(g, FaintMark, MarkFont, new Point(x + sv.Width - 1, yv - 1), MarkColor, fl);
             }
         }
 
         private Label Cell(string text, Font f, Color fg, Color bg, ContentAlignment align = ContentAlignment.MiddleCenter)
         {
-            // v1.5.2：不再自绘边框（相邻矩形重叠会发灰/粗细不一）；
-            // 统一由 dimTlp 黑底 + 单元格左上 1px Margin 透出均匀、锐利的 1px 纯黑网格线。
+            // v1.5.85：每格是独立圆角小块，块与块之间靠 Margin 形成 3px 白缝（右 2 + 左 1 / 下 2 + 上 1），
+            // 边框由 FaintCell 自绘，不再依赖父容器的黑/灰底作线色。
             var lab = new FaintCell
             {
                 Text = text, Font = f, ForeColor = fg, BackColor = bg,
                 Dock = DockStyle.Fill, TextAlign = align,
                 AutoSize = false,
-                Margin = new Padding(0, 0, 1, 1)   // 右下 1px 黑缝：相邻格只由一侧贡献，内部 1px；末行/末列同时构成右下外框
+                Margin = new Padding(1, 1, 2, 2)
             };
             return lab;
         }
@@ -391,18 +399,24 @@ namespace Toolbox
                 Padding = new Padding(10)   // 子控件内缩到圆角内（RoundPanel 已无 Region 裁剪）
             };
 
+            // v1.5.85（用户：格子全部单独细分，R角跟随设置变化）：标题条 / 标准径 / 最小、最大钻孔径
+            // 全部改成独立圆角块，块间 3px 白缝，圆角随主题（直角 0 / 圆角 6）；原来那种方角 1px 黑框不再使用。
+            var headHost = new Panel { Dock = DockStyle.Top, Height = 33, BackColor = Theme.CardBg, Padding = new Padding(0, 0, 0, 3) };
+            var headBlock = new RoundPanel { Dock = DockStyle.Fill, Radius = -1, FillColor = Theme.Teal, BorderColor = Theme.Teal, Padding = new Padding(6, 0, 6, 0) };
             var head = new Label
             {
-                Dock = DockStyle.Top, Height = 30, Text = "推荐底孔（攻牙钻孔）",
+                Dock = DockStyle.Fill, Text = "推荐底孔（攻牙钻孔）",
                 TextAlign = ContentAlignment.MiddleCenter, Font = Theme.F(10.1f, FontStyle.Bold),
                 ForeColor = Color.White, BackColor = Theme.Teal
             };
-            var body = new Panel { Dock = DockStyle.Fill, BackColor = Theme.CardBg, Padding = new Padding(0, 6, 0, 0) };
+            headBlock.Controls.Add(head);
+            headHost.Controls.Add(headBlock);
 
-            // 标准径大数字（v1.5.2：1px 纯黑边框——黑底+1px Padding，内部浅青底）
-            // v1.5.37：面板总高只有 150，原「标准径 54 + 范围 54 + 脚注 64」必然溢出，
-            // 这里把两块压到 48/48 并取消脚注区，说明文字改到页面底部（字号不变）。
-            tapStd = new Panel { Dock = DockStyle.Top, Height = 48, BackColor = Theme.CardLine, Padding = new Padding(1) };
+            var body = new Panel { Dock = DockStyle.Fill, BackColor = Theme.CardBg, Padding = new Padding(0, 3, 0, 0) };
+
+            // 标准径块（浅青底 + 发丝边 + 圆角）
+            var stdHost = new Panel { Dock = DockStyle.Top, Height = 51, BackColor = Theme.CardBg, Padding = new Padding(0, 0, 0, 3) };
+            tapStd = new RoundPanel { Dock = DockStyle.Fill, Radius = -1, FillColor = Theme.TealLight, BorderColor = Theme.CardLine, Padding = new Padding(6, 2, 6, 2) };
             stdLab = new Label
             {
                 Dock = DockStyle.Top, Height = 16, Text = "标准径 · 推荐钻头",
@@ -416,20 +430,27 @@ namespace Toolbox
             };
             tapStd.Controls.Add(lblTapStd);
             tapStd.Controls.Add(stdLab);
+            stdHost.Controls.Add(tapStd);
 
-            // 钻孔径范围（两行；v1.5.2：1px 纯黑边框——黑底+1px Padding，内部白底）
-            tpRange = new Panel { Dock = DockStyle.Top, Height = 48, BackColor = Theme.CardLine, Padding = new Padding(1) };
-            var r1 = new Panel { Dock = DockStyle.Top, Height = 23, BackColor = Theme.CardBg };
-            lblMinLab = new Label { Text = "最小钻孔径", Dock = DockStyle.Left, Width = 82, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(9.2f), ForeColor = Theme.Sub, Padding = new Padding(8, 0, 0, 0) };
-            lblMinVal = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleRight, Font = Theme.F(10.8f, FontStyle.Bold), ForeColor = Theme.Ink, Padding = new Padding(0, 0, 8, 0), Text = "–" };
-            r1.Controls.Add(lblMinVal); r1.Controls.Add(lblMinLab);
-            var r2 = new Panel { Dock = DockStyle.Fill, BackColor = Theme.CardBg };
-            lblMaxLab = new Label { Text = "最大钻孔径", Dock = DockStyle.Left, Width = 82, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(9.2f), ForeColor = Theme.Sub, Padding = new Padding(8, 0, 0, 0) };
-            lblMaxVal = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleRight, Font = Theme.F(10.8f, FontStyle.Bold), ForeColor = Theme.Ink, Padding = new Padding(0, 0, 8, 0), Text = "–" };
-            var sep = new Panel { Dock = DockStyle.Top, Height = 1, BackColor = Theme.CellLine };
-            r2.Controls.Add(lblMaxVal); r2.Controls.Add(lblMaxLab); r2.Controls.Add(sep);
-            tpRange.Controls.Add(r2);
-            tpRange.Controls.Add(r1);
+            // 孔径范围：两块独立圆角块（最小 / 最大各一块，中间 3px 白缝），无范围时整体隐藏
+            tpRange = new Panel { Dock = DockStyle.Top, Height = 71, BackColor = Theme.CardBg };
+
+            var minHost = new Panel { Dock = DockStyle.Top, Height = 34, BackColor = Theme.CardBg, Padding = new Padding(0, 0, 0, 3) };
+            var minBlock = new RoundPanel { Dock = DockStyle.Fill, Radius = -1, FillColor = Theme.CardBg, BorderColor = Theme.CardLine, Padding = new Padding(6, 0, 6, 0) };
+            lblMinLab = new Label { Text = "最小钻孔径", Dock = DockStyle.Left, Width = 84, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(9.2f), ForeColor = Theme.Sub, BackColor = Theme.CardBg, Padding = new Padding(4, 0, 0, 0) };
+            lblMinVal = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleRight, Font = Theme.F(10.8f, FontStyle.Bold), ForeColor = Theme.Ink, BackColor = Theme.CardBg, Padding = new Padding(0, 0, 4, 0), Text = "–" };
+            minBlock.Controls.Add(lblMinVal); minBlock.Controls.Add(lblMinLab);
+            minHost.Controls.Add(minBlock);
+
+            var maxHost = new Panel { Dock = DockStyle.Top, Height = 34, BackColor = Theme.CardBg };
+            var maxBlock = new RoundPanel { Dock = DockStyle.Fill, Radius = -1, FillColor = Theme.CardBg, BorderColor = Theme.CardLine, Padding = new Padding(6, 0, 6, 0) };
+            lblMaxLab = new Label { Text = "最大钻孔径", Dock = DockStyle.Left, Width = 84, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(9.2f), ForeColor = Theme.Sub, BackColor = Theme.CardBg, Padding = new Padding(4, 0, 0, 0) };
+            lblMaxVal = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleRight, Font = Theme.F(10.8f, FontStyle.Bold), ForeColor = Theme.Ink, BackColor = Theme.CardBg, Padding = new Padding(0, 0, 4, 0), Text = "–" };
+            maxBlock.Controls.Add(lblMaxVal); maxBlock.Controls.Add(lblMaxLab);
+            maxHost.Controls.Add(maxBlock);
+
+            tpRange.Controls.Add(maxHost);
+            tpRange.Controls.Add(minHost);
 
             // 补充说明（无范围时显示）
             // v1.5.37（用户：文字异常遮盖）：说明区改成 Fill——只吃剩下的空间，写多少都不会压到别的块上
@@ -449,9 +470,9 @@ namespace Toolbox
             body.Controls.Add(tpExtra);
             body.Controls.Add(lblTapFoot);
             body.Controls.Add(tpRange);
-            body.Controls.Add(tapStd);
+            body.Controls.Add(stdHost);
             panel.Controls.Add(body);
-            panel.Controls.Add(head);
+            panel.Controls.Add(headHost);
             host.Controls.Add(panel);
         }
 
