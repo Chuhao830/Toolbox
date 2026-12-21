@@ -847,6 +847,16 @@ namespace Toolbox
                 else { bg = Theme.TealLight; bc = Theme.TealLl; _fg = Theme.TealDark; }
                 bs = 1;
             }
+            else if (StyleMode == 5)
+            {
+                // v1.5.87 计算器「数字键」：浅色白底细边；深色抬到表头档（#2D2D2D），
+                // 否则卡片底与键面同色，只剩一圈发丝边，键位分不出来
+                if (!Enabled) { bg = Theme.DisabledBg; bc = Theme.CardLine; _fg = Theme.Ink3; }
+                else if (_pressed) { bg = Theme.Teal; bc = Theme.TealDark; _fg = Color.White; }
+                else if (_hover) { bg = Theme.TealLight; bc = Theme.TealDark; _fg = Theme.TealDark; }
+                else { bg = Theme.Dark ? Theme.HeadBg : Theme.CardBg; bc = Theme.CardLine; _fg = Theme.Ink; }
+                bs = 1;
+            }
             else if (StyleMode == 4)
             {
                 // v1.5.87 计算器「功能键」（C / CE / ⌫ / ± / % / 记忆键）：浅灰面 + 细边 + 深墨字

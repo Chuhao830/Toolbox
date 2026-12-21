@@ -18,6 +18,7 @@
     <Compile Include="..\..\CAPToolbox\ToleranceEngine.cs" />
     <Compile Include="..\..\CAPToolbox\ThreadData.cs" />
     <Compile Include="..\..\CAPToolbox\MaterialData.cs" />
+    <Compile Include="..\..\CAPToolbox\CalcEngine.cs" />
     <Compile Include="Program.cs" />
   </ItemGroup>
 

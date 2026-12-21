@@ -19,16 +19,7 @@ namespace Toolbox
         private readonly List<double> _mem = new List<double>();
         private ContextMenuStrip _menuResult, _menuMem;
 
-        // ---- 运算状态（对齐 Win10 标准模式）----
-        private string _entry = "0";     // 正在输入的这串数字（保持原样，便于退格/补小数点）
-        private double _acc;             // 累积值（左操作数）
-        private char _op = '\0';         // 待执行运算符 + − × ÷
-        private bool _fresh = true;      // 下一个数字是否重新起数
-        private bool _repeat;            // 是否可重复上次 = 运算
-        private char _lastOp = '\0';
-        private double _lastOperand;
-        private string _expr = "";       // 显示区上行
-        private bool _err;               // 除零等错误态
+        private readonly CalcEngine _calc = new CalcEngine();
 
         public CalcTab()
         {
@@ -67,12 +58,20 @@ namespace Toolbox
             head.Controls.Add(ico); head.Controls.Add(title); head.Controls.Add(sub);
             head.Layout += (s2, e2) => { sub.Left = 38 + title.Width + 16; };
 
-            // ---- 主卡：显示区 / 记忆行 / 键盘，三行按比例分 ----
+            // ---- 主卡：计算器按列居中（限宽 620，不随窗口无限拉宽——4 列键拉太宽就不像计算器了）----
+            var body = new Panel { Dock = DockStyle.Fill, BackColor = Theme.PageBg };
             var card = new RoundPanel
             {
-                Dock = DockStyle.Fill, FillColor = Theme.CardBg, BorderColor = Theme.CardLine, Radius = -1,
+                FillColor = Theme.CardBg, BorderColor = Theme.CardLine, Radius = -1,
                 Padding = new Padding(14, 12, 14, 12)
             };
+            body.Controls.Add(card);
+            Action place = () =>
+            {
+                int w = Math.Min(620, body.ClientSize.Width);
+                card.Bounds = new Rectangle((body.ClientSize.Width - w) / 2, 0, w, body.ClientSize.Height);
+            };
+            body.Layout += (s3, e3) => place();
             var stack = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill, BackColor = Theme.CardBg,
@@ -121,39 +120,47 @@ namespace Toolbox
             pad.Controls.Add(Key("%", 4, Percent, 13f), 0, 0);
             pad.Controls.Add(Key("CE", 4, ClearEntry, 11.5f), 1, 0);
             pad.Controls.Add(Key("C", 4, ClearAll, 11.5f), 2, 0);
-            pad.Controls.Add(Key("⌫", 4, Backspace, 13f), 3, 0);
+            // 退格用自绘图标（微软雅黑里没有 ⌫ 字形，直接打字符会变成方块）
+            var bk = new RoundButton
+            {
+                Dock = DockStyle.Fill, StyleMode = 4, Margin = new Padding(5), TabStop = false,
+                Image = Glyph.Make(GlyphKind.Backspace, Theme.Ink, 20, 1.7f),
+                ImageAlign = ContentAlignment.MiddleCenter
+            };
+            bk.Click += (s, e) => Backspace();
+            pad.Controls.Add(bk, 3, 0);
             // 行 2：1/x x² √x ÷
             pad.Controls.Add(Key("1/x", 4, Reciprocal, 11.5f), 0, 1);
             pad.Controls.Add(Key("x²", 4, Square, 11.5f), 1, 1);
             pad.Controls.Add(Key("√x", 4, Sqrt, 11.5f), 2, 1);
             pad.Controls.Add(Key("÷", 3, () => PressOp('÷'), 16f), 3, 1);
             // 行 3：7 8 9 ×
-            pad.Controls.Add(Key("7", 2, () => Digit("7"), 15f), 0, 2);
-            pad.Controls.Add(Key("8", 2, () => Digit("8"), 15f), 1, 2);
-            pad.Controls.Add(Key("9", 2, () => Digit("9"), 15f), 2, 2);
+            pad.Controls.Add(Key("7", 5, () => Digit("7"), 15f), 0, 2);
+            pad.Controls.Add(Key("8", 5, () => Digit("8"), 15f), 1, 2);
+            pad.Controls.Add(Key("9", 5, () => Digit("9"), 15f), 2, 2);
             pad.Controls.Add(Key("×", 3, () => PressOp('×'), 16f), 3, 2);
             // 行 4：4 5 6 −
-            pad.Controls.Add(Key("4", 2, () => Digit("4"), 15f), 0, 3);
-            pad.Controls.Add(Key("5", 2, () => Digit("5"), 15f), 1, 3);
-            pad.Controls.Add(Key("6", 2, () => Digit("6"), 15f), 2, 3);
+            pad.Controls.Add(Key("4", 5, () => Digit("4"), 15f), 0, 3);
+            pad.Controls.Add(Key("5", 5, () => Digit("5"), 15f), 1, 3);
+            pad.Controls.Add(Key("6", 5, () => Digit("6"), 15f), 2, 3);
             pad.Controls.Add(Key("−", 3, () => PressOp('−'), 16f), 3, 3);
             // 行 5：1 2 3 +
-            pad.Controls.Add(Key("1", 2, () => Digit("1"), 15f), 0, 4);
-            pad.Controls.Add(Key("2", 2, () => Digit("2"), 15f), 1, 4);
-            pad.Controls.Add(Key("3", 2, () => Digit("3"), 15f), 2, 4);
+            pad.Controls.Add(Key("1", 5, () => Digit("1"), 15f), 0, 4);
+            pad.Controls.Add(Key("2", 5, () => Digit("2"), 15f), 1, 4);
+            pad.Controls.Add(Key("3", 5, () => Digit("3"), 15f), 2, 4);
             pad.Controls.Add(Key("+", 3, () => PressOp('+'), 16f), 3, 4);
             // 行 6：± 0 . =
-            pad.Controls.Add(Key("±", 2, Negate, 14f), 0, 5);
-            pad.Controls.Add(Key("0", 2, () => Digit("0"), 15f), 1, 5);
-            pad.Controls.Add(Key(".", 2, Dot, 15f), 2, 5);
+            pad.Controls.Add(Key("±", 4, Negate, 14f), 0, 5);
+            pad.Controls.Add(Key("0", 5, () => Digit("0"), 15f), 1, 5);
+            pad.Controls.Add(Key(".", 5, Dot, 15f), 2, 5);
             pad.Controls.Add(Key("=", 1, Equals, 16f), 3, 5);
 
             stack.Controls.Add(pad, 0, 2);
-            card.Controls.Add(stack);
 
-            wrap.Controls.Add(card);
+            wrap.Controls.Add(body);
             wrap.Controls.Add(head);
             Controls.Add(wrap);
+            place();
         }
 
         /// <summary>键帽：样式全部走 RoundButton 的 StyleMode（1=主题实底 / 2=卡片细边 / 3=浅青运算符 / 4=浅灰功能键）。</summary>
@@ -251,189 +258,26 @@ namespace Toolbox
             }
         }
 
-        // ===================== 数字与运算 =====================
-        private void Digit(string d)
-        {
-            if (_err) ClearAll();
-            if (_fresh || _entry == "0") { _entry = d; _fresh = false; }
-            else if (_entry.Length < 18) _entry += d;
-            RefreshDisplay();
-        }
-
-        private void Dot()
-        {
-            if (_err) ClearAll();
-            if (_fresh) { _entry = "0."; _fresh = false; }
-            else if (!_entry.Contains(".")) _entry += ".";
-            RefreshDisplay();
-        }
-
-        private void PressOp(char op)
-        {
-            if (_err) return;
-            double cur = CurrentValue();
-            if (_op != '\0' && !_fresh)
-            {
-                double r = Apply(_acc, cur, _op);
-                if (double.IsNaN(r)) { ShowError(); return; }
-                _acc = r;
-                _entry = N(_acc);
-            }
-            else if (_op == '\0')
-            {
-                _acc = cur;
-            }
-            _op = op;
-            _fresh = true;
-            _repeat = false;
-            _expr = N(_acc) + " " + Sym(_op);
-            RefreshDisplay();
-        }
-
-        private void Equals()
-        {
-            if (_err) return;
-            if (_op != '\0')
-            {
-                double rhs = _fresh ? _acc : CurrentValue();
-                double r = Apply(_acc, rhs, _op);
-                if (double.IsNaN(r)) { ShowError(); return; }
-                _expr = N(_acc) + " " + Sym(_op) + " " + N(rhs) + " =";
-                _lastOp = _op; _lastOperand = rhs; _repeat = true;
-                _acc = r;
-                _entry = N(r);
-                _op = '\0';
-                _fresh = true;
-                RefreshDisplay();
-                return;
-            }
-            // 连按 = ：重复上一次运算
-            if (_repeat && _lastOp != '\0')
-            {
-                double r = Apply(CurrentValue(), _lastOperand, _lastOp);
-                if (double.IsNaN(r)) { ShowError(); return; }
-                _expr = N(CurrentValue()) + " " + Sym(_lastOp) + " " + N(_lastOperand) + " =";
-                _acc = r;
-                _entry = N(r);
-                _fresh = true;
-                RefreshDisplay();
-            }
-        }
-
-        private void Percent()
-        {
-            if (_err) return;
-            double v = CurrentValue();
-            // Win10：加减时按「左操作数的百分比」，乘除时按「当前数 /100」
-            double r = (_op == '+' || _op == '−') ? _acc * v / 100.0 : v / 100.0;
-            _entry = N(r);
-            _fresh = true;
-            RefreshDisplay();
-        }
-
-        private void Negate()
-        {
-            if (_err) return;
-            if (_entry.StartsWith("−") || _entry.StartsWith("-")) _entry = _entry.Substring(1);
-            else if (_entry != "0") _entry = "−" + _entry.Replace("−", "").Replace("-", "");
-            _fresh = false;
-            RefreshDisplay();
-        }
-
-        private void Backspace()
-        {
-            if (_err) { ClearAll(); return; }
-            if (_fresh) return;
-            _entry = _entry.Length > 1 ? _entry.Substring(0, _entry.Length - 1) : "0";
-            if (_entry == "−" || _entry == "-") _entry = "0";
-            RefreshDisplay();
-        }
-
-        private void ClearEntry()
-        {
-            _err = false;
-            _entry = "0";
-            _fresh = true;
-            RefreshDisplay();
-        }
-
-        private void ClearAll()
-        {
-            _err = false;
-            _entry = "0";
-            _acc = 0;
-            _op = '\0';
-            _fresh = true;
-            _repeat = false;
-            _lastOp = '\0';
-            _lastOperand = 0;
-            _expr = "";
-            RefreshDisplay();
-        }
-
-        private void Reciprocal()
-        {
-            double v = CurrentValue();
-            if (v == 0) { ShowError("不能除以零"); return; }
-            _entry = N(1.0 / v);
-            _fresh = true;
-            _expr = "1/(" + N(v) + ")";
-            RefreshDisplay();
-        }
-
-        private void Square()
-        {
-            double v = CurrentValue();
-            _entry = N(v * v);
-            _fresh = true;
-            _expr = "sqr(" + N(v) + ")";
-            RefreshDisplay();
-        }
-
-        private void Sqrt()
-        {
-            double v = CurrentValue();
-            if (v < 0) { ShowError("负数不能开方"); return; }
-            _entry = N(Math.Sqrt(v));
-            _fresh = true;
-            _expr = "√(" + N(v) + ")";
-            RefreshDisplay();
-        }
+        // ===================== 数字与运算（全部委托 CalcEngine，UI 只刷新显示）=====================
+        private void Digit(string d) { _calc.Digit(d); RefreshDisplay(); }
+        private void Dot() { _calc.Dot(); RefreshDisplay(); }
+        private void PressOp(char op) { _calc.Op(op); RefreshDisplay(); }
+        private void Equals() { _calc.Equals(); RefreshDisplay(); }
+        private void Percent() { _calc.Percent(); RefreshDisplay(); }
+        private void Negate() { _calc.Negate(); RefreshDisplay(); }
+        private void Backspace() { _calc.Backspace(); RefreshDisplay(); }
+        private void ClearEntry() { _calc.ClearEntry(); RefreshDisplay(); }
+        private void ClearAll() { _calc.ClearAll(); RefreshDisplay(); }
+        private void Reciprocal() { _calc.Reciprocal(); RefreshDisplay(); }
+        private void Square() { _calc.Square(); RefreshDisplay(); }
+        private void Sqrt() { _calc.Sqrt(); RefreshDisplay(); }
 
         // ===================== 记忆 =====================
-        private void MemStore()
-        {
-            _mem.Add(CurrentValue());
-            RefreshDisplay();
-        }
-
-        private void MemRecall()
-        {
-            if (_mem.Count == 0) return;
-            _entry = N(_mem[_mem.Count - 1]);
-            _fresh = true;
-            RefreshDisplay();
-        }
-
-        private void MemAdd()
-        {
-            if (_mem.Count == 0) _mem.Add(0);
-            _mem[_mem.Count - 1] += CurrentValue();
-            RefreshDisplay();
-        }
-
-        private void MemSub()
-        {
-            if (_mem.Count == 0) _mem.Add(0);
-            _mem[_mem.Count - 1] -= CurrentValue();
-            RefreshDisplay();
-        }
-
-        private void MemClear()
-        {
-            _mem.Clear();
-            RefreshDisplay();
-        }
+        private void MemStore() { _calc.MemStore(); RefreshDisplay(); }
+        private void MemRecall() { _calc.MemRecall(); RefreshDisplay(); }
+        private void MemAdd() { _calc.MemAdd(); RefreshDisplay(); }
+        private void MemSub() { _calc.MemSub(); RefreshDisplay(); }
+        private void MemClear() { _calc.MemClear(); RefreshDisplay(); }
 
         /// <summary>M˅：列出已存记忆，可点击回填，或整体清除。</summary>
         private void MemDropDown()
@@ -444,18 +288,17 @@ namespace Toolbox
                 Font = Theme.F(10f), BackColor = Theme.CardBg, ForeColor = Theme.Ink,
                 ShowImageMargin = false, Padding = new Padding(2)
             };
-            if (_mem.Count == 0)
+            if (_calc.Memory.Count == 0)
             {
-                var none = new ToolStripMenuItem("（没有记忆值）") { Enabled = false, ForeColor = Theme.Ink3 };
-                m.Items.Add(none);
+                m.Items.Add(new ToolStripMenuItem("（没有记忆值）") { Enabled = false, ForeColor = Theme.Ink3 });
             }
             else
             {
-                for (int i = _mem.Count - 1; i >= 0; i--)
+                for (int i = _calc.Memory.Count - 1; i >= 0; i--)
                 {
-                    double v = _mem[i];
-                    var it = new ToolStripMenuItem(N(v)) { ForeColor = Theme.Ink };
-                    it.Click += (s, e) => { _entry = N(v); _fresh = true; RefreshDisplay(); };
+                    double v = _calc.Memory[i];
+                    var it = new ToolStripMenuItem(CalcEngine.N(v)) { ForeColor = Theme.Ink };
+                    it.Click += (s, e) => { _calc.MemPick(v); RefreshDisplay(); };
                     m.Items.Add(it);
                 }
                 m.Items.Add(new ToolStripSeparator());
@@ -467,65 +310,15 @@ namespace Toolbox
             m.Show(this, new Point(Width - 220, 170));
         }
 
-        // ===================== 计算与显示 =====================
-        private double CurrentValue()
-        {
-            string s = _entry.Replace("−", "-");
-            return double.TryParse(s, NumberStyles.Any, CultureInfo.InvariantCulture, out double v) ? v : 0;
-        }
-
-        private static double Apply(double a, double b, char op)
-        {
-            switch (op)
-            {
-                case '+': return a + b;
-                case '−': return a - b;
-                case '×': return a * b;
-                case '÷': return b == 0 ? double.NaN : a / b;
-            }
-            return b;
-        }
-
-        private static string Sym(char op) => op.ToString();
-
-        private void ShowError(string msg = "不能除以零")
-        {
-            _err = true;
-            _entry = "0";
-            _fresh = true;
-            _op = '\0';
-            _expr = msg;
-            RefreshDisplay();
-        }
-
+        // ===================== 显示 =====================
         private void RefreshDisplay()
         {
             if (_disp == null) return;
-            string val = _err ? "0" : Norm(_entry);
-            _disp.Expr = (_mem.Count > 0 ? "M　" : "") + _expr;
-            _disp.Value = val;
+            _disp.Expr = (_calc.Memory.Count > 0 ? "M　" : "") + _calc.Expr;
+            _disp.Value = CalcEngine.Norm(_calc.Entry, _calc.Error);
             _disp.Invalidate();
         }
 
-        /// <summary>输入串里的负号统一成排版减号 −，去掉多余前导 0 之后的空串。</summary>
-        private static string Norm(string s)
-        {
-            if (string.IsNullOrEmpty(s)) return "0";
-            return s.Replace("-", "−");
-        }
-
-        /// <summary>结果数字格式化：最多 12 位小数、去尾 0；极大/极小转科学计数。</summary>
-        internal static string N(double v)
-        {
-            if (double.IsNaN(v) || double.IsInfinity(v)) return "0";
-            if (Math.Abs(v) < 1e-12) v = 0;
-            double a = Math.Abs(v);
-            if (a != 0 && (a >= 1e15 || a < 1e-9))
-                return v.ToString("0.########E+0", CultureInfo.InvariantCulture).Replace("-", "−");
-            string s = v.ToString("0.############", CultureInfo.InvariantCulture);
-            if (s == "-0") s = "0";
-            return s.Replace("-", "−");
-        }
     }
 
     /// <summary>
@@ -576,12 +369,12 @@ namespace Toolbox
             }
 
             // 下行：结果（右对齐大字；超宽逐级缩字号，最小 15pt）
-            float size = 30f, avail = Width - padX * 2, baseTop = Height - 12f;
+            float size = 34f, avail = Width - padX * 2, baseTop = Height - 12f;
             Font fVal = null;
             SizeF sz = SizeF.Empty;
             try
             {
-                for (; size >= 15f; size -= 1f)
+                for (; size >= 16f; size -= 1f)
                 {
                     fVal?.Dispose();
                     fVal = new Font("Segoe UI", size, FontStyle.Bold, GraphicsUnit.Point);

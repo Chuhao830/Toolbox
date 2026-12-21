@@ -9,7 +9,7 @@ namespace Toolbox
     public enum GlyphKind
     {
         Bolt, Wrench, Cube, Copy, Warn, Bulb, Search, Folder, Gear,
-        External, Pencil, Database, Check, Info, Close, Minus, Plus, Tag, Chart, Grid, Coil, Theme, Calc
+        External, Pencil, Database, Check, Info, Close, Minus, Plus, Tag, Chart, Grid, Coil, Theme, Calc, Backspace
     }
 
     /// <summary>统一 24×24 线性图标（GDI+ 矢量绘制，颜色/尺寸参数化，无外部资源）。</summary>
@@ -101,7 +101,20 @@ namespace Toolbox
                 case GlyphKind.Coil: DrawCoil(g, pen); break;
                 case GlyphKind.Theme: DrawTheme(g, pen); break;
                 case GlyphKind.Calc: DrawCalc(g, pen, brush); break;
+                case GlyphKind.Backspace: DrawBackspace(g, pen); break;
             }
+        }
+
+        // 退格（v1.5.87 计算器用）：左尖三角 + 方框 + 中间小叉，24 网格内清晰
+        private static void DrawBackspace(Graphics g, Pen p)
+        {
+            g.DrawLines(p, new[]
+            {
+                new PointF(9.6f, 6.4f), new PointF(19.8f, 6.4f), new PointF(19.8f, 17.6f),
+                new PointF(9.6f, 17.6f), new PointF(4.2f, 12f), new PointF(9.6f, 6.4f)
+            });
+            g.DrawLine(p, 12.6f, 9.9f, 16.2f, 14.1f);
+            g.DrawLine(p, 16.2f, 9.9f, 12.6f, 14.1f);
         }
 
         // 计算器（v1.5.87）：机身圆角框 + 显示屏 + 3×2 按键点

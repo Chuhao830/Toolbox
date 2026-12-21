@@ -168,6 +168,55 @@ internal static class Regression
         double yuan = kg * 8.50;
         Eq("默认金额=67.2588 元", yuan, 67.2588, 1e-3);
 
+        // ---------------- 计算器内核（v1.5.87） ----------------
+        var c1 = new CalcEngine();
+        c1.Digit("1"); c1.Op('+'); c1.Digit("2"); c1.Op('+'); c1.Digit("3"); c1.Equals();
+        Check("calc 链式 1+2+3=6", CalcEngine.N(c1.Value) == "6", c1.Value.ToString());
+
+        var c2 = new CalcEngine();
+        c2.Digit("5"); c2.Op('+'); c2.Digit("3"); c2.Equals(); c2.Equals();
+        Check("calc 连按 = 重复运算 5+3==11", CalcEngine.N(c2.Value) == "11", c2.Value.ToString());
+
+        var c3 = new CalcEngine();
+        c3.Digit("5"); c3.Op('+'); c3.Equals();
+        Check("calc 缺省右操作数 5+=10", CalcEngine.N(c3.Value) == "10", c3.Value.ToString());
+
+        var c4 = new CalcEngine();
+        c4.Digit("1"); c4.Op('÷'); c4.Digit("0"); c4.Equals();
+        Check("calc 除零进错误态", c4.Error && c4.Entry == "0", c4.Entry);
+
+        var c5 = new CalcEngine();
+        c5.Digit("2"); c5.Op('×'); c5.Digit("3"); c5.Op('+'); c5.Digit("4"); c5.Equals();
+        Check("calc 逐次求值 2×3+4=10", CalcEngine.N(c5.Value) == "10", c5.Value.ToString());
+
+        var c6 = new CalcEngine();
+        c6.Digit("2"); c6.Digit("0"); c6.Digit("0"); c6.Op('+'); c6.Digit("1"); c6.Digit("0"); c6.Percent(); c6.Equals();
+        Check("calc 200+10%=220", CalcEngine.N(c6.Value) == "220", c6.Value.ToString());
+
+        var c7 = new CalcEngine();
+        c7.Digit("9"); c7.Digit("9"); c7.Digit("9"); c7.Backspace(); c7.Backspace();
+        Check("calc 退格 999→9", c7.Entry == "9", c7.Entry);
+
+        var c8 = new CalcEngine();
+        c8.Digit("5"); c8.Negate();
+        Check("calc 正负号 5→−5", c8.Entry == "−5", c8.Entry);
+
+        var c9 = new CalcEngine();
+        c9.Digit("5"); c9.MemStore(); c9.ClearAll(); c9.Digit("3"); c9.MemAdd(); c9.MemRecall();
+        Check("calc 记忆 5 MS +3 M+ → MR=8", CalcEngine.N(c9.Value) == "8", c9.Value.ToString());
+
+        var c10 = new CalcEngine();
+        c10.Digit("9"); c10.Sqrt(); c10.Reciprocal();
+        Check("calc √9 后取倒数 = 0.333333333333", CalcEngine.N(c10.Value) == "0.333333333333", c10.Value.ToString());
+
+        var c12 = new CalcEngine();
+        c12.Digit("4"); c12.Negate(); c12.Sqrt();
+        Check("calc −4 开方报错", c12.Error, c12.ErrorText);
+
+        Check("calc 格式化 1/3", CalcEngine.N(1.0 / 3.0) == "0.333333333333", CalcEngine.N(1.0 / 3.0));
+        Check("calc 格式化 −2.5 用排版减号", CalcEngine.N(-2.5) == "−2.5", CalcEngine.N(-2.5));
+        Check("calc 格式化 0", CalcEngine.N(0) == "0", CalcEngine.N(0));
+
         Console.WriteLine();
         Console.WriteLine($"===== RESULT: {_pass} passed, {_fail} failed =====");
         Environment.Exit(_fail == 0 ? 0 : 1);
