@@ -20,8 +20,9 @@ namespace Toolbox
         private TableLayoutPanel dimTlp;
         private Label[,] _dimCells;   // v1.5.2：尺寸表固定单元格缓存，切换规格只改 Text，避免 Clear/重建整块闪烁
         private Label lblNote, lblListFoot;
-        private Panel tapStd, tpRange, tpExtra;
-        private Label lblTapStd, lblTapInfo, lblTapFoot, lblMinVal, lblMaxVal, lblMinLab, lblMaxLab, stdLab;
+        private TapBlock tapStd, tapMin, tapMax;
+        private Panel tpRange, tpExtra;
+        private Label lblTapInfo, lblTapFoot;
         private TipBar _tip;
         private Panel pnlMain;
 
@@ -399,55 +400,34 @@ namespace Toolbox
                 Padding = new Padding(10)   // 子控件内缩到圆角内（RoundPanel 已无 Region 裁剪）
             };
 
-            // v1.5.85（用户：格子全部单独细分，R角跟随设置变化）：标题条 / 标准径 / 最小、最大钻孔径
-            // 全部改成独立圆角块，块间 3px 白缝，圆角随主题（直角 0 / 圆角 6）；原来那种方角 1px 黑框不再使用。
+            // v1.5.86（用户：边界缺失）：这四块原来都是「RoundPanel + 内部 Label」，Label 的矩形白底
+            // 会把块的 1px 上下边整条盖掉（竖向内边距为 0 时尤其明显）。现在改成 TapBlock 自绘文字、
+            // 块内不放任何子控件，四条边完整；颜色在 OnPaint 时现取 Theme，明暗切换不用重建。
             var headHost = new Panel { Dock = DockStyle.Top, Height = 33, BackColor = Theme.CardBg, Padding = new Padding(0, 0, 0, 3) };
-            var headBlock = new RoundPanel { Dock = DockStyle.Fill, Radius = -1, FillColor = Theme.Teal, BorderColor = Theme.Teal, Padding = new Padding(6, 0, 6, 0) };
-            var head = new Label
-            {
-                Dock = DockStyle.Fill, Text = "推荐底孔（攻牙钻孔）",
-                TextAlign = ContentAlignment.MiddleCenter, Font = Theme.F(10.1f, FontStyle.Bold),
-                ForeColor = Color.White, BackColor = Theme.Teal
-            };
-            headBlock.Controls.Add(head);
+            var headBlock = new TapBlock { Dock = DockStyle.Fill, Radius = -1, Style = TapBlock.Kind.Title, Big = "推荐底孔（攻牙钻孔）" };
             headHost.Controls.Add(headBlock);
 
             var body = new Panel { Dock = DockStyle.Fill, BackColor = Theme.CardBg, Padding = new Padding(0, 3, 0, 0) };
 
             // 标准径块（浅青底 + 发丝边 + 圆角）
             var stdHost = new Panel { Dock = DockStyle.Top, Height = 51, BackColor = Theme.CardBg, Padding = new Padding(0, 0, 0, 3) };
-            tapStd = new RoundPanel { Dock = DockStyle.Fill, Radius = -1, FillColor = Theme.TealLight, BorderColor = Theme.CardLine, Padding = new Padding(6, 2, 6, 2) };
-            stdLab = new Label
+            tapStd = new TapBlock
             {
-                Dock = DockStyle.Top, Height = 16, Text = "标准径 · 推荐钻头",
-                TextAlign = ContentAlignment.MiddleCenter, Font = Theme.F(8.6f, FontStyle.Bold),
-                ForeColor = Theme.TealDark, BackColor = Theme.TealLight
+                Dock = DockStyle.Fill, Radius = -1, Style = TapBlock.Kind.Std,
+                Small = "标准径 · 推荐钻头", Big = "–"
             };
-            lblTapStd = new Label
-            {
-                Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, BackColor = Theme.TealLight,
-                Font = new Font("Segoe UI", 18f, FontStyle.Bold, GraphicsUnit.Point), ForeColor = Theme.TealDark, Text = "–"
-            };
-            tapStd.Controls.Add(lblTapStd);
-            tapStd.Controls.Add(stdLab);
             stdHost.Controls.Add(tapStd);
 
             // 孔径范围：两块独立圆角块（最小 / 最大各一块，中间 3px 白缝），无范围时整体隐藏
             tpRange = new Panel { Dock = DockStyle.Top, Height = 71, BackColor = Theme.CardBg };
 
             var minHost = new Panel { Dock = DockStyle.Top, Height = 34, BackColor = Theme.CardBg, Padding = new Padding(0, 0, 0, 3) };
-            var minBlock = new RoundPanel { Dock = DockStyle.Fill, Radius = -1, FillColor = Theme.CardBg, BorderColor = Theme.CardLine, Padding = new Padding(6, 0, 6, 0) };
-            lblMinLab = new Label { Text = "最小钻孔径", Dock = DockStyle.Left, Width = 84, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(9.2f), ForeColor = Theme.Sub, BackColor = Theme.CardBg, Padding = new Padding(4, 0, 0, 0) };
-            lblMinVal = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleRight, Font = Theme.F(10.8f, FontStyle.Bold), ForeColor = Theme.Ink, BackColor = Theme.CardBg, Padding = new Padding(0, 0, 4, 0), Text = "–" };
-            minBlock.Controls.Add(lblMinVal); minBlock.Controls.Add(lblMinLab);
-            minHost.Controls.Add(minBlock);
+            tapMin = new TapBlock { Dock = DockStyle.Fill, Radius = -1, Style = TapBlock.Kind.Row, Left = "最小钻孔径", Right = "–" };
+            minHost.Controls.Add(tapMin);
 
             var maxHost = new Panel { Dock = DockStyle.Top, Height = 34, BackColor = Theme.CardBg };
-            var maxBlock = new RoundPanel { Dock = DockStyle.Fill, Radius = -1, FillColor = Theme.CardBg, BorderColor = Theme.CardLine, Padding = new Padding(6, 0, 6, 0) };
-            lblMaxLab = new Label { Text = "最大钻孔径", Dock = DockStyle.Left, Width = 84, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(9.2f), ForeColor = Theme.Sub, BackColor = Theme.CardBg, Padding = new Padding(4, 0, 0, 0) };
-            lblMaxVal = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleRight, Font = Theme.F(10.8f, FontStyle.Bold), ForeColor = Theme.Ink, BackColor = Theme.CardBg, Padding = new Padding(0, 0, 4, 0), Text = "–" };
-            maxBlock.Controls.Add(lblMaxVal); maxBlock.Controls.Add(lblMaxLab);
-            maxHost.Controls.Add(maxBlock);
+            tapMax = new TapBlock { Dock = DockStyle.Fill, Radius = -1, Style = TapBlock.Kind.Row, Left = "最大钻孔径", Right = "–" };
+            maxHost.Controls.Add(tapMax);
 
             tpRange.Controls.Add(maxHost);
             tpRange.Controls.Add(minHost);
@@ -479,21 +459,22 @@ namespace Toolbox
         private void FillTapPanel(ThreadSpec s)
         {
             double? std = s.DrillStd ?? s.TapDrill;
-            lblTapStd.Text = std.HasValue ? Fmt(std.Value) + " mm" : "–";
+            tapStd.Big = std.HasValue ? Fmt(std.Value) + " mm" : "–";
+            tapStd.Invalidate();
 
             // 锥管（PT/Rc、NPT）的 TapMin/TapMax 是「铰孔预钻 / 不铰孔标准钻」两种工艺径，
             // 并非普通攻牙表的 2 级牙孔径范围，标签必须区分，避免生产误用。
             bool taper = (s.TapGrade ?? "").Contains("NPT") || (s.TapGrade ?? "").Contains("PT")
                          || Regex.IsMatch(s.Designation ?? "", @"^(NPT|PT)\b", RegexOptions.IgnoreCase);
-            lblMinLab.Text = taper ? "铰孔预钻" : "最小钻孔径";
-            lblMaxLab.Text = taper ? "标准攻牙钻" : "最大钻孔径";
+            tapMin.Left = taper ? "铰孔预钻" : "最小钻孔径";
+            tapMax.Left = taper ? "标准攻牙钻" : "最大钻孔径";
 
             bool hasRange = s.TapMin.HasValue || s.TapMax.HasValue;
             tpRange.Visible = hasRange;
             if (hasRange)
             {
-                lblMinVal.Text = s.TapMin.HasValue ? Fmt(s.TapMin.Value) + " mm" : "–";
-                lblMaxVal.Text = s.TapMax.HasValue ? Fmt(s.TapMax.Value) + " mm" : "–";
+                tapMin.Right = s.TapMin.HasValue ? Fmt(s.TapMin.Value) + " mm" : "–";
+                tapMax.Right = s.TapMax.HasValue ? Fmt(s.TapMax.Value) + " mm" : "–";
             }
 
             // 补充说明：只要有 TapExtra（锥管/管螺纹工艺与口径说明）就展示并按宽度自适应高度；
@@ -501,8 +482,8 @@ namespace Toolbox
             // v1.5.37：面板总高仅 150，塞不下「标准径 + 范围 + 说明」三段；说明改为
             // ① 计算值规格 → 标准径标题就地替换为徽标；② 其余说明 → 页面底部「标准/说明」行。
             tpExtra.Visible = false;
-            if (stdLab != null)
-                stdLab.Text = (s.TapExtra ?? "").Contains("计算值") ? "计算值 · 75% 咬合率" : "标准径 · 推荐钻头";
+            tapStd.Small = (s.TapExtra ?? "").Contains("计算值") ? "计算值 · 75% 咬合率" : "标准径 · 推荐钻头";
+            tapMin.Invalidate(); tapMax.Invalidate();
 
             // 脚注按类别动态（修复普通 M 误显“锥管螺纹”）
             bool pipe = (s.Category ?? "").Contains("管") ||
@@ -583,7 +564,7 @@ namespace Toolbox
                 // v1.5.2：不再 Clear 单元格（缓存复用），仅清空文本，避免下次选中时表格空白
                 if (_dimCells != null)
                     foreach (var l in _dimCells) if (l != null) l.Text = "";
-                lblTapStd.Text = "–"; lblTapInfo.Text = "无匹配规格。";
+                tapStd.Big = "–"; tapStd.Invalidate(); lblTapInfo.Text = "无匹配规格。";
                 lblNote.Text = "无匹配规格。";
             }
         }
@@ -608,5 +589,65 @@ namespace Toolbox
 
         private static string V(double? v) => v.HasValue ? Fmt(v.Value) : "–";
         private static string Fmt(double v) => v.ToString("0.###", CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>
+    /// v1.5.86（用户：边界缺失）：推荐底孔卡里的独立圆角块——标题条 / 标准径 / 「说明 + 数值」一行。
+    /// 文字全部自绘，块内不放任何子控件：之前用 Label 时，Label 的矩形底会把块的 1px 上下边整条盖掉。
+    /// 颜色在 OnPaint 现取 Theme，明暗切换（Arous 式只换色）无需重建控件树。
+    /// </summary>
+    internal class TapBlock : RoundPanel
+    {
+        public enum Kind { Title, Std, Row }
+        public Kind Style = Kind.Row;
+        public string Small = "", Big = "", Left = "", Right = "";
+
+        private Font _fSmall, _fBigTitle, _fStdTop, _fLeft, _fRight;
+
+        public TapBlock()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
+                     ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            if (Style == Kind.Title) { FillColor = Theme.Teal; BorderColor = Theme.Teal; }
+            else if (Style == Kind.Std) { FillColor = Theme.TealLight; BorderColor = Theme.CardLine; }
+            else { FillColor = Theme.CardBg; BorderColor = Theme.CardLine; }
+
+            base.OnPaint(e);   // 圆角底 + 1px 发丝边（半径读全局令牌）
+
+            var g = e.Graphics;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+
+            if (_fSmall == null)
+            {
+                _fSmall = Theme.F(10.1f, FontStyle.Bold);   // 标题条
+                _fBigTitle = new Font("Segoe UI", 18f, FontStyle.Bold, GraphicsUnit.Point);
+                _fStdTop = Theme.F(8.6f, FontStyle.Bold);
+                _fLeft = Theme.F(9.2f);
+                _fRight = Theme.F(10.8f, FontStyle.Bold);
+            }
+
+            const TextFormatFlags Center = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix;
+            const TextFormatFlags LeftF = TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix;
+            const TextFormatFlags RightF = TextFormatFlags.Right | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix;
+
+            if (Style == Kind.Title)
+            {
+                TextRenderer.DrawText(g, Big ?? "", _fSmall, new Rectangle(8, 0, Width - 16, Height), Color.White, Center);
+                return;
+            }
+            if (Style == Kind.Std)
+            {
+                TextRenderer.DrawText(g, Small ?? "", _fStdTop, new Rectangle(8, 3, Width - 16, 15), Theme.TealDark, Center);
+                TextRenderer.DrawText(g, Big ?? "", _fBigTitle, new Rectangle(6, 17, Width - 12, Height - 19), Theme.TealDark, Center);
+                return;
+            }
+            TextRenderer.DrawText(g, Left ?? "", _fLeft, new Rectangle(10, 0, 84, Height), Theme.Sub, LeftF);
+            TextRenderer.DrawText(g, Right ?? "", _fRight, new Rectangle(90, 0, Width - 100, Height), Theme.Ink, RightF);
+        }
     }
 }
