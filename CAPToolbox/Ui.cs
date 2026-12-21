@@ -838,6 +838,24 @@ namespace Toolbox
                 bc = bg; bs = 0;
                 _fg = Enabled ? Color.White : Theme.Ink3;
             }
+            else if (StyleMode == 3)
+            {
+                // v1.5.87 计算器「运算符」键：浅青底 + 主题深青字，悬停加深一档，按下实底白字
+                if (!Enabled) { bg = Theme.DisabledBg; bc = Theme.CardLine; _fg = Theme.Ink3; }
+                else if (_pressed) { bg = Theme.Teal; bc = Theme.TealDark; _fg = Color.White; }
+                else if (_hover) { bg = Theme.TealLight; bc = Theme.TealDark; _fg = Theme.TealDark; }
+                else { bg = Theme.TealLight; bc = Theme.TealLl; _fg = Theme.TealDark; }
+                bs = 1;
+            }
+            else if (StyleMode == 4)
+            {
+                // v1.5.87 计算器「功能键」（C / CE / ⌫ / ± / % / 记忆键）：浅灰面 + 细边 + 深墨字
+                if (!Enabled) { bg = Theme.DisabledBg; bc = Theme.CardLine; _fg = Theme.Ink3; }
+                else if (_pressed) { bg = Theme.TealLight; bc = Theme.TealDark; _fg = Theme.TealDark; }
+                else if (_hover) { bg = Theme.HoverTint; bc = Theme.CardLineStrong; _fg = Theme.TealDark; }
+                else { bg = Theme.HeadBg; bc = Theme.CardLine; _fg = Theme.Ink; }
+                bs = 1;
+            }
             else if (StyleMode == 2)
             {
                 // 次要按钮（v1.5.26）：与卡片 / 未选中选项卡同一套「白底 + CardLine 发丝边 + Ink 深墨字」，

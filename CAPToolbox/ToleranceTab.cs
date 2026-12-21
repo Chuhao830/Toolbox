@@ -279,6 +279,8 @@ namespace Toolbox
             copyBtn.FlatAppearance.BorderSize = 1;
             copyBtn.Click += (s, e) => CopyLimit();
             _float.Controls.Add(copyBtn);
+            // v1.5.87：结果卡内右键出「复制」，与右上复制图标走同一条 CopyLimit
+            _float.ContextMenuStrip = MakeCopyMenu(CopyLimit);
             _float.Paint += FloatPaint;
             if (_map != null) _map.ReserveBottom = _float.Height + 12;   // 矩阵让出右下结果卡的位置，不再压住字母格
         }
@@ -401,6 +403,8 @@ namespace Toolbox
             _matrix = new FitMatrixBox { Dock = DockStyle.Fill };
             _matrix.Picked += (r, c) => MatrixPicked(r, c);
             _matrix.CopyRequested += CopyFit;
+            // v1.5.87：结果卡内右键出「复制」，与右上复制图标走同一条 CopyFit（用户要求两个入口功能一致）
+            _matrix.ContextMenuStrip = MakeCopyMenu(CopyFit);
             mainCard.Controls.Add(_matrix);
 
             // 选项卡：左侧「基孔/基轴 + 公称尺寸」，右侧「极限偏差/配合公差」视图切换
@@ -543,11 +547,34 @@ namespace Toolbox
             _float?.Invalidate();   // 结果卡改为自绘，文本更新后触发重绘
         }
 
+        /// <summary>
+        /// v1.5.87（用户：复制成能直接粘出去的尺寸标注）：只给「Φ公称 上偏差下偏差」，
+        /// 不带代号、不带「上偏差/下偏差」字样、不带依据，粘到图纸/文档里可直接用。
+        /// 例：Φ8 +0.001−0.005。复制图标与卡内右键「复制」共用本方法。
+        /// </summary>
+        // 工具条菜单：与全站一致的卡片底、细边、深墨字（不用系统菜单的灰色渐变）
+        private ContextMenuStrip MakeCopyMenu(Action act)
+        {
+            var m = new ContextMenuStrip
+            {
+                Font = Theme.F(10f),
+                BackColor = Theme.CardBg,
+                ForeColor = Theme.Ink,
+                ShowImageMargin = true,
+                Padding = new Padding(2)
+            };
+            var it = new ToolStripMenuItem("复制", Glyph.Make(GlyphKind.Copy, Theme.Ink2, 16, 1.7f));
+            it.ForeColor = Theme.Ink;
+            it.Click += (s, e) => act();
+            m.Items.Add(it);
+            return m;
+        }
+
         private void CopyLimit()
         {
             var b = Tol.CalcBand(_hole, _letter, _grade, _nominal);
             string s = b.Available
-                ? $"Φ{FmtNom(_nominal)} {b.Code}：上偏差 {FmtDevMm(b.Upper)}，下偏差 {FmtDevMm(b.Lower)}；最大 {Theme.FmtMm(b.Dmax)} mm，最小 {Theme.FmtMm(b.Dmin)} mm（依据 GB/T 1800.1-2020 / ISO 286-1）"
+                ? $"Φ{FmtNom(_nominal)} {FmtDevMm(b.Upper)}{FmtDevMm(b.Lower)}"
                 : $"Φ{FmtNom(_nominal)} {b.Code} 在该尺寸段标准未列。";
             Theme.CopyText(s, this);
         }
@@ -617,23 +644,27 @@ namespace Toolbox
             _tipFit.Invalidate();
         }
 
+        /// <summary>
+        /// v1.5.87（用户：配合这边不带 Φ、也不要代号）：公称 + 两个数值，小值在前。
+        /// 例：9 +0.013+0.037（屏上两个青色值，青 1 = 最大间隙 / 青 2 = 最小间隙）。
+        /// </summary>
         private void CopyFit()
         {
             double nom = _nominalField.Value;
             var row = FitRows[_fitRow];
             int hGrade = int.Parse(row.H.Substring(1), CultureInfo.InvariantCulture);
-            string hLetter, sLetter, holeCode, shaftCode;
-            if (_baseHole) { hLetter = "H"; sLetter = FitLetters[_fitCol]; holeCode = row.H; shaftCode = sLetter + row.G; }
-            else { hLetter = FitLetters[_fitCol].ToUpperInvariant(); sLetter = "h"; holeCode = hLetter + hGrade; shaftCode = "h" + row.G; }
+            string hLetter, sLetter;
+            if (_baseHole) { hLetter = "H"; sLetter = FitLetters[_fitCol]; }
+            else { hLetter = FitLetters[_fitCol].ToUpperInvariant(); sLetter = "h"; }
             var fr = Tol.CalcFit(hLetter, hGrade, sLetter, row.G, nom);
-            string s = $"Φ{FmtNom(nom)} {holeCode}/{shaftCode}（{fr.Kind}）：" +
-                $"孔 {holeCode} {FmtDevMm(fr.Hole.Upper)}/{FmtDevMm(fr.Hole.Lower)}，" +
-                $"轴 {shaftCode} {FmtDevMm(fr.Shaft.Upper)}/{FmtDevMm(fr.Shaft.Lower)}；" +
-                (fr.Kind == "间隙配合" ? $"最大间隙 {Mm(fr.MaxClear)}，最小间隙 {Mm(fr.MinClear)} mm"
-                : fr.Kind == "过盈配合" ? $"最大过盈 {Mm(fr.MaxInterf)}，最小过盈 {Mm(fr.MinInterf)} mm"
-                : $"最大间隙 {Mm(fr.MaxClear)}，最大过盈 {Mm(fr.MinInterf)} mm") +
-                "（依据 GB/T 1800.1-2020 / ISO 286-1）";
-            Theme.CopyText(s, this);
+
+            // 与右下结果卡两个青色数值同源：青 1 / 青 2
+            int c1, c2;
+            if (fr.Kind == "间隙配合") { c1 = fr.MaxClear; c2 = fr.MinClear; }
+            else if (fr.Kind == "过盈配合") { c1 = -fr.MaxInterf; c2 = -fr.MinInterf; }
+            else { c1 = fr.MaxClear; c2 = -fr.MaxInterf; }
+            int lo = Math.Min(c1, c2), hi = Math.Max(c1, c2);
+            Theme.CopyText($"{FmtNom(nom)} {FmtDevMm(lo)}{FmtDevMm(hi)}", this);
         }
 
         // ===================== 工具 =====================

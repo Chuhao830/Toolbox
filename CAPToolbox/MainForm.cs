@@ -76,7 +76,7 @@ namespace Toolbox
                 Sub = ""
             };
 
-            _pages = new UserControl[7];
+            _pages = new UserControl[8];
             _pageFactory = new Func<UserControl>[]
             {
                 () => new ToleranceTab(),
@@ -85,11 +85,12 @@ namespace Toolbox
                 () => new BoltTab(),      // v1.5.18：内六角螺栓规格表
                 () => new MassTab(),
                 () => new UnitTab(),      // v1.5.28：中英单位换算
+                () => new CalcTab(),      // v1.5.87：计算器（Win10 标准模式）
                 () => new SettingsTab()
             };
 
             // 标签条（4 张独立 Arous 卡片式 Tab，UIA 可逐页切换）
-            string[] names = { "公差查询", "螺纹查询", "钢丝螺套", "螺栓查询", "质量计算", "单位换算", "设置" };
+            string[] names = { "公差查询", "螺纹查询", "钢丝螺套", "螺栓查询", "质量计算", "单位换算", "计算器", "设置" };
             _tabStrip = new TabBar(names) { Dock = DockStyle.Top };
             _tabStrip.TabChanged += SelectTab;
 

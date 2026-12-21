@@ -197,6 +197,7 @@ jobs:
           $tabBolt = U 0x87BA,0x6813,0x67E5,0x8BE2   # v1.5.18 new tab
           $tabUnit = U 0x5355,0x4F4D,0x6362,0x7B97   # v1.5.28 new tab (unit conversion)
           $tabIns  = U 0x94A2,0x4E1D,0x87BA,0x5957   # v1.5.29 new tab (钢丝螺套)
+          $tabCalc = U 0x8BA1,0x7B97,0x5668            # v1.5.87 new tab (calculator)
           $tabSet  = U 0x8BBE,0x7F6E
           $tabFit  = U 0x914D,0x5408,0x516C,0x5DEE   # fit sub-page inside tolerance tab (ModeSwitch)
 
@@ -647,7 +648,7 @@ jobs:
               $pidSQ = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $p2.Id)
               $winSQ = $rootSQ.FindFirst([System.Windows.Automation.TreeScope]::Children, $pidSQ)
               if ($winSQ -ne $null) {
-                foreach ($pairSQ in @(@{ n = $tabThr; f = "sq_10_thread" }, @{ n = $tabMass; f = "sq_11_mass" }, @{ n = $tabIns; f = "sq_12_insert" })) {
+                foreach ($pairSQ in @(@{ n = $tabThr; f = "sq_10_thread" }, @{ n = $tabMass; f = "sq_11_mass" }, @{ n = $tabIns; f = "sq_12_insert" }, @{ n = $tabCalc; f = "sq_13_calc" })) {
                   $cSQ = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $pairSQ.n)
                   $elsSQ = $winSQ.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cSQ)
                   $elSQ = $null
@@ -686,7 +687,7 @@ jobs:
               $pidRT = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $p3.Id)
               $winRT = $rootRT.FindFirst([System.Windows.Automation.TreeScope]::Children, $pidRT)
               if ($winRT -ne $null) {
-                foreach ($pair in @(@{ n = $tabThr; f = "rd_10_thread" }, @{ n = $tabMass; f = "rd_11_mass" }, @{ n = $tabIns; f = "rd_12_insert" })) {
+                foreach ($pair in @(@{ n = $tabThr; f = "rd_10_thread" }, @{ n = $tabMass; f = "rd_11_mass" }, @{ n = $tabIns; f = "rd_12_insert" }, @{ n = $tabCalc; f = "rd_13_calc" })) {
                   try {
                     $condT = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $pair.n)
                     $elsT = $winRT.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condT)
@@ -1448,7 +1449,8 @@ jobs:
                   @{ n = $tabIns;  f = "dk_04_insert" },
                   @{ n = $tabUnit; f = "dk_05_unit" },
                   @{ n = $tabTol;  f = "dk_06_tolerance" },
-                  @{ n = $tabBolt; f = "dk_07_bolt" }
+                  @{ n = $tabBolt; f = "dk_07_bolt" },
+                  @{ n = $tabCalc; f = "dk_09_calc" }
                 )) {
                   try {
                     $cD2 = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $tD.n)

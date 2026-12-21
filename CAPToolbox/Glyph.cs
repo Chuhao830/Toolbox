@@ -9,7 +9,7 @@ namespace Toolbox
     public enum GlyphKind
     {
         Bolt, Wrench, Cube, Copy, Warn, Bulb, Search, Folder, Gear,
-        External, Pencil, Database, Check, Info, Close, Minus, Plus, Tag, Chart, Grid, Coil, Theme
+        External, Pencil, Database, Check, Info, Close, Minus, Plus, Tag, Chart, Grid, Coil, Theme, Calc
     }
 
     /// <summary>统一 24×24 线性图标（GDI+ 矢量绘制，颜色/尺寸参数化，无外部资源）。</summary>
@@ -100,7 +100,24 @@ namespace Toolbox
                 case GlyphKind.Grid: DrawGrid(g, pen); break;
                 case GlyphKind.Coil: DrawCoil(g, pen); break;
                 case GlyphKind.Theme: DrawTheme(g, pen); break;
+                case GlyphKind.Calc: DrawCalc(g, pen, brush); break;
             }
+        }
+
+        // 计算器（v1.5.87）：机身圆角框 + 显示屏 + 3×2 按键点
+        private static void DrawCalc(Graphics g, Pen p, Brush b)
+        {
+            using (var body = RoundedRect(new RectangleF(4.2f, 3.4f, 15.6f, 17.2f), 2.6f))
+                g.DrawPath(p, body);
+            // 显示屏
+            g.DrawLine(p, 7.2f, 7.6f, 16.8f, 7.6f);
+            // 按键点（3 列 × 2 行）
+            for (int r = 0; r < 2; r++)
+                for (int c = 0; c < 3; c++)
+                {
+                    float cx = 8.4f + c * 3.6f, cy = 12.4f + r * 4.2f;
+                    g.FillEllipse(b, cx - 1.05f, cy - 1.05f, 2.1f, 2.1f);
+                }
         }
 
         // 螺栓（垂直侧视，小尺寸清晰）：平顶六角头 + 螺杆 + 三条螺纹斜纹
