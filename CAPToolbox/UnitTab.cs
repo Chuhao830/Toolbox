@@ -183,7 +183,7 @@ namespace Toolbox
             };
             var sub = new Label
             {
-                Text = "公制 SI ↔ 英制 US / Imperial　·　左右两栏双向换算",
+                Text = "公制 ↔ 英制　·　左右两栏双向换算",
                 Left = 200, Top = 13, AutoSize = true, Font = Theme.F(10f), ForeColor = Theme.Sub
             };
             head.Controls.Add(ico); head.Controls.Add(title); head.Controls.Add(sub);

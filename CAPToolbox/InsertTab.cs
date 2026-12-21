@@ -56,7 +56,7 @@ namespace Toolbox
             };
             var sub = new Label
             {
-                Text = "STI 内螺纹 · 适用钻头 · 1D–3D 圈数", Left = 300, Top = 13, AutoSize = true,
+                Text = "内螺纹 · 适用钻头 · 1D–3D 圈数", Left = 300, Top = 13, AutoSize = true,
                 Font = Theme.F(10f), ForeColor = Theme.Sub
             };
 

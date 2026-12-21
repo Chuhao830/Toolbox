@@ -82,7 +82,7 @@ namespace Toolbox
             };
             var sub = new Label
             {
-                Text = "GB/T 70.1—2008 / DIN 912　·　单位 mm　·　共 19 种规格 M1.6 – M36",
+                Text = "单位 mm　·　共 19 种规格",
                 Left = 200, Top = 13, AutoSize = true, Font = Theme.F(10f), ForeColor = Theme.Sub
             };
             head.Controls.Add(ico); head.Controls.Add(title); head.Controls.Add(sub);

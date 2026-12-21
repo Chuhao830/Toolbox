@@ -209,25 +209,23 @@ namespace Toolbox
             var logo = new PictureBox { Left = 18, Top = 56, Width = 52, Height = 52, SizeMode = PictureBoxSizeMode.Zoom, Image = logoImg };
             aboutCard.Controls.Add(logo);
             string ver = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "1.2.1";
-            var aboutName = new Label { Left = 82, Top = 56, AutoSize = true, Font = Theme.F(13f, FontStyle.Bold), ForeColor = Theme.Ink, Text = "工具箱  v" + ver };
-            var aboutTech = new Label { Left = 82, Top = 84, AutoSize = true, Font = Theme.F(10f), ForeColor = Theme.TealDark, Text = "内部名称：Toolbox" };
-            var aboutDesc = new Label { Left = 18, Top = 118, Width = 384, Height = 38, AutoSize = false, Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right, Font = Theme.F(10f), ForeColor = Theme.Sub, Text = "参照 Toolbox 原版界面，补全螺纹底孔与材料数据。" };
+            var aboutName = new Label { Left = 82, Top = 71, AutoSize = true, Font = Theme.F(13f, FontStyle.Bold), ForeColor = Theme.Ink, Text = "工具箱  v" + ver };
             var basis = new Label
             {
-                Left = 18, Top = 156, Width = 384, Height = 84, AutoSize = false,
+                Left = 18, Top = 128, Width = 384, Height = 84, AutoSize = false,
                 Anchor = AnchorStyles.Left | AnchorStyles.Top | AnchorStyles.Right,
                 Font = Theme.F(10f), ForeColor = Theme.Sub,
                 Text = "数据依据：GB/T 1800.1-2020、GB/T 196/197、ISO 965、攻牙钻孔径对照表、GB/T 24425、ASME B1.1/B1.20.1；结果仅供工程参考。"
             };
-            var btnUpdate = new RoundButton { Text = "检查更新", Left = 18, Top = 250, Width = 110, Height = 32 };
+            var btnUpdate = new RoundButton { Text = "检查更新", Left = 18, Top = 226, Width = 110, Height = 32 };
             Theme.StyleButton(btnUpdate, false);
-            btnUpdate.Size = new Size(110, 30); btnUpdate.Top = 251;
+            btnUpdate.Size = new Size(110, 30); btnUpdate.Top = 226;
             btnUpdate.Click += (s, e) => MessageBox.Show("当前版本 v" + ver + " 已是最新。\r\n版本链：v1.0.1 → v1.1.1 → v1.2.1 → v1.3.1 → v1.4.1 → v1.5.1 → v1.5.2 → v1.5.3 → v1.5.4 → v1.5.5 → v1.5.6 → v1.5.7 → v1.5.8 → v1.5.9 → v1.5.10（按发布递增）。", "检查更新", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            var btnRepo = new RoundButton { Text = "GitHub 仓库 / Release", Left = 138, Top = 250, Width = 170, Height = 32 };
+            var btnRepo = new RoundButton { Text = "GitHub 仓库 / Release", Left = 138, Top = 226, Width = 170, Height = 32 };
             Theme.StyleButton(btnRepo, false);   // v1.5.26：与「检查更新」等按钮统一为白底发丝边（不再单独实底填充）
-            btnRepo.Size = new Size(170, 30); btnRepo.Top = 251;
+            btnRepo.Size = new Size(170, 30); btnRepo.Top = 226;
             btnRepo.Click += (s, e) => TryOpen(AppConfig.Current.RepoUrl);
-            aboutCard.Controls.Add(aboutName); aboutCard.Controls.Add(aboutTech); aboutCard.Controls.Add(aboutDesc);
+            aboutCard.Controls.Add(aboutName);
             aboutCard.Controls.Add(basis); aboutCard.Controls.Add(btnUpdate); aboutCard.Controls.Add(btnRepo);
 
             canvas.Controls.Add(leftCol);
@@ -247,7 +245,7 @@ namespace Toolbox
                 const int LeftH = TrayY + TrayH;                 // 284 + 122 = 406
                 const int DataH = 210;
                 const int AboutY = 226;
-                const int AboutH = 316;
+                const int AboutH = 292;   // v1.5.87：关于卡去掉「内部名称」「参照…」两行，卡高 316 → 292
                 const int RightH = AboutY + AboutH;              // 542
 
                 // v1.5.5：单列水平居中（原固定贴左 x=28，宽屏右侧空约 400px）；宽度上限放宽到 880 更舒展
