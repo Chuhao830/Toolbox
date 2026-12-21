@@ -156,6 +156,7 @@ namespace Toolbox
             pad.Controls.Add(Key("=", 1, Equals, 16f), 3, 5);
 
             stack.Controls.Add(pad, 0, 2);
+            card.Controls.Add(stack);
 
             wrap.Controls.Add(body);
             wrap.Controls.Add(head);
