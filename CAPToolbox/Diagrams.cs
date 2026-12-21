@@ -352,10 +352,27 @@ namespace Toolbox
             float scale = Math.Min(Width / 640f, Height / 470f);
             float ox = (Width - 640 * scale) / 2f;
             float oy = (Height - 470 * scale) / 2f;
+
+            // v1.5.83：六张图各画各的坐标，墨迹并不在设计坐标系正中。先把「墨迹外接框」量出来，
+            // 再把外接框中心对齐到画布中心，六张图才能都居中。
+            var off = MeasureInkOffset();
+            ox += off.X * scale;
+            oy += off.Y * scale;
+
             g.TranslateTransform(ox, oy);
             g.ScaleTransform(scale, scale);
             _txt = new TextLayer(g, scale, scale, ox, oy);   // 尺寸字母走 GDI 整数像素（清晰）
+            DrawAll(g);
+            _txt.Flush();
+            _txt = null;
+        }
 
+        // ---------- 通用：尺寸线与尺寸字母 ----------
+        private TextLayer _txt;
+
+        /// <summary>按当前形状/控件尺寸把整张图画一遍（不含平移缩放），供绘制与量墨迹复用。</summary>
+        private void DrawAll(Graphics g)
+        {
             using (var pen = new Pen(Theme.Ink, 2.2f))
             using (var penDim = new Pen(Theme.DeepInk, 1.3f))
             using (var penHide = new Pen(Theme.Ink3, 1.3f) { DashStyle = DashStyle.Custom, DashPattern = new float[] { 5f, 3f } })
@@ -373,12 +390,73 @@ namespace Toolbox
                     case 5: DrawTorus(g, pen, penDim, penHide, brush, fDim); break;
                 }
             }
-            _txt.Flush();
-            _txt = null;
         }
 
-        // ---------- 通用：尺寸线与尺寸字母 ----------
-        private TextLayer _txt;
+        private const int DWv = 640, DHv = 470;   // 设计坐标系（与绘制代码里的坐标一致）
+        private PointF _inkOff = PointF.Empty;
+        private int _inkShape = -1;
+        private Size _inkSize = Size.Empty;
+
+        /// <summary>量出墨迹外接框，返回「把外接框中心挪到画布中心」所需的平移量（设计坐标）。</summary>
+        private PointF MeasureInkOffset()
+        {
+            if (_inkShape == _shapeIdx && _inkSize == Size) return _inkOff;
+            _inkShape = _shapeIdx; _inkSize = Size;
+            _inkOff = PointF.Empty;
+            try
+            {
+                using (var bmp = new Bitmap(DWv, DHv, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
+                {
+                    using (var g = Graphics.FromImage(bmp))
+                    {
+                        g.SmoothingMode = SmoothingMode.AntiAlias;
+                        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+                        g.Clear(Theme.DiagramBg);
+                        var save = _txt;
+                        _txt = new TextLayer(g, 1f, 1f, 0f, 0f);
+                        DrawAll(g);
+                        _txt.Flush();
+                        _txt = save;
+                    }
+                    int minX = DWv, minY = DHv, maxX = -1, maxY = -1;
+                    var bg = Theme.DiagramBg.ToArgb() & 0x00FFFFFF;
+                    var rect = new Rectangle(0, 0, DWv, DHv);
+                    var data = bmp.LockBits(rect, System.Drawing.Imaging.ImageLockMode.ReadOnly,
+                        System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+                    try
+                    {
+                        int stride = data.Stride;
+                        var buf = new byte[stride * DHv];
+                        System.Runtime.InteropServices.Marshal.Copy(data.Scan0, buf, 0, buf.Length);
+                        for (int y = 0; y < DHv; y++)
+                        {
+                            int rowOff = y * stride;
+                            for (int x = 0; x < DWv; x++)
+                            {
+                                int o = rowOff + x * 4;
+                                int rgb = (buf[o] | (buf[o + 1] << 8) | (buf[o + 2] << 16)) & 0x00FFFFFF;
+                                if (rgb != bg)
+                                {
+                                    if (x < minX) minX = x;
+                                    if (x > maxX) maxX = x;
+                                    if (y < minY) minY = y;
+                                    if (y > maxY) maxY = y;
+                                }
+                            }
+                        }
+                    }
+                    finally { bmp.UnlockBits(data); }
+                    if (maxX >= minX && maxY >= minY)
+                    {
+                        float cx = (minX + maxX) / 2f, cy = (minY + maxY) / 2f;
+                        _inkOff = new PointF(DWv / 2f - cx, DHv / 2f - cy);
+                    }
+                }
+            }
+            catch { _inkOff = PointF.Empty; }
+            return _inkOff;
+        }
+
 
         // 带箭头的尺寸线（设计坐标）。标签角度为 0 时走 GDI 整数像素直绘（清晰），倾斜时才旋转位图。
         private void DimLine(Graphics g, Pen p, Brush b, Font f, PointF a, PointF c, string label, float angle = 0, PointF? labelPos = null)
