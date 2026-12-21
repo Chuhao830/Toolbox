@@ -358,5 +358,25 @@ namespace Toolbox
             if (v == 0) return "0";
             return (v > 0 ? "+" : "") + v.ToString(CultureInfo.InvariantCulture);
         }
+
+        // ===== v1.5.87：结果卡「复制成能直接粘出去的样子」（用户指定格式）=====
+
+        /// <summary>公称尺寸：最多 3 位小数、去尾 0。</summary>
+        public static string FmtNom(double v) => v.ToString("0.###", CultureInfo.InvariantCulture);
+
+        /// <summary>偏差（μm → mm）：+0.001 / −0.005 / 0，负号用排版减号。</summary>
+        public static string FmtDev(int um)
+        {
+            if (um == 0) return "0";
+            return (um > 0 ? "+" : "−") + (Math.Abs(um) / 1000.0).ToString("0.000", CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>极限偏差复制文本：Φ公称 上偏差下偏差（例：Φ8 +0.001−0.005）。</summary>
+        public static string CopyLimitText(double nominal, int upper, int lower)
+            => "Φ" + FmtNom(nominal) + " " + FmtDev(upper) + FmtDev(lower);
+
+        /// <summary>配合复制文本：公称 两个青色数值（不带 Φ、不带代号，小值在前。例：9 +0.013+0.037）。</summary>
+        public static string CopyFitText(double nominal, int c1, int c2)
+            => FmtNom(nominal) + " " + FmtDev(Math.Min(c1, c2)) + FmtDev(Math.Max(c1, c2));
     }
 }

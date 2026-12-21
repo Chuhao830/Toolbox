@@ -168,6 +168,12 @@ internal static class Regression
         double yuan = kg * 8.50;
         Eq("默认金额=67.2588 元", yuan, 67.2588, 1e-3);
 
+        // ---------------- 结果卡复制文本（v1.5.87，用户指定格式） ----------------
+        Check("copy 极限偏差 Φ8 +0.001−0.005", Tol.CopyLimitText(8, 1, -5) == "Φ8 +0.001−0.005", Tol.CopyLimitText(8, 1, -5));
+        Check("copy 极限偏差 Φ100 H7 +0.0350", Tol.CopyLimitText(100, 35, 0) == "Φ100 +0.0350", Tol.CopyLimitText(100, 35, 0));
+        Check("copy 配合 9 +0.013+0.037（小值在前）", Tol.CopyFitText(9, 37, 13) == "9 +0.013+0.037", Tol.CopyFitText(9, 9 + 37, 13));
+        Check("copy 配合过盈 −0.041−0.022", Tol.CopyFitText(9, -41, -22) == "9 −0.041−0.022", Tol.CopyFitText(9, -41, -22));
+
         // ---------------- 计算器内核（v1.5.87） ----------------
         var c1 = new CalcEngine();
         c1.Digit("1"); c1.Op('+'); c1.Digit("2"); c1.Op('+'); c1.Digit("3"); c1.Equals();

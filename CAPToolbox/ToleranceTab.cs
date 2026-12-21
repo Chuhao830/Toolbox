@@ -574,7 +574,7 @@ namespace Toolbox
         {
             var b = Tol.CalcBand(_hole, _letter, _grade, _nominal);
             string s = b.Available
-                ? $"Φ{FmtNom(_nominal)} {FmtDevMm(b.Upper)}{FmtDevMm(b.Lower)}"
+                ? Tol.CopyLimitText(_nominal, b.Upper, b.Lower)
                 : $"Φ{FmtNom(_nominal)} {b.Code} 在该尺寸段标准未列。";
             Theme.CopyText(s, this);
         }
@@ -663,8 +663,7 @@ namespace Toolbox
             if (fr.Kind == "间隙配合") { c1 = fr.MaxClear; c2 = fr.MinClear; }
             else if (fr.Kind == "过盈配合") { c1 = -fr.MaxInterf; c2 = -fr.MinInterf; }
             else { c1 = fr.MaxClear; c2 = -fr.MaxInterf; }
-            int lo = Math.Min(c1, c2), hi = Math.Max(c1, c2);
-            Theme.CopyText($"{FmtNom(nom)} {FmtDevMm(lo)}{FmtDevMm(hi)}", this);
+            Theme.CopyText(Tol.CopyFitText(nom, c1, c2), this);
         }
 
         // ===================== 工具 =====================

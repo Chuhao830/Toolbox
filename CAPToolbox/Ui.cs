@@ -52,6 +52,8 @@ namespace Toolbox
         public static Color CardLine => Dark ? C(0x37, 0x37, 0x37) : C(0xEC, 0xEC, 0xEC);
         public static Color CardLineStrong => Dark ? C(0x42, 0x42, 0x42) : C(0xD4, 0xD6, 0xDB);
         public static Color HeadBg => Dark ? C(0x2D, 0x2D, 0x2D) : C(0xF4, 0xF6, 0xF7);
+        /// <summary>v1.5.87 计算器数字键面：浅色白、深色 #333，比功能键（HeadBg #2D2D2D）再亮一档。</summary>
+        public static Color KeyFace => Dark ? C(0x33, 0x33, 0x33) : Color.White;
         public static Color ColHeadBg => Dark ? C(0x2D, 0x2D, 0x2D) : C(0xF7, 0xF8, 0xFA);
         public static Color AxisBg => Dark ? C(0x1D, 0x1E, 0x21) : C(0xFA, 0xFB, 0xFC);
         public static Color CellLine => Dark ? C(0x37, 0x37, 0x37) : C(0xE6, 0xE7, 0xEA);
@@ -854,7 +856,7 @@ namespace Toolbox
                 if (!Enabled) { bg = Theme.DisabledBg; bc = Theme.CardLine; _fg = Theme.Ink3; }
                 else if (_pressed) { bg = Theme.Teal; bc = Theme.TealDark; _fg = Color.White; }
                 else if (_hover) { bg = Theme.TealLight; bc = Theme.TealDark; _fg = Theme.TealDark; }
-                else { bg = Theme.Dark ? Theme.HeadBg : Theme.CardBg; bc = Theme.CardLine; _fg = Theme.Ink; }
+                else { bg = Theme.KeyFace; bc = Theme.CardLineStrong; _fg = Theme.Ink; }
                 bs = 1;
             }
             else if (StyleMode == 4)
