@@ -968,6 +968,10 @@ namespace Toolbox
             bool sel = (e.State & DrawItemState.Selected) != 0;
             using (var bg = new SolidBrush(sel ? Theme.TealLight : Theme.ResultBg))
                 e.Graphics.FillRectangle(bg, e.Bounds);
+            // 条目之间一条发丝分隔线，避免两行文字连成一片
+            if (e.Index < _histList.Items.Count - 1)
+                using (var pen = new Pen(Theme.ResultLine, 1f))
+                    e.Graphics.DrawLine(pen, e.Bounds.X + 8, e.Bounds.Bottom - 1, e.Bounds.Right - 8, e.Bounds.Bottom - 1);
             var g = e.Graphics;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
             var rExpr = new Rectangle(e.Bounds.X + 8, e.Bounds.Y + 4, e.Bounds.Width - 16, 18);
