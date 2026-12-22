@@ -89,7 +89,7 @@ namespace Toolbox
             _card = new RoundPanel
             {
                 FillColor = Theme.CardBg, BorderColor = Theme.CardLine, Radius = -1,
-                Padding = new Padding(14, 12, 14, 12)
+                Padding = new Padding(14, 12, 4, 12)   // v1.6.2：右内边距 14→4，历史栏细条贴边
             };
             _body.Controls.Add(_card);
             _body.Layout += (s3, e3) => PlaceCard();

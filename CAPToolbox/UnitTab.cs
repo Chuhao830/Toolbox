@@ -279,7 +279,7 @@ namespace Toolbox
             var card = new RoundPanel
             {
                 Dock = DockStyle.Fill, FillColor = Theme.CardBg, BorderColor = Theme.CardLine, Radius = -1,
-                Padding = new Padding(14, 12, 14, 12)
+                Padding = new Padding(14, 12, 4, 12)   // v1.6.2：右内边距 14→4，细条贴边（右留白 17→8）
             };
 
             var chipRow = new Panel { Dock = DockStyle.Top, BackColor = Theme.CardBg, Height = 40 };
@@ -287,7 +287,7 @@ namespace Toolbox
             _btnRate = new RoundButton
             {
                 Text = "刷新汇率", StyleMode = 2, Width = 84, Height = 28, Dock = DockStyle.Right,
-                Margin = new Padding(8, 4, 0, 4), TabStop = false, Font = Theme.F(9.5f), Visible = false
+                Margin = new Padding(8, 4, 8, 4), TabStop = false, Font = Theme.F(9.5f), Visible = false
             };
             _btnRate.Click += (s2, e2) => { CurrencyRates.RefreshAsync(); UpdateRateUi(); };
             _lblRate = new Label

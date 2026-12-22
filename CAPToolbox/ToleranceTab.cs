@@ -970,26 +970,45 @@ namespace Toolbox
             using (var b = new SolidBrush(Theme.Sub))
             using (var bb = new SolidBrush(Theme.ChipBlue))
             using (var bg = new SolidBrush(Theme.ChipGreen))
+            using (var bw = new SolidBrush(Theme.CardBg))
+            using (var pBlue = new Pen(Theme.ChipBlueLine, 1.5f))
+            using (var pGreen = new Pen(Theme.ChipGreenLine, 1.5f))
+            using (var pGray = new Pen(Theme.CardLineStrong, 1.5f))
             {
-                var s1 = "常用公差带"; var s2 = "优先选用公差带";
+                // v1.6.2（用户：预选统一加框显示、白格也要有标记）：图例跟着矩阵一起说「框」——
+                //   常用 = 蓝底+蓝框、优先选用 = 绿底+绿框、非预选 = 白底+灰框，三种状态都能对上号。
+                var items = new[]
+                {
+                    new { Txt = "常用公差带", Fill = bb, Pen = pBlue },
+                    new { Txt = "优先选用公差带", Fill = bg, Pen = pGreen },
+                    new { Txt = "非预选", Fill = bw, Pen = pGray },
+                };
                 // v1.5.15：按墨迹宽 + 4px 余量算，右端再留 4px，保证最后一个字（“带”）完整不被裁边
-                var w1 = (float)TextRenderer.MeasureText(g, s1, f, Size.Empty, TextFormatFlags.NoPadding).Width;
-                var w2 = (float)TextRenderer.MeasureText(g, s2, f, Size.Empty, TextFormatFlags.NoPadding).Width;
+                var ws = new float[items.Length];
+                float total = 0;
                 const float gap = 18, box = 14, ib = 6, rightPad = 4;
-                float total = box + ib + w1 + gap + box + ib + w2 + rightPad;
+                for (int i = 0; i < items.Length; i++)
+                {
+                    ws[i] = (float)TextRenderer.MeasureText(g, items[i].Txt, f, Size.Empty, TextFormatFlags.NoPadding).Width;
+                    total += box + ib + ws[i] + (i < items.Length - 1 ? gap : 0);
+                }
+                total += rightPad;
                 float x = (float)Math.Floor(Width - total);
                 // 整数落点 + 正方形（14×14）+ 半径 3：四边对称，不再一角色深一角发虚
                 float y = (float)Math.Floor((Height - box) / 2f);
                 // v1.5.17：半径不再写死 3，派生自 Theme.RadiusSmall（直角态 0 / 圆角态 3），
                 // 与其余控件同一套令牌，切直角界面时不会再残留一个圆角色块。
-                using (var lp = Glyph.RoundedRect(new RectangleF(x, y, box, box), Theme.RadiusSmall))
-                    g.FillPath(bb, lp);
                 var t = new TextLayer(g, 1f, 1f, 0f, 0f);
-                t.AddAt(s1, f, b.Col(), x + box + ib, y - 1);
-                x = (float)Math.Floor(x + box + ib + w1 + gap);
-                using (var lp2 = Glyph.RoundedRect(new RectangleF(x, y, box, box), Theme.RadiusSmall))
-                    g.FillPath(bg, lp2);
-                t.AddAt(s2, f, b.Col(), x + box + ib, y - 1);
+                for (int i = 0; i < items.Length; i++)
+                {
+                    using (var lp = Glyph.RoundedRect(new RectangleF(x, y, box, box), Theme.RadiusSmall))
+                    {
+                        g.FillPath(items[i].Fill, lp);
+                        g.DrawPath(items[i].Pen, lp);
+                    }
+                    t.AddAt(items[i].Txt, f, b.Col(), x + box + ib, y - 1);
+                    x = (float)Math.Floor(x + box + ib + ws[i] + gap);
+                }
                 t.Flush();
             }
         }
@@ -1130,7 +1149,11 @@ namespace Toolbox
 
             using (var f = new Font("Segoe UI", cellPx, FontStyle.Bold, GraphicsUnit.Pixel))   // v1.5.53：格子代号加粗
             using (var sfCell = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
-            using (var penBorder = new Pen(Theme.CardLine, 1f / scale))
+            // v1.6.2（用户：预选统一加框显示、白格也要有标记）：
+            //   绿底→深绿框 / 蓝底→深蓝框 / 白底→灰框，三种状态都靠「框」表达，白格不再是一片空白。
+            using (var penPlain = new Pen(Theme.CardLineStrong, 1.5f / scale))
+            using (var penBlueF = new Pen(Theme.ChipBlueLine, 1.5f / scale))
+            using (var penGreenF = new Pen(Theme.ChipGreenLine, 1.5f / scale))
             using (var penSel = new Pen(Theme.TealDark, 2.5f / scale))
             using (var bWhite = new SolidBrush(Theme.CardBg))
             using (var bBlue = new SolidBrush(Theme.ChipBlue))
@@ -1159,7 +1182,7 @@ namespace Toolbox
 
                         var path = RoundRect(rect, cellR);
                         g.FillPath(bg, path);
-                        g.DrawPath(penBorder, path);
+                        g.DrawPath(pref ? penGreenF : common ? penBlueF : penPlain, path);
                         // v1.5.36（用户：格子里字居中放大，还有空间）：按实测字高精确垂直居中
                         var szCode = g.MeasureString(code, f);
                         float cy2 = rect.Y + (rect.Height - szCode.Height) / 2f;
@@ -1356,7 +1379,9 @@ namespace Toolbox
             using (var bWhiteTxt = new SolidBrush(Color.White))
             using (var penCell = new Pen(Theme.CellLine, 1f / scale))
             using (var penZone = new Pen(Theme.CardLineStrong, 1.2f / scale))
-            using (var penPref = new Pen(Theme.ChipGreen, 1f / scale))
+            // v1.6.2：预选格统一「实底 + 深一档的框」，非预选白格加灰框，三态靠框都能分辨
+            using (var penPref = new Pen(Theme.ChipGreenLine, 1.5f / scale))
+            using (var penPlain = new Pen(Theme.CardLineStrong, 1.5f / scale))
             using (var penSel = new Pen(Theme.TealDark, 2.5f / scale))
             using (var penBar = new Pen(Theme.Ink3, 1f / scale))
             using (var penBarW = new Pen(Color.FromArgb(0xCC, 0xFF, 0xFF, 0xFF), 1f / scale))
@@ -1433,7 +1458,7 @@ namespace Toolbox
                         using (var cellPath = Glyph.RoundedRect(cell, Theme.RadiusSmall))
                         {
                             g.FillPath(pref ? bGreen : bWhite, cellPath);
-                            g.DrawPath(pref ? penPref : penCell, cellPath);
+                            g.DrawPath(pref ? penPref : penPlain, cellPath);
                         }
 
                         string topCode, botCode;

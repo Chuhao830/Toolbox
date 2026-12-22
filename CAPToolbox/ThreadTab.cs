@@ -109,7 +109,7 @@ namespace Toolbox
                 Dock = DockStyle.Right, Width = 300, Radius = -1,
                 FillColor = Theme.CardBg, BorderColor = Theme.CardLine,   // Arous 浅灰细边
                 Margin = new Padding(16, 0, 0, 0),
-                Padding = new Padding(10)   // 子控件内缩到圆角弧以内（RoundPanel 已无 Region 裁剪）
+                Padding = new Padding(10, 10, 4, 10)   // 子控件内缩到圆角弧以内；v1.6.2 右侧 10→4 让细条贴边
             };
 
             var searchBar = new Panel { Dock = DockStyle.Top, Height = 44, BackColor = Theme.CardBg, Padding = new Padding(0, 4, 0, 8) };

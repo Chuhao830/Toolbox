@@ -74,6 +74,11 @@ namespace Toolbox
         public static Color ChipBlue => Dark ? C(0x2C, 0x6E, 0x9E) : C(0x3B, 0x6F, 0xE0);
         public static Color ChipGreen => Dark ? C(0x1E, 0x80, 0x55) : C(0x2E, 0xAE, 0x6B);
 
+        // v1.6.2（用户：预选统一加框显示）——矩阵格子的「状态框」色：各自比实底深一档，
+        // 浅色底上能看出框、深色底上也不会糊成一片；非预选格用 CardLineStrong 画灰框。
+        public static Color ChipBlueLine => Dark ? C(0x1C, 0x4F, 0x74) : C(0x28, 0x4E, 0xAE);
+        public static Color ChipGreenLine => Dark ? C(0x12, 0x5C, 0x3D) : C(0x1C, 0x80, 0x4C);
+
         // 语义色 / 强调色上文字
         public static Color White => Color.White;
         public static Color OnAccent => Color.White;
@@ -123,6 +128,8 @@ namespace Toolbox
             new System.Collections.Generic.KeyValuePair<string, Func<Color>>("DisabledBg", () => DisabledBg),
             new System.Collections.Generic.KeyValuePair<string, Func<Color>>("ChipBlue", () => ChipBlue),
             new System.Collections.Generic.KeyValuePair<string, Func<Color>>("ChipGreen", () => ChipGreen),
+            new System.Collections.Generic.KeyValuePair<string, Func<Color>>("ChipBlueLine", () => ChipBlueLine),
+            new System.Collections.Generic.KeyValuePair<string, Func<Color>>("ChipGreenLine", () => ChipGreenLine),
             new System.Collections.Generic.KeyValuePair<string, Func<Color>>("Warn", () => Warn),
             new System.Collections.Generic.KeyValuePair<string, Func<Color>>("Red", () => Red),
             new System.Collections.Generic.KeyValuePair<string, Func<Color>>("UpBlue", () => UpBlue),

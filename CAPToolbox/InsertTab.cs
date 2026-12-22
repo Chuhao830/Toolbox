@@ -84,7 +84,7 @@ namespace Toolbox
             var card = new RoundPanel
             {
                 Dock = DockStyle.Fill, FillColor = Theme.CardBg, BorderColor = Theme.CardLine, Radius = -1,
-                Padding = new Padding(12, 10, 12, 10)
+                Padding = new Padding(12, 10, 4, 10)   // v1.6.2：右侧内边距 12→4，6px 细条贴到卡片边上（右留白 16→8）
             };
             // v1.5.85（用户：角要跟随主题变化）：原来这里还有一层 inner 灰框（普通 Panel，四角永远直角），
             // 在圆角模式下就是表格左下角那颗方角。删掉它，表格与「共 N 条」直接落在卡片内边距里，

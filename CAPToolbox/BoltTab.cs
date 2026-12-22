@@ -93,7 +93,7 @@ namespace Toolbox
             var card = new RoundPanel
             {
                 Dock = DockStyle.Fill, FillColor = Theme.CardBg, BorderColor = Theme.CardLine, Radius = -1,
-                Padding = new Padding(14, 12, 14, 12)
+                Padding = new Padding(14, 12, 4, 12)   // v1.6.2：右内边距 14→4，细条贴边（右留白 18→8）
             };
 
             var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Theme.CardBg };
