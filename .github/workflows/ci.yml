@@ -1368,6 +1368,20 @@ jobs:
                 [void](Shot-Tab $winT $limDev "u_19_legend_square")
                 $winT = Get-Win4
                 [void](Shot-Tab $winT $tabBolt "u_25_bolt_square")
+                # v1.6.3 补：直角界面下的悬停框必须是方角（半径跟随主题，不再永远是 R 角）
+                try {
+                  $winT = Get-Win4
+                  [void](Shot-Tab $winT $tabTol "u_65a_tol_square")
+                  Start-Sleep -Milliseconds 500
+                  $winT = Get-Win4
+                  [void](Shot-Tab $winT $tabFit "u_65b_fit_square")
+                  Start-Sleep -Milliseconds 700
+                  $wrS = $winT.Current.BoundingRectangle
+                  [W32.Win32Mouse]::SetCursorPos([int]($wrS.Left + 237), [int]($wrS.Top + 515)) | Out-Null
+                  Start-Sleep -Milliseconds 900
+                  Save-Shot2 $p4 "u_65_fit_hover_square"
+                  Write-Host "u: square-mode hover shot saved"
+                } catch { Write-Host ("u: square hover shot failed (non-blocking): " + $_) }
                 # 切回圆角界面 → 图例色块应回到 3px 圆角
                 $winT = Get-Win4
                 [void](Shot-Tab $winT $tabSet "u_18_settings_round_sel")
