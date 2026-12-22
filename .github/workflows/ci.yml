@@ -1284,6 +1284,22 @@ jobs:
                 Start-Sleep -Milliseconds 900
                 Save-Shot2 $p4 "u_59_fit_clean"
                 Write-Host "u: fit page cleaned (modal closed)"
+                # 同页切到「极限偏差」错落矩阵，补一张白格悬停（BandMapBox 与配合矩阵是两套控件）
+                $limDevX = U 0x6781,0x9650,0x504F,0x5DEE
+                [void](Shot-Tab $winF $limDevX "u_63a_band_page")
+                Start-Sleep -Milliseconds 800
+                [W32.Win32Mouse]::SetCursorPos([int]($wrH.Left + 233), [int]($wrH.Top + 377)) | Out-Null
+                Start-Sleep -Milliseconds 800
+                Save-Shot2 $p4 "u_63_band_hover_white"
+                Write-Host "u: band hover white saved"
+                [W32.Win32Mouse]::SetCursorPos([int]($wrH.Left + 1150), [int]($wrH.Top + 700)) | Out-Null
+                Start-Sleep -Milliseconds 700
+                Save-Shot2 $p4 "u_64_band_hover_away"
+                Write-Host "u: band hover away saved"
+                # 回到配合公差页继续原来的悬停三连拍
+                $fitX = U 0x914D,0x5408,0x516C,0x5DEE
+                [void](Shot-Tab $winF $fitX "u_64a_back_fit")
+                Start-Sleep -Milliseconds 800
                 # 非预选白格（H9/c9）
                 [W32.Win32Mouse]::SetCursorPos([int]($wrH.Left + 237), [int]($wrH.Top + 515)) | Out-Null
                 Start-Sleep -Milliseconds 700
