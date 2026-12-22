@@ -513,7 +513,7 @@ namespace Toolbox
                 }
                 ct.DebugToggleHistory(false);
 
-                // 再补一张：单位换算 → 货币（核对汇率时间与刷新按钮）
+                // 再补两张：单位换算 → 货币（对汇率时间与刷新按钮）；滚到最后一屏（核对 30 项能下拉 + 细条显形）
                 SelectTab(5);
                 Application.DoEvents();
                 var ut = _pages != null && _pages.Length > 5 ? _pages[5] as UnitTab : null;
@@ -528,8 +528,17 @@ namespace Toolbox
                         DrawToBitmap(bmpU, new Rectangle(0, 0, Width, Height));
                         bmpU.Save(System.IO.Path.Combine(dir, "unit_currency.png"), System.Drawing.Imaging.ImageFormat.Png);
                     }
+                    ut.DebugScrollToEnd();
+                    Application.DoEvents();
+                    Update();
+                    Application.DoEvents();
+                    using (var bmpE = new Bitmap(Width, Height))
+                    {
+                        DrawToBitmap(bmpE, new Rectangle(0, 0, Width, Height));
+                        bmpE.Save(System.IO.Path.Combine(dir, "unit_currency_end.png"), System.Drawing.Imaging.ImageFormat.Png);
+                    }
                 }
-                DiagLog.Write("calc 截图：6 张已保存到 " + dir);
+                DiagLog.Write("calc 截图：7 张已保存到 " + dir);
             }
             catch (Exception ex) { DiagLog.Write("calc 截图失败: " + ex.Message); }
         }

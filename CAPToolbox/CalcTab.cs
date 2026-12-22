@@ -28,7 +28,7 @@ namespace Toolbox
 
         private TableLayoutPanel _outer;
         private Panel _histHost;
-        private ListBox _histList;
+        private SmoothList _histList;
         private Label _histEmpty;
         private RoundButton _histBtn;
         private bool _histOpen;
@@ -43,7 +43,9 @@ namespace Toolbox
             "程序员型　·　HEX / DEC / OCT / BIN　·　位运算",
             "日期计算　·　两个日期之差　·　日期加减"
         };
-        private static readonly int[] ModeWidth = { 620, 660, 660, 720 };
+        // v1.6.1（用户：切换模式时框起的位置大小不要变化）：四种模式共用同一卡片宽度（按最宽的日期页取 720）。
+        // 键位都是百分比列，只换内容不换框，切换时卡片像素级不动。
+        private const int CardW = 720;
 
         public CalcTab()
         {
@@ -158,7 +160,7 @@ namespace Toolbox
         private void PlaceCard()
         {
             if (_body == null || _card == null) return;
-            int w = Math.Min(ModeWidth[_mode] + (_histOpen ? HistWidth : 0), _body.ClientSize.Width);
+            int w = Math.Min(CardW + (_histOpen ? HistWidth : 0), _body.ClientSize.Width);
             _card.Bounds = new Rectangle((_body.ClientSize.Width - w) / 2, 0, w, _body.ClientSize.Height);
         }
 
@@ -200,6 +202,8 @@ namespace Toolbox
             CalcHistory.Add("2+3×4", "14");
             CalcHistory.Add("(1+2)×3", "9");
             CalcHistory.Add("sin30", "0.5");
+            // 多塞几条：让列表超出一屏，截图才能核对右侧细条（v1.6.1）
+            for (int i = 0; i < 12; i++) CalcHistory.Add("125 × " + (i + 3), (125 * (i + 3)).ToString(CultureInfo.InvariantCulture));
             RefreshHistory();
         }
 
@@ -885,15 +889,15 @@ namespace Toolbox
             };
             var divider = new Panel { Dock = DockStyle.Left, Width = 1, BackColor = Theme.CardLine, Margin = new Padding(0) };
 
-            _histList = new ListBox
+            // v1.6.1（用户：历史栏的灰色方角滚动条要跟全站统一）：原生 ListBox 的系统滚动条改不掉，
+            // 换成项目里既有的自绘平滑列表（右侧自带 6px 淡入淡出细条，钢丝螺套页规格列表同款）。
+            _histList = new SmoothList
             {
-                Dock = DockStyle.Fill, BorderStyle = BorderStyle.None, DrawMode = DrawMode.OwnerDrawFixed,
-                ItemHeight = 44, IntegralHeight = false, BackColor = Theme.ResultBg, ForeColor = Theme.Ink,
-                Font = Theme.F(9.5f), Margin = new Padding(0)
+                Dock = DockStyle.Fill, RowH = 46, Margin = new Padding(0), BackColor = Theme.ResultBg
             };
-            _histList.DrawItem += HistDraw;
+            _histList.RowPaint = HistRowPaint;
             _histList.Click += (s, e) => HistPick(false);
-            _histList.DoubleClick += (s, e) => HistPick(true);
+            _histList.MouseDoubleClick += (s, e) => HistPick(true);   // 用 MouseDoubleClick：自绘控件不保证 StandardDoubleClick
 
             _histEmpty = new Label
             {
@@ -909,6 +913,7 @@ namespace Toolbox
             };
             box.Controls.Add(_histList);
             box.Controls.Add(_histEmpty);
+            box.Controls.SetChildIndex(_histEmpty, 0);   // 空态提示压在列表之上，否则永远看不见
 
             var head = new Panel { Dock = DockStyle.Top, Height = 36, BackColor = Theme.CardBg };
             var title = new Label
@@ -950,37 +955,35 @@ namespace Toolbox
         private void RefreshHistory()
         {
             if (_histList == null) return;
-            _histList.BeginUpdate();
-            try
-            {
-                _histList.Items.Clear();
-                foreach (var it in CalcHistory.All) _histList.Items.Add(it);
-            }
-            finally { _histList.EndUpdate(); }
-            if (_histEmpty != null) _histEmpty.Visible = _histList.Items.Count == 0;
+            var all = CalcHistory.All;
+            _histList.Items.Clear();
+            for (int i = 0; i < all.Count; i++) _histList.Items.Add(all[i].Expr ?? "");
+            _histList.SelectedIndex = -1;
+            _histList.ScrollTop();
+            _histList.FlashBar();   // 内容变化时让细条显形一下，避免「有滚动却看不见条」
+            _histList.Invalidate();
+            if (_histEmpty != null) _histEmpty.Visible = all.Count == 0;
         }
 
-        private void HistDraw(object sender, DrawItemEventArgs e)
+        /// <summary>历史行自绘：表达式小字 + 结果加粗右对齐 + 条目间发丝线（原 ListBox.DrawItem 的同一套排版）。</summary>
+        private void HistRowPaint(int index, Graphics g, Rectangle bounds, bool selected, bool hover)
         {
-            if (e.Index < 0 || e.Index >= _histList.Items.Count) return;
-            var it = _histList.Items[e.Index] as CalcHistory.Item;
-            if (it == null) return;
-            bool sel = (e.State & DrawItemState.Selected) != 0;
-            using (var bg = new SolidBrush(sel ? Theme.TealLight : Theme.ResultBg))
-                e.Graphics.FillRectangle(bg, e.Bounds);
-            // 条目之间一条发丝分隔线，避免两行文字连成一片
-            if (e.Index < _histList.Items.Count - 1)
+            var all = CalcHistory.All;
+            if (index < 0 || index >= all.Count) return;
+            var it = all[index];
+            using (var bg = new SolidBrush(selected ? Theme.TealLight : (hover ? Theme.HoverTint : Theme.ResultBg)))
+                g.FillRectangle(bg, bounds);
+            if (index < all.Count - 1)
                 using (var pen = new Pen(Theme.ResultLine, 1f))
-                    e.Graphics.DrawLine(pen, e.Bounds.X + 8, e.Bounds.Bottom - 1, e.Bounds.Right - 8, e.Bounds.Bottom - 1);
-            var g = e.Graphics;
+                    g.DrawLine(pen, bounds.X + 8, bounds.Bottom - 1, bounds.Right - 8, bounds.Bottom - 1);
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
-            var rExpr = new Rectangle(e.Bounds.X + 8, e.Bounds.Y + 4, e.Bounds.Width - 16, 18);
-            var rVal = new Rectangle(e.Bounds.X + 8, e.Bounds.Y + 21, e.Bounds.Width - 16, 20);
+            var rExpr = new Rectangle(bounds.X + 8, bounds.Y + 4, Math.Max(8, bounds.Width - 16), 18);
+            var rVal = new Rectangle(bounds.X + 8, bounds.Y + 21, Math.Max(8, bounds.Width - 16), 20);
             using (var f1 = Theme.F(9f))
             using (var b1 = new SolidBrush(Theme.Ink3))
                 g.DrawString(it.Expr, f1, b1, rExpr);
             using (var f2 = new Font("Segoe UI", 11.5f, FontStyle.Bold, GraphicsUnit.Point))
-            using (var b2 = new SolidBrush(sel ? Theme.TealDark : Theme.Ink))
+            using (var b2 = new SolidBrush(selected ? Theme.TealDark : Theme.Ink))
             using (var fmt = new StringFormat { Alignment = StringAlignment.Far, FormatFlags = StringFormatFlags.NoWrap })
                 g.DrawString(it.Value, f2, b2, rVal, fmt);
         }
@@ -988,9 +991,11 @@ namespace Toolbox
         /// <summary>点历史条目：把该结果放回输入位；双击同时复制到剪贴板。</summary>
         private void HistPick(bool copy)
         {
-            if (_histList == null || _histList.SelectedItem == null) return;
-            var it = _histList.SelectedItem as CalcHistory.Item;
-            if (it == null) return;
+            if (_histList == null) return;
+            int idx = _histList.SelectedIndex;
+            var all = CalcHistory.All;
+            if (idx < 0 || idx >= all.Count) return;
+            var it = all[idx];
             if (copy) Theme.CopyText(it.Value, this);
             ApplyHistoryValue(it.Value);
         }

@@ -165,16 +165,13 @@ namespace Toolbox
             var rightCol = new Panel { Left = 664, Top = 82, Width = 420, Height = 560, BackColor = Theme.PageBg };
             var dataCard = MakeCard(rightCol, 0, 0, 420, 210, "数据与便携", "拷贝整个文件夹即可迁移，不写系统盘、不写注册表。", GlyphKind.Folder);
 
-            AddDataRow(dataCard, 18, 62, "数据目录", ".\\data\\", "材料库、自定义密度、螺纹数据", "打开文件夹", () =>
+            // v1.6.1：单文件版不再在 exe 旁生成 data，运行时文件统一在 %LocalAppData%\Toolbox
+            AddDataRow(dataCard, 18, 62, "数据目录",
+                AppConfig.IsSingleFile ? "%LocalAppData%\\Toolbox" : ".\\data\\",
+                "配置、计算器历史、汇率缓存（单文件版不写 exe 目录）", "打开文件夹", () =>
             {
-                if (AppConfig.IsSingleFile)
-                {
-                    MessageBox.Show("单文件版不生成 data 目录（材料库等内置在 exe 里）。\r\n设置与偏好保存在 %LocalAppData%\\Toolbox\\config.json，下次启动继续有效。\r\n如需程序同级的便携数据目录，请使用「免解压便携版」。",
-                        "数据目录", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    return;
-                }
-                AppConfig.EnsureDataDir();
-                TryOpen(AppConfig.DataDir);
+                AppConfig.EnsureStoreDir();
+                TryOpen(AppConfig.StoreDir);
             });
             AddDataRow(dataCard, 18, 128, "配置文件",
                 AppConfig.IsSingleFile ? "%LocalAppData%\\Toolbox\\config.json" : ".\\config.json",

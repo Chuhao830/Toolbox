@@ -24,6 +24,8 @@ namespace Toolbox
             {
                 AppConfig.Load();
                 AppConfig.EnsureDataDir();
+                AppConfig.EnsureStoreDir();   // v1.6.1：单文件版落到 %LocalAppData%\Toolbox，exe 目录保持干净
+                AppConfig.MigrateLegacyDataDir();
                 // v1.5.62：先定明暗（system 时读系统设置），再算主题色——深色下主题色要往亮派生
                 if ((Safe(() => Environment.GetEnvironmentVariable("TOOLBOX_SHOT_DARK")) ?? "") == "1")
                     AppConfig.Current.ColorMode = "dark";   // CI 截图钩子：强制深色取证

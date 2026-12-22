@@ -81,7 +81,70 @@ namespace Toolbox
                 return Path.Combine(ExeDir, "config.json");
             }
         }
+        /// <summary>便携版的数据目录（exe 同级 data）；单文件版不允许使用，只能走 StoreDir。</summary>
         public static string DataDir => Path.Combine(ExeDir, "data");
+
+        /// <summary>
+        /// v1.6.1（用户：单文件 exe 同目录冒出了以前没有的 data 文件夹）：
+        /// 运行时持久化（计算器历史、汇率缓存）统一走这里 ——
+        /// 便携版 = exe 同级 data（绿色便携）；
+        /// 单文件版 = %LocalAppData%\Toolbox（与 config.json 同处，绝不写 exe 目录）。
+        /// </summary>
+        public static string StoreDir
+        {
+            get
+            {
+                if (!IsSingleFile) return DataDir;
+                try
+                {
+                    return Path.Combine(
+                        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Toolbox");
+                }
+                catch { return Path.Combine(Path.GetTempPath(), "Toolbox"); }
+            }
+        }
+
+        /// <summary>建好持久化目录（单文件版建在 %LocalAppData%\Toolbox，不碰 exe 目录）。</summary>
+        public static void EnsureStoreDir()
+        {
+            try { Directory.CreateDirectory(StoreDir); } catch { }
+        }
+
+        /// <summary>
+        /// v1.6.1：把 v1.6.0 误建在 exe 同级 data 里的运行时文件搬到 %LocalAppData%\Toolbox，
+        /// 搬空后删掉空目录，恢复单文件版“exe 目录零写入”的约定。便携版不动。
+        /// </summary>
+        public static void MigrateLegacyDataDir()
+        {
+            if (!IsSingleFile) return;
+            try
+            {
+                string legacy = DataDir;
+                if (!Directory.Exists(legacy)) return;
+                string store = StoreDir;
+                Directory.CreateDirectory(store);
+                string[] names = { "calc_history.txt", "rates.json" };
+                foreach (var n in names)
+                {
+                    try
+                    {
+                        string src = Path.Combine(legacy, n);
+                        if (!File.Exists(src)) continue;
+                        string dst = Path.Combine(store, n);
+                        if (File.Exists(dst)) { File.Delete(src); continue; }   // 新位置已有：删旧留新
+                        File.Move(src, dst);
+                    }
+                    catch { }
+                }
+                // 只剩空目录（或已无文件）时删除；用户自己放进去的东西一律不碰
+                try
+                {
+                    if (Directory.GetFileSystemEntries(legacy).Length == 0) Directory.Delete(legacy);
+                }
+                catch { }
+            }
+            catch { }
+        }
 
         public static AppConfig Current { get; set; } = new AppConfig();
 

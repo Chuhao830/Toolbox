@@ -250,6 +250,14 @@ namespace Toolbox
             Invalidate();
         }
 
+        /// <summary>让细条显形一小会儿（内容变化 / CI 截图取证用）。</summary>
+        public void FlashBar()
+        {
+            if (Scrollable <= 0) return;
+            _alpha = MaxAlpha; _idle = 0;
+            Invalidate(new Rectangle(Math.Max(0, Width - BarW - 8), 0, BarW + 8, Height));
+        }
+
         protected override void OnSizeChanged(EventArgs e)
         {
             base.OnSizeChanged(e);

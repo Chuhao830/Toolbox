@@ -199,8 +199,15 @@ namespace Toolbox
             FillUnits();
             SetDefaultPair();
             _sync = true; _txtA.Text = "1"; _sync = false;
+            _grid.ResetView();   // 换类别：滚动回顶部、清掉上一类的选中行
             Recalc();
             UpdateRateUi();
+        }
+
+        /// <summary>CI 取证用：把结果表滚到最后一屏（核对货币 30 项能下拉到 AUD）。</summary>
+        public void DebugScrollToEnd()
+        {
+            if (_grid != null) _grid.DebugScrollToEnd();
         }
 
         /// <summary>CI 取证用：按类别名切过去（例如「货币」），便于截图核对汇率行。</summary>
@@ -682,17 +689,29 @@ namespace Toolbox
 
         private List<Cell> _cells = new List<Cell>();
         private int _hover = -1;
-        private string _copied;
         /// <summary>点击某一行：把右栏切到该单位（数值已复制到剪贴板）。</summary>
         public event Action<int> RowClicked;
-        private int _copiedTick;
 
         private const int Gap = 5, HeadH = 36, RowH = 36;   // v1.5.30：与上排输入框同高（36），上下协调
+        // v1.6.1（用户：货币 30 项无法下拉）：补滚动窗口 + 全站 6px 淡入淡出细条（与钢丝螺套页同一套）
+        private const int BarW = 6, BarPad = 4, MaxAlpha = 170, IdleTicks = 32;
+        private int _top, _alpha, _idle;
+        private bool _dragBar, _barHover;
+        private int _dragY0, _dragTop0;
+        private readonly Timer _timer;
 
         public List<Cell> Cells
         {
             get { return _cells; }
-            set { _cells = value ?? new List<Cell>(); _hover = -1; Invalidate(); }
+            set
+            {
+                _cells = value ?? new List<Cell>();
+                _hover = -1;
+                // 重算（每次输入都会触发）不重置滚动位置与细条，只把窗口夹回范围内
+                if (_top > MaxTop) _top = MaxTop;
+                if (_top < 0) _top = 0;
+                Invalidate();
+            }
         }
 
         public UnitGridBox()
@@ -700,11 +719,40 @@ namespace Toolbox
             DoubleBuffered = true;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             BackColor = Theme.CardBg;
+            _timer = new Timer { Interval = 50 };
+            _timer.Tick += (s, e) => Tick();
+            _timer.Start();
+        }
+
+        /// <summary>右侧细条车道：始终留出，避免「行多/行少」时列宽来回跳。</summary>
+        private int Lane { get { return BarW + BarPad + 3; } }
+        private int BodyTop { get { return HeadH + Gap; } }
+        private int ViewRows
+        {
+            get
+            {
+                int h = Height - BodyTop - 2;
+                return Math.Max(1, (h + Gap) / (RowH + Gap));
+            }
+        }
+        private int MaxTop { get { return Math.Max(0, _cells.Count - ViewRows); } }
+
+        private void Clamp() { if (_top > MaxTop) _top = MaxTop; if (_top < 0) _top = 0; }
+
+        private void ShowBar() { _alpha = MaxAlpha; _idle = 0; Invalidate(); }
+
+        private void Tick()
+        {
+            if (_barHover || _dragBar) { _alpha = MaxAlpha; _idle = 0; return; }
+            if (_alpha >= MaxAlpha) { if (++_idle < IdleTicks) return; _idle = 0; }
+            if (_alpha <= 0) return;
+            _alpha = Math.Max(0, _alpha - 18);
+            Invalidate(new Rectangle(Math.Max(0, Width - BarW - BarPad - 4), 0, BarW + BarPad + 4, Height));
         }
 
         private int ColW(int i)
         {
-            int avail = Math.Max(300, Width);
+            int avail = Math.Max(300, Width - Lane);
             switch (i)
             {
                 case 0: return Math.Max(150, (int)(avail * 0.32));
@@ -721,7 +769,22 @@ namespace Toolbox
         }
 
         private int _sel = -1;   // 点击选中的行（主题青实底）
-        private int RowY(int i) => HeadH + Gap + i * (RowH + Gap);
+        private int RowY(int i) => BodyTop + (i - _top) * (RowH + Gap);
+
+        /// <summary>换类别时回到顶部并清掉选中（Cells 重算本身不动滚动位置）。</summary>
+        public void ResetView()
+        {
+            _top = 0; _sel = -1; _hover = -1; _alpha = 0;
+            Invalidate();
+        }
+
+        /// <summary>CI 取证用：滚到最后一屏并让细条显形（核对 30 项货币能下拉）。</summary>
+        public void DebugScrollToEnd()
+        {
+            _top = MaxTop;
+            ShowBar();
+            Invalidate();
+        }
 
         protected override void OnPaint(PaintEventArgs e)
         {
@@ -750,8 +813,15 @@ namespace Toolbox
                     TextInk.DrawCentered(g, heads[c], fh, hr, Theme.Ink2, c == 2 ? TextInk.Align.Right : TextInk.Align.Left);
                 }
 
-                for (int i = 0; i < _cells.Count; i++)
+                // v1.6.1：数据区只画窗口内这几行（表头固定不滚），并裁掉溢出部分
+                Clamp();
+                var bodyState = g.Save();
+                g.SetClip(new Rectangle(0, BodyTop, Math.Max(1, Width), Math.Max(1, Height - BodyTop)));
+                int viewRows = ViewRows;
+                for (int k = 0; k < viewRows; k++)
                 {
+                    int i = _top + k;
+                    if (i >= _cells.Count) break;
                     var cell = _cells[i];
                     bool sel = i == _sel;          // v1.5.32（用户：选中时要遵循规范填充色）
                     bool hov = !sel && i == _hover;
@@ -770,8 +840,26 @@ namespace Toolbox
                         TextInk.DrawCentered(g, txt, c == 0 ? fb : fr, cr, fg, c == 2 ? TextInk.Align.Right : TextInk.Align.Left);
                     }
                 }
+                g.Restore(bodyState);
             }
 
+            // v1.6.1：右侧 6px 淡入淡出细条（滚轮/拖条/悬停都会显形，与钢丝螺套页同一套）
+            if (_alpha > 0 && MaxTop > 0)
+            {
+                int track = Math.Max(1, Height - BodyTop - 8);
+                int thumb = Math.Max(36, (int)Math.Round(track * (double)ViewRows / Math.Max(1, _cells.Count)));
+                int span = Math.Max(1, track - thumb);
+                int pos = (int)Math.Round(span * (_top / (double)MaxTop));
+                pos = Math.Max(0, Math.Min(span, pos));
+                var bar = new RectangleF(Width - BarW - BarPad, BodyTop + 4 + pos, BarW, thumb);
+                int rr = Theme.CornerRadius > 0 ? 3 : 0;
+                g.SmoothingMode = rr > 0 ? SmoothingMode.AntiAlias : SmoothingMode.None;
+                using (var b = new SolidBrush(Color.FromArgb(_alpha, Theme.Weak)))
+                {
+                    if (rr > 0) using (var p = Glyph.RoundedRect(bar, rr)) g.FillPath(b, p);
+                    else g.FillRectangle(b, bar);
+                }
+            }
         }
 
         private void Block(Graphics g, Rectangle r, Color fill, Color line, int radius)
@@ -787,23 +875,47 @@ namespace Toolbox
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
+            if (_dragBar)
+            {
+                int track = Math.Max(1, Height - BodyTop - 8);
+                int thumb = Math.Max(36, (int)Math.Round(track * (double)ViewRows / Math.Max(1, _cells.Count)));
+                int span = Math.Max(1, track - thumb);
+                int dy = Cursor.Position.Y - _dragY0;
+                int want = _dragTop0 + (int)Math.Round(MaxTop * (double)dy / span);
+                _top = Math.Max(0, Math.Min(MaxTop, want));
+                Invalidate();
+                return;
+            }
+            bool bh = MaxTop > 0 && e.X >= Width - (BarW + BarPad + 4);
+            if (bh != _barHover) { _barHover = bh; if (bh) ShowBar(); }
             int idx = HitRow(e.Y);
-            if (idx != _hover) { _hover = idx; Cursor = idx >= 0 ? Cursors.Hand : Cursors.Default; Invalidate(); }
+            if (idx != _hover)
+            {
+                _hover = idx;
+                Cursor = bh ? Cursors.Default : (idx >= 0 ? Cursors.Hand : Cursors.Default);
+                Invalidate();
+            }
         }
 
         protected override void OnMouseLeave(EventArgs e)
         {
             base.OnMouseLeave(e);
+            _barHover = false;
             if (_hover != -1) { _hover = -1; Cursor = Cursors.Default; Invalidate(); }
         }
 
         protected override void OnMouseDown(MouseEventArgs e)
         {
             base.OnMouseDown(e);
+            if (e.Button != MouseButtons.Left) return;
+            if (MaxTop > 0 && e.X >= Width - (BarW + BarPad + 4))
+            {
+                _dragBar = true; _dragY0 = Cursor.Position.Y; _dragTop0 = _top; ShowBar();
+                return;
+            }
             int idx = HitRow(e.Y);
             if (idx < 0) return;
             if (_sel != idx) { _sel = idx; Invalidate(); }
-            RowClicked?.Invoke(idx);
             try
             {
                 // v1.5.30（用户：提示词遮挡，换到顶部“工具箱”三个字后面，统一位置）：
@@ -815,13 +927,32 @@ namespace Toolbox
             if (rc != null) { try { rc(idx); } catch { } }
         }
 
+        protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); _dragBar = false; ShowBar(); }
+
+        protected override void OnMouseWheel(MouseEventArgs e)
+        {
+            base.OnMouseWheel(e);
+            if (MaxTop <= 0) return;
+            _top += e.Delta > 0 ? -3 : 3;
+            Clamp();
+            ShowBar();
+            Invalidate();
+        }
+
         private int HitRow(int y)
         {
-            if (y < HeadH + Gap) return -1;
-            int i = (y - HeadH - Gap) / (RowH + Gap);
-            if (i < 0 || i >= _cells.Count) return -1;
-            if ((y - HeadH - Gap) % (RowH + Gap) >= RowH) return -1;
-            return i;
+            if (y < BodyTop) return -1;
+            int i = (y - BodyTop) / (RowH + Gap);
+            if (i < 0 || i >= ViewRows) return -1;
+            if ((y - BodyTop) % (RowH + Gap) >= RowH) return -1;
+            int idx = _top + i;
+            return idx >= 0 && idx < _cells.Count ? idx : -1;
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing && _timer != null) { _timer.Stop(); _timer.Dispose(); }
+            base.Dispose(disposing);
         }
     }
 }

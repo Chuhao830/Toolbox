@@ -34,13 +34,30 @@ namespace Toolbox
                 if (!string.IsNullOrEmpty(OverridePath)) return OverridePath;
                 try
                 {
-                    // 与 AppConfig.DataDir 同一处（exe 同级 data 目录），但不反向依赖 AppConfig，便于回归直接链接
-                    string dir = Path.GetDirectoryName(Environment.ProcessPath);
-                    if (string.IsNullOrEmpty(dir)) dir = AppContext.BaseDirectory;
-                    return Path.Combine(dir, "data", "calc_history.txt");
+                    return Path.Combine(StoreDir(), "calc_history.txt");
                 }
                 catch { return null; }
             }
+        }
+
+        /// <summary>
+        /// v1.6.1（用户：单文件 exe 同目录冒出了以前没有的 data 文件夹）：
+        /// 便携版（exe 旁有 Toolbox.dll）→ exe\data；单文件版 → %LocalAppData%\Toolbox。
+        /// 这里不反向依赖 AppConfig（它引用 DiagLog，回归工程链接不了），保持同一套判断即可。
+        /// </summary>
+        private static string StoreDir()
+        {
+            string dir = null;
+            try { dir = Path.GetDirectoryName(Environment.ProcessPath); } catch { }
+            if (string.IsNullOrEmpty(dir)) dir = AppContext.BaseDirectory;
+            bool single = !File.Exists(Path.Combine(dir, "Toolbox.dll"));
+            if (!single) return Path.Combine(dir, "data");
+            try
+            {
+                return Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Toolbox");
+            }
+            catch { return Path.Combine(dir, "data"); }
         }
 
         public static int Count { get { return Load().Count; } }

@@ -6,14 +6,19 @@ using System.Windows.Forms;
 namespace Toolbox
 {
     /// <summary>
-    /// v1.5.36（用户：很多下拉框没有卡片化跟随主题，而且有蓝边）：
-    /// 原生 ComboBox 的弹出列表是系统窗口，外框带系统蓝/灰 3D 边、没有圆角，自绘项改不动它。
-    /// 这里改成自绘卡片弹层：白底、1px 主题青描边、圆角跟随 Theme.CornerRadius、
-    /// 当前项主题青实底白字、悬停浅青；点外部 / Esc 关闭，上下键 + 回车可选，选中仍走 SelectedIndexChanged。
+    /// 卡片式下拉弹层（v1.5.36 引入，v1.6.1 重画）。
+    /// v1.5.36：原生 ComboBox 的弹出列表是系统窗口（蓝/灰 3D 边、无圆角），改成自绘卡片弹层。
+    /// v1.6.1（用户：所有下拉条都跟钢丝螺套页一样、圆角/描边/条目要和全站统一）：
+    ///   1. 圆角真正生效 —— Region 用「矩形放大 2px、半径同步 +2」的圆角路径，描边不再被自身裁掉；
+    ///   2. 条目改成独立圆角小方块（块间 2px 缝隙），与钢丝螺套页表格同一套块状语言；
+    ///   3. 右侧滚动条换成全站 6px 细条（Theme.Weak、170 alpha、静止 1.6s 淡出、悬停/滚动显形、可拖）；
+    ///   4. 描边由整圈主题绿改为与输入框一致的灰发丝边。
+    /// 交互不变：点外部 / Esc 关闭，上下键 + 回车可选，选中仍走 SelectedIndexChanged。
     /// </summary>
     public class CardDropDown : Form
     {
-        private const int RowH = 30, PadY = 5, PadX = 5, BarW = 6, MaxRows = 11;
+        private const int RowH = 30, PadY = 5, PadX = 5, ItemGap = 2, BarW = 6, BarPad = 4, MaxRows = 11;
+        private const int MaxAlpha = 170, IdleTicks = 32;
 
         private static CardDropDown _open;
 
@@ -21,6 +26,11 @@ namespace Toolbox
         private readonly int _w, _rows;
         private int _hover = -1, _top, _shownAt;
         private bool _activated;
+
+        private int _alpha, _idle;
+        private bool _barHover, _dragBar;
+        private int _dragY0, _dragTop0;
+        private readonly Timer _timer;
 
         public static void Toggle(ComboBox cb, int width)
         {
@@ -60,6 +70,12 @@ namespace Toolbox
             _hover = fi;
             if (_hover < _top) _top = _hover;
             if (_hover > _top + _rows - 1) _top = _hover - _rows + 1;
+
+            _timer = new Timer { Interval = 50 };
+            _timer.Tick += (s, e) => Tick();
+            _timer.Start();
+            _alpha = MaxAlpha;
+            _idle = 0;
         }
 
         /// <summary>卡片宽度/左缘跟随下拉外壳（找不到 shell 就用控件自身宽度），避免宽出去被裁。</summary>
@@ -109,11 +125,21 @@ namespace Toolbox
             BringToFront();
         }
 
+        private static int Rr { get { return Math.Max(0, Theme.RadiusControl); } }
+
+        /// <summary>
+        /// v1.6.1：圆角真正生效的关键。
+        /// 旧写法把「面板矩形放大 1px、半径不变」的路径当 Region，半径 4 时几乎切不掉角，看起来就是直角。
+        /// 这里把矩形放大 2px、**半径同步 +2**，圆角弧与面板描边同心但更大，
+        /// 整条描边落在 Region 内不会被削，角上只多出 1–2px 由页面底色填掉。
+        /// </summary>
         private void ApplyRegion()
         {
-            using (var path = Glyph.RoundedRect(new RectangleF(-1, -1, ClientSize.Width + 2, ClientSize.Height + 2),
-                                                Math.Max(0, Theme.RadiusControl - 1)))
-                Region = new Region(path);   // 比窗口略大：圆角只会切掉窗口外的部分，永远不会切到描边
+            int r = Rr;
+            if (r <= 0) { Region = null; return; }   // 直角主题：整块方窗，不裁
+            using (var path = Glyph.RoundedRect(
+                       new RectangleF(-2, -2, ClientSize.Width + 4, ClientSize.Height + 4), r + 2))
+                Region = new Region(path);
         }
 
         protected override void OnResize(EventArgs e)
@@ -151,32 +177,58 @@ namespace Toolbox
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
             if (_open == this) _open = null;
+            try { _timer.Stop(); _timer.Dispose(); } catch { }
             base.OnFormClosed(e);
+        }
+
+        private bool NeedBar { get { return _cb.Items.Count > _rows; } }
+        private int MaxTop { get { return Math.Max(0, _cb.Items.Count - _rows); } }
+
+        private void ShowBar() { if (!NeedBar) return; _alpha = MaxAlpha; _idle = 0; Invalidate(); }
+
+        private void Tick()
+        {
+            if (!NeedBar) { if (_alpha != 0) { _alpha = 0; Invalidate(); } return; }
+            if (_barHover || _dragBar) { _alpha = MaxAlpha; _idle = 0; return; }
+            if (_alpha >= MaxAlpha) { if (++_idle < IdleTicks) return; _idle = 0; }
+            if (_alpha <= 0) return;
+            _alpha = Math.Max(0, _alpha - 18);
+            Invalidate(new Rectangle(Math.Max(0, ClientSize.Width - BarW - BarPad - 6), 0, BarW + BarPad + 6, ClientSize.Height));
         }
 
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+
+            int w = ClientSize.Width, h = ClientSize.Height;
+            int r = Rr;
+
+            // 圆角外的极小月牙用页面底色填掉（Region 已裁，这里只是保证不露白边）
+            g.Clear(r > 0 ? Theme.PageBg : Theme.CardBg);
+
+            // 卡片本体：整块填充 + 1px 灰发丝描边（与输入框同一套，不再用整圈主题绿）
+            var card = new RectangleF(0.5f, 0.5f, Math.Max(1, w - 1), Math.Max(1, h - 1));
+            g.SmoothingMode = SmoothingMode.AntiAlias;
             g.PixelOffsetMode = PixelOffsetMode.Half;
-            // 卡片外框：先铺一整块主题色圆角块，再铺内层底色，留出 1px 边。
-            // 不用 Pen 描边——Region 圆角 + 抗锯齿会把描边削掉半边，就是用户看到的「R 角断裂/缺边」。
-            g.Clear(Theme.CardBg);
-            // 边框同样不开抗锯齿：整数像素铺边色、再铺内层底色，圆角用轮廓裁剪。
-            // 抗锯齿画 1px 边在非整数缩放下会被摊成两行半透明，看着就是「边发白/缺一边」。
-            g.SmoothingMode = SmoothingMode.None;
-            g.PixelOffsetMode = PixelOffsetMode.None;
-            using (var clip = Glyph.RoundedRect(new Rectangle(0, 0, ClientSize.Width, ClientSize.Height), Rr))
+            using (var fill = new SolidBrush(Theme.CardBg))
+            using (var line = new Pen(Theme.CardLineStrong, 1f))
             {
-                g.SetClip(clip, System.Drawing.Drawing2D.CombineMode.Intersect);
-                using (var b = new SolidBrush(Theme.Teal)) g.FillRectangle(b, 0, 0, ClientSize.Width, ClientSize.Height);
-                using (var b = new SolidBrush(Theme.CardBg))
-                    g.FillRectangle(b, 1, 1, Math.Max(1, ClientSize.Width - 2), Math.Max(1, ClientSize.Height - 2));
-                g.ResetClip();
+                if (r > 0)
+                {
+                    using (var p = Glyph.RoundedRect(card, r)) { g.FillPath(fill, p); g.DrawPath(line, p); }
+                }
+                else
+                {
+                    g.FillRectangle(fill, card);
+                    g.DrawRectangle(line, 0, 0, w - 1, h - 1);
+                }
             }
 
             int sel = _cb.SelectedIndex;
+            int blockW = Math.Max(10, w - PadX * 2 - (NeedBar ? BarW + BarPad : 0));
+            int rad = Theme.RadiusSmall;
+
             using (var bSel = new SolidBrush(Theme.Teal))
             using (var bHover = new SolidBrush(Theme.TealLight))
             using (var bInk = new SolidBrush(Theme.Ink))
@@ -186,78 +238,92 @@ namespace Toolbox
                 {
                     int idx = _top + i;
                     if (idx >= _cb.Items.Count) break;
-                    var rect = new RectangleF(PadX, PadY + i * RowH, ClientSize.Width - PadX * 2 - (NeedBar ? BarW : 0), RowH - 2);
+                    // v1.6.1：每个条目是一块独立圆角小方块（块间 2px 缝），与钢丝螺套页表格同一套块状语言
+                    var block = new RectangleF(PadX, PadY + i * RowH, blockW, RowH - ItemGap);
                     bool isSel = idx == sel;
                     bool isHov = idx == _hover;
                     if (isSel || isHov)
                     {
-                        using (var p = Glyph.RoundedRect(rect, Theme.RadiusSmall))
+                        using (var p = Glyph.RoundedRect(block, Math.Max(0, rad)))
                             g.FillPath(isSel ? bSel : bHover, p);
                     }
                     string txt = _cb.GetItemText(_cb.Items[idx]) ?? "";
-                    // v1.5.38：条目左内边距与下拉框里显示的值对齐（PadX 5 + 10 = 外壳内 15，与 ComboCap 的 14+1 同一条竖线），展开前后文字不跳；
-                    // 垂直方向按墨迹居中，和 ComboCap 用的是同一套算法。
-                    var ik = TextInk.Measure(txt, _cb.Font, (int)rect.Height);
-                    int ty = (int)(rect.Y + (rect.Height - ik.Height) / 2 - ik.Top);
-                    var tr2 = new Rectangle((int)rect.X + 10, ty, Math.Max(6, (int)rect.Width - 14), (int)rect.Height);
+                    // 条目左内边距与下拉框里显示的值对齐（PadX 5 + 10 = 外壳内 15，与 ComboCap 的 14+1 同一条竖线），展开前后文字不跳
+                    var ik = TextInk.Measure(txt, _cb.Font, (int)block.Height);
+                    int ty = (int)(block.Y + (block.Height - ik.Height) / 2 - ik.Top);
+                    var tr2 = new Rectangle((int)block.X + 10, ty, Math.Max(6, (int)block.Width - 14), (int)block.Height);
                     TextRenderer.DrawText(g, txt, _cb.Font, tr2, isSel ? Color.White : Theme.Ink,
                         TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.SingleLine |
                         TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
                 }
 
-                // 右侧细条（项多时出现，与全站 6px 细条一致）
-                if (NeedBar)
+                // 右侧 6px 细条：全站同一套（Theme.Weak、淡入淡出、可拖）
+                if (NeedBar && _alpha > 0)
                 {
-                    int track = ClientSize.Height - PadY * 2;
-                    int total = _cb.Items.Count;
-                    int thumb = Math.Max(30, (int)Math.Round(track * (double)_rows / total));
+                    int track = Math.Max(1, h - PadY * 2);
+                    int thumb = Math.Max(30, (int)Math.Round(track * (double)_rows / Math.Max(1, _cb.Items.Count)));
                     int span = Math.Max(1, track - thumb);
-                    int maxTop = Math.Max(1, total - _rows);
-                    int pos = (int)Math.Round(span * (_top / (double)maxTop));
-                    var bar = new RectangleF(ClientSize.Width - BarW - 4, PadY + Math.Max(0, Math.Min(span, pos)), BarW, thumb);
-                    using (var b = new SolidBrush(Color.FromArgb(150, 0x60, 0x66, 0x6E)))
-                    using (var p = Glyph.RoundedRect(bar, 3))
-                        g.FillPath(b, p);
+                    int pos = (int)Math.Round(span * (_top / (double)Math.Max(1, MaxTop)));
+                    pos = Math.Max(0, Math.Min(span, pos));
+                    var bar = new RectangleF(w - BarW - BarPad, PadY + pos, BarW, thumb);
+                    int rr = r > 0 ? 3 : 0;
+                    g.SmoothingMode = rr > 0 ? SmoothingMode.AntiAlias : SmoothingMode.None;
+                    using (var b = new SolidBrush(Color.FromArgb(_alpha, Theme.Weak)))
+                    {
+                        if (rr > 0) using (var p = Glyph.RoundedRect(bar, rr)) g.FillPath(b, p);
+                        else g.FillRectangle(b, bar);
+                    }
                 }
             }
-
         }
-
-        private static int Rr { get { return Math.Max(0, Theme.RadiusControl); } }
-        private static int RrI { get { return Math.Max(0, Theme.RadiusControl - 1); } }
-
-        private static void FillRound(Graphics g, RectangleF r, int radius, Color c)
-        {
-            if (r.Width <= 0 || r.Height <= 0) return;
-            using (var path = Glyph.RoundedRect(r, radius))
-            using (var b = new SolidBrush(c))
-                g.FillPath(b, path);
-        }
-
-        private bool NeedBar { get { return _cb.Items.Count > _rows; } }
 
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
+            if (_dragBar)
+            {
+                int track = Math.Max(1, ClientSize.Height - PadY * 2);
+                int thumb = Math.Max(30, (int)Math.Round(track * (double)_rows / Math.Max(1, _cb.Items.Count)));
+                int span = Math.Max(1, track - thumb);
+                int dy = Cursor.Position.Y - _dragY0;
+                int want = _dragTop0 + (int)Math.Round(MaxTop * (double)dy / span);
+                _top = Math.Max(0, Math.Min(MaxTop, want));
+                Invalidate();
+                return;
+            }
+            bool bh = NeedBar && e.X >= ClientSize.Width - (BarW + BarPad + 6);
+            if (bh != _barHover) { _barHover = bh; if (bh) ShowBar(); }
             int idx = RowAt(e.Y);
             if (idx >= 0 && idx != _hover) { _hover = idx; Invalidate(); }
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+            _barHover = false;
         }
 
         protected override void OnMouseDown(MouseEventArgs e)
         {
             base.OnMouseDown(e);
             if (e.Button != MouseButtons.Left) return;
+            if (NeedBar && e.X >= ClientSize.Width - (BarW + BarPad + 6))
+            {
+                _dragBar = true; _dragY0 = Cursor.Position.Y; _dragTop0 = _top; ShowBar();
+                return;
+            }
             int idx = RowAt(e.Y);
             if (idx >= 0) Commit(idx);
         }
+
+        protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); _dragBar = false; ShowBar(); }
 
         protected override void OnMouseWheel(MouseEventArgs e)
         {
             base.OnMouseWheel(e);
             if (!NeedBar) return;
-            int maxTop = Math.Max(0, _cb.Items.Count - _rows);
-            _top = Math.Max(0, Math.Min(maxTop, _top + (e.Delta > 0 ? -2 : 2)));
-            Invalidate();
+            _top = Math.Max(0, Math.Min(MaxTop, _top + (e.Delta > 0 ? -2 : 2)));
+            ShowBar();
         }
 
         protected override bool IsInputKey(Keys keyData)
@@ -272,23 +338,23 @@ namespace Toolbox
         protected override void OnKeyDown(KeyEventArgs e)
         {
             base.OnKeyDown(e);
-            int maxTop = Math.Max(0, _cb.Items.Count - _rows);
             switch (e.KeyCode)
             {
                 case Keys.Escape: Close(); break;
                 case Keys.Enter: if (_hover >= 0) Commit(_hover); break;
-                case Keys.Up: _hover = Math.Max(0, _hover - 1); EnsureHover(maxTop); break;
-                case Keys.Down: _hover = Math.Min(_cb.Items.Count - 1, _hover + 1); EnsureHover(maxTop); break;
+                case Keys.Up: _hover = Math.Max(0, _hover - 1); EnsureHover(); break;
+                case Keys.Down: _hover = Math.Min(_cb.Items.Count - 1, _hover + 1); EnsureHover(); break;
                 default: return;
             }
             e.Handled = true;
         }
 
-        private void EnsureHover(int maxTop)
+        private void EnsureHover()
         {
             if (_hover < _top) _top = _hover;
             if (_hover > _top + _rows - 1) _top = _hover - _rows + 1;
-            _top = Math.Max(0, Math.Min(maxTop, _top));
+            _top = Math.Max(0, Math.Min(MaxTop, _top));
+            ShowBar();
             Invalidate();
         }
 

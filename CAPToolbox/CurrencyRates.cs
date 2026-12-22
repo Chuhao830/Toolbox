@@ -50,7 +50,7 @@ namespace Toolbox
 
         private static string CachePath
         {
-            get { return Path.Combine(AppConfig.DataDir, "rates.json"); }
+            get { return Path.Combine(AppConfig.StoreDir, "rates.json"); }   // v1.6.1：单文件版落 %LocalAppData%\Toolbox
         }
 
         /// <summary>启动时读本地缓存（同步、极快），过期则后台补一次。</summary>
@@ -141,7 +141,7 @@ namespace Toolbox
         {
             try
             {
-                Directory.CreateDirectory(AppConfig.DataDir);
+                Directory.CreateDirectory(AppConfig.StoreDir);
                 var obj = new Dictionary<string, object>
                 {
                     { "time", Stamp.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) }
