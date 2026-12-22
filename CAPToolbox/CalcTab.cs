@@ -125,7 +125,7 @@ namespace Toolbox
             _histBtn = new RoundButton
             {
                 Text = "历史", Dock = DockStyle.Fill, StyleMode = 2, TabStop = false,
-                Margin = new Padding(4, 2, 2, 8), Font = Theme.F(9.5f), ForeColor = Theme.Ink
+                Margin = new Padding(4, 2, 2, 8), Font = Theme.F(9f), ForeColor = Theme.Ink
             };
             _histBtn.Click += (s, e) => ToggleHistory(!_histOpen);
             bar.Controls.Add(_histBtn, 4, 0);
@@ -296,9 +296,9 @@ namespace Toolbox
             pad.Controls.Add(Key("tan", 4, () => SciUnary("tan"), 10.5f), 2, 0);
             pad.Controls.Add(Key("ln", 4, () => SciUnary("ln"), 11f), 3, 0);
             pad.Controls.Add(Key("log", 4, () => SciUnary("log"), 11f), 4, 0);
-            pad.Controls.Add(Key("sin⁻¹", 4, () => SciUnary("asin"), 10f), 0, 1);
-            pad.Controls.Add(Key("cos⁻¹", 4, () => SciUnary("acos"), 10f), 1, 1);
-            pad.Controls.Add(Key("tan⁻¹", 4, () => SciUnary("atan"), 10f), 2, 1);
+            pad.Controls.Add(Key("asin", 4, () => SciUnary("asin"), 10.5f), 0, 1);
+            pad.Controls.Add(Key("acos", 4, () => SciUnary("acos"), 10.5f), 1, 1);
+            pad.Controls.Add(Key("atan", 4, () => SciUnary("atan"), 10.5f), 2, 1);
             pad.Controls.Add(Key("xʸ", 4, () => SciOp('^'), 12f), 3, 1);
             pad.Controls.Add(Key("n!", 4, SciFact, 12f), 4, 1);
             pad.Controls.Add(Key("sinh", 4, () => SciUnary("sinh"), 10f), 0, 2);
@@ -337,12 +337,11 @@ namespace Toolbox
             eq.Margin = new Padding(5);
             pad.Controls.Add(eq, 4, 7);
             pad.SetRowSpan(eq, 2);
-            pad.Controls.Add(Key("0", 5, () => SciDigit("0"), 15f), 0, 8);
-            pad.Controls.Add(Key(".", 5, SciDot, 15f), 1, 8);
-            pad.Controls.Add(Key("+", 3, () => SciOp('+'), 16f), 2, 8);
-            pad.SetColumnSpan(pad.GetControlFromPosition(2, 8), 2);
-            // 「+」跨两格太宽不好看：改为普通两格并排
-            pad.SetColumnSpan(pad.GetControlFromPosition(2, 8), 1);
+            var zero = Key("0", 5, () => SciDigit("0"), 15f);
+            pad.Controls.Add(zero, 0, 8);
+            pad.SetColumnSpan(zero, 2);                       // 0 占两格，与 ÷ × − + 竖列对齐
+            pad.Controls.Add(Key(".", 5, SciDot, 15f), 2, 8);
+            pad.Controls.Add(Key("+", 3, () => SciOp('+'), 16f), 3, 8);
 
             stack.Controls.Add(pad, 0, 1);
             _stage.Controls.Add(stack);
@@ -477,10 +476,12 @@ namespace Toolbox
             pad.Controls.Add(Key("3", 5, () => ProgDigit("3"), 15f), 2, 5);
             pad.Controls.Add(Key("−", 3, () => ProgOp('-'), 16f), 3, 5);
 
-            pad.Controls.Add(Key("0", 5, () => ProgDigit("0"), 15f), 0, 6);
-            pad.Controls.Add(Key(".", 5, () => { }, 15f), 1, 6);
-            pad.Controls.Add(Key("+", 3, () => ProgOp('+'), 16f), 2, 6);
-            pad.Controls.Add(Key("( )", 4, () => { }, 11f), 3, 6);
+            var pz = Key("0", 5, () => ProgDigit("0"), 15f);
+            pad.Controls.Add(pz, 0, 6);
+            pad.SetColumnSpan(pz, 2);
+            var pplus = Key("+", 3, () => ProgOp('+'), 16f);
+            pad.Controls.Add(pplus, 2, 6);
+            pad.SetColumnSpan(pplus, 2);
 
             stack.Controls.Add(pad, 0, 3);
             _stage.Controls.Add(stack);
@@ -589,8 +590,10 @@ namespace Toolbox
                 Dock = DockStyle.Bottom, Height = 22, AutoSize = false,
                 Font = Theme.F(9.5f), ForeColor = Theme.Sub, Text = ""
             };
+            var line1 = new Panel { Dock = DockStyle.Top, Height = 1, BackColor = Theme.ResultLine };
             c1.Controls.Add(_lblDiff);
             c1.Controls.Add(_lblDiffSub);
+            c1.Controls.Add(line1);
             c1.Controls.Add(row1);
             c1.Controls.Add(l1);
 
@@ -640,7 +643,9 @@ namespace Toolbox
                 Dock = DockStyle.Fill, AutoSize = false, TextAlign = ContentAlignment.MiddleLeft,
                 Font = new Font("Segoe UI", 18f, FontStyle.Bold), ForeColor = Theme.Ink, Text = ""
             };
+            var line2 = new Panel { Dock = DockStyle.Top, Height = 1, BackColor = Theme.ResultLine };
             c2.Controls.Add(_lblShift);
+            c2.Controls.Add(line2);
             c2.Controls.Add(row2);
             c2.Controls.Add(l2);
 
@@ -812,8 +817,9 @@ namespace Toolbox
             var host = new Panel
             {
                 Dock = DockStyle.Fill, BackColor = Theme.CardBg, Visible = false,
-                Padding = new Padding(10, 0, 0, 0), Margin = new Padding(0)
+                Padding = new Padding(14, 4, 0, 0), Margin = new Padding(0)
             };
+            var divider = new Panel { Dock = DockStyle.Left, Width = 1, BackColor = Theme.CardLine, Margin = new Padding(0) };
 
             _histList = new ListBox
             {
@@ -832,7 +838,15 @@ namespace Toolbox
                 BackColor = Theme.ResultBg
             };
 
-            var head = new Panel { Dock = DockStyle.Top, Height = 30, BackColor = Theme.CardBg };
+            var box = new RoundPanel
+            {
+                FillColor = Theme.ResultBg, BorderColor = Theme.ResultLine, Radius = -1,
+                Dock = DockStyle.Fill, Margin = new Padding(10, 6, 2, 2), Padding = new Padding(2, 6, 2, 2)
+            };
+            box.Controls.Add(_histList);
+            box.Controls.Add(_histEmpty);
+
+            var head = new Panel { Dock = DockStyle.Top, Height = 36, BackColor = Theme.CardBg };
             var title = new Label
             {
                 Text = "历史记录", Dock = DockStyle.Left, AutoSize = false, Width = 110,
@@ -847,8 +861,8 @@ namespace Toolbox
             head.Controls.Add(title);
             head.Controls.Add(clr);
 
-            host.Controls.Add(_histList);
-            host.Controls.Add(_histEmpty);
+            host.Controls.Add(box);
+            host.Controls.Add(divider);
             host.Controls.Add(head);
             return host;
         }
@@ -860,7 +874,9 @@ namespace Toolbox
             if (_outer != null) _outer.ColumnStyles[1].Width = _histOpen ? HistWidth : 0;
             if (_histBtn != null)
             {
-                _histBtn.StyleMode = _histOpen ? 1 : 2;
+                // 开合状态用文案区分，不再和「当前模式」抢同一块青色实底
+                _histBtn.Text = _histOpen ? "收起" : "历史";
+                _histBtn.StyleMode = 2;
                 _histBtn.Invalidate();
             }
             PlaceCard();
