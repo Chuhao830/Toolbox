@@ -1192,11 +1192,15 @@ namespace Toolbox
                         {
                             if (!pref && !common)
                                 using (var bh = new SolidBrush(Theme.TealLl)) g.FillPath(bh, path);
+                            else
+                                // 蓝/绿实底上青框几乎看不出来（绿底 vs 青同色系），再叠一层淡淡的提亮
+                                using (var bh = new SolidBrush(Color.FromArgb(44, 255, 255, 255))) g.FillPath(bh, path);
                             if (code != Letter + Grade.ToString(CultureInfo.InvariantCulture))
                             {
+                                bool solid = pref || common;
                                 using (var hp = RoundRect(new RectangleF(rect.X + 1.6f, rect.Y + 1.6f,
                                                                         rect.Width - 3.2f, rect.Height - 3.2f), cellR))
-                                using (var ph = new Pen(Theme.Teal, 1.5f / scale))
+                                using (var ph = new Pen(solid ? Theme.TealDark : Theme.Teal, (solid ? 2f : 1.5f) / scale))
                                     g.DrawPath(ph, hp);
                             }
                         }
@@ -1510,12 +1514,14 @@ namespace Toolbox
                             if (_hoverIdx == hitIdx)
                             {
                                 if (!pref) using (var bh = new SolidBrush(Theme.TealLl)) g.FillPath(bh, cellPath);
+                                // 绿实底上青框几乎看不出来，再叠一层淡淡的提亮，悬停才读得出来
+                                else using (var bh = new SolidBrush(Color.FromArgb(44, 255, 255, 255))) g.FillPath(bh, cellPath);
                                 if (!(ri == SelRow && ci == SelCol))
                                 {
                                     using (var hp = Glyph.RoundedRect(new RectangleF(cell.X + 1.2f, cell.Y + 1.2f,
                                                                                     cell.Width - 2.4f, cell.Height - 2.4f),
                                                                       Theme.RadiusSmall))
-                                    using (var ph = new Pen(Theme.Teal, 1.5f / scale))
+                                    using (var ph = new Pen(pref ? Theme.TealDark : Theme.Teal, (pref ? 2f : 1.5f) / scale))
                                         g.DrawPath(ph, hp);
                                 }
                             }
