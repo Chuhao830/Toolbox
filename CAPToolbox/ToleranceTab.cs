@@ -823,17 +823,19 @@ namespace Toolbox
         {
             int w = Math.Max(1, (int)MathF.Round(px));
             float gap = w;                                     // 框线与格子边框之间留的空
-            float top = dev.Top + gap + w / 2f, bot = dev.Bottom - gap - w / 2f;
-            float lft = dev.Left + gap + w / 2f, rgt = dev.Right - gap - w / 2f;
-            float h = MathF.Round(bot - top), v = MathF.Round(rgt - lft);
-            if (h < 8 || v < 8) return;
-            // 中心对齐 + 落到「整像素+0.5」网格
-            float y0 = MathF.Round((top + bot) / 2f - h / 2f - 0.5f) + 0.5f;
-            float x0 = MathF.Round((lft + rgt) / 2f - v / 2f - 0.5f) + 0.5f;
+            if (dev.Width - gap * 2 - w * 2 < 8 || dev.Height - gap * 2 - w * 2 < 8) return;
+            // 四条线各自按「到本侧格子边框的距离」定位，再各自落到「整像素+0.5」网格：
+            // 这样左右、上下的缝隙都是 gap±0.5px，不会因为整框宽度取整而把余量全倒到一边。
+            Func<float, float> snapC = v => MathF.Round(v - 0.5f) + 0.5f;
+            float cL = snapC(dev.Left + gap + w / 2f);
+            float cR = snapC(dev.Right - gap - w / 2f);
+            float cT = snapC(dev.Top + gap + w / 2f);
+            float cB = snapC(dev.Bottom - gap - w / 2f);
+            if (cR - cL < 8 || cB - cT < 8) return;
             float rad = devRadius <= 0.01f ? 0f : Math.Max(0f, devRadius - gap);
             var st = g.Save();
             g.ResetTransform();
-            using (var hp = Glyph.RoundedRect(new RectangleF(x0, y0, v, h), rad))
+            using (var hp = Glyph.RoundedRect(new RectangleF(cL, cT, cR - cL, cB - cT), rad))
             using (var ph = new Pen(color, w))
                 g.DrawPath(ph, hp);
             g.Restore(st);
