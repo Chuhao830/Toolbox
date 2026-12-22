@@ -279,8 +279,8 @@ namespace Toolbox
             copyBtn.FlatAppearance.BorderSize = 1;
             copyBtn.Click += (s, e) => CopyLimit();
             _float.Controls.Add(copyBtn);
-            // v1.5.87：结果卡内右键出「复制」，与右上复制图标走同一条 CopyLimit
-            _float.ContextMenuStrip = MakeCopyMenu(CopyLimit);
+            // v1.5.88：结果卡内右键 = 直接复制（静默，不弹菜单、不弹提示）
+            HookRightCopy(_float, () => CopyLimit(true));
             _float.Paint += FloatPaint;
             if (_map != null) _map.ReserveBottom = _float.Height + 12;   // 矩阵让出右下结果卡的位置，不再压住字母格
         }
@@ -402,9 +402,9 @@ namespace Toolbox
             };
             _matrix = new FitMatrixBox { Dock = DockStyle.Fill };
             _matrix.Picked += (r, c) => MatrixPicked(r, c);
-            _matrix.CopyRequested += CopyFit;
-            // v1.5.87：结果卡内右键出「复制」，与右上复制图标走同一条 CopyFit（用户要求两个入口功能一致）
-            _matrix.ContextMenuStrip = MakeCopyMenu(CopyFit);
+            _matrix.CopyRequested += () => CopyFit();
+            // v1.5.88：配合结果卡右键 = 直接复制（静默，不弹菜单、不弹提示）
+            HookRightCopy(_matrix, () => CopyFit(true));
             mainCard.Controls.Add(_matrix);
 
             // 选项卡：左侧「基孔/基轴 + 公称尺寸」，右侧「极限偏差/配合公差」视图切换
@@ -552,31 +552,24 @@ namespace Toolbox
         /// 不带代号、不带「上偏差/下偏差」字样、不带依据，粘到图纸/文档里可直接用。
         /// 例：Φ8 +0.001−0.005。复制图标与卡内右键「复制」共用本方法。
         /// </summary>
-        // 工具条菜单：与全站一致的卡片底、细边、深墨字（不用系统菜单的灰色渐变）
-        private ContextMenuStrip MakeCopyMenu(Action act)
+        /// <summary>
+        /// v1.5.88（用户：点右键后默认复制，不要再多一个提醒、再多点一次，多此一举）：
+        /// 结果卡内任意位置点右键即刻复制，不再弹「复制」菜单；右侧复制图标保留「已复制」提示。
+        /// </summary>
+        private static void HookRightCopy(Control root, Action act)
         {
-            var m = new ContextMenuStrip
-            {
-                Font = Theme.F(10f),
-                BackColor = Theme.CardBg,
-                ForeColor = Theme.Ink,
-                ShowImageMargin = true,
-                Padding = new Padding(2)
-            };
-            var it = new ToolStripMenuItem("复制", Glyph.Make(GlyphKind.Copy, Theme.Ink2, 16, 1.7f));
-            it.ForeColor = Theme.Ink;
-            it.Click += (s, e) => act();
-            m.Items.Add(it);
-            return m;
+            root.ContextMenuStrip = null;
+            root.MouseDown += (s, e) => { if (e.Button == MouseButtons.Right) act(); };
+            foreach (Control ch in root.Controls) HookRightCopy(ch, act);
         }
 
-        private void CopyLimit()
+        private void CopyLimit(bool quiet = false)
         {
             var b = Tol.CalcBand(_hole, _letter, _grade, _nominal);
             string s = b.Available
                 ? Tol.CopyLimitText(_nominal, b.Upper, b.Lower)
                 : $"Φ{FmtNom(_nominal)} {b.Code} 在该尺寸段标准未列。";
-            Theme.CopyText(s, this);
+            if (quiet) Theme.CopyTextQuiet(s); else Theme.CopyText(s, this);
         }
 
         // ===================== 配合交互 =====================
@@ -648,7 +641,7 @@ namespace Toolbox
         /// v1.5.87（用户：配合这边不带 Φ、也不要代号）：公称 + 两个数值，小值在前。
         /// 例：9 +0.013+0.037（屏上两个青色值，青 1 = 最大间隙 / 青 2 = 最小间隙）。
         /// </summary>
-        private void CopyFit()
+        private void CopyFit(bool quiet = false)
         {
             double nom = _nominalField.Value;
             var row = FitRows[_fitRow];
@@ -663,7 +656,8 @@ namespace Toolbox
             if (fr.Kind == "间隙配合") { c1 = fr.MaxClear; c2 = fr.MinClear; }
             else if (fr.Kind == "过盈配合") { c1 = -fr.MaxInterf; c2 = -fr.MinInterf; }
             else { c1 = fr.MaxClear; c2 = -fr.MaxInterf; }
-            Theme.CopyText(Tol.CopyFitText(nom, c1, c2), this);
+            string txt = Tol.CopyFitText(nom, c1, c2);
+            if (quiet) Theme.CopyTextQuiet(txt); else Theme.CopyText(txt, this);
         }
 
         // ===================== 工具 =====================

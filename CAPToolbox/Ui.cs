@@ -453,6 +453,24 @@ namespace Toolbox
             };
         }
 
+        /// <summary>v1.5.88：静默复制——只写剪贴板，不弹任何提示（结果卡右键用）。</summary>
+        public static bool CopyTextQuiet(string text)
+        {
+            try
+            {
+                for (int i = 0; ; i++)
+                {
+                    try { Clipboard.SetText(text); return true; }
+                    catch (System.Runtime.InteropServices.ExternalException)
+                    {
+                        if (i >= 4) return false;
+                        System.Threading.Thread.Sleep(40);
+                    }
+                }
+            }
+            catch { return false; }
+        }
+
         public static void CopyText(string text, Control owner)
         {
             try

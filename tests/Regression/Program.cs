@@ -170,7 +170,8 @@ internal static class Regression
 
         // ---------------- 结果卡复制文本（v1.5.87，用户指定格式） ----------------
         Check("copy 极限偏差 Φ8 +0.001−0.005", Tol.CopyLimitText(8, 1, -5) == "Φ8 +0.001−0.005", Tol.CopyLimitText(8, 1, -5));
-        Check("copy 极限偏差 Φ100 H7 +0.0350", Tol.CopyLimitText(100, 35, 0) == "Φ100 +0.0350", Tol.CopyLimitText(100, 35, 0));
+        Check("copy 极限偏差 Φ100 H7 +0.035/0", Tol.CopyLimitText(100, 35, 0) == "Φ100 +0.035/0", Tol.CopyLimitText(100, 35, 0));
+        Check("copy 极限偏差 Φ9 H6 +0.009/0", Tol.CopyLimitText(9, 9, 0) == "Φ9 +0.009/0", Tol.CopyLimitText(9, 9, 0));
         Check("copy 配合 9 +0.013+0.037（小值在前）", Tol.CopyFitText(9, 37, 13) == "9 +0.013+0.037", Tol.CopyFitText(9, 9 + 37, 13));
         Check("copy 配合过盈 −0.041−0.022", Tol.CopyFitText(9, -41, -22) == "9 −0.041−0.022", Tol.CopyFitText(9, -41, -22));
 
