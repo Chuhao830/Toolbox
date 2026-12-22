@@ -129,16 +129,18 @@ namespace Toolbox
 
         /// <summary>
         /// v1.6.1：圆角真正生效的关键。
-        /// 旧写法把「面板矩形放大 1px、半径不变」的路径当 Region，半径 4 时几乎切不掉角，看起来就是直角。
-        /// 这里把矩形放大 2px、**半径同步 +2**，圆角弧与面板描边同心但更大，
-        /// 整条描边落在 Region 内不会被削，角上只多出 1–2px 由页面底色填掉。
+        /// v1.6.1 定稿：矩形只放大 1px、半径 +1 —— 圆弧圆心与描边同心，
+        ///   ① 描边外沿（半径 r+0.7）仍在 R=r+1 之内，描边不会被自身裁掉；
+        ///   ② 但窗口角点 (0,0) 到圆心距离 = 1.414r > r+1（r≥3.4 时成立），角上多余月牙被真正裁掉，
+        ///      露出下面的真实背景（白卡/页面底），不会在白卡上留下一圈浅灰月牙。
+        ///   故 OnPaint 里不再用 PageBg 填角，直接 CardBg 即可。
         /// </summary>
         private void ApplyRegion()
         {
             int r = Rr;
             if (r <= 0) { Region = null; return; }   // 直角主题：整块方窗，不裁
             using (var path = Glyph.RoundedRect(
-                       new RectangleF(-2, -2, ClientSize.Width + 4, ClientSize.Height + 4), r + 2))
+                       new RectangleF(-1, -1, ClientSize.Width + 2, ClientSize.Height + 2), r + 1))
                 Region = new Region(path);
         }
 
@@ -204,8 +206,8 @@ namespace Toolbox
             int w = ClientSize.Width, h = ClientSize.Height;
             int r = Rr;
 
-            // 圆角外的极小月牙用页面底色填掉（Region 已裁，这里只是保证不露白边）
-            g.Clear(r > 0 ? Theme.PageBg : Theme.CardBg);
+            // 角上多余月牙已由 Region 裁掉（见 ApplyRegion），这里只用卡片底色铺底
+            g.Clear(Theme.CardBg);
 
             // 卡片本体：整块填充 + 1px 灰发丝描边（与输入框同一套，不再用整圈主题绿）
             var card = new RectangleF(0.5f, 0.5f, Math.Max(1, w - 1), Math.Max(1, h - 1));
