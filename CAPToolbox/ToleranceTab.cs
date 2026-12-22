@@ -829,8 +829,10 @@ namespace Toolbox
             int cl = (int)MathF.Round(dev.Left), ct = (int)MathF.Round(dev.Top);
             int cr = (int)MathF.Round(dev.Right), cb = (int)MathF.Round(dev.Bottom);
             if (cr - cl - (gap + w) * 2 < 8 || cb - ct - (gap + w) * 2 < 8) return;
-            float cL = cl + gap + w / 2f, cR = cr - gap - w / 2f;
-            float cT = ct + gap + w / 2f, cB = cb - gap - w / 2f;
+            // 笔心落到「整像素+0.5」网格：2px 笔画正好铺满两行整像素，不出 0.5/1/0.5 的糊边。
+            // 左/上往外 +0.5、右/下往外 -0.5，两侧缝隙才都是 gap 个整像素。
+            float cL = cl + gap + w / 2f + 0.5f, cR = cr - gap - w / 2f - 0.5f;
+            float cT = ct + gap + w / 2f + 0.5f, cB = cb - gap - w / 2f - 0.5f;
             float rad = devRadius <= 0.01f ? 0f : Math.Max(0f, devRadius - gap);
             var st = g.Save();
             g.ResetTransform();
