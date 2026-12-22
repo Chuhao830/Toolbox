@@ -404,7 +404,7 @@ namespace Toolbox
             _matrix.Picked += (r, c) => MatrixPicked(r, c);
             _matrix.CopyRequested += () => CopyFit();
             // v1.5.88：配合结果卡右键 = 直接复制（静默，不弹菜单、不弹提示）
-            HookRightCopy(_matrix, () => CopyFit(true));
+            HookRightCopy(_matrix, () => CopyFit(true), pt => _matrix.InResultCard(pt));
             mainCard.Controls.Add(_matrix);
 
             // 选项卡：左侧「基孔/基轴 + 公称尺寸」，右侧「极限偏差/配合公差」视图切换
@@ -556,10 +556,15 @@ namespace Toolbox
         /// v1.5.88（用户：点右键后默认复制，不要再多一个提醒、再多点一次，多此一举）：
         /// 结果卡内任意位置点右键即刻复制，不再弹「复制」菜单；右侧复制图标保留「已复制」提示。
         /// </summary>
-        private static void HookRightCopy(Control root, Action act)
+        private static void HookRightCopy(Control root, Action act, Func<Point, bool> allow = null)
         {
             root.ContextMenuStrip = null;
-            root.MouseDown += (s, e) => { if (e.Button == MouseButtons.Right) act(); };
+            root.MouseDown += (s, e) =>
+            {
+                if (e.Button != MouseButtons.Right) return;
+                if (allow != null && !allow(e.Location)) return;
+                act();
+            };
             foreach (Control ch in root.Controls) HookRightCopy(ch, act);
         }
 
@@ -1093,6 +1098,14 @@ namespace Toolbox
         public bool BaseHole = true;
         public int SelRow = 1, SelCol = 5;
         public double Nominal = 100;
+
+        /// <summary>v1.5.88：点是否落在右下结果卡内（右键直接复制的命中判定）。</summary>
+        public bool InResultCard(Point p)
+        {
+            var rc = _resultRect;
+            var onScreen = new RectangleF(_ox + rc.X * _scale, _oy + rc.Y * _scale, rc.Width * _scale, rc.Height * _scale);
+            return onScreen.Contains(p);
+        }
         public event Action<int, int> Picked;
         // v1.5.3：右下结果区数据（原 FitResultBox 字段，改为矩阵内自绘，与格子同一坐标系）
         public string HoleCode = "H7", ShaftCode = "f6", Kind = "间隙配合";
