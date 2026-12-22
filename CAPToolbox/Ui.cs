@@ -471,7 +471,7 @@ namespace Toolbox
             catch { return false; }
         }
 
-        public static void CopyText(string text, Control owner)
+        public static bool CopyText(string text, Control owner)
         {
             try
             {
@@ -490,15 +490,16 @@ namespace Toolbox
                 // 头条右侧有整条空白可用，砍字会让“…”出现在明明放得下的地方。
                 // 粘贴内容保持完整；仅在“提示条”里去掉末尾的「（依据 GB/T …）」长串，尽量不出现省略号。
                 string shown = System.Text.RegularExpressions.Regex.Replace(text, @"\s*（依据[^）]*）\s*$", "");
-                if (HeaderPanel.ShowTipGlobal("已复制：" + shown)) return;
+                if (HeaderPanel.ShowTipGlobal("已复制：" + shown)) return true;
                 string shortText = "已复制：" + (text.Length > 40 ? text.Substring(0, 40) + "…" : text);
                 var tip = new ToolTip();
                 tip.Show(shortText, owner, 0, 0, 1200);
                 var t = new Timer { Interval = 1200 };
                 t.Tick += (s, e) => { tip.Hide(owner); t.Stop(); t.Dispose(); tip.Dispose(); };
                 t.Start();
+                return true;
             }
-            catch { }
+            catch { return false; }
         }
 
         public static string FmtMm(double v, int dec = 3)

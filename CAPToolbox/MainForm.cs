@@ -332,6 +332,24 @@ namespace Toolbox
             tt.Start();
         }
 
+        internal sealed class ToleranceRightClickFilter : IMessageFilter
+        {
+            private readonly MainForm _form;
+            public ToleranceRightClickFilter(MainForm f) { _form = f; }
+            public bool PreFilterMessage(ref Message m)
+            {
+                const int WM_RBUTTONUP = 0x0205;
+                if (m.Msg != WM_RBUTTONUP) return false;
+                var tab = _form.CurrentTolerance;
+                if (tab == null) return false;
+                Point pt;
+                try { pt = Cursor.Position; } catch { return false; }
+                ToleranceTab.RClickLog("[filter] RBUTTONUP at " + pt.X + "," + pt.Y +
+                    "  limit=" + tab.LimitCardScreenRect() + "  fit=" + tab.FitCardScreenRect());
+                return tab.HandleRightClickAt(pt);
+            }
+        }
+
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
 
@@ -346,9 +364,20 @@ namespace Toolbox
             return null;
         }
 
+        /// <summary>当前显示的公差页（结果卡右键消息过滤器用），非公差页返回 null。</summary>
+        internal ToleranceTab CurrentTolerance
+        {
+            get
+            {
+                var t = _pages != null && _pages.Length > 0 ? _pages[0] as ToleranceTab : null;
+                return t != null && t.Visible ? t : null;
+            }
+        }
+
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
+            Application.AddMessageFilter(new ToleranceRightClickFilter(this));   // v1.5.91：结果卡右键兜底
             if (!string.IsNullOrEmpty(_shotProfiles)) SaveProfileShots(_shotProfiles);
             RunFieldSelfTest();
             RunRClickSelfTest();

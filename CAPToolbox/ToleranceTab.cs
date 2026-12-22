@@ -558,6 +558,15 @@ namespace Toolbox
         /// 这条通路就是 v1.5.87 弹菜单时验证过的通路（鼠标消息确实能到卡片），
         /// 比只挂 MouseDown 稳（部分环境下卡片自绘会把 MouseDown 吃掉）。
         /// </summary>
+        private DateTime _lastQuietCopy = DateTime.MinValue;
+        private bool QuietGuard()
+        {
+            var now = DateTime.UtcNow;
+            if ((now - _lastQuietCopy).TotalMilliseconds < 300) return false;
+            _lastQuietCopy = now;
+            return true;
+        }
+
         private static void HookRightCopy(Control root, Action act, Func<Point, bool> allow = null)
         {
             var menu = new ContextMenuStrip();
@@ -569,24 +578,8 @@ namespace Toolbox
                 if (allow != null && !allow(p)) return;
                 act();
             };
-            root.ContextMenuStrip = menu;
-            // 兜底：某些主题/DPI 下系统不发 WM_CONTEXTMENU，MouseDown 也能命中
-            root.MouseDown += (s, e) =>
-            {
-                if (e.Button != MouseButtons.Right) return;
-                if (allow != null && !allow(e.Location)) return;
-                act();
-            };
+            root.ContextMenuStrip = menu;                          // 兜底通路，主通路是页面级消息过滤器
             foreach (Control ch in root.Controls) HookRightCopy(ch, act);
-        }
-
-        private DateTime _lastQuietCopy = DateTime.MinValue;
-        private bool QuietGuard()
-        {
-            var now = DateTime.UtcNow;
-            if ((now - _lastQuietCopy).TotalMilliseconds < 300) return false;
-            _lastQuietCopy = now;
-            return true;
         }
 
         internal string BuildLimitText()
@@ -601,7 +594,59 @@ namespace Toolbox
         {
             if (quiet && !QuietGuard()) return;
             string s = BuildLimitText();
-            if (quiet) Theme.CopyTextQuiet(s); else Theme.CopyText(s, this);
+            bool ok = quiet ? Theme.CopyTextQuiet(s) : Theme.CopyText(s, this);
+            if (!ok) RClickLog("写入剪贴板失败(极限偏差): " + s);
+        }
+
+        // ===== v1.5.91：页面级右键兜底（不依赖具体哪个控件收到消息）=====
+        /// <summary>极限结果卡的屏幕矩形。</summary>
+        internal Rectangle LimitCardScreenRect()
+        {
+            if (_float == null || _float.Parent == null) return Rectangle.Empty;
+            return _float.RectangleToScreen(_float.ClientRectangle);
+        }
+
+        /// <summary>配合结果卡（右下角自绘面板）的屏幕矩形。</summary>
+        internal Rectangle FitCardScreenRect()
+        {
+            if (_matrix == null) return Rectangle.Empty;
+            return _matrix.ResultCardScreenRect();
+        }
+
+        /// <summary>
+        /// 页面级右键处理：屏幕坐标落在哪张结果卡里就复制哪张，返回 true 表示已处理（要吞掉消息）。
+        /// 走的是应用消息过滤器，所以不管右键消息落到 _float、_matrix 还是它们的子控件都能命中。
+        /// </summary>
+        internal bool HandleRightClickAt(Point screenPt)
+        {
+            try
+            {
+                var lr = LimitCardScreenRect();
+                if (!lr.IsEmpty && lr.Contains(screenPt))
+                {
+                    CopyLimit(false);
+                    return true;
+                }
+                var fr = FitCardScreenRect();
+                if (!fr.IsEmpty && fr.Contains(screenPt))
+                {
+                    CopyFit(false);
+                    return true;
+                }
+            }
+            catch (Exception ex) { RClickLog("HandleRightClickAt 异常: " + ex.Message); }
+            return false;
+        }
+
+        /// <summary>右键诊断日志（%TEMP%\toolbox_rclick.log），只在右键链路异常时写，便于定位。</summary>
+        internal static void RClickLog(string msg)
+        {
+            try
+            {
+                string p = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "toolbox_rclick.log");
+                System.IO.File.AppendAllText(p, DateTime.Now.ToString("HH:mm:ss.fff") + "  " + msg + Environment.NewLine);
+            }
+            catch { }
         }
 
         // ===== v1.5.90：右键链路自检（CI 用真实鼠标右键点结果卡，再读剪贴板核对）=====
@@ -749,7 +794,8 @@ namespace Toolbox
         {
             if (quiet && !QuietGuard()) return;
             string txt = BuildFitText();
-            if (quiet) Theme.CopyTextQuiet(txt); else Theme.CopyText(txt, this);
+            bool ok = quiet ? Theme.CopyTextQuiet(txt) : Theme.CopyText(txt, this);
+            if (!ok) RClickLog("写入剪贴板失败(配合): " + txt);
         }
 
         // ===================== 工具 =====================
@@ -1185,6 +1231,15 @@ namespace Toolbox
         public bool BaseHole = true;
         public int SelRow = 1, SelCol = 5;
         public double Nominal = 100;
+
+        /// <summary>v1.5.91：结果卡的屏幕矩形（页面级右键命中用）。</summary>
+        public Rectangle ResultCardScreenRect()
+        {
+            var rc = _resultRect;
+            var r = new RectangleF(_ox + rc.X * _scale, _oy + rc.Y * _scale, rc.Width * _scale, rc.Height * _scale);
+            var cr = Rectangle.Round(r);
+            return RectangleToScreen(cr);
+        }
 
         /// <summary>v1.5.90：结果卡中心（控件坐标），自检时用来对准右键。</summary>
         public Point ResultCardCenter()
