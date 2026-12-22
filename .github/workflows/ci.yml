@@ -1275,6 +1275,15 @@ jobs:
               # === v1.6.3：配合矩阵格级悬停（白格铺极浅青+青框 / 绿格只加青框 / 移开应消失）===
               try {
                 $wrH = $winF.Current.BoundingRectangle
+                # 前面「自定义材质」模态框没被 ESC 关掉，会挡住民阵并吞掉鼠标消息：先点它的「取消」
+                [W32.Win32Mouse]::SetCursorPos([int]($wrH.Left + 737), [int]($wrH.Top + 502)) | Out-Null
+                Start-Sleep -Milliseconds 400
+                [W32.Win32Mouse]::mouse_event(0x0002,0,0,0,[System.IntPtr]::Zero)
+                Start-Sleep -Milliseconds 60
+                [W32.Win32Mouse]::mouse_event(0x0004,0,0,0,[System.IntPtr]::Zero)
+                Start-Sleep -Milliseconds 900
+                Save-Shot2 $p4 "u_59_fit_clean"
+                Write-Host "u: fit page cleaned (modal closed)"
                 # 非预选白格（H9/c9）
                 [W32.Win32Mouse]::SetCursorPos([int]($wrH.Left + 237), [int]($wrH.Top + 515)) | Out-Null
                 Start-Sleep -Milliseconds 700
