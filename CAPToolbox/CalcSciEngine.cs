@@ -151,6 +151,16 @@ namespace Toolbox
             else if (_prefix.Length > 0) _prefix = _prefix.Substring(0, _prefix.Length - 1);
         }
 
+        /// <summary>v1.6.0：把历史记录里的数值放回输入位。</summary>
+        public void LoadNumber(double v)
+        {
+            Error = false; ErrorText = "";
+            _prefix = "";
+            _cur = Num(v);
+            _justEq = false;
+            _lastValue = _cur;
+        }
+
         public void ClearEntry()
         {
             if (Error) { ClearAll(); return; }

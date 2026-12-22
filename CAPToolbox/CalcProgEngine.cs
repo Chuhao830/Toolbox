@@ -204,6 +204,17 @@ namespace Toolbox
             else _entry = _entry.Substring(0, _entry.Length - 1);
         }
 
+        /// <summary>v1.6.0：把历史记录里的数值放回输入位（按当前进制/字长重显示）。</summary>
+        public void LoadNumber(long v)
+        {
+            Error = false; ErrorText = "";
+            _acc = Wrap(v);
+            _op = '\0';
+            _expr = "";
+            _entry = FormatCurrent(v);
+            _fresh = true;
+        }
+
         public void ClearEntry() { _entry = "0"; _fresh = true; Error = false; ErrorText = ""; }
 
         public void ClearAll()

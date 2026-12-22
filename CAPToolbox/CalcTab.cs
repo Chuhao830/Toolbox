@@ -26,6 +26,14 @@ namespace Toolbox
         private readonly RoundButton[] _modeBtns = new RoundButton[4];
         private ContextMenuStrip _menuResult, _menuMem;
 
+        private TableLayoutPanel _outer;
+        private Panel _histHost;
+        private ListBox _histList;
+        private Label _histEmpty;
+        private RoundButton _histBtn;
+        private bool _histOpen;
+        private const int HistWidth = 226;
+
         private int _mode;                       // 0 标准 / 1 科学 / 2 程序员 / 3 日期
         private static readonly string[] ModeNames = { "标准", "科学", "程序员", "日期计算" };
         private static readonly string[] ModeSubs =
@@ -44,6 +52,7 @@ namespace Toolbox
             InitDates();
             BuildUi();
             Rebuild();
+            RefreshHistory();
         }
 
         // ===================== 骨架 =====================
@@ -94,10 +103,11 @@ namespace Toolbox
 
             var bar = new TableLayoutPanel
             {
-                Dock = DockStyle.Fill, BackColor = Theme.CardBg, ColumnCount = 4, RowCount = 1,
+                Dock = DockStyle.Fill, BackColor = Theme.CardBg, ColumnCount = 5, RowCount = 1,
                 Margin = new Padding(0), Padding = new Padding(0)
             };
-            for (int i = 0; i < 4; i++) bar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25f));
+            for (int i = 0; i < 4; i++) bar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 23.5f));
+            bar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 74f));
             for (int i = 0; i < 4; i++)
             {
                 int idx = i;
@@ -112,12 +122,32 @@ namespace Toolbox
                 _modeBtns[i] = b;
                 bar.Controls.Add(b, i, 0);
             }
+            _histBtn = new RoundButton
+            {
+                Text = "历史", Dock = DockStyle.Fill, StyleMode = 2, TabStop = false,
+                Margin = new Padding(4, 2, 2, 8), Font = Theme.F(9.5f), ForeColor = Theme.Ink
+            };
+            _histBtn.Click += (s, e) => ToggleHistory(!_histOpen);
+            bar.Controls.Add(_histBtn, 4, 0);
+
             root.Controls.Add(bar, 0, 0);
 
             _stage = new Panel { Dock = DockStyle.Fill, BackColor = Theme.CardBg, Margin = new Padding(0) };
             root.Controls.Add(_stage, 0, 1);
 
-            _card.Controls.Add(root);
+            _histHost = BuildHistoryPanel();
+
+            _outer = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill, BackColor = Theme.CardBg, ColumnCount = 2, RowCount = 1,
+                Margin = new Padding(0), Padding = new Padding(0)
+            };
+            _outer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            _outer.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 0f));
+            _outer.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+            _outer.Controls.Add(root, 0, 0);
+            _outer.Controls.Add(_histHost, 1, 0);
+            _card.Controls.Add(_outer);
 
             wrap.Controls.Add(_body);
             wrap.Controls.Add(head);
@@ -128,7 +158,7 @@ namespace Toolbox
         private void PlaceCard()
         {
             if (_body == null || _card == null) return;
-            int w = Math.Min(ModeWidth[_mode], _body.ClientSize.Width);
+            int w = Math.Min(ModeWidth[_mode] + (_histOpen ? HistWidth : 0), _body.ClientSize.Width);
             _card.Bounds = new Rectangle((_body.ClientSize.Width - w) / 2, 0, w, _body.ClientSize.Height);
         }
 
@@ -143,6 +173,8 @@ namespace Toolbox
                 _modeBtns[i].Invalidate();
             }
             _sub.Text = ModeSubs[idx];
+            if (idx == 3 && _histOpen) ToggleHistory(false);
+            _histBtn.Enabled = idx != 3;
             PlaceCard();
             Rebuild();
         }
@@ -155,6 +187,9 @@ namespace Toolbox
         }
 
         public static string DebugModeName(int idx) { return idx >= 0 && idx < 4 ? ModeNames[idx] : "?"; }
+
+        /// <summary>CI 取证用：开/关历史栏（截图核对历史面板宽度与列表排版）。</summary>
+        public void DebugToggleHistory(bool open) { ToggleHistory(open); }
 
         /// <summary>按当前模式重建内容区（切换模式时整块清掉重画，避免残留控件分层错乱）。</summary>
         private void Rebuild()
@@ -771,6 +806,148 @@ namespace Toolbox
             return m;
         }
 
+        // ===================== 历史记录 =====================
+        private Panel BuildHistoryPanel()
+        {
+            var host = new Panel
+            {
+                Dock = DockStyle.Fill, BackColor = Theme.CardBg, Visible = false,
+                Padding = new Padding(10, 0, 0, 0), Margin = new Padding(0)
+            };
+
+            _histList = new ListBox
+            {
+                Dock = DockStyle.Fill, BorderStyle = BorderStyle.None, DrawMode = DrawMode.OwnerDrawFixed,
+                ItemHeight = 44, IntegralHeight = false, BackColor = Theme.ResultBg, ForeColor = Theme.Ink,
+                Font = Theme.F(9.5f), Margin = new Padding(0)
+            };
+            _histList.DrawItem += HistDraw;
+            _histList.Click += (s, e) => HistPick(false);
+            _histList.DoubleClick += (s, e) => HistPick(true);
+
+            _histEmpty = new Label
+            {
+                Dock = DockStyle.Fill, AutoSize = false, Text = "还没有计算记录\r\n按下「=」后自动记录",
+                TextAlign = ContentAlignment.MiddleCenter, Font = Theme.F(9.5f), ForeColor = Theme.Ink3,
+                BackColor = Theme.ResultBg
+            };
+
+            var head = new Panel { Dock = DockStyle.Top, Height = 30, BackColor = Theme.CardBg };
+            var title = new Label
+            {
+                Text = "历史记录", Dock = DockStyle.Left, AutoSize = false, Width = 110,
+                TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(10.5f, FontStyle.Bold), ForeColor = Theme.Ink
+            };
+            var clr = new RoundButton
+            {
+                Text = "清空", Dock = DockStyle.Right, Width = 54, StyleMode = 2, TabStop = false,
+                Font = Theme.F(9f), Margin = new Padding(0, 2, 0, 2)
+            };
+            clr.Click += (s, e) => { CalcHistory.Clear(); RefreshHistory(); };
+            head.Controls.Add(title);
+            head.Controls.Add(clr);
+
+            host.Controls.Add(_histList);
+            host.Controls.Add(_histEmpty);
+            host.Controls.Add(head);
+            return host;
+        }
+
+        private void ToggleHistory(bool open)
+        {
+            _histOpen = open && _mode != 3;
+            if (_histHost != null) _histHost.Visible = _histOpen;
+            if (_outer != null) _outer.ColumnStyles[1].Width = _histOpen ? HistWidth : 0;
+            if (_histBtn != null)
+            {
+                _histBtn.StyleMode = _histOpen ? 1 : 2;
+                _histBtn.Invalidate();
+            }
+            PlaceCard();
+            RefreshHistory();
+        }
+
+        private void RefreshHistory()
+        {
+            if (_histList == null) return;
+            _histList.BeginUpdate();
+            try
+            {
+                _histList.Items.Clear();
+                foreach (var it in CalcHistory.All) _histList.Items.Add(it);
+            }
+            finally { _histList.EndUpdate(); }
+            if (_histEmpty != null) _histEmpty.Visible = _histList.Items.Count == 0;
+        }
+
+        private void HistDraw(object sender, DrawItemEventArgs e)
+        {
+            if (e.Index < 0 || e.Index >= _histList.Items.Count) return;
+            var it = _histList.Items[e.Index] as CalcHistory.Item;
+            if (it == null) return;
+            bool sel = (e.State & DrawItemState.Selected) != 0;
+            using (var bg = new SolidBrush(sel ? Theme.TealLight : Theme.ResultBg))
+                e.Graphics.FillRectangle(bg, e.Bounds);
+            var g = e.Graphics;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+            var rExpr = new Rectangle(e.Bounds.X + 8, e.Bounds.Y + 4, e.Bounds.Width - 16, 18);
+            var rVal = new Rectangle(e.Bounds.X + 8, e.Bounds.Y + 21, e.Bounds.Width - 16, 20);
+            using (var f1 = Theme.F(9f))
+            using (var b1 = new SolidBrush(Theme.Ink3))
+                g.DrawString(it.Expr, f1, b1, rExpr);
+            using (var f2 = new Font("Segoe UI", 11.5f, FontStyle.Bold, GraphicsUnit.Point))
+            using (var b2 = new SolidBrush(sel ? Theme.TealDark : Theme.Ink))
+            using (var fmt = new StringFormat { Alignment = StringAlignment.Far, FormatFlags = StringFormatFlags.NoWrap })
+                g.DrawString(it.Value, f2, b2, rVal, fmt);
+        }
+
+        /// <summary>点历史条目：把该结果放回输入位；双击同时复制到剪贴板。</summary>
+        private void HistPick(bool copy)
+        {
+            if (_histList == null || _histList.SelectedItem == null) return;
+            var it = _histList.SelectedItem as CalcHistory.Item;
+            if (it == null) return;
+            if (copy) Theme.CopyText(it.Value, this);
+            ApplyHistoryValue(it.Value);
+        }
+
+        private void ApplyHistoryValue(string value)
+        {
+            if (_mode == 2)
+            {
+                string code = _prog.BaseCode, digits = value;
+                int sp = value.IndexOf(' ');
+                if (sp > 0)
+                {
+                    var head = value.Substring(0, sp);
+                    if (head == "HEX" || head == "DEC" || head == "OCT" || head == "BIN")
+                    {
+                        code = head;
+                        digits = value.Substring(sp + 1);
+                    }
+                }
+                long v = ProgEngine.ParseEntry(digits, ProgEngine.Radix(code));
+                _prog.LoadNumber(v);
+            }
+            else
+            {
+                double v;
+                if (double.TryParse(value.Replace("−", "-"), NumberStyles.Float, CultureInfo.InvariantCulture, out v))
+                {
+                    if (_mode == 1) _sci.LoadNumber(v);
+                    else _calc.MemPick(v);
+                }
+            }
+            RefreshDisplay();
+        }
+
+        private void RecordHistory(string expr, string value)
+        {
+            if (string.IsNullOrEmpty(value)) return;
+            CalcHistory.Add(string.IsNullOrEmpty(expr) ? value : expr, value);
+            if (_histOpen) RefreshHistory();
+        }
+
         // ===================== 键盘 =====================
         private Form _host;
         private bool _hooked;
@@ -871,7 +1048,13 @@ namespace Toolbox
         private void Digit(string d) { _calc.Digit(d); RefreshDisplay(); }
         private void Dot() { _calc.Dot(); RefreshDisplay(); }
         private void PressOp(char op) { _calc.Op(op); RefreshDisplay(); }
-        private void Equals() { _calc.Equals(); RefreshDisplay(); }
+        private void Equals()
+        {
+            string expr = _calc.Expr;
+            _calc.Equals();
+            if (!_calc.Error) RecordHistory(expr, CalcEngine.Norm(_calc.Entry, false));
+            RefreshDisplay();
+        }
         private void Percent() { _calc.Percent(); RefreshDisplay(); }
         private void Negate() { _calc.Negate(); RefreshDisplay(); }
         private void ClearEntry() { _calc.ClearEntry(); RefreshDisplay(); }
@@ -933,14 +1116,26 @@ namespace Toolbox
         private void SciNegate() { _sci.Negate(); RefreshDisplay(); }
         private void SciOpen() { _sci.Open(); RefreshDisplay(); }
         private void SciClose() { _sci.Close(); RefreshDisplay(); }
-        private void SciEquals() { _sci.Equals(); RefreshDisplay(); }
+        private void SciEquals()
+        {
+            string expr = _sci.Expr;
+            _sci.Equals();
+            if (!_sci.Error) RecordHistory(expr, _sci.Value);
+            RefreshDisplay();
+        }
         private void SciClearAll() { _sci.ClearAll(); RefreshDisplay(); }
         private void SciClearEntry() { _sci.ClearEntry(); RefreshDisplay(); }
 
         // ===================== 动作（程序员）=====================
         private void ProgDigit(string d) { _prog.Digit(d); RefreshDisplay(); }
         private void ProgOp(char op) { _prog.Op(op); RefreshDisplay(); }
-        private void ProgEquals() { _prog.Equals(); RefreshDisplay(); }
+        private void ProgEquals()
+        {
+            string expr = _prog.Expr.Length > 0 ? _prog.Expr + " " + _prog.Value : _prog.Value;
+            _prog.Equals();
+            if (!_prog.Error) RecordHistory(expr, _prog.BaseCode + " " + _prog.Value);
+            RefreshDisplay();
+        }
         private void ProgNot() { _prog.Not(); RefreshDisplay(); }
         private void ProgNegate() { _prog.Negate(); RefreshDisplay(); }
         private void ProgClearEntry() { _prog.ClearEntry(); RefreshDisplay(); }

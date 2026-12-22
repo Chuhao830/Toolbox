@@ -320,6 +320,21 @@ internal static class Regression
         Check("date 解析 2024-02-30 无效", !DateCalc.TryParse("2024", "2", "30", out parsed), "");
         Check("date 解析 2024-02-29 有效", DateCalc.TryParse("2024", "2", "29", out parsed), "");
 
+        // ---------------- 计算器 · 历史记录（v1.6.0） ----------------
+        string histFile = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "toolbox_calc_hist_test.txt");
+        try { System.IO.File.Delete(histFile); } catch { }
+        CalcHistory.OverridePath = histFile;
+        CalcHistory.ResetCache();
+        CalcHistory.Add("2+3", "5");
+        CalcHistory.Add("6×7", "42");
+        Check("hist 最近一条在最前", CalcHistory.Count == 2 && CalcHistory.All[0].Value == "42", CalcHistory.All.Count > 0 ? CalcHistory.All[0].Value : "?");
+        CalcHistory.ResetCache();
+        Check("hist 落盘后重新载入仍在", CalcHistory.Count == 2 && CalcHistory.All[1].Expr == "2+3", CalcHistory.Count.ToString());
+        for (int i = 0; i < 80; i++) CalcHistory.Add("n+" + i, (i + 1).ToString());
+        Check("hist 上限 60 条", CalcHistory.Count == 60, CalcHistory.Count.ToString());
+        CalcHistory.Clear();
+        Check("hist 清空归零", CalcHistory.Count == 0, CalcHistory.Count.ToString());
+
         Console.WriteLine();
         Console.WriteLine($"===== RESULT: {_pass} passed, {_fail} failed =====");
         Environment.Exit(_fail == 0 ? 0 : 1);

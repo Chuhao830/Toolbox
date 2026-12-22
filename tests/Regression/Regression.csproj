@@ -22,6 +22,7 @@
     <Compile Include="..\..\CAPToolbox\CalcSciEngine.cs" />
     <Compile Include="..\..\CAPToolbox\CalcProgEngine.cs" />
     <Compile Include="..\..\CAPToolbox\CalcDateCalc.cs" />
+    <Compile Include="..\..\CAPToolbox\CalcHistory.cs" />
     <Compile Include="Program.cs" />
   </ItemGroup>
 

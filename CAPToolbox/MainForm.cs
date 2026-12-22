@@ -499,7 +499,19 @@ namespace Toolbox
                             System.Drawing.Imaging.ImageFormat.Png);
                     }
                 }
-                DiagLog.Write("calc 截图：4 张已保存到 " + dir);
+                // 追加一张：标准模式 + 历史记录栏展开
+                ct.DebugSetMode(0);
+                ct.DebugToggleHistory(true);
+                Application.DoEvents();
+                Update();
+                Application.DoEvents();
+                using (var bmpH = new Bitmap(Width, Height))
+                {
+                    DrawToBitmap(bmpH, new Rectangle(0, 0, Width, Height));
+                    bmpH.Save(System.IO.Path.Combine(dir, "calc_hist.png"), System.Drawing.Imaging.ImageFormat.Png);
+                }
+                ct.DebugToggleHistory(false);
+                DiagLog.Write("calc 截图：5 张已保存到 " + dir);
             }
             catch (Exception ex) { DiagLog.Write("calc 截图失败: " + ex.Message); }
         }
