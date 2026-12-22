@@ -191,6 +191,29 @@ namespace Toolbox
         private RoundButton _btnRate;
         private Label _lblRate;
         private Action _chipLayout;
+
+        private void ApplyGroup(int idx)
+        {
+            if (idx < 0 || idx >= Groups.Length) return;
+            _group = Groups[idx];
+            FillUnits();
+            SetDefaultPair();
+            _sync = true; _txtA.Text = "1"; _sync = false;
+            Recalc();
+            UpdateRateUi();
+        }
+
+        /// <summary>CI 取证用：按类别名切过去（例如「货币」），便于截图核对汇率行。</summary>
+        public void DebugSelectGroup(string name)
+        {
+            for (int i = 0; i < Groups.Length; i++)
+            {
+                if (Groups[i].Name != name) continue;
+                _chips.Selected = i;
+                ApplyGroup(i);
+                return;
+            }
+        }
         private PlainBox _txtA, _txtB;
         private ComboBox _cbA, _cbB;
         private TipBar _tip;
@@ -268,15 +291,7 @@ namespace Toolbox
             chipRow.Controls.Add(_lblRate);
             chipRow.Controls.Add(_btnRate);
             _chips.Selected = 0;
-            _chips.Changed += idx =>
-            {
-                _group = Groups[idx];
-                FillUnits();
-                SetDefaultPair();
-                _sync = true; _txtA.Text = "1"; _sync = false;
-                Recalc();
-                UpdateRateUi();
-            };
+            _chips.Changed += idx => ApplyGroup(idx);
 
             // ---- 左右两栏（双向）----
             _conv = new Panel { Dock = DockStyle.Top, Height = 126, BackColor = Theme.CardBg };

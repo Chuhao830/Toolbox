@@ -533,7 +533,7 @@ namespace Toolbox
         // ===================== 日期计算 =====================
         private TextBox _d1y, _d1m, _d1d, _d2y, _d2m, _d2d;
         private TextBox _d3y, _d3m, _d3d, _d3n;
-        private Label _lblDiff, _lblDiffSub, _lblShift;
+        private Label _lblDiff, _lblDiffStat, _lblDiffSub, _lblShift, _lblShiftSub;
         private RoundButton _btnPlus, _btnMinus, _btnUnit;
         private string _shiftUnit = "天";
         private bool _shiftPlus = true;
@@ -583,16 +583,33 @@ namespace Toolbox
             _lblDiff = new Label
             {
                 Dock = DockStyle.Fill, AutoSize = false, TextAlign = ContentAlignment.MiddleLeft,
-                Font = new Font("Segoe UI", 20f, FontStyle.Bold), ForeColor = Theme.Ink, Text = ""
+                Font = new Font("Segoe UI", 22f, FontStyle.Bold), ForeColor = Theme.Ink, Text = "", Margin = new Padding(0)
+            };
+            _lblDiffStat = new Label
+            {
+                Dock = DockStyle.Fill, AutoSize = false, TextAlign = ContentAlignment.MiddleLeft,
+                Font = Theme.F(13f, FontStyle.Bold), ForeColor = Theme.TealDark, Text = "", Margin = new Padding(0)
             };
             _lblDiffSub = new Label
             {
-                Dock = DockStyle.Bottom, Height = 22, AutoSize = false,
-                Font = Theme.F(9.5f), ForeColor = Theme.Sub, Text = ""
+                Dock = DockStyle.Fill, AutoSize = false, TextAlign = ContentAlignment.MiddleLeft,
+                Font = Theme.F(9.5f), ForeColor = Theme.Sub, Text = "", Margin = new Padding(0)
             };
+            var res1 = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill, BackColor = Theme.ResultBg, ColumnCount = 1, RowCount = 3,
+                Margin = new Padding(0), Padding = new Padding(0)
+            };
+            res1.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            res1.RowStyles.Add(new RowStyle(SizeType.Percent, 56f));
+            res1.RowStyles.Add(new RowStyle(SizeType.Percent, 22f));
+            res1.RowStyles.Add(new RowStyle(SizeType.Percent, 22f));
+            res1.Controls.Add(_lblDiff, 0, 0);
+            res1.Controls.Add(_lblDiffStat, 0, 1);
+            res1.Controls.Add(_lblDiffSub, 0, 2);
+
             var line1 = new Panel { Dock = DockStyle.Top, Height = 1, BackColor = Theme.ResultLine };
-            c1.Controls.Add(_lblDiff);
-            c1.Controls.Add(_lblDiffSub);
+            c1.Controls.Add(res1);
             c1.Controls.Add(line1);
             c1.Controls.Add(row1);
             c1.Controls.Add(l1);
@@ -641,10 +658,26 @@ namespace Toolbox
             _lblShift = new Label
             {
                 Dock = DockStyle.Fill, AutoSize = false, TextAlign = ContentAlignment.MiddleLeft,
-                Font = new Font("Segoe UI", 18f, FontStyle.Bold), ForeColor = Theme.Ink, Text = ""
+                Font = new Font("Segoe UI", 20f, FontStyle.Bold), ForeColor = Theme.Ink, Text = "", Margin = new Padding(0)
             };
+            _lblShiftSub = new Label
+            {
+                Dock = DockStyle.Fill, AutoSize = false, TextAlign = ContentAlignment.MiddleLeft,
+                Font = Theme.F(9.5f), ForeColor = Theme.Sub, Text = "", Margin = new Padding(0)
+            };
+            var res2 = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill, BackColor = Theme.ResultBg, ColumnCount = 1, RowCount = 2,
+                Margin = new Padding(0), Padding = new Padding(0)
+            };
+            res2.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            res2.RowStyles.Add(new RowStyle(SizeType.Percent, 66f));
+            res2.RowStyles.Add(new RowStyle(SizeType.Percent, 34f));
+            res2.Controls.Add(_lblShift, 0, 0);
+            res2.Controls.Add(_lblShiftSub, 0, 1);
+
             var line2 = new Panel { Dock = DockStyle.Top, Height = 1, BackColor = Theme.ResultLine };
-            c2.Controls.Add(_lblShift);
+            c2.Controls.Add(res2);
             c2.Controls.Add(line2);
             c2.Controls.Add(row2);
             c2.Controls.Add(l2);
@@ -709,16 +742,20 @@ namespace Toolbox
                 !DateCalc.TryParse(_d2y.Text, _d2m.Text, _d2d.Text, out b))
             {
                 _lblDiff.Text = "—";
+                _lblDiffStat.Text = "";
                 _lblDiffSub.Text = "请填写有效的年 / 月 / 日";
                 return;
             }
             int y, m, d;
             DateCalc.Diff(a, b, out y, out m, out d);
             _lblDiff.Text = Math.Abs(y) + " 年 " + Math.Abs(m) + " 个月 " + Math.Abs(d) + " 天";
-            int total = (int)(b.Date - a.Date).TotalDays;
-            _lblDiffSub.Text = "共 " + Math.Abs(total).ToString(CultureInfo.InvariantCulture) + " 天"
-                + "　·　" + (b.Date < a.Date ? "结束日期早于起始日期" : "含起止折算")
-                + "　·　" + a.ToString("yyyy-MM-dd") + " → " + b.ToString("yyyy-MM-dd");
+            int total = Math.Abs((int)(b.Date - a.Date).TotalDays);
+            _lblDiffStat.Text = "共 " + total.ToString(CultureInfo.InvariantCulture) + " 天"
+                + "　·　折合 " + (total / 7).ToString(CultureInfo.InvariantCulture) + " 周 "
+                + (total % 7).ToString(CultureInfo.InvariantCulture) + " 天";
+            _lblDiffSub.Text = a.ToString("yyyy-MM-dd") + "（" + DateCalc.WeekName(a.DayOfWeek) + "）→ "
+                + b.ToString("yyyy-MM-dd") + "（" + DateCalc.WeekName(b.DayOfWeek) + "）"
+                + (b.Date < a.Date ? "　·　结束日期早于起始日期，按绝对值给出" : "");
         }
 
         private void CalcShift()
@@ -728,13 +765,18 @@ namespace Toolbox
             if (!DateCalc.TryParse(_d3y.Text, _d3m.Text, _d3d.Text, out baseDate))
             {
                 _lblShift.Text = "—";
+                if (_lblShiftSub != null) _lblShiftSub.Text = "";
                 return;
             }
             int n;
-            if (!int.TryParse(_d3n.Text, out n)) { _lblShift.Text = "—"; return; }
+            if (!int.TryParse(_d3n.Text, out n)) { _lblShift.Text = "—"; if (_lblShiftSub != null) _lblShiftSub.Text = ""; return; }
             if (n > 100000) n = 100000;
             var r = DateCalc.Shift(baseDate, _shiftPlus ? n : -n, _shiftUnit);
             _lblShift.Text = DateCalc.Fmt(r);
+            if (_lblShiftSub != null)
+                _lblShiftSub.Text = baseDate.ToString("yyyy-MM-dd") + " " + (_shiftPlus ? "+" : "−") + " "
+                    + Math.Abs(n).ToString(CultureInfo.InvariantCulture) + " " + _shiftUnit
+                    + "　·　共 " + Math.Abs((int)(r.Date - baseDate.Date).TotalDays).ToString(CultureInfo.InvariantCulture) + " 天";
         }
 
         private void SyncShiftButtons()

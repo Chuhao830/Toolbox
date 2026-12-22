@@ -511,7 +511,24 @@ namespace Toolbox
                     bmpH.Save(System.IO.Path.Combine(dir, "calc_hist.png"), System.Drawing.Imaging.ImageFormat.Png);
                 }
                 ct.DebugToggleHistory(false);
-                DiagLog.Write("calc 截图：5 张已保存到 " + dir);
+
+                // 再补一张：单位换算 → 货币（核对汇率时间与刷新按钮）
+                SelectTab(5);
+                Application.DoEvents();
+                var ut = _pages != null && _pages.Length > 5 ? _pages[5] as UnitTab : null;
+                if (ut != null)
+                {
+                    ut.DebugSelectGroup("货币");
+                    Application.DoEvents();
+                    Update();
+                    Application.DoEvents();
+                    using (var bmpU = new Bitmap(Width, Height))
+                    {
+                        DrawToBitmap(bmpU, new Rectangle(0, 0, Width, Height));
+                        bmpU.Save(System.IO.Path.Combine(dir, "unit_currency.png"), System.Drawing.Imaging.ImageFormat.Png);
+                    }
+                }
+                DiagLog.Write("calc 截图：6 张已保存到 " + dir);
             }
             catch (Exception ex) { DiagLog.Write("calc 截图失败: " + ex.Message); }
         }
