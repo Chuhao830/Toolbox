@@ -813,24 +813,27 @@ namespace Toolbox
             string sign = um > 0 ? "+" : "−";
             return sign + (Math.Abs(um) / 1000.0).ToString("0.000", CultureInfo.InvariantCulture);
         }
-        /// <summary>v1.6.3 修：悬停框三条硬要求——①四边等宽 ②完全居中 ③半径跟随「直角/圆角」主题。
-        /// 矩阵是在 Translate/Scale（极限偏差页非等比 sx≠sy）之后绘制的，逻辑坐标描边会被拉成横竖不同宽，
-        /// 所以整框（含圆角）改到**设备像素空间**画：先按「框尺寸 = round(格子尺寸) − 2×线宽」和
-        /// 「框中心 = 格子中心」定框，零头平均分到两条边，四缝才一致；半径取同心值（外半径 − 进深），
-        /// 直角主题下 RadiusSmall=0，直接画方角。</summary>
-        internal static void DrawEqualFrame(Graphics g, Color color, RectangleF dev, float devRadius, float px, float shift = 0f)
+        /// <summary>v1.6.3 修：悬停框三条硬要求——①四边等宽不糊边 ②完全居中 ③半径跟随「直角/圆角」主题。
+        /// 矩阵绘制在 Translate/Scale 之后（极限偏差页还是非等比 sx≠sy），逻辑坐标描边会被拉成横竖不同宽，
+        /// 所以整框（含圆角）都放到**设备像素空间**画，并且：
+        /// · 线宽取整数，框线中心落在「整像素 + 0.5」网格上 —— 2px 笔正好铺满两行像素，不出 0.5/1/0.5 的糊边；
+        /// · 框尺寸按「格子尺寸 − 两侧各留(线宽+线宽/2)」算完再对中心取整，余量对半分到两条边，四缝才一样宽；
+        /// · 半径取同心值（外半径 − 进深），直角主题下 RadiusSmall=0，直接方角，不再永远带 R 角。</summary>
+        internal static void DrawEqualFrame(Graphics g, Color color, RectangleF dev, float devRadius, float px)
         {
             int w = Math.Max(1, (int)MathF.Round(px));
-            int inset = w;                                        // 框线与格子边框之间留一个线宽的空
-            int fw = (int)MathF.Round(dev.Width) - inset * 2;
-            int fh = (int)MathF.Round(dev.Height) - inset * 2;
-            if (fw < 8 || fh < 8) return;
-            int fl = (int)MathF.Round(dev.Left + dev.Width / 2f - fw / 2f);   // 中心对齐：余量对半分
-            int ft = (int)MathF.Round(dev.Top + dev.Height / 2f - fh / 2f);
-            float rad = devRadius <= 0.01f ? 0f : Math.Max(0f, devRadius - inset);  // 同心半径；直角主题=0
+            float gap = w;                                     // 框线与格子边框之间留的空
+            float top = dev.Top + gap + w / 2f, bot = dev.Bottom - gap - w / 2f;
+            float lft = dev.Left + gap + w / 2f, rgt = dev.Right - gap - w / 2f;
+            float h = MathF.Round(bot - top), v = MathF.Round(rgt - lft);
+            if (h < 8 || v < 8) return;
+            // 中心对齐 + 落到「整像素+0.5」网格
+            float y0 = MathF.Round((top + bot) / 2f - h / 2f - 0.5f) + 0.5f;
+            float x0 = MathF.Round((lft + rgt) / 2f - v / 2f - 0.5f) + 0.5f;
+            float rad = devRadius <= 0.01f ? 0f : Math.Max(0f, devRadius - gap);
             var st = g.Save();
             g.ResetTransform();
-            using (var hp = Glyph.RoundedRect(new RectangleF(fl + shift, ft + shift, fw, fh), rad))
+            using (var hp = Glyph.RoundedRect(new RectangleF(x0, y0, v, h), rad))
             using (var ph = new Pen(color, w))
                 g.DrawPath(ph, hp);
             g.Restore(st);
@@ -1545,7 +1548,7 @@ namespace Toolbox
                                     DrawEqualFrame(g, pref ? Theme.TealDark : Theme.Teal,
                                                    new RectangleF(ox + cell.X * scale, oy + cell.Y * scale,
                                                                   cell.Width * scale, cell.Height * scale),
-                                                   Theme.RadiusSmall * scale, 2f, 0.5f);
+                                                   Theme.RadiusSmall * scale, 2f);
                                 }
                             }
                         }
