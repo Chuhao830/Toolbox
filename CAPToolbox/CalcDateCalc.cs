@@ -46,13 +46,6 @@ namespace Toolbox
             return (v > 0 ? "+" : "−") + Math.Abs(v).ToString(CultureInfo.InvariantCulture) + " " + unit;
         }
 
-        public class ShiftResult
-        {
-            public DateTime Date;
-            public bool Ok;
-            public string Error = "";
-        }
-
         /// <summary>日期 ± N 个 天/周/月/年。</summary>
         public static DateTime Shift(DateTime d, int n, string unit)
         {

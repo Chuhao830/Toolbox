@@ -191,6 +191,18 @@ namespace Toolbox
         /// <summary>CI 取证用：开/关历史栏（截图核对历史面板宽度与列表排版）。</summary>
         public void DebugToggleHistory(bool open) { ToggleHistory(open); }
 
+        /// <summary>CI 取证用：塞几条示例记录，截图能看清列表排版（不进用户真实历史也不落盘）。</summary>
+        public void DebugSeedHistory()
+        {
+            CalcHistory.OverridePath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "toolbox_shot_hist.txt");
+            try { System.IO.File.Delete(CalcHistory.OverridePath); } catch { }
+            CalcHistory.ResetCache();
+            CalcHistory.Add("2+3×4", "14");
+            CalcHistory.Add("(1+2)×3", "9");
+            CalcHistory.Add("sin30", "0.5");
+            RefreshHistory();
+        }
+
         /// <summary>按当前模式重建内容区（切换模式时整块清掉重画，避免残留控件分层错乱）。</summary>
         private void Rebuild()
         {
@@ -534,7 +546,7 @@ namespace Toolbox
         private TextBox _d1y, _d1m, _d1d, _d2y, _d2m, _d2d;
         private TextBox _d3y, _d3m, _d3d, _d3n;
         private Label _lblDiff, _lblDiffStat, _lblDiffSub, _lblShift, _lblShiftStat, _lblShiftSub;
-        private RoundButton _btnPlus, _btnMinus, _btnUnit;
+        private RoundButton _btnPlus, _btnUnit;
         private string _shiftUnit = "天";
         private bool _shiftPlus = true;
 

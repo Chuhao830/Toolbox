@@ -501,6 +501,7 @@ namespace Toolbox
                 }
                 // 追加一张：标准模式 + 历史记录栏展开
                 ct.DebugSetMode(0);
+                ct.DebugSeedHistory();
                 ct.DebugToggleHistory(true);
                 Application.DoEvents();
                 Update();

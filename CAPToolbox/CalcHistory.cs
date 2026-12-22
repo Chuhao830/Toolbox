@@ -25,7 +25,7 @@ namespace Toolbox
         private static bool _dirty;
 
         /// <summary>回归用例可改写到临时文件，避免污染真实 data 目录。</summary>
-        public static string OverridePath;
+        public static string OverridePath = null;
 
         public static string FilePath
         {
