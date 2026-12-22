@@ -371,22 +371,19 @@ namespace Toolbox
             return (um > 0 ? "+" : "−") + (Math.Abs(um) / 1000.0).ToString("0.000", CultureInfo.InvariantCulture);
         }
 
-        /// <summary>
-        /// 两个偏差拼成一段：都为非零时直接连写（Φ8 +0.001−0.005）；
-        /// 有一侧是 0 时加「/」分隔（Φ9 +0.009/0），否则会读成 +0.0090。
-        /// </summary>
-        private static string JoinDev(int first, int second)
-        {
-            string a = FmtDev(first), b = FmtDev(second);
-            return (first == 0 || second == 0) ? a + "/" + b : a + b;
-        }
+        /// <summary>下偏差在前、上偏差在后，直接连写；0 写成 −0 / +0，避免和后面的数字粘成 +0.0090。</summary>
+        private static string DevZ(int v, bool minusZero)
+            => v == 0 ? (minusZero ? "−0" : "+0") : FmtDev(v);
 
-        /// <summary>极限偏差复制文本：Φ公称 上偏差下偏差（例：Φ8 +0.001−0.005、Φ9 +0.009/0）。</summary>
+        private static string JoinDev(int upper, int lower)
+            => DevZ(lower, true) + DevZ(upper, false);
+
+        /// <summary>极限偏差复制文本：Φ公称 下偏差上偏差（例：Φ8 −0.005+0.001、Φ9 −0+0.009）。</summary>
         public static string CopyLimitText(double nominal, int upper, int lower)
             => "Φ" + FmtNom(nominal) + " " + JoinDev(upper, lower);
 
         /// <summary>配合复制文本：公称 两个青色数值（不带 Φ、不带代号，小值在前。例：9 +0.013+0.037）。</summary>
         public static string CopyFitText(double nominal, int c1, int c2)
-            => FmtNom(nominal) + " " + JoinDev(Math.Min(c1, c2), Math.Max(c1, c2));
+            => FmtNom(nominal) + " " + DevZ(Math.Min(c1, c2), true) + DevZ(Math.Max(c1, c2), false);
     }
 }

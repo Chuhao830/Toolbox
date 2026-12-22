@@ -168,11 +168,12 @@ internal static class Regression
         double yuan = kg * 8.50;
         Eq("默认金额=67.2588 元", yuan, 67.2588, 1e-3);
 
-        // ---------------- 结果卡复制文本（v1.5.87，用户指定格式） ----------------
-        Check("copy 极限偏差 Φ8 +0.001−0.005", Tol.CopyLimitText(8, 1, -5) == "Φ8 +0.001−0.005", Tol.CopyLimitText(8, 1, -5));
-        Check("copy 极限偏差 Φ100 H7 +0.035/0", Tol.CopyLimitText(100, 35, 0) == "Φ100 +0.035/0", Tol.CopyLimitText(100, 35, 0));
-        Check("copy 极限偏差 Φ9 H6 +0.009/0", Tol.CopyLimitText(9, 9, 0) == "Φ9 +0.009/0", Tol.CopyLimitText(9, 9, 0));
-        Check("copy 配合 9 +0.013+0.037（小值在前）", Tol.CopyFitText(9, 37, 13) == "9 +0.013+0.037", Tol.CopyFitText(9, 9 + 37, 13));
+        // ---------------- 结果卡复制文本（v1.5.89，用户：下在前、上在后，0 写 −0） ----------------
+        Check("copy 极限偏差 Φ8 −0.005+0.001", Tol.CopyLimitText(8, 1, -5) == "Φ8 −0.005+0.001", Tol.CopyLimitText(8, 1, -5));
+        Check("copy 极限偏差 Φ9 H6 −0+0.009", Tol.CopyLimitText(9, 9, 0) == "Φ9 −0+0.009", Tol.CopyLimitText(9, 9, 0));
+        Check("copy 极限偏差 Φ100 H7 −0+0.035", Tol.CopyLimitText(100, 35, 0) == "Φ100 −0+0.035", Tol.CopyLimitText(100, 35, 0));
+        Check("copy 极限偏差 Φ9 f6 −0.022−0.013", Tol.CopyLimitText(9, -13, -22) == "Φ9 −0.022−0.013", Tol.CopyLimitText(9, -13, -22));
+        Check("copy 配合 9 +0.013+0.037（小值在前）", Tol.CopyFitText(9, 37, 13) == "9 +0.013+0.037", Tol.CopyFitText(9, 37, 13));
         Check("copy 配合过盈 −0.041−0.022", Tol.CopyFitText(9, -41, -22) == "9 −0.041−0.022", Tol.CopyFitText(9, -41, -22));
 
         // ---------------- 计算器内核（v1.5.87） ----------------
