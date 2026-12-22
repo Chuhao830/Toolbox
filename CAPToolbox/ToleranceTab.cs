@@ -818,7 +818,7 @@ namespace Toolbox
         /// 所以整框（含圆角）改到**设备像素空间**画：先按「框尺寸 = round(格子尺寸) − 2×线宽」和
         /// 「框中心 = 格子中心」定框，零头平均分到两条边，四缝才一致；半径取同心值（外半径 − 进深），
         /// 直角主题下 RadiusSmall=0，直接画方角。</summary>
-        internal static void DrawEqualFrame(Graphics g, Color color, RectangleF dev, float devRadius, float px)
+        internal static void DrawEqualFrame(Graphics g, Color color, RectangleF dev, float devRadius, float px, float shift = 0f)
         {
             int w = Math.Max(1, (int)MathF.Round(px));
             int inset = w;                                        // 框线与格子边框之间留一个线宽的空
@@ -830,7 +830,7 @@ namespace Toolbox
             float rad = devRadius <= 0.01f ? 0f : Math.Max(0f, devRadius - inset);  // 同心半径；直角主题=0
             var st = g.Save();
             g.ResetTransform();
-            using (var hp = Glyph.RoundedRect(new RectangleF(fl, ft, fw, fh), rad))
+            using (var hp = Glyph.RoundedRect(new RectangleF(fl + shift, ft + shift, fw, fh), rad))
             using (var ph = new Pen(color, w))
                 g.DrawPath(ph, hp);
             g.Restore(st);
@@ -1545,7 +1545,7 @@ namespace Toolbox
                                     DrawEqualFrame(g, pref ? Theme.TealDark : Theme.Teal,
                                                    new RectangleF(ox + cell.X * scale, oy + cell.Y * scale,
                                                                   cell.Width * scale, cell.Height * scale),
-                                                   Theme.RadiusSmall * scale, 2f);
+                                                   Theme.RadiusSmall * scale, 2f, 0.5f);
                                 }
                             }
                         }
