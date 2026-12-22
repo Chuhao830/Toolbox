@@ -232,6 +232,7 @@ namespace Toolbox
             Recalc();
             CurrencyRates.Updated += OnRatesUpdated;
             CurrencyRates.EnsureLoaded();
+            RebuildCurrencyGroup();   // 静态分组是在汇率之前建的，这里按缓存补建一次
             UpdateRateUi();
         }
 
@@ -478,8 +479,18 @@ namespace Toolbox
             try
             {
                 if (InvokeRequired) { BeginInvoke((Action)OnRatesUpdated); return; }
-                var idx = Groups.Length - 1;
-                var g = Groups[idx];
+                RebuildCurrencyGroup();
+                UpdateRateUi();
+            }
+            catch { }
+        }
+
+        /// <summary>把「货币」分组的币种/系数按当前汇率重建；正在看货币页时同步刷新下拉与数值。</summary>
+        private void RebuildCurrencyGroup()
+        {
+            try
+            {
+                var g = Groups.Length > 0 ? Groups[Groups.Length - 1] : null;
                 if (g == null || g.Name != "货币") return;
                 var fresh = CurrencyRates.BuildGroup();
                 g.Units.Clear();
@@ -490,7 +501,6 @@ namespace Toolbox
                     SetDefaultPair();
                     Recalc();
                 }
-                UpdateRateUi();
             }
             catch { }
         }

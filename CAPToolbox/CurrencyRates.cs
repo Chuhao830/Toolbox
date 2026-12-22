@@ -185,15 +185,14 @@ namespace Toolbox
         public static UnitTab.G BuildGroup()
         {
             var g = new UnitTab.G { Name = "货币", BaseName = "CNY", DefRight = 1 };
-            var codes = new List<string>();
-            foreach (var c in Order) if (c == "CNY" || TryRate(c, out _)) codes.Add(c);
-            if (codes.Count <= 1) codes = new List<string> { "CNY" };
-            foreach (var code in codes)
+            // v1.6.0：始终列全 30 种币种（缺汇率的先显示「—」，联网刷新后自动补齐），
+            // 不能因为「第一次进来还没拿到汇率」就只剩人民币一行。
+            foreach (var code in Order)
             {
                 string c = code;
                 double rate;
                 if (c == "CNY") rate = 1;
-                else if (!TryRate(c, out rate)) rate = 1;
+                else if (!TryRate(c, out rate)) rate = double.NaN;
                 double rr = rate;
                 g.Units.Add(new UnitTab.U
                 {

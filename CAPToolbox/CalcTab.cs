@@ -533,7 +533,7 @@ namespace Toolbox
         // ===================== 日期计算 =====================
         private TextBox _d1y, _d1m, _d1d, _d2y, _d2m, _d2d;
         private TextBox _d3y, _d3m, _d3d, _d3n;
-        private Label _lblDiff, _lblDiffStat, _lblDiffSub, _lblShift, _lblShiftSub;
+        private Label _lblDiff, _lblDiffStat, _lblDiffSub, _lblShift, _lblShiftStat, _lblShiftSub;
         private RoundButton _btnPlus, _btnMinus, _btnUnit;
         private string _shiftUnit = "天";
         private bool _shiftPlus = true;
@@ -660,6 +660,11 @@ namespace Toolbox
                 Dock = DockStyle.Fill, AutoSize = false, TextAlign = ContentAlignment.MiddleLeft,
                 Font = new Font("Segoe UI", 20f, FontStyle.Bold), ForeColor = Theme.Ink, Text = "", Margin = new Padding(0)
             };
+            _lblShiftStat = new Label
+            {
+                Dock = DockStyle.Fill, AutoSize = false, TextAlign = ContentAlignment.MiddleLeft,
+                Font = Theme.F(13f, FontStyle.Bold), ForeColor = Theme.TealDark, Text = "", Margin = new Padding(0)
+            };
             _lblShiftSub = new Label
             {
                 Dock = DockStyle.Fill, AutoSize = false, TextAlign = ContentAlignment.MiddleLeft,
@@ -667,14 +672,16 @@ namespace Toolbox
             };
             var res2 = new TableLayoutPanel
             {
-                Dock = DockStyle.Fill, BackColor = Theme.ResultBg, ColumnCount = 1, RowCount = 2,
+                Dock = DockStyle.Fill, BackColor = Theme.ResultBg, ColumnCount = 1, RowCount = 3,
                 Margin = new Padding(0), Padding = new Padding(0)
             };
             res2.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            res2.RowStyles.Add(new RowStyle(SizeType.Percent, 66f));
-            res2.RowStyles.Add(new RowStyle(SizeType.Percent, 34f));
+            res2.RowStyles.Add(new RowStyle(SizeType.Percent, 56f));
+            res2.RowStyles.Add(new RowStyle(SizeType.Percent, 22f));
+            res2.RowStyles.Add(new RowStyle(SizeType.Percent, 22f));
             res2.Controls.Add(_lblShift, 0, 0);
-            res2.Controls.Add(_lblShiftSub, 0, 1);
+            res2.Controls.Add(_lblShiftStat, 0, 1);
+            res2.Controls.Add(_lblShiftSub, 0, 2);
 
             var line2 = new Panel { Dock = DockStyle.Top, Height = 1, BackColor = Theme.ResultLine };
             c2.Controls.Add(res2);
@@ -765,18 +772,21 @@ namespace Toolbox
             if (!DateCalc.TryParse(_d3y.Text, _d3m.Text, _d3d.Text, out baseDate))
             {
                 _lblShift.Text = "—";
+                if (_lblShiftStat != null) _lblShiftStat.Text = "";
                 if (_lblShiftSub != null) _lblShiftSub.Text = "";
                 return;
             }
             int n;
-            if (!int.TryParse(_d3n.Text, out n)) { _lblShift.Text = "—"; if (_lblShiftSub != null) _lblShiftSub.Text = ""; return; }
+            if (!int.TryParse(_d3n.Text, out n)) { _lblShift.Text = "—"; if (_lblShiftStat != null) _lblShiftStat.Text = ""; if (_lblShiftSub != null) _lblShiftSub.Text = ""; return; }
             if (n > 100000) n = 100000;
             var r = DateCalc.Shift(baseDate, _shiftPlus ? n : -n, _shiftUnit);
             _lblShift.Text = DateCalc.Fmt(r);
+            if (_lblShiftStat != null)
+                _lblShiftStat.Text = "共 " + Math.Abs((int)(r.Date - baseDate.Date).TotalDays).ToString(CultureInfo.InvariantCulture) + " 天";
             if (_lblShiftSub != null)
-                _lblShiftSub.Text = baseDate.ToString("yyyy-MM-dd") + " " + (_shiftPlus ? "+" : "−") + " "
-                    + Math.Abs(n).ToString(CultureInfo.InvariantCulture) + " " + _shiftUnit
-                    + "　·　共 " + Math.Abs((int)(r.Date - baseDate.Date).TotalDays).ToString(CultureInfo.InvariantCulture) + " 天";
+                _lblShiftSub.Text = baseDate.ToString("yyyy-MM-dd") + "（" + DateCalc.WeekName(baseDate.DayOfWeek) + "）"
+                    + " " + (_shiftPlus ? "+" : "−") + " "
+                    + Math.Abs(n).ToString(CultureInfo.InvariantCulture) + " " + _shiftUnit;
         }
 
         private void SyncShiftButtons()
