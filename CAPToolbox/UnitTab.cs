@@ -25,6 +25,7 @@ namespace Toolbox
         {
             public string Name;
             public string BaseName;            // 基准单位名（换算基准，仅提示用）
+            public int DefRight;               // 默认右栏单位下标
             public readonly List<U> Units = new List<U>();
         }
 
@@ -41,7 +42,7 @@ namespace Toolbox
 
         private static G[] BuildGroups()
         {
-            var len = new G { Name = "长度", BaseName = "m" };
+            var len = new G { Name = "长度", BaseName = "m", DefRight = 4 };
             len.Units.Add(Lu("毫米", "mm", 1e-3));
             len.Units.Add(Lu("厘米", "cm", 1e-2));
             len.Units.Add(Lu("米", "m", 1));
@@ -52,7 +53,7 @@ namespace Toolbox
             len.Units.Add(Lu("英里", "mile", 1609.344));
             len.Units.Add(Lu("海里", "nmi", 1852));
 
-            var area = new G { Name = "面积", BaseName = "m²" };
+            var area = new G { Name = "面积", BaseName = "m²", DefRight = 3 };
             area.Units.Add(Lu("平方毫米", "mm²", 1e-6));
             area.Units.Add(Lu("平方厘米", "cm²", 1e-4));
             area.Units.Add(Lu("平方米", "m²", 1));
@@ -61,7 +62,7 @@ namespace Toolbox
             area.Units.Add(Lu("平方码", "yd²", 0.83612736));
             area.Units.Add(Lu("英亩", "acre", 4046.8564224));
 
-            var vol = new G { Name = "体积", BaseName = "m³" };
+            var vol = new G { Name = "容量", BaseName = "L", DefRight = 6 };
             vol.Units.Add(Lu("毫升", "mL", 1e-6));
             vol.Units.Add(Lu("升", "L", 1e-3));
             vol.Units.Add(Lu("立方米", "m³", 1));
@@ -70,7 +71,7 @@ namespace Toolbox
             vol.Units.Add(Lu("美制液盎司", "fl oz", 2.95735295625e-5));
             vol.Units.Add(Lu("美制加仑", "gal", 0.003785411784));
 
-            var mass = new G { Name = "质量", BaseName = "kg" };
+            var mass = new G { Name = "质量", BaseName = "kg", DefRight = 4 };
             mass.Units.Add(Lu("克", "g", 1e-3));
             mass.Units.Add(Lu("千克", "kg", 1));
             mass.Units.Add(Lu("吨", "t", 1000));
@@ -78,7 +79,7 @@ namespace Toolbox
             mass.Units.Add(Lu("磅", "lb", 0.45359237));
             mass.Units.Add(Lu("英石", "st", 6.35029318));
 
-            var temp = new G { Name = "温度", BaseName = "°C" };
+            var temp = new G { Name = "温度", BaseName = "°C", DefRight = 1 };
             temp.Units.Add(new U { Cn = "摄氏度", Sym = "°C", ToBase = x => x, FromBase = x => x });
             temp.Units.Add(new U
             {
@@ -99,14 +100,14 @@ namespace Toolbox
                 FromBase = x => (x + 273.15) * 9.0 / 5.0
             });
 
-            var speed = new G { Name = "速度", BaseName = "m/s" };
+            var speed = new G { Name = "速度", BaseName = "m/s", DefRight = 2 };
             speed.Units.Add(Lu("米每秒", "m/s", 1));
             speed.Units.Add(Lu("千米每小时", "km/h", 1.0 / 3.6));
             speed.Units.Add(Lu("英里每小时", "mph", 0.44704));
             speed.Units.Add(Lu("节", "kn", 0.5144444444444444));
             speed.Units.Add(Lu("英尺每秒", "ft/s", 0.3048));
 
-            var press = new G { Name = "压力", BaseName = "Pa" };
+            var press = new G { Name = "压力", BaseName = "Pa", DefRight = 4 };
             press.Units.Add(Lu("帕", "Pa", 1));
             press.Units.Add(Lu("千帕", "kPa", 1e3));
             press.Units.Add(Lu("兆帕", "MPa", 1e6));
@@ -114,7 +115,58 @@ namespace Toolbox
             press.Units.Add(Lu("磅力每平方英寸", "psi", 6894.757293168));
             press.Units.Add(Lu("千克力每平方厘米", "kgf/cm²", 98066.5));
 
-            return new[] { len, area, vol, mass, temp, speed, press };
+            var energy = new G { Name = "能量", BaseName = "J", DefRight = 6 };
+            energy.Units.Add(Lu("焦耳", "J", 1));
+            energy.Units.Add(Lu("千焦", "kJ", 1000));
+            energy.Units.Add(Lu("卡", "cal", 4.184));
+            energy.Units.Add(Lu("千卡", "kcal", 4184));
+            energy.Units.Add(Lu("瓦时", "Wh", 3600));
+            energy.Units.Add(Lu("千瓦时", "kWh", 3.6e6));
+            energy.Units.Add(Lu("英热单位", "BTU", 1055.05585262));
+            energy.Units.Add(Lu("英尺磅", "ft·lb", 1.3558179483314004));
+            energy.Units.Add(Lu("电子伏", "eV", 1.602176634e-19));
+
+            var time = new G { Name = "时间", BaseName = "s", DefRight = 5 };
+            time.Units.Add(Lu("秒", "s", 1));
+            time.Units.Add(Lu("毫秒", "ms", 1e-3));
+            time.Units.Add(Lu("微秒", "μs", 1e-6));
+            time.Units.Add(Lu("纳秒", "ns", 1e-9));
+            time.Units.Add(Lu("分钟", "min", 60));
+            time.Units.Add(Lu("小时", "h", 3600));
+            time.Units.Add(Lu("天", "day", 86400));
+            time.Units.Add(Lu("周", "week", 604800));
+
+            var power = new G { Name = "功率", BaseName = "W", DefRight = 3 };
+            power.Units.Add(Lu("瓦", "W", 1));
+            power.Units.Add(Lu("千瓦", "kW", 1000));
+            power.Units.Add(Lu("兆瓦", "MW", 1e6));
+            power.Units.Add(Lu("英制马力", "hp", 745.6998715822702));
+            power.Units.Add(Lu("公制马力", "PS", 735.49875));
+            power.Units.Add(Lu("英热单位每小时", "BTU/h", 0.29307107017));
+
+            var data = new G { Name = "数据", BaseName = "bit", DefRight = 3 };
+            data.Units.Add(Lu("位", "bit", 1));
+            data.Units.Add(Lu("字节", "B", 8));
+            data.Units.Add(Lu("千字节", "kB", 8000));
+            data.Units.Add(Lu("兆字节", "MB", 8e6));
+            data.Units.Add(Lu("吉字节", "GB", 8e9));
+            data.Units.Add(Lu("太字节", "TB", 8e12));
+            data.Units.Add(Lu("KiB", "KiB", 8192));
+            data.Units.Add(Lu("MiB", "MiB", 8388608));
+            data.Units.Add(Lu("GiB", "GiB", 8589934592));
+            data.Units.Add(Lu("TiB", "TiB", 8796093022208));
+
+            var angle = new G { Name = "角度", BaseName = "°", DefRight = 1 };
+            angle.Units.Add(Lu("度", "°", 1));
+            angle.Units.Add(Lu("弧度", "rad", 57.29577951308232));
+            angle.Units.Add(Lu("梯度", "grad", 0.9));
+            angle.Units.Add(Lu("角分", "′", 1.0 / 60.0));
+            angle.Units.Add(Lu("角秒", "″", 1.0 / 3600.0));
+            angle.Units.Add(Lu("圈", "turn", 360));
+
+            var cur = CurrencyRates.BuildGroup();
+
+            return new[] { len, mass, temp, vol, area, speed, press, energy, time, power, data, angle, cur };
         }
 
         /// <summary>换算值格式化：按有效位给足小数（约 7 位有效数字，最多 12 位小数，去尾 0）；
@@ -136,14 +188,14 @@ namespace Toolbox
         private bool _sync;                // 防止双栏互相触发
         private UnitGridBox _grid;
         private UnitChipBar _chips;
+        private RoundButton _btnRate;
+        private Label _lblRate;
+        private Action _chipLayout;
         private PlainBox _txtA, _txtB;
         private ComboBox _cbA, _cbB;
         private TipBar _tip;
         private Panel _conv, _paneA, _paneB;
         private SwapButton _swap;
-
-        /// <summary>各分类的默认目标单位（英制侧）：长度 in、面积 in²、体积 gal、质量 lb、温度 °F、速度 mph、压力 psi。</summary>
-        private static readonly int[] DefaultRight = { 4, 3, 6, 4, 1, 2, 4 };
 
         public UnitTab()
         {
@@ -155,6 +207,9 @@ namespace Toolbox
             SetDefaultPair();
             _sync = true; _txtA.Text = "1"; _sync = false;
             Recalc();
+            CurrencyRates.Updated += OnRatesUpdated;
+            CurrencyRates.EnsureLoaded();
+            UpdateRateUi();
         }
 
         // ---------------- 界面 ----------------
@@ -163,7 +218,7 @@ namespace Toolbox
             _tip = new TipBar
             {
                 CardStyle = true, Height = 40,
-                Text = "温馨提示：左右两栏可双向输入——改哪一栏，另一栏与下方全量表立即同步；点下方任意一行可把右栏切到该单位并复制数值。换算系数取国际码定义，结果仅供工程参考。"
+                Text = "温馨提示：左右两栏可双向输入——改哪一栏，另一栏与下方全量表立即同步；点下方任意一行可把右栏切到该单位并复制数值。换算系数取国际码定义；货币类为每日联网汇率，结果仅供工程参考。"
             };
             _tip.Margin = new Padding(0, 14, 0, 0);
 
@@ -183,7 +238,7 @@ namespace Toolbox
             };
             var sub = new Label
             {
-                Text = "公制 ↔ 英制　·　左右两栏双向换算",
+                Text = "13 类单位　·　左右两栏双向换算",
                 Left = 200, Top = 13, AutoSize = true, Font = Theme.F(10f), ForeColor = Theme.Sub
             };
             head.Controls.Add(ico); head.Controls.Add(title); head.Controls.Add(sub);
@@ -196,7 +251,22 @@ namespace Toolbox
                 Padding = new Padding(14, 12, 14, 12)
             };
 
-            _chips = new UnitChipBar(Groups) { Dock = DockStyle.Top, Height = 36, BackColor = Theme.CardBg };
+            var chipRow = new Panel { Dock = DockStyle.Top, BackColor = Theme.CardBg, Height = 40 };
+            _chips = new UnitChipBar(Groups) { Dock = DockStyle.Fill, BackColor = Theme.CardBg };
+            _btnRate = new RoundButton
+            {
+                Text = "刷新汇率", StyleMode = 2, Width = 84, Height = 28, Dock = DockStyle.Right,
+                Margin = new Padding(8, 4, 0, 4), TabStop = false, Font = Theme.F(9.5f), Visible = false
+            };
+            _btnRate.Click += (s2, e2) => { CurrencyRates.RefreshAsync(); UpdateRateUi(); };
+            _lblRate = new Label
+            {
+                Dock = DockStyle.Right, Width = 210, TextAlign = ContentAlignment.MiddleRight,
+                Font = Theme.F(9f), ForeColor = Theme.Sub, Visible = false, Text = ""
+            };
+            chipRow.Controls.Add(_chips);
+            chipRow.Controls.Add(_lblRate);
+            chipRow.Controls.Add(_btnRate);
             _chips.Selected = 0;
             _chips.Changed += idx =>
             {
@@ -205,6 +275,7 @@ namespace Toolbox
                 SetDefaultPair();
                 _sync = true; _txtA.Text = "1"; _sync = false;
                 Recalc();
+                UpdateRateUi();
             };
 
             // ---- 左右两栏（双向）----
@@ -229,7 +300,17 @@ namespace Toolbox
 
             card.Controls.Add(_grid);
             card.Controls.Add(_conv);
-            card.Controls.Add(_chips);
+            card.Controls.Add(chipRow);
+            Action layoutChips = () =>
+            {
+                int avail = chipRow.ClientSize.Width;
+                if (_btnRate.Visible) avail -= _btnRate.Width + 8;
+                if (_lblRate.Visible) avail -= _lblRate.Width + 8;
+                int need = _chips.MeasureHeight(avail);
+                if (chipRow.Height != need) chipRow.Height = need;
+            };
+            chipRow.Resize += (s4, e4) => { layoutChips(); };
+            _chipLayout = layoutChips;
             wrap.Controls.Add(card);
             wrap.Controls.Add(head);
             Controls.Add(wrap);
@@ -302,10 +383,9 @@ namespace Toolbox
 
         private void SetDefaultPair()
         {
-            int gi = Array.IndexOf(Groups, _group);
             int n = _group.Units.Count;
             _iA = 0;
-            _iB = Math.Max(0, Math.Min(n - 1, gi >= 0 ? DefaultRight[gi] : 0));
+            _iB = Math.Max(0, Math.Min(n - 1, _group.DefRight));
             _sync = true;
             _cbA.SelectedIndex = _iA;
             _cbB.SelectedIndex = _iB;
@@ -357,6 +437,55 @@ namespace Toolbox
             Recalc();
         }
 
+        private bool IsCurrency
+        {
+            get { return _group != null && _group.Name == "货币"; }
+        }
+
+        private void UpdateRateUi()
+        {
+            if (_btnRate == null || _lblRate == null) return;
+            bool cur = IsCurrency;
+            _btnRate.Visible = cur;
+            _lblRate.Visible = cur;
+            if (!cur) return;
+            _btnRate.Enabled = !CurrencyRates.Busy;
+            _btnRate.Text = CurrencyRates.Busy ? "刷新中…" : "刷新汇率";
+            string t = CurrencyRates.StampText;
+            if (!string.IsNullOrEmpty(CurrencyRates.LastError) && !CurrencyRates.HasData) t = "汇率未获取";
+            _lblRate.Text = t;
+            if (_chipLayout != null) _chipLayout();
+            _lblRate.ForeColor = (CurrencyRates.Stamp == DateTime.MinValue) ? Theme.Ink3 : Theme.Sub;
+        }
+
+        private void OnRatesUpdated()
+        {
+            try
+            {
+                if (InvokeRequired) { BeginInvoke((Action)OnRatesUpdated); return; }
+                var idx = Groups.Length - 1;
+                var g = Groups[idx];
+                if (g == null || g.Name != "货币") return;
+                var fresh = CurrencyRates.BuildGroup();
+                g.Units.Clear();
+                g.Units.AddRange(fresh.Units);
+                if (IsCurrency)
+                {
+                    FillUnits();
+                    SetDefaultPair();
+                    Recalc();
+                }
+                UpdateRateUi();
+            }
+            catch { }
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) CurrencyRates.Updated -= OnRatesUpdated;
+            base.Dispose(disposing);
+        }
+
         private void SetA(string t) { _sync = true; _txtA.Text = t; _sync = false; }
         private void SetB(string t) { _sync = true; _txtB.Text = t; _sync = false; }
 
@@ -393,16 +522,20 @@ namespace Toolbox
     internal class UnitChipBar : Control
     {
         private readonly string[] _names;
-        private readonly int[] _left, _widths;
+        private readonly int[] _left, _widths, _tops;
         private int _hover = -1;
         private int _sel;
+        private int _rows = 1;
         public event Action<int> Changed;
+
+        private const int ChipH = 30, GapX = 8, GapY = 6;
 
         public UnitChipBar(UnitTab.G[] groups)
         {
             _names = new string[groups.Length];
             _left = new int[groups.Length];
             _widths = new int[groups.Length];
+            _tops = new int[groups.Length];
             for (int i = 0; i < groups.Length; i++) _names[i] = groups[i].Name;
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             BackColor = Theme.CardBg;
@@ -415,6 +548,43 @@ namespace Toolbox
             set { if (value >= 0 && value < _names.Length) { _sel = value; Invalidate(); } }
         }
 
+        /// <summary>当前排布需要的高度（1 行 40，2 行 76…），父级据此调整自身高度。</summary>
+        public int NeededHeight { get { return _rows * ChipH + (_rows - 1) * GapY + 10; } }
+
+        /// <summary>v1.6.0：类别变多（13 类），按宽度自动换行，不再一条排不下就溢出。</summary>
+        private int Arrange(int width, Graphics g)
+        {
+            int x = 0, y = 5, rows = 1;
+            using (var f = Theme.F(10f, FontStyle.Bold))
+            {
+                for (int i = 0; i < _names.Length; i++)
+                {
+                    int w = (g == null ? Math.Max(46, _names[i].Length * 12 + 26)
+                                       : TextRenderer.MeasureText(g, _names[i], f, Size.Empty, TextFormatFlags.NoPadding).Width + 26);
+                    if (x > 0 && x + w > width - 2) { x = 0; y += ChipH + GapY; rows++; }
+                    _left[i] = x; _widths[i] = w; _tops[i] = y;
+                    x += w + GapX;
+                }
+            }
+            return rows;
+        }
+
+        /// <summary>给定可用宽度时需要的控件高度（父级据此调高，避免第二行被裁）。</summary>
+        public int MeasureHeight(int width)
+        {
+            int rows;
+            if (width <= 0) rows = 1;
+            else
+            {
+                try
+                {
+                    using (var g = CreateGraphics()) rows = Arrange(width, g);
+                }
+                catch { rows = 1; }
+            }
+            return rows * ChipH + (rows - 1) * GapY + 10;
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
@@ -422,19 +592,14 @@ namespace Toolbox
             g.PixelOffsetMode = PixelOffsetMode.Half;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
             g.Clear(BackColor);
-            int x = 0;
-            int h = 30, top = (Height - h) / 2;
+            Arrange(Width, g);
             using (var f = Theme.F(10f, FontStyle.Bold))
             using (var fn = Theme.F(10f))
             {
                 for (int i = 0; i < _names.Length; i++)
                 {
-                    var sz = TextRenderer.MeasureText(g, _names[i], f, Size.Empty, TextFormatFlags.NoPadding);
-                    int w = sz.Width + 26;
-                    _left[i] = x;
-                    _widths[i] = w;
                     bool sel = i == _sel;
-                    var rect = new RectangleF(x + 0.5f, top + 0.5f, w - 1, h - 1);
+                    var rect = new RectangleF(_left[i] + 0.5f, _tops[i] + 0.5f, _widths[i] - 1, ChipH - 1);
                     using (var path = Glyph.RoundedRect(rect, Theme.RadiusControl))
                     {
                         using (var bb = new SolidBrush(sel ? Theme.Teal : (i == _hover ? Theme.HoverTint : Theme.CardBg)))
@@ -443,10 +608,15 @@ namespace Toolbox
                             g.DrawPath(pen, path);
                     }
                     TextInk.DrawCentered(g, _names[i], sel ? f : fn,
-                        new Rectangle(x, top, w, h), sel ? Color.White : Theme.Ink);
-                    x += w + 8;
+                        new Rectangle(_left[i], _tops[i], _widths[i], ChipH), sel ? Color.White : Theme.Ink);
                 }
             }
+        }
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            Invalidate();
         }
 
         protected override void OnMouseMove(MouseEventArgs e)
@@ -474,10 +644,8 @@ namespace Toolbox
 
         private int Hit(int x, int y)
         {
-            int top = (Height - 30) / 2;
-            if (y < top || y > top + 30) return -1;
             for (int i = 0; i < _names.Length; i++)
-                if (x >= _left[i] && x < _left[i] + _widths[i]) return i;
+                if (x >= _left[i] && x < _left[i] + _widths[i] && y >= _tops[i] && y < _tops[i] + ChipH) return i;
             return -1;
         }
     }

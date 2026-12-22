@@ -225,6 +225,101 @@ internal static class Regression
         Check("calc 格式化 −2.5 用排版减号", CalcEngine.N(-2.5) == "−2.5", CalcEngine.N(-2.5));
         Check("calc 格式化 0", CalcEngine.N(0) == "0", CalcEngine.N(0));
 
+        // ---------------- 计算器 · 科学模式（v1.6.0） ----------------
+        var s1 = new SciEngine();
+        s1.Digit("2"); s1.Op('+'); s1.Digit("3"); s1.Op('×'); s1.Digit("4");
+        Check("sci 预览 2+3×4 先乘后加 = 14", s1.Value == "14", s1.Value);
+        s1.Equals();
+        Check("sci = 求值 2+3×4 = 14", s1.Value == "14", s1.Value);
+
+        var s2 = new SciEngine();
+        s2.Digit("9"); s2.Unary("sqrt");
+        Check("sci √9 = 3", s2.Value == "3", s2.Value);
+
+        var s3 = new SciEngine();
+        s3.Deg = true; s3.Digit("3"); s3.Digit("0"); s3.Unary("sin");
+        Check("sci DEG sin30 = 0.5", s3.Value == "0.5", s3.Value);
+        var s3r = new SciEngine();
+        s3r.Deg = false; s3r.Const("π"); s3r.Op('÷'); s3r.Digit("2"); s3r.Equals();
+        Check("sci RAD π÷2 ≈ 1.57079632679", s3r.Value.StartsWith("1.570796326"), s3r.Value);
+
+        var s4 = new SciEngine();
+        s4.Digit("5"); s4.Factorial();
+        Check("sci 5! = 120", s4.Value == "120", s4.Value);
+
+        var s5 = new SciEngine();
+        s5.Open(); s5.Digit("1"); s5.Op('+'); s5.Digit("2"); s5.Close(); s5.Op('×'); s5.Digit("3"); s5.Equals();
+        Check("sci (1+2)×3 = 9", s5.Value == "9", s5.Value);
+
+        var s6 = new SciEngine();
+        s6.Digit("2"); s6.Op('^'); s6.Digit("1"); s6.Digit("0"); s6.Equals();
+        Check("sci 2^10 = 1024", s6.Value == "1024", s6.Value);
+
+        var s7 = new SciEngine();
+        s7.Digit("1"); s7.Digit("7"); s7.Op('%'); s7.Digit("5"); s7.Equals();
+        Check("sci 17 mod 5 = 2", s7.Value == "2", s7.Value);
+
+        var s8 = new SciEngine();
+        s8.Digit("1"); s8.Op('÷'); s8.Digit("0"); s8.Equals();
+        Check("sci 除以零报错", s8.Error, s8.ErrorText);
+
+        var s9 = new SciEngine();
+        s9.Digit("4"); s9.Negate(); s9.Unary("sqrt");
+        Check("sci −4 开方报错", s9.Error, s9.ErrorText);
+
+        // ---------------- 计算器 · 程序员模式（v1.6.0） ----------------
+        var p1 = new ProgEngine();
+        p1.Digit("2"); p1.Digit("5"); p1.Op('+'); p1.Digit("1"); p1.Digit("7"); p1.Equals();
+        Check("prog DEC 25+17 = 42", p1.Value == "42", p1.Value);
+
+        var p2 = new ProgEngine();
+        p2.SetBase("HEX");
+        Check("prog 切 HEX 保留数值 0", p2.Value == "0", p2.Value);
+        p2.ClearAll(); p2.Digit("F"); p2.Digit("F");
+        Check("prog HEX FF 显示 FF", p2.Value == "FF", p2.Value);
+        p2.SetBase("DEC");
+        Check("prog HEX FF → DEC 255", p2.Value == "255", p2.Value);
+
+        var p3 = new ProgEngine();
+        p3.Digit("6"); p3.Digit("0"); p3.Op('&'); p3.Digit("1"); p3.Digit("5"); p3.Equals();
+        Check("prog 60 AND 15 = 12", p3.Value == "12", p3.Value);
+        p3.ClearAll(); p3.Digit("6"); p3.Digit("0"); p3.Op('^'); p3.Digit("1"); p3.Digit("5"); p3.Equals();
+        Check("prog 60 XOR 15 = 51", p3.Value == "51", p3.Value);
+
+        var p4 = new ProgEngine();
+        p4.Digit("1"); p4.Op('L'); p4.Digit("4"); p4.Equals();
+        Check("prog 1 LSH 4 = 16", p4.Value == "16", p4.Value);
+
+        var p5 = new ProgEngine();
+        p5.Word = 8; p5.Digit("2"); p5.Digit("0"); p5.Digit("0");
+        Check("prog 8 位截断 200 → −56", p5.Value == "−56", p5.Value);
+
+        var p6 = new ProgEngine();
+        p6.Digit("1"); p6.Not();
+        Check("prog NOT 1（64 位）= −2", p6.Value == "−2", p6.Value);
+
+        var p7 = new ProgEngine();
+        p7.Digit("5"); p7.Op('/'); p7.Digit("0"); p7.Equals();
+        Check("prog 除零报错", p7.Error, p7.ErrorText);
+
+        // ---------------- 计算器 · 日期计算（v1.6.0） ----------------
+        int dy, dm, dd;
+        DateCalc.Diff(new DateTime(2024, 1, 31), new DateTime(2024, 3, 1), out dy, out dm, out dd);
+        Check("date 2024-01-31 → 2024-03-01 = 1 个月 1 天", dy == 0 && dm == 1 && dd == 1, $"{dy}/{dm}/{dd}");
+        DateCalc.Diff(new DateTime(2023, 1, 1), new DateTime(2024, 3, 15), out dy, out dm, out dd);
+        Check("date 2023-01-01 → 2024-03-15 = 1 年 2 个月 14 天", dy == 1 && dm == 2 && dd == 14, $"{dy}/{dm}/{dd}");
+        Check("date 2024-02-29 加 1 年 = 2025-02-28",
+            DateCalc.Shift(new DateTime(2024, 2, 29), 1, "年") == new DateTime(2025, 2, 28),
+            DateCalc.Shift(new DateTime(2024, 2, 29), 1, "年").ToString("yyyy-MM-dd"));
+        Check("date 2024-01-31 加 1 个月 = 2024-02-29",
+            DateCalc.Shift(new DateTime(2024, 1, 31), 1, "月") == new DateTime(2024, 2, 29),
+            DateCalc.Shift(new DateTime(2024, 1, 31), 1, "月").ToString("yyyy-MM-dd"));
+        Check("date 加 2 周 = 14 天",
+            DateCalc.Shift(new DateTime(2024, 5, 1), 2, "周") == new DateTime(2024, 5, 15), "");
+        DateTime parsed;
+        Check("date 解析 2024-02-30 无效", !DateCalc.TryParse("2024", "2", "30", out parsed), "");
+        Check("date 解析 2024-02-29 有效", DateCalc.TryParse("2024", "2", "29", out parsed), "");
+
         Console.WriteLine();
         Console.WriteLine($"===== RESULT: {_pass} passed, {_fail} failed =====");
         Environment.Exit(_fail == 0 ? 0 : 1);

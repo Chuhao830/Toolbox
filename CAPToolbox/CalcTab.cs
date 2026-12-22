@@ -8,28 +8,45 @@ using System.Windows.Forms;
 namespace Toolbox
 {
     /// <summary>
-    /// v1.5.87 新增主选项卡：计算器。
-    /// 功能对标 Windows 10 计算器「标准」模式（记忆行 MC/MR/M+/M−/MS/M˅、四则、%±、⌫、CE/C、
-    /// 1/x、x²、√x、链式连续运算、连按 = 重复上次运算），
-    /// 外观完全沿用工具箱既有语言：卡片底 + 1px 发丝边 + 主题青、圆角/直角随设置、深色随系统。
+    /// v1.6.0 计算器页：顶部一排分段切换「标准 · 科学 · 程序员 · 日期计算」，
+    /// 功能对齐 Windows 10 计算器（不做计算器专属设置页，圆角/主题一律走主设置），
+    /// 外观沿用工具箱语言：卡片底 + 发丝边 + 主题青、深色随系统。
     /// </summary>
     internal class CalcTab : UserControl
     {
+        private readonly CalcEngine _calc = new CalcEngine();
+        private readonly SciEngine _sci = new SciEngine();
+        private readonly ProgEngine _prog = new ProgEngine();
+
         private CalcDisplay _disp;
-        private readonly List<double> _mem = new List<double>();
+        private Panel _stage;
+        private Label _sub;
+        private Panel _body;
+        private RoundPanel _card;
+        private readonly RoundButton[] _modeBtns = new RoundButton[4];
         private ContextMenuStrip _menuResult, _menuMem;
 
-        private readonly CalcEngine _calc = new CalcEngine();
+        private int _mode;                       // 0 标准 / 1 科学 / 2 程序员 / 3 日期
+        private static readonly string[] ModeNames = { "标准", "科学", "程序员", "日期计算" };
+        private static readonly string[] ModeSubs =
+        {
+            "标准型　·　四则运算　·　支持键盘输入",
+            "科学型　·　三角函数　·　对数指数　·　表达式运算",
+            "程序员型　·　HEX / DEC / OCT / BIN　·　位运算",
+            "日期计算　·　两个日期之差　·　日期加减"
+        };
+        private static readonly int[] ModeWidth = { 620, 660, 660, 720 };
 
         public CalcTab()
         {
             Dock = DockStyle.Fill;
             BackColor = Theme.PageBg;
+            InitDates();
             BuildUi();
-            RefreshDisplay();
+            Rebuild();
         }
 
-        // ===================== 界面 =====================
+        // ===================== 骨架 =====================
         private void BuildUi()
         {
             var wrap = new Panel
@@ -38,7 +55,6 @@ namespace Toolbox
                 Padding = new Padding(16, 14, 16, 12)
             };
 
-            // ---- 标题行（与其它页同一套：图标 28 + 15.75 粗标题 + 10pt 副标题）----
             var head = new Panel { Dock = DockStyle.Top, Height = 40, BackColor = Theme.PageBg };
             var ico = new PictureBox
             {
@@ -50,44 +66,131 @@ namespace Toolbox
                 Text = "计算器", Left = 38, Top = 5, AutoSize = true,
                 Font = Theme.F(15.75f, FontStyle.Bold), ForeColor = Theme.Ink
             };
-            var sub = new Label
+            _sub = new Label
             {
-                Text = "标准型　·　四则运算　·　支持键盘输入", Left = 130, Top = 13, AutoSize = true,
+                Text = ModeSubs[0], Left = 130, Top = 13, AutoSize = true,
                 Font = Theme.F(10f), ForeColor = Theme.Sub
             };
-            head.Controls.Add(ico); head.Controls.Add(title); head.Controls.Add(sub);
-            head.Layout += (s2, e2) => { sub.Left = 38 + title.Width + 16; };
+            head.Controls.Add(ico); head.Controls.Add(title); head.Controls.Add(_sub);
+            head.Layout += (s2, e2) => { _sub.Left = 38 + title.Width + 16; };
 
-            // ---- 主卡：计算器按列居中（限宽 620，不随窗口无限拉宽——4 列键拉太宽就不像计算器了）----
-            var body = new Panel { Dock = DockStyle.Fill, BackColor = Theme.PageBg };
-            var card = new RoundPanel
+            _body = new Panel { Dock = DockStyle.Fill, BackColor = Theme.PageBg };
+            _card = new RoundPanel
             {
                 FillColor = Theme.CardBg, BorderColor = Theme.CardLine, Radius = -1,
                 Padding = new Padding(14, 12, 14, 12)
             };
-            body.Controls.Add(card);
-            Action place = () =>
+            _body.Controls.Add(_card);
+            _body.Layout += (s3, e3) => PlaceCard();
+
+            var root = new TableLayoutPanel
             {
-                int w = Math.Min(620, body.ClientSize.Width);
-                card.Bounds = new Rectangle((body.ClientSize.Width - w) / 2, 0, w, body.ClientSize.Height);
+                Dock = DockStyle.Fill, BackColor = Theme.CardBg,
+                ColumnCount = 1, RowCount = 2, Margin = new Padding(0), Padding = new Padding(0)
             };
-            body.Layout += (s3, e3) => place();
+            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute, 46f));    // 模式切换
+            root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));    // 各模式内容
+
+            var bar = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill, BackColor = Theme.CardBg, ColumnCount = 4, RowCount = 1,
+                Margin = new Padding(0), Padding = new Padding(0)
+            };
+            for (int i = 0; i < 4; i++) bar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25f));
+            for (int i = 0; i < 4; i++)
+            {
+                int idx = i;
+                var b = new RoundButton
+                {
+                    Text = ModeNames[i], Dock = DockStyle.Fill, StyleMode = i == 0 ? 1 : 2,
+                    Margin = new Padding(4, 2, 4, 8), TabStop = false,
+                    Font = Theme.F(10.5f, i == 0 ? FontStyle.Bold : FontStyle.Regular),
+                    ForeColor = Theme.Ink
+                };
+                b.Click += (s, e) => SelectMode(idx);
+                _modeBtns[i] = b;
+                bar.Controls.Add(b, i, 0);
+            }
+            root.Controls.Add(bar, 0, 0);
+
+            _stage = new Panel { Dock = DockStyle.Fill, BackColor = Theme.CardBg, Margin = new Padding(0) };
+            root.Controls.Add(_stage, 0, 1);
+
+            _card.Controls.Add(root);
+
+            wrap.Controls.Add(_body);
+            wrap.Controls.Add(head);
+            Controls.Add(wrap);
+            PlaceCard();
+        }
+
+        private void PlaceCard()
+        {
+            if (_body == null || _card == null) return;
+            int w = Math.Min(ModeWidth[_mode], _body.ClientSize.Width);
+            _card.Bounds = new Rectangle((_body.ClientSize.Width - w) / 2, 0, w, _body.ClientSize.Height);
+        }
+
+        private void SelectMode(int idx)
+        {
+            if (idx == _mode) return;
+            _mode = idx;
+            for (int i = 0; i < 4; i++)
+            {
+                _modeBtns[i].StyleMode = i == idx ? 1 : 2;
+                _modeBtns[i].Font = Theme.F(10.5f, i == idx ? FontStyle.Bold : FontStyle.Regular);
+                _modeBtns[i].Invalidate();
+            }
+            _sub.Text = ModeSubs[idx];
+            PlaceCard();
+            Rebuild();
+        }
+
+        /// <summary>CI 取证用：直接切到第 idx 个模式（0 标准 / 1 科学 / 2 程序员 / 3 日期），不做过渡动画。</summary>
+        public void DebugSetMode(int idx)
+        {
+            if (idx < 0 || idx > 3) return;
+            SelectMode(idx);
+        }
+
+        public static string DebugModeName(int idx) { return idx >= 0 && idx < 4 ? ModeNames[idx] : "?"; }
+
+        /// <summary>按当前模式重建内容区（切换模式时整块清掉重画，避免残留控件分层错乱）。</summary>
+        private void Rebuild()
+        {
+            foreach (Control c in _stage.Controls) c.Dispose();
+            _stage.Controls.Clear();
+            _disp = null;
+
+            switch (_mode)
+            {
+                case 0: BuildStandard(); break;
+                case 1: BuildSci(); break;
+                case 2: BuildProg(); break;
+                default: BuildDate(); break;
+            }
+            RefreshDisplay();
+        }
+
+        // ===================== 标准 =====================
+        private void BuildStandard()
+        {
             var stack = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill, BackColor = Theme.CardBg,
                 ColumnCount = 1, RowCount = 3, Margin = new Padding(0), Padding = new Padding(0)
             };
             stack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            stack.RowStyles.Add(new RowStyle(SizeType.Absolute, 132f));   // 显示区
-            stack.RowStyles.Add(new RowStyle(SizeType.Absolute, 40f));    // 记忆行
-            stack.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));    // 键盘
+            stack.RowStyles.Add(new RowStyle(SizeType.Absolute, 132f));
+            stack.RowStyles.Add(new RowStyle(SizeType.Absolute, 40f));
+            stack.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
 
-            _disp = new CalcDisplay { Dock = DockStyle.Fill, Margin = new Padding(4, 2, 4, 8) };
+            _disp = NewDisplay(new Padding(4, 2, 4, 8));
             _menuResult = MakeMenu("复制结果", () => Theme.CopyText(_disp.Value, this));
             _disp.ContextMenuStrip = _menuResult;
             stack.Controls.Add(_disp, 0, 0);
 
-            // 记忆行：MC MR M+ M− MS M˅（Win10 同名同序）
             var memRow = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill, BackColor = Theme.CardBg, ColumnCount = 6, RowCount = 1,
@@ -95,10 +198,7 @@ namespace Toolbox
             };
             for (int i = 0; i < 6; i++) memRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / 6f));
             string[] memKeys = { "MC", "MR", "M+", "M−", "MS", "M˅" };
-            Action[] memActs =
-            {
-                MemClear, MemRecall, MemAdd, MemSub, MemStore, MemDropDown
-            };
+            Action[] memActs = { MemClear, MemRecall, MemAdd, MemSub, MemStore, MemDropDown };
             for (int i = 0; i < memKeys.Length; i++)
             {
                 var b = Key(memKeys[i], 4, memActs[i], 9.5f);
@@ -107,75 +207,554 @@ namespace Toolbox
             }
             stack.Controls.Add(memRow, 0, 1);
 
-            // 键盘：4 列 × 6 行（与 Win10 标准模式同布局）
-            var pad = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill, BackColor = Theme.CardBg, ColumnCount = 4, RowCount = 6,
-                Margin = new Padding(0), Padding = new Padding(0)
-            };
-            for (int i = 0; i < 4; i++) pad.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25f));
-            for (int i = 0; i < 6; i++) pad.RowStyles.Add(new RowStyle(SizeType.Percent, 100f / 6f));
-
-            // 行 1：% CE C ⌫
+            var pad = Grid(4, 6);
             pad.Controls.Add(Key("%", 4, Percent, 13f), 0, 0);
             pad.Controls.Add(Key("CE", 4, ClearEntry, 11.5f), 1, 0);
             pad.Controls.Add(Key("C", 4, ClearAll, 11.5f), 2, 0);
-            // 退格用自绘图标（微软雅黑里没有 ⌫ 字形，直接打字符会变成方块）
-            var bk = new RoundButton
-            {
-                Dock = DockStyle.Fill, StyleMode = 4, Margin = new Padding(5), TabStop = false,
-                Image = Glyph.Make(GlyphKind.Backspace, Theme.Ink, 20, 1.7f),
-                ImageAlign = ContentAlignment.MiddleCenter
-            };
-            bk.Click += (s, e) => Backspace();
-            pad.Controls.Add(bk, 3, 0);
-            // 行 2：1/x x² √x ÷
+            pad.Controls.Add(BackKey(), 3, 0);
             pad.Controls.Add(Key("1/x", 4, Reciprocal, 11.5f), 0, 1);
             pad.Controls.Add(Key("x²", 4, Square, 11.5f), 1, 1);
             pad.Controls.Add(Key("√x", 4, Sqrt, 11.5f), 2, 1);
             pad.Controls.Add(Key("÷", 3, () => PressOp('÷'), 16f), 3, 1);
-            // 行 3：7 8 9 ×
             pad.Controls.Add(Key("7", 5, () => Digit("7"), 15f), 0, 2);
             pad.Controls.Add(Key("8", 5, () => Digit("8"), 15f), 1, 2);
             pad.Controls.Add(Key("9", 5, () => Digit("9"), 15f), 2, 2);
             pad.Controls.Add(Key("×", 3, () => PressOp('×'), 16f), 3, 2);
-            // 行 4：4 5 6 −
             pad.Controls.Add(Key("4", 5, () => Digit("4"), 15f), 0, 3);
             pad.Controls.Add(Key("5", 5, () => Digit("5"), 15f), 1, 3);
             pad.Controls.Add(Key("6", 5, () => Digit("6"), 15f), 2, 3);
             pad.Controls.Add(Key("−", 3, () => PressOp('−'), 16f), 3, 3);
-            // 行 5：1 2 3 +
             pad.Controls.Add(Key("1", 5, () => Digit("1"), 15f), 0, 4);
             pad.Controls.Add(Key("2", 5, () => Digit("2"), 15f), 1, 4);
             pad.Controls.Add(Key("3", 5, () => Digit("3"), 15f), 2, 4);
             pad.Controls.Add(Key("+", 3, () => PressOp('+'), 16f), 3, 4);
-            // 行 6：± 0 . =
             pad.Controls.Add(Key("±", 4, Negate, 14f), 0, 5);
             pad.Controls.Add(Key("0", 5, () => Digit("0"), 15f), 1, 5);
             pad.Controls.Add(Key(".", 5, Dot, 15f), 2, 5);
             pad.Controls.Add(Key("=", 1, Equals, 16f), 3, 5);
-
             stack.Controls.Add(pad, 0, 2);
-            card.Controls.Add(stack);
 
-            wrap.Controls.Add(body);
-            wrap.Controls.Add(head);
-            Controls.Add(wrap);
-            place();
+            _stage.Controls.Add(stack);
         }
 
-        /// <summary>键帽：样式全部走 RoundButton 的 StyleMode（1=主题实底 / 2=卡片细边 / 3=浅青运算符 / 4=浅灰功能键）。</summary>
+        // ===================== 科学 =====================
+        private void BuildSci()
+        {
+            var stack = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill, BackColor = Theme.CardBg,
+                ColumnCount = 1, RowCount = 2, Margin = new Padding(0), Padding = new Padding(0)
+            };
+            stack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            stack.RowStyles.Add(new RowStyle(SizeType.Absolute, 132f));
+            stack.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+
+            _disp = NewDisplay(new Padding(4, 2, 4, 8));
+            _menuResult = MakeMenu("复制结果", () => Theme.CopyText(_disp.Value, this));
+            _disp.ContextMenuStrip = _menuResult;
+            stack.Controls.Add(_disp, 0, 0);
+
+            var pad = Grid(5, 9);
+            // 三角
+            pad.Controls.Add(Key("sin", 4, () => SciUnary("sin"), 10.5f), 0, 0);
+            pad.Controls.Add(Key("cos", 4, () => SciUnary("cos"), 10.5f), 1, 0);
+            pad.Controls.Add(Key("tan", 4, () => SciUnary("tan"), 10.5f), 2, 0);
+            pad.Controls.Add(Key("ln", 4, () => SciUnary("ln"), 11f), 3, 0);
+            pad.Controls.Add(Key("log", 4, () => SciUnary("log"), 11f), 4, 0);
+            pad.Controls.Add(Key("sin⁻¹", 4, () => SciUnary("asin"), 10f), 0, 1);
+            pad.Controls.Add(Key("cos⁻¹", 4, () => SciUnary("acos"), 10f), 1, 1);
+            pad.Controls.Add(Key("tan⁻¹", 4, () => SciUnary("atan"), 10f), 2, 1);
+            pad.Controls.Add(Key("xʸ", 4, () => SciOp('^'), 12f), 3, 1);
+            pad.Controls.Add(Key("n!", 4, SciFact, 12f), 4, 1);
+            pad.Controls.Add(Key("sinh", 4, () => SciUnary("sinh"), 10f), 0, 2);
+            pad.Controls.Add(Key("cosh", 4, () => SciUnary("cosh"), 10f), 1, 2);
+            pad.Controls.Add(Key("tanh", 4, () => SciUnary("tanh"), 10f), 2, 2);
+            pad.Controls.Add(Key("√", 4, () => SciUnary("sqrt"), 13f), 3, 2);
+            pad.Controls.Add(Key("x²", 4, () => SciUnary("sqr"), 12f), 4, 2);
+            pad.Controls.Add(Key("π", 4, () => SciConst("π"), 13f), 0, 3);
+            pad.Controls.Add(Key("e", 4, () => SciConst("e"), 13f), 1, 3);
+            pad.Controls.Add(Key("1/x", 4, () => SciUnary("recip"), 11f), 2, 3);
+            pad.Controls.Add(Key("mod", 4, () => SciOp('m'), 11f), 3, 3);
+            pad.Controls.Add(Key("%", 4, SciPercent, 13f), 4, 3);
+            pad.Controls.Add(Key("(", 4, SciOpen, 14f), 0, 4);
+            pad.Controls.Add(Key(")", 4, SciClose, 14f), 1, 4);
+            pad.Controls.Add(BackKey(), 2, 4);
+            pad.Controls.Add(Key("CE", 4, SciClearEntry, 11.5f), 3, 4);
+            pad.Controls.Add(Key("C", 4, SciClearAll, 11.5f), 4, 4);
+            // 数字区
+            pad.Controls.Add(Key("7", 5, () => SciDigit("7"), 15f), 0, 5);
+            pad.Controls.Add(Key("8", 5, () => SciDigit("8"), 15f), 1, 5);
+            pad.Controls.Add(Key("9", 5, () => SciDigit("9"), 15f), 2, 5);
+            pad.Controls.Add(Key("÷", 3, () => SciOp('÷'), 16f), 3, 5);
+            var deg = Key("DEG", 4, ToggleDeg, 11f);
+            pad.Controls.Add(deg, 4, 5);
+            _degBtn = deg;
+            pad.Controls.Add(Key("4", 5, () => SciDigit("4"), 15f), 0, 6);
+            pad.Controls.Add(Key("5", 5, () => SciDigit("5"), 15f), 1, 6);
+            pad.Controls.Add(Key("6", 5, () => SciDigit("6"), 15f), 2, 6);
+            pad.Controls.Add(Key("×", 3, () => SciOp('×'), 16f), 3, 6);
+            pad.Controls.Add(Key("±", 4, SciNegate, 14f), 4, 6);
+            pad.Controls.Add(Key("1", 5, () => SciDigit("1"), 15f), 0, 7);
+            pad.Controls.Add(Key("2", 5, () => SciDigit("2"), 15f), 1, 7);
+            pad.Controls.Add(Key("3", 5, () => SciDigit("3"), 15f), 2, 7);
+            pad.Controls.Add(Key("−", 3, () => SciOp('−'), 16f), 3, 7);
+            var eq = Key("=", 1, SciEquals, 16f);
+            eq.Margin = new Padding(5);
+            pad.Controls.Add(eq, 4, 7);
+            pad.SetRowSpan(eq, 2);
+            pad.Controls.Add(Key("0", 5, () => SciDigit("0"), 15f), 0, 8);
+            pad.Controls.Add(Key(".", 5, SciDot, 15f), 1, 8);
+            pad.Controls.Add(Key("+", 3, () => SciOp('+'), 16f), 2, 8);
+            pad.SetColumnSpan(pad.GetControlFromPosition(2, 8), 2);
+            // 「+」跨两格太宽不好看：改为普通两格并排
+            pad.SetColumnSpan(pad.GetControlFromPosition(2, 8), 1);
+
+            stack.Controls.Add(pad, 0, 1);
+            _stage.Controls.Add(stack);
+            UpdateDegText();
+        }
+
+        private RoundButton _degBtn;
+
+        private void ToggleDeg()
+        {
+            _sci.Deg = !_sci.Deg;
+            UpdateDegText();
+            RefreshDisplay();
+        }
+
+        private void UpdateDegText()
+        {
+            if (_degBtn == null) return;
+            _degBtn.Text = _sci.Deg ? "DEG" : "RAD";
+            _degBtn.Invalidate();
+        }
+
+        // ===================== 程序员 =====================
+        private void BuildProg()
+        {
+            var stack = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill, BackColor = Theme.CardBg,
+                ColumnCount = 1, RowCount = 4, Margin = new Padding(0), Padding = new Padding(0)
+            };
+            stack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            stack.RowStyles.Add(new RowStyle(SizeType.Absolute, 38f));   // 进制切换
+            stack.RowStyles.Add(new RowStyle(SizeType.Absolute, 118f));  // 显示
+            stack.RowStyles.Add(new RowStyle(SizeType.Absolute, 34f));   // 字长
+            stack.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));   // 键盘
+
+            // 进制：HEX / DEC / OCT / BIN
+            var baseRow = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill, BackColor = Theme.CardBg, ColumnCount = 4, RowCount = 1,
+                Margin = new Padding(0), Padding = new Padding(0)
+            };
+            for (int i = 0; i < 4; i++) baseRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25f));
+            string[] codes = { "HEX", "DEC", "OCT", "BIN" };
+            _baseBtns = new RoundButton[4];
+            for (int i = 0; i < 4; i++)
+            {
+                int idx = i;
+                var b = new RoundButton
+                {
+                    Text = codes[i], Dock = DockStyle.Fill, TabStop = false,
+                    StyleMode = codes[i] == _prog.BaseCode ? 1 : 2,
+                    Margin = new Padding(4, 2, 4, 4), Font = Theme.F(9.5f, FontStyle.Bold),
+                    ForeColor = Theme.Ink
+                };
+                b.Click += (s, e) => SetBase(codes[idx]);
+                _baseBtns[i] = b;
+                baseRow.Controls.Add(b, i, 0);
+            }
+            stack.Controls.Add(baseRow, 0, 0);
+
+            _disp = NewDisplay(new Padding(4, 2, 4, 8));
+            _menuResult = MakeMenu("复制结果", () => Theme.CopyText(_disp.Value, this));
+            _disp.ContextMenuStrip = _menuResult;
+            stack.Controls.Add(_disp, 0, 1);
+
+            // 字长：8 / 16 / 32 / 64
+            var wordRow = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill, BackColor = Theme.CardBg, ColumnCount = 4, RowCount = 1,
+                Margin = new Padding(0), Padding = new Padding(0)
+            };
+            for (int i = 0; i < 4; i++) wordRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25f));
+            int[] bits = { 8, 16, 32, 64 };
+            _wordBtns = new RoundButton[4];
+            for (int i = 0; i < 4; i++)
+            {
+                int idx = i;
+                var b = new RoundButton
+                {
+                    Text = bits[i] + " 位", Dock = DockStyle.Fill, TabStop = false,
+                    StyleMode = bits[i] == _prog.Word ? 1 : 2,
+                    Margin = new Padding(4, 0, 4, 4), Font = Theme.F(9f),
+                    ForeColor = Theme.Ink
+                };
+                b.Click += (s, e) => SetWord(bits[idx]);
+                _wordBtns[i] = b;
+                wordRow.Controls.Add(b, i, 0);
+            }
+            stack.Controls.Add(wordRow, 0, 2);
+
+            var pad = Grid(5, 7);
+            // 十六进制字母
+            string[] hex = { "A", "B", "C", "D", "E" };
+            for (int i = 0; i < 5; i++)
+            {
+                string h = hex[i];
+                var b = Key(h, 5, () => ProgDigit(h), 14f);
+                pad.Controls.Add(b, i, 0);
+            }
+            _hexKeys = new List<RoundButton>();
+            foreach (Control c in pad.Controls) if (c is RoundButton rb) _hexKeys.Add(rb);
+
+            pad.Controls.Add(Key("F", 5, () => ProgDigit("F"), 14f), 0, 1);
+            pad.Controls.Add(Key("LSH", 4, () => ProgOp('L'), 10.5f), 1, 1);
+            pad.Controls.Add(Key("RSH", 4, () => ProgOp('R'), 10.5f), 2, 1);
+            pad.Controls.Add(Key("AND", 4, () => ProgOp('&'), 10.5f), 3, 1);
+            pad.Controls.Add(Key("OR", 4, () => ProgOp('|'), 10.5f), 4, 1);
+
+            pad.Controls.Add(Key("XOR", 4, () => ProgOp('^'), 10.5f), 0, 2);
+            pad.Controls.Add(Key("NOT", 4, ProgNot, 10.5f), 1, 2);
+            pad.Controls.Add(Key("CE", 4, ProgClearEntry, 11.5f), 2, 2);
+            pad.Controls.Add(Key("C", 4, ProgClearAll, 11.5f), 3, 2);
+            pad.Controls.Add(BackKey(), 4, 2);
+
+            pad.Controls.Add(Key("7", 5, () => ProgDigit("7"), 15f), 0, 3);
+            pad.Controls.Add(Key("8", 5, () => ProgDigit("8"), 15f), 1, 3);
+            pad.Controls.Add(Key("9", 5, () => ProgDigit("9"), 15f), 2, 3);
+            pad.Controls.Add(Key("÷", 3, () => ProgOp('/'), 16f), 3, 3);
+            pad.Controls.Add(Key("±", 4, ProgNegate, 14f), 4, 3);
+
+            pad.Controls.Add(Key("4", 5, () => ProgDigit("4"), 15f), 0, 4);
+            pad.Controls.Add(Key("5", 5, () => ProgDigit("5"), 15f), 1, 4);
+            pad.Controls.Add(Key("6", 5, () => ProgDigit("6"), 15f), 2, 4);
+            pad.Controls.Add(Key("×", 3, () => ProgOp('*'), 16f), 3, 4);
+            var eq2 = Key("=", 1, ProgEquals, 16f);
+            pad.Controls.Add(eq2, 4, 4);
+            pad.SetRowSpan(eq2, 3);
+
+            pad.Controls.Add(Key("1", 5, () => ProgDigit("1"), 15f), 0, 5);
+            pad.Controls.Add(Key("2", 5, () => ProgDigit("2"), 15f), 1, 5);
+            pad.Controls.Add(Key("3", 5, () => ProgDigit("3"), 15f), 2, 5);
+            pad.Controls.Add(Key("−", 3, () => ProgOp('-'), 16f), 3, 5);
+
+            pad.Controls.Add(Key("0", 5, () => ProgDigit("0"), 15f), 0, 6);
+            pad.Controls.Add(Key(".", 5, () => { }, 15f), 1, 6);
+            pad.Controls.Add(Key("+", 3, () => ProgOp('+'), 16f), 2, 6);
+            pad.Controls.Add(Key("( )", 4, () => { }, 11f), 3, 6);
+
+            stack.Controls.Add(pad, 0, 3);
+            _stage.Controls.Add(stack);
+            ApplyBaseKeyState();
+        }
+
+        private RoundButton[] _baseBtns, _wordBtns;
+        private List<RoundButton> _hexKeys;
+
+        private void SetBase(string code)
+        {
+            _prog.SetBase(code);
+            for (int i = 0; i < _baseBtns.Length; i++)
+            {
+                bool on = _baseBtns[i].Text == code;
+                _baseBtns[i].StyleMode = on ? 1 : 2;
+                _baseBtns[i].Font = Theme.F(9.5f, FontStyle.Bold);
+                _baseBtns[i].Invalidate();
+            }
+            ApplyBaseKeyState();
+            RefreshDisplay();
+        }
+
+        private void SetWord(int bits)
+        {
+            _prog.SetWord(bits);
+            int[] b = { 8, 16, 32, 64 };
+            for (int i = 0; i < _wordBtns.Length; i++)
+            {
+                _wordBtns[i].StyleMode = b[i] == bits ? 1 : 2;
+                _wordBtns[i].Invalidate();
+            }
+            RefreshDisplay();
+        }
+
+        /// <summary>当前进制下无效的字母键（BIN 下 A–F 全灰、DEC 下全灰、OCT 下 A–F 全灰）置灰。</summary>
+        private void ApplyBaseKeyState()
+        {
+            if (_hexKeys == null) return;
+            int radix = ProgEngine.Radix(_prog.BaseCode);
+            foreach (var k in _hexKeys)
+            {
+                int d = k.Text[0] - 'A' + 10;
+                k.Enabled = d < radix;
+                k.Invalidate();
+            }
+        }
+
+        // ===================== 日期计算 =====================
+        private TextBox _d1y, _d1m, _d1d, _d2y, _d2m, _d2d;
+        private TextBox _d3y, _d3m, _d3d, _d3n;
+        private Label _lblDiff, _lblDiffSub, _lblShift;
+        private RoundButton _btnPlus, _btnMinus, _btnUnit;
+        private string _shiftUnit = "天";
+        private bool _shiftPlus = true;
+
+        private void InitDates()
+        {
+            var t = DateTime.Today;
+            _dateA = new DateTime(t.Year, 1, 1);
+            _dateB = t;
+            _dateShift = t;
+        }
+
+        private DateTime _dateA, _dateB, _dateShift;
+
+        private void BuildDate()
+        {
+            var stack = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill, BackColor = Theme.CardBg,
+                ColumnCount = 1, RowCount = 2, Margin = new Padding(0), Padding = new Padding(0)
+            };
+            stack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            stack.RowStyles.Add(new RowStyle(SizeType.Percent, 52f));
+            stack.RowStyles.Add(new RowStyle(SizeType.Percent, 48f));
+
+            // ---- 卡 1：两个日期之差 ----
+            var c1 = new RoundPanel
+            {
+                FillColor = Theme.ResultBg, BorderColor = Theme.ResultLine, Radius = -1,
+                Dock = DockStyle.Fill, Margin = new Padding(4, 2, 4, 10), Padding = new Padding(16, 12, 16, 12)
+            };
+            var l1 = new Label
+            {
+                Text = "两个日期之差", Dock = DockStyle.Top, Height = 24, AutoSize = false,
+                Font = Theme.F(10.5f, FontStyle.Bold), ForeColor = Theme.Ink
+            };
+            var row1 = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Top, Height = 40, BackColor = Theme.ResultBg,
+                FlowDirection = FlowDirection.LeftToRight, WrapContents = false, Margin = new Padding(0)
+            };
+            row1.Controls.Add(Cap("起始"));
+            _d1y = DateBox(out _d1m, out _d1d, row1, _dateA);
+            row1.Controls.Add(Cap("　结束"));
+            _d2y = DateBox(out _d2m, out _d2d, row1, _dateB);
+
+            _lblDiff = new Label
+            {
+                Dock = DockStyle.Fill, AutoSize = false, TextAlign = ContentAlignment.MiddleLeft,
+                Font = new Font("Segoe UI", 20f, FontStyle.Bold), ForeColor = Theme.Ink, Text = ""
+            };
+            _lblDiffSub = new Label
+            {
+                Dock = DockStyle.Bottom, Height = 22, AutoSize = false,
+                Font = Theme.F(9.5f), ForeColor = Theme.Sub, Text = ""
+            };
+            c1.Controls.Add(_lblDiff);
+            c1.Controls.Add(_lblDiffSub);
+            c1.Controls.Add(row1);
+            c1.Controls.Add(l1);
+
+            // ---- 卡 2：日期加减 ----
+            var c2 = new RoundPanel
+            {
+                FillColor = Theme.ResultBg, BorderColor = Theme.ResultLine, Radius = -1,
+                Dock = DockStyle.Fill, Margin = new Padding(4, 0, 4, 2), Padding = new Padding(16, 12, 16, 12)
+            };
+            var l2 = new Label
+            {
+                Text = "日期加减", Dock = DockStyle.Top, Height = 24, AutoSize = false,
+                Font = Theme.F(10.5f, FontStyle.Bold), ForeColor = Theme.Ink
+            };
+            var row2 = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Top, Height = 40, BackColor = Theme.ResultBg,
+                FlowDirection = FlowDirection.LeftToRight, WrapContents = false, Margin = new Padding(0)
+            };
+            row2.Controls.Add(Cap("基准"));
+            _d3y = DateBox(out _d3m, out _d3d, row2, _dateShift);
+            _btnPlus = new RoundButton
+            {
+                Text = "+", Width = 44, Height = 30, StyleMode = 1, TabStop = false,
+                Margin = new Padding(14, 4, 4, 0), Font = Theme.F(12f, FontStyle.Bold)
+            };
+            _btnPlus.Click += (s, e) => { _shiftPlus = !_shiftPlus; SyncShiftButtons(); CalcShift(); };
+            row2.Controls.Add(_btnPlus);
+            _d3n = new TextBox
+            {
+                Width = 62, Text = "30", TextAlign = HorizontalAlignment.Center,
+                Font = Theme.F(10.5f), BorderStyle = BorderStyle.FixedSingle,
+                BackColor = Theme.CardBg, ForeColor = Theme.Ink, Margin = new Padding(10, 5, 4, 0)
+            };
+            _d3n.TextChanged += (s, e) => CalcShift();
+            row2.Controls.Add(_d3n);
+            _btnUnit = new RoundButton
+            {
+                Text = "天", Width = 58, Height = 30, StyleMode = 2, TabStop = false,
+                Margin = new Padding(8, 4, 4, 0), Font = Theme.F(10.5f)
+            };
+            _btnUnit.Click += (s, e) => CycleUnit();
+            row2.Controls.Add(_btnUnit);
+
+            _lblShift = new Label
+            {
+                Dock = DockStyle.Fill, AutoSize = false, TextAlign = ContentAlignment.MiddleLeft,
+                Font = new Font("Segoe UI", 18f, FontStyle.Bold), ForeColor = Theme.Ink, Text = ""
+            };
+            c2.Controls.Add(_lblShift);
+            c2.Controls.Add(row2);
+            c2.Controls.Add(l2);
+
+            stack.Controls.Add(c1, 0, 0);
+            stack.Controls.Add(c2, 0, 1);
+            _stage.Controls.Add(stack);
+
+            CalcDiff();
+            CalcShift();
+        }
+
+        private static Label Cap(string text)
+        {
+            return new Label
+            {
+                Text = text, AutoSize = true, Font = Theme.F(10f), ForeColor = Theme.Sub,
+                Margin = new Padding(0, 9, 6, 0)
+            };
+        }
+
+        private TextBox DateBox(out TextBox month, out TextBox day, Control host, DateTime init)
+        {
+            var y = DateField(host, init.Year.ToString("0000"), 58);
+            var m = DateField(host, init.Month.ToString("00"), 40);
+            var d = DateField(host, init.Day.ToString("00"), 40);
+            month = m; day = d;
+            y.TextChanged += (s, e) => OnDateEdited();
+            m.TextChanged += (s, e) => OnDateEdited();
+            d.TextChanged += (s, e) => OnDateEdited();
+            return y;
+        }
+
+        private TextBox DateField(Control host, string text, int w)
+        {
+            var t = new TextBox
+            {
+                Width = w, Text = text, TextAlign = HorizontalAlignment.Center,
+                Font = Theme.F(10.5f), BorderStyle = BorderStyle.FixedSingle,
+                BackColor = Theme.CardBg, ForeColor = Theme.Ink, Margin = new Padding(0, 5, 4, 0)
+            };
+            host.Controls.Add(t);
+            return t;
+        }
+
+        private void OnDateEdited()
+        {
+            DateTime a, b;
+            if (DateCalc.TryParse(_d1y.Text, _d1m.Text, _d1d.Text, out a)) _dateA = a;
+            if (DateCalc.TryParse(_d2y.Text, _d2m.Text, _d2d.Text, out b)) _dateB = b;
+            DateTime c;
+            if (DateCalc.TryParse(_d3y.Text, _d3m.Text, _d3d.Text, out c)) _dateShift = c;
+            CalcDiff();
+            CalcShift();
+        }
+
+        private void CalcDiff()
+        {
+            if (_lblDiff == null) return;
+            DateTime a, b;
+            if (!DateCalc.TryParse(_d1y.Text, _d1m.Text, _d1d.Text, out a) ||
+                !DateCalc.TryParse(_d2y.Text, _d2m.Text, _d2d.Text, out b))
+            {
+                _lblDiff.Text = "—";
+                _lblDiffSub.Text = "请填写有效的年 / 月 / 日";
+                return;
+            }
+            int y, m, d;
+            DateCalc.Diff(a, b, out y, out m, out d);
+            _lblDiff.Text = Math.Abs(y) + " 年 " + Math.Abs(m) + " 个月 " + Math.Abs(d) + " 天";
+            int total = (int)(b.Date - a.Date).TotalDays;
+            _lblDiffSub.Text = "共 " + Math.Abs(total).ToString(CultureInfo.InvariantCulture) + " 天"
+                + "　·　" + (b.Date < a.Date ? "结束日期早于起始日期" : "含起止折算")
+                + "　·　" + a.ToString("yyyy-MM-dd") + " → " + b.ToString("yyyy-MM-dd");
+        }
+
+        private void CalcShift()
+        {
+            if (_lblShift == null) return;
+            DateTime baseDate;
+            if (!DateCalc.TryParse(_d3y.Text, _d3m.Text, _d3d.Text, out baseDate))
+            {
+                _lblShift.Text = "—";
+                return;
+            }
+            int n;
+            if (!int.TryParse(_d3n.Text, out n)) { _lblShift.Text = "—"; return; }
+            if (n > 100000) n = 100000;
+            var r = DateCalc.Shift(baseDate, _shiftPlus ? n : -n, _shiftUnit);
+            _lblShift.Text = DateCalc.Fmt(r);
+        }
+
+        private void SyncShiftButtons()
+        {
+            if (_btnPlus == null) return;
+            _btnPlus.Text = _shiftPlus ? "+" : "−";
+            _btnPlus.Invalidate();
+        }
+
+        private void CycleUnit()
+        {
+            string[] units = { "天", "周", "月", "年" };
+            int i = Array.IndexOf(units, _shiftUnit);
+            _shiftUnit = units[(i + 1) % units.Length];
+            _btnUnit.Text = _shiftUnit;
+            _btnUnit.Invalidate();
+            CalcShift();
+        }
+
+        // ===================== 通用小件 =====================
+        private CalcDisplay NewDisplay(Padding margin)
+        {
+            return new CalcDisplay { Dock = DockStyle.Fill, Margin = margin };
+        }
+
+        private TableLayoutPanel Grid(int cols, int rows)
+        {
+            var pad = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill, BackColor = Theme.CardBg, ColumnCount = cols, RowCount = rows,
+                Margin = new Padding(0), Padding = new Padding(0)
+            };
+            for (int i = 0; i < cols; i++) pad.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / cols));
+            for (int i = 0; i < rows; i++) pad.RowStyles.Add(new RowStyle(SizeType.Percent, 100f / rows));
+            return pad;
+        }
+
         private RoundButton Key(string text, int mode, Action act, float size)
         {
             var b = new RoundButton
             {
                 Text = text, Dock = DockStyle.Fill, StyleMode = mode,
-                Margin = new Padding(5), TabStop = false,
+                Margin = new Padding(4), TabStop = false,
                 Font = Theme.F(size, mode == 1 ? FontStyle.Bold : FontStyle.Regular),
                 ForeColor = Theme.Ink
             };
             b.Click += (s, e) => act();
             return b;
+        }
+
+        private RoundButton BackKey()
+        {
+            var bk = new RoundButton
+            {
+                Dock = DockStyle.Fill, StyleMode = 4, Margin = new Padding(4), TabStop = false,
+                Image = Glyph.Make(GlyphKind.Backspace, Theme.Ink, 20, 1.7f),
+                ImageAlign = ContentAlignment.MiddleCenter
+            };
+            bk.Click += (s, e) => Backspace();
+            return bk;
         }
 
         private ContextMenuStrip MakeMenu(string text, Action act)
@@ -199,7 +778,6 @@ namespace Toolbox
         protected override void OnVisibleChanged(EventArgs e)
         {
             base.OnVisibleChanged(e);
-            // 只有本页可见时才接管全局按键，不影响其它页的输入框
             if (Visible) HookKeys(); else UnhookKeys();
         }
 
@@ -238,49 +816,75 @@ namespace Toolbox
         private void HostKey(object sender, PreviewKeyDownEventArgs e)
         {
             if (!Visible) return;
+            if (_mode == 3)
+            {
+                // 日期页：正文有输入框，键盘交给输入框自己处理
+                return;
+            }
             var k = e.KeyCode;
-            if (k >= Keys.D0 && k <= Keys.D9) { Digit(((char)('0' + (k - Keys.D0))).ToString()); e.IsInputKey = true; return; }
-            if (k >= Keys.NumPad0 && k <= Keys.NumPad9) { Digit(((char)('0' + (k - Keys.NumPad0))).ToString()); e.IsInputKey = true; return; }
+            if (k >= Keys.D0 && k <= Keys.D9) { InDigit(((char)('0' + (k - Keys.D0))).ToString(), e.Shift); e.IsInputKey = true; return; }
+            if (k >= Keys.NumPad0 && k <= Keys.NumPad9) { InDigit(((char)('0' + (k - Keys.NumPad0))).ToString(), false); e.IsInputKey = true; return; }
+            if (_mode == 2)
+            {
+                if (k >= Keys.A && k <= Keys.F) { ProgDigit(((char)('A' + (k - Keys.A))).ToString()); e.IsInputKey = true; return; }
+            }
             switch (k)
             {
                 case Keys.Decimal:
                 case Keys.OemPeriod:
-                case Keys.Oemcomma: Dot(); e.IsInputKey = true; break;
-                case Keys.Add: PressOp('+'); e.IsInputKey = true; break;
-                case Keys.Subtract: case Keys.OemMinus: PressOp('−'); e.IsInputKey = true; break;
-                case Keys.Multiply: PressOp('×'); e.IsInputKey = true; break;
-                case Keys.Divide: case Keys.OemQuestion: PressOp('÷'); e.IsInputKey = true; break;
-                case Keys.Enter: Equals(); e.IsInputKey = true; break;
+                case Keys.Oemcomma: InDot(); e.IsInputKey = true; break;
+                case Keys.Add: InOp('+'); e.IsInputKey = true; break;
+                case Keys.Subtract: case Keys.OemMinus: InOp('−'); e.IsInputKey = true; break;
+                case Keys.Multiply: InOp('×'); e.IsInputKey = true; break;
+                case Keys.Divide: case Keys.OemQuestion: InOp('÷'); e.IsInputKey = true; break;
+                case Keys.Enter: InEquals(); e.IsInputKey = true; break;
                 case Keys.Back: Backspace(); e.IsInputKey = true; break;
-                case Keys.Escape: ClearAll(); e.IsInputKey = true; break;
-                case Keys.Delete: ClearEntry(); e.IsInputKey = true; break;
-                case Keys.D5 when e.Shift: Percent(); e.IsInputKey = true; break;
-                case Keys.F9: Negate(); e.IsInputKey = true; break;
+                case Keys.Escape: InClearAll(); e.IsInputKey = true; break;
+                case Keys.Delete: InClearEntry(); e.IsInputKey = true; break;
+                case Keys.D5 when e.Shift: InPercent(); e.IsInputKey = true; break;
+                case Keys.F9: InNegate(); e.IsInputKey = true; break;
             }
         }
 
-        // ===================== 数字与运算（全部委托 CalcEngine，UI 只刷新显示）=====================
+        private void InDigit(string d, bool shift)
+        {
+            if (shift && _mode == 0) { Percent(); return; }
+            if (_mode == 1) SciDigit(d); else if (_mode == 2) ProgDigit(d); else Digit(d);
+        }
+
+        private void InDot() { if (_mode == 1) SciDot(); else if (_mode != 2) Dot(); }
+
+        private void InOp(char op)
+        {
+            if (_mode == 1) SciOp(op);
+            else if (_mode == 2) ProgOp(op == '÷' ? '/' : op == '×' ? '*' : op == '−' ? '-' : '+');
+            else PressOp(op);
+        }
+
+        private void InEquals() { if (_mode == 1) SciEquals(); else if (_mode == 2) ProgEquals(); else Equals(); }
+        private void InClearAll() { if (_mode == 1) SciClearAll(); else if (_mode == 2) ProgClearAll(); else ClearAll(); }
+        private void InClearEntry() { if (_mode == 1) SciClearEntry(); else if (_mode == 2) ProgClearEntry(); else ClearEntry(); }
+        private void InPercent() { if (_mode == 1) SciPercent(); else if (_mode == 0) Percent(); }
+        private void InNegate() { if (_mode == 1) SciNegate(); else if (_mode == 2) ProgNegate(); else Negate(); }
+
+        // ===================== 动作（标准）=====================
         private void Digit(string d) { _calc.Digit(d); RefreshDisplay(); }
         private void Dot() { _calc.Dot(); RefreshDisplay(); }
         private void PressOp(char op) { _calc.Op(op); RefreshDisplay(); }
         private void Equals() { _calc.Equals(); RefreshDisplay(); }
         private void Percent() { _calc.Percent(); RefreshDisplay(); }
         private void Negate() { _calc.Negate(); RefreshDisplay(); }
-        private void Backspace() { _calc.Backspace(); RefreshDisplay(); }
         private void ClearEntry() { _calc.ClearEntry(); RefreshDisplay(); }
         private void ClearAll() { _calc.ClearAll(); RefreshDisplay(); }
         private void Reciprocal() { _calc.Reciprocal(); RefreshDisplay(); }
         private void Square() { _calc.Square(); RefreshDisplay(); }
         private void Sqrt() { _calc.Sqrt(); RefreshDisplay(); }
-
-        // ===================== 记忆 =====================
         private void MemStore() { _calc.MemStore(); RefreshDisplay(); }
         private void MemRecall() { _calc.MemRecall(); RefreshDisplay(); }
         private void MemAdd() { _calc.MemAdd(); RefreshDisplay(); }
         private void MemSub() { _calc.MemSub(); RefreshDisplay(); }
         private void MemClear() { _calc.MemClear(); RefreshDisplay(); }
 
-        /// <summary>M˅：列出已存记忆，可点击回填，或整体清除。</summary>
         private void MemDropDown()
         {
             _menuMem?.Dispose();
@@ -308,18 +912,63 @@ namespace Toolbox
                 m.Items.Add(clr);
             }
             _menuMem = m;
-            m.Show(this, new Point(Width - 220, 170));
+            m.Show(this, new Point(Width - 220, 210));
         }
+
+        private void Backspace()
+        {
+            if (_mode == 1) { _sci.Backspace(); RefreshDisplay(); return; }
+            if (_mode == 2) { _prog.Backspace(); RefreshDisplay(); return; }
+            _calc.Backspace(); RefreshDisplay();
+        }
+
+        // ===================== 动作（科学）=====================
+        private void SciDigit(string d) { _sci.Digit(d); RefreshDisplay(); }
+        private void SciDot() { _sci.Dot(); RefreshDisplay(); }
+        private void SciConst(string c) { _sci.Const(c); RefreshDisplay(); }
+        private void SciOp(char op) { _sci.Op(op == 'm' ? '%' : op); RefreshDisplay(); }
+        private void SciUnary(string name) { _sci.Unary(name); RefreshDisplay(); }
+        private void SciFact() { _sci.Factorial(); RefreshDisplay(); }
+        private void SciPercent() { _sci.Percent(); RefreshDisplay(); }
+        private void SciNegate() { _sci.Negate(); RefreshDisplay(); }
+        private void SciOpen() { _sci.Open(); RefreshDisplay(); }
+        private void SciClose() { _sci.Close(); RefreshDisplay(); }
+        private void SciEquals() { _sci.Equals(); RefreshDisplay(); }
+        private void SciClearAll() { _sci.ClearAll(); RefreshDisplay(); }
+        private void SciClearEntry() { _sci.ClearEntry(); RefreshDisplay(); }
+
+        // ===================== 动作（程序员）=====================
+        private void ProgDigit(string d) { _prog.Digit(d); RefreshDisplay(); }
+        private void ProgOp(char op) { _prog.Op(op); RefreshDisplay(); }
+        private void ProgEquals() { _prog.Equals(); RefreshDisplay(); }
+        private void ProgNot() { _prog.Not(); RefreshDisplay(); }
+        private void ProgNegate() { _prog.Negate(); RefreshDisplay(); }
+        private void ProgClearEntry() { _prog.ClearEntry(); RefreshDisplay(); }
+        private void ProgClearAll() { _prog.ClearAll(); RefreshDisplay(); }
 
         // ===================== 显示 =====================
         private void RefreshDisplay()
         {
             if (_disp == null) return;
-            _disp.Expr = (_calc.Memory.Count > 0 ? "M　" : "") + _calc.Expr;
-            _disp.Value = CalcEngine.Norm(_calc.Entry, _calc.Error);
+            switch (_mode)
+            {
+                case 1:
+                    _disp.Expr = _sci.Error ? "" : _sci.Expr;
+                    _disp.Value = _sci.Value;
+                    break;
+                case 2:
+                    _disp.Expr = _prog.Error ? "" : ((_prog.Expr.Length > 0 ? _prog.Expr + "　" : "") + _prog.PreviewLine());
+                    _disp.Value = _prog.Error ? _prog.ErrorText : _prog.Value;
+                    break;
+                case 3:
+                    break;
+                default:
+                    _disp.Expr = (_calc.Memory.Count > 0 ? "M　" : "") + _calc.Expr;
+                    _disp.Value = CalcEngine.Norm(_calc.Entry, _calc.Error);
+                    break;
+            }
             _disp.Invalidate();
         }
-
     }
 
     /// <summary>
@@ -359,7 +1008,6 @@ namespace Toolbox
             }
 
             const int padX = 16;
-            // 上行：表达式（右对齐小字，弱化）
             using (var fExpr = Theme.F(10.5f))
             using (var bExpr = new SolidBrush(Theme.Ink3))
             {
@@ -369,7 +1017,6 @@ namespace Toolbox
                 fmt.Dispose();
             }
 
-            // 下行：结果（右对齐大字；超宽逐级缩字号，最小 15pt）
             float size = 34f, avail = Width - padX * 2, baseTop = Height - 12f;
             Font fVal = null;
             SizeF sz = SizeF.Empty;

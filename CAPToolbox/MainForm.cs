@@ -22,10 +22,12 @@ namespace Toolbox
         private readonly bool _shotTip;
         private readonly string _shotProfiles;
         private readonly bool _shotShowAll;
+        private readonly string _shotCalc;     // v1.6.0：--shot-calc=<dir> 把计算器四种模式各截一张 PNG 后退出
         private int _startTab;                 // v1.5.63：重建时先建这一页，其余按需创建
 
-        public MainForm(int shotWidth = 0, int shotHeight = 0, bool shotTip = false, string shotProfiles = null, bool shotShowAll = false)
+        public MainForm(int shotWidth = 0, int shotHeight = 0, bool shotTip = false, string shotProfiles = null, bool shotShowAll = false, string shotCalc = null)
         {
+            _shotCalc = shotCalc;
             _shotTip = shotTip;
             _shotProfiles = shotProfiles;
             _shotShowAll = shotShowAll;
@@ -379,6 +381,7 @@ namespace Toolbox
             base.OnShown(e);
             Application.AddMessageFilter(new ToleranceRightClickFilter(this));   // v1.5.91：结果卡右键兜底
             if (!string.IsNullOrEmpty(_shotProfiles)) SaveProfileShots(_shotProfiles);
+            if (!string.IsNullOrEmpty(_shotCalc)) SaveCalcShots(_shotCalc);
             RunFieldSelfTest();
             RunRClickSelfTest();
             var tol0 = _pages != null && _pages.Length > 0 ? _pages[0] as ToleranceTab : null;
@@ -466,6 +469,39 @@ namespace Toolbox
                 }
             }
             catch (Exception ex) { DiagLog.Write("牙型取证图失败: " + ex.Message); }
+        }
+
+        /// <summary>
+        /// v1.6.0 CI 取证：切到「计算器」页，依次截取 标准/科学/程序员/日期计算 四种模式。
+        /// 只由 --shot-calc= 钩子调用，普通启动不进入。
+        /// </summary>
+        private void SaveCalcShots(string dir)
+        {
+            try
+            {
+                System.IO.Directory.CreateDirectory(dir);
+                SelectTab(6);
+                Application.DoEvents();
+                var ct = _pages != null && _pages.Length > 6 ? _pages[6] as CalcTab : null;
+                if (ct == null) { DiagLog.Write("calc 截图：计算器页未创建"); return; }
+                for (int m = 0; m < 4; m++)
+                {
+                    ct.DebugSetMode(m);
+                    Application.DoEvents();
+                    Invalidate(true);
+                    Update();
+                    Application.DoEvents();
+                    using (var bmp = new Bitmap(Width, Height))
+                    {
+                        DrawToBitmap(bmp, new Rectangle(0, 0, Width, Height));
+                        bmp.Save(System.IO.Path.Combine(dir, "calc_" + m + "_" +
+                            (m == 0 ? "std" : m == 1 ? "sci" : m == 2 ? "prog" : "date") + ".png"),
+                            System.Drawing.Imaging.ImageFormat.Png);
+                    }
+                }
+                DiagLog.Write("calc 截图：4 张已保存到 " + dir);
+            }
+            catch (Exception ex) { DiagLog.Write("calc 截图失败: " + ex.Message); }
         }
 
         private void SelectTab(int idx)

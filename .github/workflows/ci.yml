@@ -1580,6 +1580,17 @@ jobs:
             Get-ChildItem ".build/shots/s*.png" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host ("shape shot: " + $_.Name) }
           } catch { Write-Host ("shape shots failed (non-blocking): " + $_) }
 
+      - name: 计算器四模式截图（标准/科学/程序员/日期计算）
+        if: always()
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path .build/shots | Out-Null
+          try {
+            $exe = (Resolve-Path ".build/folder/Toolbox.exe").Path
+            & $exe "--shot-w=1266" "--shot-h=860" "--shot-calc=.build/shots"
+            Get-ChildItem ".build/shots/calc_*.png" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host ("calc shot: " + $_.Name) }
+          } catch { Write-Host ("calc shots failed (non-blocking): " + $_) }
+
       - name: 结果卡右键复制自检（真实鼠标右键 → 读剪贴板）
         run: |
           $ErrorActionPreference = "Continue"

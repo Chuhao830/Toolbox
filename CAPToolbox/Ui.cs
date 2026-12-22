@@ -880,11 +880,13 @@ namespace Toolbox
             }
             else if (StyleMode == 4)
             {
-                // v1.5.87 计算器「功能键」（C / CE / ⌫ / ± / % / 记忆键）：浅灰面 + 细边 + 深墨字
+                // v1.6.0 计算器「功能键」（C / CE / ⌫ / ± / % / 记忆键）：
+                // 用户指出功能键底色与其他键不一致（CE 一块发灰），现与数字键完全同一套
+                // 「KeyFace 键面 + 悬停浅青 + 按下实底白字」，只靠字号区分功能键与数字键。
                 if (!Enabled) { bg = Theme.DisabledBg; bc = Theme.CardLine; _fg = Theme.Ink3; }
-                else if (_pressed) { bg = Theme.TealLight; bc = Theme.TealDark; _fg = Theme.TealDark; }
-                else if (_hover) { bg = Theme.HoverTint; bc = Theme.CardLineStrong; _fg = Theme.TealDark; }
-                else { bg = Theme.HeadBg; bc = Theme.CardLine; _fg = Theme.Ink; }
+                else if (_pressed) { bg = Theme.Teal; bc = Theme.TealDark; _fg = Color.White; }
+                else if (_hover) { bg = Theme.TealLight; bc = Theme.TealDark; _fg = Theme.TealDark; }
+                else { bg = Theme.KeyFace; bc = Theme.CardLineStrong; _fg = Theme.Ink; }
                 bs = 1;
             }
             else if (StyleMode == 2)
