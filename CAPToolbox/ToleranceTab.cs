@@ -824,14 +824,13 @@ namespace Toolbox
             int w = Math.Max(1, (int)MathF.Round(px));
             float gap = w;                                     // 框线与格子边框之间留的空
             if (dev.Width - gap * 2 - w * 2 < 8 || dev.Height - gap * 2 - w * 2 < 8) return;
-            // 四条线各自按「到本侧格子边框的距离」定位，再各自落到「整像素+0.5」网格：
-            // 这样左右、上下的缝隙都是 gap±0.5px，不会因为整框宽度取整而把余量全倒到一边。
-            Func<float, float> snapC = v => MathF.Round(v - 0.5f) + 0.5f;
-            float cL = snapC(dev.Left + gap + w / 2f);
-            float cR = snapC(dev.Right - gap - w / 2f);
-            float cT = snapC(dev.Top + gap + w / 2f);
-            float cB = snapC(dev.Bottom - gap - w / 2f);
-            if (cR - cL < 8 || cB - cT < 8) return;
+            // 先把格子矩形对齐到整像素，再按固定整数进深往里收：四条线到格子边的距离都一样，
+            // 余量全部落在内侧留白（看不见），所以四缝必然等宽，且 2px 笔画正好铺满两行整像素。
+            int cl = (int)MathF.Round(dev.Left), ct = (int)MathF.Round(dev.Top);
+            int cr = (int)MathF.Round(dev.Right), cb = (int)MathF.Round(dev.Bottom);
+            if (cr - cl - (gap + w) * 2 < 8 || cb - ct - (gap + w) * 2 < 8) return;
+            float cL = cl + gap + w / 2f, cR = cr - gap - w / 2f;
+            float cT = ct + gap + w / 2f, cB = cb - gap - w / 2f;
             float rad = devRadius <= 0.01f ? 0f : Math.Max(0f, devRadius - gap);
             var st = g.Save();
             g.ResetTransform();
