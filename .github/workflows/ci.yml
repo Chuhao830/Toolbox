@@ -911,6 +911,28 @@ jobs:
                     else { Write-Host ("user-size: tab not found " + $pair.n) }
                   } catch { Write-Host ("user-size shot failed " + $pair.f + " : $_") }
                 }
+                # === v1.6.3：配合矩阵格级悬停（白格铺极浅青+青框 / 绿格只加青框）===
+                try {
+                  if (Shot-Tab $winU $tabFit "u_02_fit") {
+                    $wrH = $winU.Current.BoundingRectangle
+                    # 非预选白格 H9/c9
+                    [W32.Win32Mouse]::SetCursorPos([int]($wrH.Left + 237), [int]($wrH.Top + 515)) | Out-Null
+                    Start-Sleep -Milliseconds 600
+                    Save-Shot2 $p4 "u_60_fit_hover_white"
+                    Write-Host "u: fit hover(white) shot saved"
+                    # 优先选用绿格 H7/f6（验证青框不冲掉绿底）
+                    [W32.Win32Mouse]::SetCursorPos([int]($wrH.Left + 420), [int]($wrH.Top + 393)) | Out-Null
+                    Start-Sleep -Milliseconds 600
+                    Save-Shot2 $p4 "u_61_fit_hover_green"
+                    Write-Host "u: fit hover(green) shot saved"
+                    # 移开鼠标 → 悬停态必须完全消失
+                    [W32.Win32Mouse]::SetCursorPos([int]($wrH.Left + 1180), [int]($wrH.Top + 720)) | Out-Null
+                    Start-Sleep -Milliseconds 600
+                    Save-Shot2 $p4 "u_62_fit_hover_away"
+                    Write-Host "u: fit hover(away) shot saved"
+                  }
+                } catch { Write-Host ("u: fit hover shots failed (non-blocking): $_") }
+
                 # v1.5.18: new bolt tab (round mode, user window size) + row hover
                 try {
                   if (Shot-Tab $winU $tabBolt "u_23_bolt_round") {

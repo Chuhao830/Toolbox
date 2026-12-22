@@ -1034,6 +1034,9 @@ namespace Toolbox
         public int ReserveBottom;
         private readonly List<RectangleF> _hit = new List<RectangleF>();
         private readonly List<string> _hitCode = new List<string>();
+        // v1.6.3（用户：鼠标移过去后没有任何变化）：格级悬停态——记住悬停代号与它上次的屏幕矩形，只重画这两块
+        private string _hoverCode = "";
+        private Rectangle _hoverRect = Rectangle.Empty;
 
         public BandMapBox()
         {
@@ -1183,6 +1186,20 @@ namespace Toolbox
                         var path = RoundRect(rect, cellR);
                         g.FillPath(bg, path);
                         g.DrawPath(pref ? penGreenF : common ? penBlueF : penPlain, path);
+                        // v1.6.3：悬停反馈——格内再叠一圈主题青细框；非预选白格额外铺极浅青底，
+                        // 一屏白格里也能一眼看出「这格可点」；当前选中格已有 2.5px 深青外框，不再叠框。
+                        if (_hoverCode.Length > 0 && code == _hoverCode)
+                        {
+                            if (!pref && !common)
+                                using (var bh = new SolidBrush(Theme.TealLl)) g.FillPath(bh, path);
+                            if (code != Letter + Grade.ToString(CultureInfo.InvariantCulture))
+                            {
+                                using (var hp = RoundRect(new RectangleF(rect.X + 1.6f, rect.Y + 1.6f,
+                                                                        rect.Width - 3.2f, rect.Height - 3.2f), cellR))
+                                using (var ph = new Pen(Theme.Teal, 1.5f / scale))
+                                    g.DrawPath(ph, hp);
+                            }
+                        }
                         // v1.5.36（用户：格子里字居中放大，还有空间）：按实测字高精确垂直居中
                         var szCode = g.MeasureString(code, f);
                         float cy2 = rect.Y + (rect.Height - szCode.Height) / 2f;
@@ -1206,6 +1223,31 @@ namespace Toolbox
 
             // 矩阵绘制完成后，按当前真实尺寸校正浮动结果卡位置（_float 是本子控件，层级在矩阵之上）
             OverlayLayout?.Invoke();
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            int idx = -1;
+            for (int i = 0; i < _hit.Count; i++) { if (_hit[i].Contains(e.Location)) { idx = i; break; } }
+            string code = idx < 0 ? "" : _hitCode[idx];
+            Cursor = idx < 0 ? Cursors.Default : Cursors.Hand;
+            if (code == _hoverCode) return;
+            var old = _hoverRect;
+            _hoverCode = code;
+            _hoverRect = idx < 0 ? Rectangle.Empty : Rectangle.Round(_hit[idx]);
+            if (old.Width > 0) Invalidate(Rectangle.Inflate(old, 3, 3));
+            if (_hoverRect.Width > 0) Invalidate(Rectangle.Inflate(_hoverRect, 3, 3));
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+            if (_hoverCode.Length == 0) return;
+            var old = _hoverRect;
+            _hoverCode = ""; _hoverRect = Rectangle.Empty;
+            Cursor = Cursors.Default;
+            if (old.Width > 0) Invalidate(Rectangle.Inflate(old, 3, 3));
         }
 
         protected override void OnMouseDown(MouseEventArgs e)
@@ -1303,6 +1345,9 @@ namespace Toolbox
         private readonly List<RectangleF> _hit = new List<RectangleF>();
         private readonly List<int> _hitRow = new List<int>();
         private readonly List<int> _hitCol = new List<int>();
+        // v1.6.3（用户：鼠标移过去后没有任何变化）：格级悬停态（按命中序号 + 上次屏幕矩形只重画两块）
+        private int _hoverIdx = -1;
+        private Rectangle _hoverRect = Rectangle.Empty;
 
         public FitMatrixBox()
         {
@@ -1455,10 +1500,25 @@ namespace Toolbox
                         var cell = new RectangleF(slot.X + CellGap, slot.Y + CellGap,
                                                   slot.Width - CellGap * 2, slot.Height - CellGap * 2);
                         bool pref = Array.IndexOf(row.Pref, letter) >= 0;
+                        int hitIdx = _hit.Count;   // v1.6.3：悬停按命中序号判定（本格马上要加入 _hit）
                         using (var cellPath = Glyph.RoundedRect(cell, Theme.RadiusSmall))
                         {
                             g.FillPath(pref ? bGreen : bWhite, cellPath);
                             g.DrawPath(pref ? penPref : penPlain, cellPath);
+                            // v1.6.3：悬停反馈——白格铺极浅青底 + 主题青细框；绿格只加青框，不动实底；
+                            // 当前选中格已有 2.5px 深青外框，不再叠框。
+                            if (_hoverIdx == hitIdx)
+                            {
+                                if (!pref) using (var bh = new SolidBrush(Theme.TealLl)) g.FillPath(bh, cellPath);
+                                if (!(ri == SelRow && ci == SelCol))
+                                {
+                                    using (var hp = Glyph.RoundedRect(new RectangleF(cell.X + 1.2f, cell.Y + 1.2f,
+                                                                                    cell.Width - 2.4f, cell.Height - 2.4f),
+                                                                      Theme.RadiusSmall))
+                                    using (var ph = new Pen(Theme.Teal, 1.5f / scale))
+                                        g.DrawPath(ph, hp);
+                                }
+                            }
                         }
 
                         string topCode, botCode;
@@ -1683,6 +1743,30 @@ namespace Toolbox
                     outer.Add(Caption, fCap, bCap.Col(), capRect);
                 }
             }
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            int idx = -1;
+            for (int i = 0; i < _hit.Count; i++) { if (_hit[i].Contains(e.Location)) { idx = i; break; } }
+            Cursor = (idx >= 0 || _copyHit.Contains(e.Location)) ? Cursors.Hand : Cursors.Default;
+            if (idx == _hoverIdx) return;
+            var old = _hoverRect;
+            _hoverIdx = idx;
+            _hoverRect = idx < 0 ? Rectangle.Empty : Rectangle.Round(_hit[idx]);
+            if (old.Width > 0) Invalidate(Rectangle.Inflate(old, 3, 3));
+            if (_hoverRect.Width > 0) Invalidate(Rectangle.Inflate(_hoverRect, 3, 3));
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+            if (_hoverIdx < 0) return;
+            var old = _hoverRect;
+            _hoverIdx = -1; _hoverRect = Rectangle.Empty;
+            Cursor = Cursors.Default;
+            if (old.Width > 0) Invalidate(Rectangle.Inflate(old, 3, 3));
         }
 
         protected override void OnMouseDown(MouseEventArgs e)
