@@ -1198,9 +1198,12 @@ namespace Toolbox
                             if (code != Letter + Grade.ToString(CultureInfo.InvariantCulture))
                             {
                                 bool solid = pref || common;
-                                using (var hp = RoundRect(new RectangleF(rect.X + 1.6f, rect.Y + 1.6f,
-                                                                        rect.Width - 3.2f, rect.Height - 3.2f), cellR))
-                                using (var ph = new Pen(solid ? Theme.TealDark : Theme.Teal, (solid ? 2f : 1.5f) / scale))
+                                // v1.6.3 修：悬停框必须四边等宽——先把框矩形对齐到整像素、笔宽取整数，
+                                // 否则 1.5px 落在半像素上，左/右/下 2px、上边只剩 1px（用户实测报的“四边不等宽”）。
+                                var hr = new RectangleF(MathF.Round(rect.X) + 2f, MathF.Round(rect.Y) + 2f,
+                                                        MathF.Round(rect.Width) - 4f, MathF.Round(rect.Height) - 4f);
+                                using (var hp = RoundRect(hr, cellR))
+                                using (var ph = new Pen(solid ? Theme.TealDark : Theme.Teal, (solid ? 2f : 1f) / scale))
                                     g.DrawPath(ph, hp);
                             }
                         }
@@ -1518,10 +1521,11 @@ namespace Toolbox
                                 else using (var bh = new SolidBrush(Color.FromArgb(44, 255, 255, 255))) g.FillPath(bh, cellPath);
                                 if (!(ri == SelRow && ci == SelCol))
                                 {
-                                    using (var hp = Glyph.RoundedRect(new RectangleF(cell.X + 1.2f, cell.Y + 1.2f,
-                                                                                    cell.Width - 2.4f, cell.Height - 2.4f),
-                                                                      Theme.RadiusSmall))
-                                    using (var ph = new Pen(pref ? Theme.TealDark : Theme.Teal, (pref ? 2f : 1.5f) / scale))
+                                    // v1.6.3 修：同 BandMapBox——框矩形对齐整像素 + 整数笔宽，四边才等宽
+                                    var hr = new RectangleF(MathF.Round(cell.X) + 2f, MathF.Round(cell.Y) + 2f,
+                                                            MathF.Round(cell.Width) - 4f, MathF.Round(cell.Height) - 4f);
+                                    using (var hp = Glyph.RoundedRect(hr, Theme.RadiusSmall))
+                                    using (var ph = new Pen(pref ? Theme.TealDark : Theme.Teal, (pref ? 2f : 1f) / scale))
                                         g.DrawPath(ph, hp);
                                 }
                             }
