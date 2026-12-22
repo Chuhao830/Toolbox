@@ -1198,12 +1198,12 @@ namespace Toolbox
                             if (code != Letter + Grade.ToString(CultureInfo.InvariantCulture))
                             {
                                 bool solid = pref || common;
-                                // v1.6.3 修：悬停框必须四边等宽——先把框矩形对齐到整像素、笔宽取整数，
-                                // 否则 1.5px 落在半像素上，左/右/下 2px、上边只剩 1px（用户实测报的“四边不等宽”）。
+                                // v1.6.3 修：悬停框必须四边等宽——框矩形对齐整像素 + 笔宽取整数 2px，
+                                // 直线段四边覆盖率正好都是 2 个整像素，不会出现左 1 右 1.5 这种半像素偏差。
                                 var hr = new RectangleF(MathF.Round(rect.X) + 2f, MathF.Round(rect.Y) + 2f,
                                                         MathF.Round(rect.Width) - 4f, MathF.Round(rect.Height) - 4f);
                                 using (var hp = RoundRect(hr, cellR))
-                                using (var ph = new Pen(solid ? Theme.TealDark : Theme.Teal, (solid ? 2f : 1f) / scale))
+                                using (var ph = new Pen(solid ? Theme.TealDark : Theme.Teal, 2f / scale))
                                     g.DrawPath(ph, hp);
                             }
                         }
@@ -1525,7 +1525,7 @@ namespace Toolbox
                                     var hr = new RectangleF(MathF.Round(cell.X) + 2f, MathF.Round(cell.Y) + 2f,
                                                             MathF.Round(cell.Width) - 4f, MathF.Round(cell.Height) - 4f);
                                     using (var hp = Glyph.RoundedRect(hr, Theme.RadiusSmall))
-                                    using (var ph = new Pen(pref ? Theme.TealDark : Theme.Teal, (pref ? 2f : 1f) / scale))
+                                    using (var ph = new Pen(pref ? Theme.TealDark : Theme.Teal, 2f / scale))
                                         g.DrawPath(ph, hp);
                                 }
                             }
