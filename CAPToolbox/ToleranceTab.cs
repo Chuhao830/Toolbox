@@ -553,12 +553,24 @@ namespace Toolbox
         /// 例：Φ8 +0.001−0.005。复制图标与卡内右键「复制」共用本方法。
         /// </summary>
         /// <summary>
-        /// v1.5.88（用户：点右键后默认复制，不要再多一个提醒、再多点一次，多此一举）：
-        /// 结果卡内任意位置点右键即刻复制，不再弹「复制」菜单；右侧复制图标保留「已复制」提示。
+        /// v1.5.90：结果卡内右键 = 立刻复制，不弹菜单、不弹提示。
+        /// 走 ContextMenuStrip.Opening + e.Cancel：右键消息由系统送到控件后立刻被截住，
+        /// 这条通路就是 v1.5.87 弹菜单时验证过的通路（鼠标消息确实能到卡片），
+        /// 比只挂 MouseDown 稳（部分环境下卡片自绘会把 MouseDown 吃掉）。
         /// </summary>
         private static void HookRightCopy(Control root, Action act, Func<Point, bool> allow = null)
         {
-            root.ContextMenuStrip = null;
+            var menu = new ContextMenuStrip();
+            menu.Opening += (s, e) =>
+            {
+                e.Cancel = true;                                  // 菜单不显示，只做复制
+                Point p;
+                try { p = root.PointToClient(Cursor.Position); } catch { p = Point.Empty; }
+                if (allow != null && !allow(p)) return;
+                act();
+            };
+            root.ContextMenuStrip = menu;
+            // 兜底：某些主题/DPI 下系统不发 WM_CONTEXTMENU，MouseDown 也能命中
             root.MouseDown += (s, e) =>
             {
                 if (e.Button != MouseButtons.Right) return;
@@ -568,13 +580,84 @@ namespace Toolbox
             foreach (Control ch in root.Controls) HookRightCopy(ch, act);
         }
 
-        private void CopyLimit(bool quiet = false)
+        private DateTime _lastQuietCopy = DateTime.MinValue;
+        private bool QuietGuard()
+        {
+            var now = DateTime.UtcNow;
+            if ((now - _lastQuietCopy).TotalMilliseconds < 300) return false;
+            _lastQuietCopy = now;
+            return true;
+        }
+
+        internal string BuildLimitText()
         {
             var b = Tol.CalcBand(_hole, _letter, _grade, _nominal);
-            string s = b.Available
+            return b.Available
                 ? Tol.CopyLimitText(_nominal, b.Upper, b.Lower)
                 : $"Φ{FmtNom(_nominal)} {b.Code} 在该尺寸段标准未列。";
+        }
+
+        private void CopyLimit(bool quiet = false)
+        {
+            if (quiet && !QuietGuard()) return;
+            string s = BuildLimitText();
             if (quiet) Theme.CopyTextQuiet(s); else Theme.CopyText(s, this);
+        }
+
+        // ===== v1.5.90：右键链路自检（CI 用真实鼠标右键点结果卡，再读剪贴板核对）=====
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool SetCursorPos(int x, int y);
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern void mouse_event(uint flags, uint dx, uint dy, uint data, IntPtr extra);
+
+        private static void Pump(int ms)
+        {
+            var until = Environment.TickCount + ms;
+            while (Environment.TickCount < until) { Application.DoEvents(); System.Threading.Thread.Sleep(15); }
+        }
+
+        private static void RightClickAt(Point screenPt)
+        {
+            SetCursorPos(screenPt.X, screenPt.Y);
+            System.Threading.Thread.Sleep(60);
+            mouse_event(0x0008, 0, 0, 0, IntPtr.Zero);   // RIGHTDOWN
+            System.Threading.Thread.Sleep(30);
+            mouse_event(0x0010, 0, 0, 0, IntPtr.Zero);   // RIGHTUP
+        }
+
+        private static string ClipNow()
+        {
+            try { return Clipboard.ContainsText() ? Clipboard.GetText() : ""; } catch { return "(读剪贴板失败)"; }
+        }
+
+        internal string RClickSelfTest()
+        {
+            var sb = new System.Text.StringBuilder();
+            try
+            {
+                var form = FindForm();
+                if (form != null) { try { form.Activate(); form.Focus(); } catch { } Pump(300); }
+                // ① 极限偏差结果卡
+                try { Clipboard.SetText("--清空占位--"); } catch { }
+                var c1 = _float.PointToScreen(new Point(_float.Width / 3, _float.Height / 2));
+                RightClickAt(c1);
+                Pump(500);
+                sb.AppendLine("limit.got=[" + ClipNow() + "]");
+                sb.AppendLine("limit.exp=[" + BuildLimitText() + "]");
+
+                // ② 配合结果卡（切到配合视图，点卡中心，再切回极限）
+                _swLim.Select(1);
+                Pump(700);
+                var c2 = _matrix.PointToScreen(_matrix.ResultCardCenter());
+                RightClickAt(c2);
+                Pump(500);
+                sb.AppendLine("fit.got=[" + ClipNow() + "]");
+                sb.AppendLine("fit.exp=[" + BuildFitText() + "]");
+                _swLim.Select(0);
+                Pump(300);
+            }
+            catch (Exception ex) { sb.AppendLine("EX " + ex.Message); }
+            return sb.ToString();
         }
 
         // ===================== 配合交互 =====================
@@ -646,22 +729,26 @@ namespace Toolbox
         /// v1.5.87（用户：配合这边不带 Φ、也不要代号）：公称 + 两个数值，小值在前。
         /// 例：9 +0.013+0.037（屏上两个青色值，青 1 = 最大间隙 / 青 2 = 最小间隙）。
         /// </summary>
-        private void CopyFit(bool quiet = false)
+        internal string BuildFitText()
         {
             double nom = _nominalField.Value;
-            var row = FitRows[_fitRow];
-            int hGrade = int.Parse(row.H.Substring(1), CultureInfo.InvariantCulture);
-            string hLetter, sLetter;
-            if (_baseHole) { hLetter = "H"; sLetter = FitLetters[_fitCol]; }
-            else { hLetter = FitLetters[_fitCol].ToUpperInvariant(); sLetter = "h"; }
-            var fr = Tol.CalcFit(hLetter, hGrade, sLetter, row.G, nom);
+            var row0 = FitRows[_fitRow];
+            int hg = int.Parse(row0.H.Substring(1), CultureInfo.InvariantCulture);
+            string hl, sl;
+            if (_baseHole) { hl = "H"; sl = FitLetters[_fitCol]; }
+            else { hl = FitLetters[_fitCol].ToUpperInvariant(); sl = "h"; }
+            var f = Tol.CalcFit(hl, hg, sl, row0.G, nom);
+            int a, b;
+            if (f.Kind == "间隙配合") { a = f.MaxClear; b = f.MinClear; }
+            else if (f.Kind == "过盈配合") { a = -f.MaxInterf; b = -f.MinInterf; }
+            else { a = f.MaxClear; b = -f.MaxInterf; }
+            return Tol.CopyFitText(nom, a, b);
+        }
 
-            // 与右下结果卡两个青色数值同源：青 1 / 青 2
-            int c1, c2;
-            if (fr.Kind == "间隙配合") { c1 = fr.MaxClear; c2 = fr.MinClear; }
-            else if (fr.Kind == "过盈配合") { c1 = -fr.MaxInterf; c2 = -fr.MinInterf; }
-            else { c1 = fr.MaxClear; c2 = -fr.MaxInterf; }
-            string txt = Tol.CopyFitText(nom, c1, c2);
+        private void CopyFit(bool quiet = false)
+        {
+            if (quiet && !QuietGuard()) return;
+            string txt = BuildFitText();
             if (quiet) Theme.CopyTextQuiet(txt); else Theme.CopyText(txt, this);
         }
 
@@ -1098,6 +1185,14 @@ namespace Toolbox
         public bool BaseHole = true;
         public int SelRow = 1, SelCol = 5;
         public double Nominal = 100;
+
+        /// <summary>v1.5.90：结果卡中心（控件坐标），自检时用来对准右键。</summary>
+        public Point ResultCardCenter()
+        {
+            var rc = _resultRect;
+            var r = new RectangleF(_ox + rc.X * _scale, _oy + rc.Y * _scale, rc.Width * _scale, rc.Height * _scale);
+            return Point.Round(new PointF(r.X + r.Width / 2f, r.Y + r.Height / 2f));
+        }
 
         /// <summary>v1.5.88：点是否落在右下结果卡内（右键直接复制的命中判定）。</summary>
         public bool InResultCard(Point p)

@@ -310,6 +310,28 @@ namespace Toolbox
             }));
         }
 
+        /// <summary>v1.5.90：右键复制链路自检（CI 专用，真鼠标右键点结果卡→读剪贴板→写文件→退出）。</summary>
+        private void RunRClickSelfTest()
+        {
+            string outPath = Environment.GetEnvironmentVariable("TOOLBOX_RCLICK_TEST");
+            if (string.IsNullOrEmpty(outPath)) return;
+            var tt = new System.Windows.Forms.Timer { Interval = 1800 };
+            tt.Tick += (s, e) =>
+            {
+                tt.Stop(); tt.Dispose();
+                string txt;
+                try
+                {
+                    var page = _pages != null && _pages.Length > 0 ? _pages[0] as ToleranceTab : null;
+                    txt = page == null ? "NO_TOLERANCE_TAB" : page.RClickSelfTest();
+                }
+                catch (Exception ex) { txt = "EX " + ex; }
+                try { System.IO.File.WriteAllText(outPath, txt); } catch { }
+                try { Application.Exit(); } catch { }
+            };
+            tt.Start();
+        }
+
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
 
@@ -329,6 +351,7 @@ namespace Toolbox
             base.OnShown(e);
             if (!string.IsNullOrEmpty(_shotProfiles)) SaveProfileShots(_shotProfiles);
             RunFieldSelfTest();
+            RunRClickSelfTest();
             var tol0 = _pages != null && _pages.Length > 0 ? _pages[0] as ToleranceTab : null;
             if (_shotShowAll && tol0 != null) tol0.ShowAllForShot();
             if (_shotTip)

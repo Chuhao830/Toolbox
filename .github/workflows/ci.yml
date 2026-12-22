@@ -1580,6 +1580,31 @@ jobs:
             Get-ChildItem ".build/shots/s*.png" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host ("shape shot: " + $_.Name) }
           } catch { Write-Host ("shape shots failed (non-blocking): " + $_) }
 
+      - name: 结果卡右键复制自检（真实鼠标右键 → 读剪贴板）
+        run: |
+          $ErrorActionPreference = "Continue"
+          $exe = (Resolve-Path ".build/folder/Toolbox.exe").Path
+          $out = Join-Path (Get-Location) ".build/shots/rclick_test.txt"
+          Remove-Item $out -ErrorAction SilentlyContinue
+          $env:TOOLBOX_RCLICK_TEST = $out
+          $p = Start-Process -FilePath $exe -PassThru -ArgumentList "--shot-w=1366","--shot-h=1000"
+          Start-Sleep -Seconds 14
+          try { if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force } } catch {}
+          if (-not (Test-Path $out)) { throw "rclick_test.txt 未生成（自检没跑起来）" }
+          $txt = Get-Content $out -Raw
+          Write-Host "---- rclick_test.txt ----"
+          Write-Host $txt
+          $script:ok = $true
+          foreach ($pair in @(@("limit.got","limit.exp"), @("fit.got","fit.exp"))) {
+            $g = if ($txt -match ($pair[0] -replace '\.','\.') + "=\[([^\]]*)\]") { $matches[1] } else { "__missing__" }
+            $e = if ($txt -match ($pair[1] -replace '\.','\.') + "=\[([^\]]*)\]") { $matches[1] } else { "__missing__" }
+            $same = ($g -eq $e) -and ($g -notmatch "^__" -or $g -ne "__missing__")
+            Write-Host ("{0}: got=[{1}] exp=[{2}] => {3}" -f $pair[0], $g, $e, $same)
+            if (-not $same) { $script:ok = $false }
+          }
+          if (-not $script:ok) { throw "结果卡右键复制自检失败" }
+          Write-Host "结果卡右键复制自检通过"
+
       - name: 上传启动截图
         if: always()
         uses: actions/upload-artifact@v4
