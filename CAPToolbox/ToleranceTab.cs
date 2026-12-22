@@ -813,6 +813,26 @@ namespace Toolbox
             string sign = um > 0 ? "+" : "−";
             return sign + (Math.Abs(um) / 1000.0).ToString("0.000", CultureInfo.InvariantCulture);
         }
+        /// <summary>v1.6.3 修：悬停框要四边等宽，必须在**设备像素空间**画——矩阵是在 Translate/Scale
+        /// （极限偏差页还是非等比 sx≠sy）之后绘制的，逻辑空间描边会被拉成横竖不同宽，赶上半像素还会
+        /// 左 1px 右 2px。这里清零世界变换，用整数像素矩形 + 整数笔宽，四边覆盖率完全一致。</summary>
+        internal static void DrawEqualFrame(Graphics g, Color color, RectangleF dev, float devRadius, float px)
+        {
+            int l = (int)MathF.Round(dev.Left) + 2;
+            int t = (int)MathF.Round(dev.Top) + 2;
+            int r = (int)MathF.Round(dev.Right) - 2;
+            int b = (int)MathF.Round(dev.Bottom) - 2;
+            if (r - l < 8 || b - t < 8) return;
+            var st = g.Save();
+            g.ResetTransform();
+            float rad = Math.Max(1f, MathF.Round(devRadius));
+            int w = Math.Max(1, (int)MathF.Round(px));
+            using (var hp = Glyph.RoundedRect(new RectangleF(l, t, r - l, b - t), rad))
+            using (var ph = new Pen(color, w))
+                g.DrawPath(ph, hp);
+            g.Restore(st);
+        }
+
     }
 
     // ===================== 右上角文字切换 =====================
@@ -1198,13 +1218,10 @@ namespace Toolbox
                             if (code != Letter + Grade.ToString(CultureInfo.InvariantCulture))
                             {
                                 bool solid = pref || common;
-                                // v1.6.3 修：悬停框必须四边等宽——框矩形对齐整像素 + 笔宽取整数 2px，
-                                // 直线段四边覆盖率正好都是 2 个整像素，不会出现左 1 右 1.5 这种半像素偏差。
-                                var hr = new RectangleF(MathF.Round(rect.X) + 2f, MathF.Round(rect.Y) + 2f,
-                                                        MathF.Round(rect.Width) - 4f, MathF.Round(rect.Height) - 4f);
-                                using (var hp = RoundRect(hr, cellR))
-                                using (var ph = new Pen(solid ? Theme.TealDark : Theme.Teal, 2f / scale))
-                                    g.DrawPath(ph, hp);
+                                DrawEqualFrame(g, solid ? Theme.TealDark : Theme.Teal,
+                                               new RectangleF(ox + rect.X * sx, oy + rect.Y * sy,
+                                                              rect.Width * sx, rect.Height * sy),
+                                               cellR * Math.Min(sx, sy), 2f);
                             }
                         }
                         // v1.5.36（用户：格子里字居中放大，还有空间）：按实测字高精确垂直居中
@@ -1521,12 +1538,11 @@ namespace Toolbox
                                 else using (var bh = new SolidBrush(Color.FromArgb(44, 255, 255, 255))) g.FillPath(bh, cellPath);
                                 if (!(ri == SelRow && ci == SelCol))
                                 {
-                                    // v1.6.3 修：同 BandMapBox——框矩形对齐整像素 + 整数笔宽，四边才等宽
-                                    var hr = new RectangleF(MathF.Round(cell.X) + 2f, MathF.Round(cell.Y) + 2f,
-                                                            MathF.Round(cell.Width) - 4f, MathF.Round(cell.Height) - 4f);
-                                    using (var hp = Glyph.RoundedRect(hr, Theme.RadiusSmall))
-                                    using (var ph = new Pen(pref ? Theme.TealDark : Theme.Teal, 2f / scale))
-                                        g.DrawPath(ph, hp);
+                                    // v1.6.3 修：同 BandMapBox——走设备像素空间，四边等宽
+                                    DrawEqualFrame(g, pref ? Theme.TealDark : Theme.Teal,
+                                                   new RectangleF(ox + cell.X * scale, oy + cell.Y * scale,
+                                                                  cell.Width * scale, cell.Height * scale),
+                                                   Theme.RadiusSmall * scale, 2f);
                                 }
                             }
                         }
