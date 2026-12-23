@@ -594,7 +594,7 @@ namespace Toolbox
             row1.Controls.Add(Cap("起始"));
             _d1y = DateBox(out _d1m, out _d1d, row1, _dateA);
             _d1y.Name = "DateYearStart";   // UIA AutomationId，供 CI 定位起始年输入框并造选中态
-            row1.Controls.Add(Cap("　结束"));
+            row1.Controls.Add(Cap("结束", 14));
             _d2y = DateBox(out _d2m, out _d2d, row1, _dateB);
 
             _lblDiff = new Label
@@ -625,7 +625,7 @@ namespace Toolbox
             res1.Controls.Add(_lblDiffStat, 0, 1);
             res1.Controls.Add(_lblDiffSub, 0, 2);
 
-            var line1 = new Panel { Dock = DockStyle.Top, Height = 1, BackColor = Theme.ResultLine };
+            var line1 = new HairLine { Dock = DockStyle.Top, LineColor = Theme.ResultLine };
             c1.Controls.Add(res1);
             c1.Controls.Add(line1);
             c1.Controls.Add(row1);
@@ -652,7 +652,7 @@ namespace Toolbox
             _btnPlus = new RoundButton
             {
                 Text = "+", Width = 44, Height = 30, StyleMode = 1, TabStop = false,
-                Margin = new Padding(14, 4, 4, 0), Font = Theme.F(12f, FontStyle.Bold)
+                Margin = new Padding(14, 5, 4, 0), Font = Theme.F(12f, FontStyle.Bold)
             };
             _btnPlus.Click += (s, e) => { _shiftPlus = !_shiftPlus; SyncShiftButtons(); CalcShift(); };
             row2.Controls.Add(_btnPlus);
@@ -661,7 +661,7 @@ namespace Toolbox
             _btnUnit = new RoundButton
             {
                 Text = "天", Width = 58, Height = 30, StyleMode = 2, TabStop = false,
-                Margin = new Padding(8, 4, 4, 0), Font = Theme.F(10.5f)
+                Margin = new Padding(8, 5, 4, 0), Font = Theme.F(10.5f)
             };
             _btnUnit.Click += (s, e) => CycleUnit();
             row2.Controls.Add(_btnUnit);
@@ -694,7 +694,7 @@ namespace Toolbox
             res2.Controls.Add(_lblShiftStat, 0, 1);
             res2.Controls.Add(_lblShiftSub, 0, 2);
 
-            var line2 = new Panel { Dock = DockStyle.Top, Height = 1, BackColor = Theme.ResultLine };
+            var line2 = new HairLine { Dock = DockStyle.Top, LineColor = Theme.ResultLine };
             c2.Controls.Add(res2);
             c2.Controls.Add(line2);
             c2.Controls.Add(row2);
@@ -708,12 +708,16 @@ namespace Toolbox
             CalcShift();
         }
 
-        private static Label Cap(string text)
+        /// <summary>说明文字：与质量页/插入页输入框左侧的标签同一套（10.5pt Sub 色、30 高、中间左对齐），
+        /// 这样和旁边的 30 高输入壳同一条中线，不再是各自 9px 硬凑的 top。</summary>
+        private static Label Cap(string text, int leftGap = 0)
         {
             return new Label
             {
-                Text = text, AutoSize = true, Font = Theme.F(10f), ForeColor = Theme.Sub,
-                Margin = new Padding(0, 9, 6, 0)
+                Text = text, AutoSize = false, Height = RoundFrame.FieldH, Width = TextRenderer.MeasureText(text, Theme.F(10.5f)).Width + 2,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Font = Theme.F(10.5f), ForeColor = Theme.Sub,
+                Margin = new Padding(leftGap, 5, 6, 0)
             };
         }
 
@@ -740,7 +744,7 @@ namespace Toolbox
                 Font = Theme.F(10.5f), BackColor = Theme.CardBg, ForeColor = Theme.Ink
             };
             var shell = RoundInputs.WrapField(t, new Rectangle(0, 0, w + RoundFrame.TextInset + 2, RoundFrame.FieldH));
-            shell.Margin = new Padding(0, 4, 4, 0);
+            shell.Margin = new Padding(0, 5, 6, 0);
             host.Controls.Add(shell);
             return t;
         }
@@ -1333,6 +1337,25 @@ namespace Toolbox
                 }
             }
             finally { fVal?.Dispose(); }
+        }
+    }
+
+    /// <summary>0.5 逻辑像素发丝线：与公差页 DrawLine(…, 0.5f, …) 同一口径。
+    /// 原来用 Height=1 的实心 Panel，在高 DPI 下会被放大成 2 物理像素，比别处的分隔线粗一档。</summary>
+    internal class HairLine : Control
+    {
+        public Color LineColor = Theme.ResultLine;
+        public HairLine()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
+                     ControlStyles.OptimizedDoubleBuffer, true);
+            Height = 1;
+            TabStop = false;
+        }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            using (var p = new Pen(LineColor, 1f))
+                e.Graphics.DrawLine(p, 0, 0.5f, Width, 0.5f);
         }
     }
 }
