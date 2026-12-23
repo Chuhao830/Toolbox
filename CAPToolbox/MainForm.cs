@@ -334,6 +334,7 @@ namespace Toolbox
                     SelectTab(6);
                     var ct = _pages != null && _pages.Length > 6 ? _pages[6] as CalcTab : null;
                     txt += "\r\n" + (ct == null ? "NO_CALC_TAB" : ct.RClickSelfTest());
+                    txt += "\r\n-- trace --\r\n" + CalcTab.RClickTrace.ToString().Trim();
                 }
                 catch (Exception ex) { txt += "\r\nEX calc " + ex.Message; }
                 try { System.IO.File.WriteAllText(outPath, txt); } catch { }
@@ -360,13 +361,16 @@ namespace Toolbox
                         "  limit=" + tab.LimitCardScreenRect() + "  fit=" + tab.FitCardScreenRect());
                     if (tab.HandleRightClickAt(pt)) return true;
                 }
-                // v1.6.3：计算器结果区右键同样直接复制，不弹菜单。
-                // 在 RBUTTONDOWN 就处理并吞掉消息：输入框类的控件收不到这次按下，也就不会进捕获态
-                // （之前只吞 UP，输入框先吃了 DOWN，第一次右键白点一下、第二次才复制）。
+                // v1.6.3：计算器结果区右键直接复制，不弹菜单。
+                // 按下（DOWN）只吞掉、不复制：让输入框这类控件根本收不到这次按下，不会留下捕获态；
+                // 复制统一在抬起（UP）时做一次 —— 与公差页同一条时序，一次点击一份复制。
                 var calc = _form.CurrentCalc;
                 if (calc == null) return false;
-                if (m.Msg == WM_RBUTTONDOWN) return calc.CopyAt(pt);
-                return calc.HitCopyZone(pt);   // UP 只吞消息，避免再复制一次 / 弹出系统菜单
+                bool hit = calc.HitCopyZone(pt);
+                CalcTab.RClickTrace.AppendLine("[filter] msg=0x" + m.Msg.ToString("X") + " pt=" + pt.X + "," + pt.Y +
+                    " hit=" + hit + " card=" + calc.UpperCardScreenRect());
+                if (m.Msg == WM_RBUTTONDOWN) return hit;
+                return calc.CopyAt(pt);
             }
         }
 

@@ -1037,6 +1037,22 @@ namespace Toolbox
                 sb.AppendLine("copy2.hit=" + CopyAt(pMoney));
                 sb.AppendLine("copy2.got=[" + ClipText() + "]");
                 sb.AppendLine("copy.exp=[" + exp + "]");
+
+                // 3) 真实鼠标注入：走完整消息链路（等同用户手动右键），验证 IMessageFilter 那一段
+                try { Clipboard.SetText("__probe__"); } catch { }
+                var pInject = new Point(card.Left + 140, card.Top + 22);
+                RClickTrace.AppendLine("[selftest] inject at " + pInject);
+                try
+                {
+                    SetCursorPos(pInject.X, pInject.Y);
+                    Pump(120);
+                    mouse_event(MOUSEEVENTF_RIGHTDOWN, 0, 0, 0, UIntPtr.Zero);
+                    Pump(60);
+                    mouse_event(MOUSEEVENTF_RIGHTUP, 0, 0, 0, UIntPtr.Zero);
+                    Pump(500);
+                }
+                catch (Exception ex) { sb.AppendLine("inject.ex=" + ex.Message); }
+                sb.AppendLine("real.got=[" + ClipText() + "]");
             }
             catch (Exception ex) { sb.AppendLine("EX " + ex.Message); }
             return sb.ToString().Trim();
@@ -1045,6 +1061,28 @@ namespace Toolbox
         private static string ClipText()
         {
             try { return Clipboard.ContainsText() ? Clipboard.GetText() : ""; } catch { return "<clipboard n/a>"; }
+        }
+
+        /// <summary>CI 自测用：右键过滤器每次看到的坐标命中情况（写进 rclick_test.txt）。</summary>
+        internal static readonly System.Text.StringBuilder RClickTrace = new System.Text.StringBuilder();
+
+        /// <summary>CI 自测用：大写卡（整卡即复制区）的屏幕矩形。</summary>
+        internal Rectangle UpperCardScreenRect()
+        {
+            return _upCard != null && _upCard.IsHandleCreated ? ScreenRect(_upCard) : Rectangle.Empty;
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool SetCursorPos(int x, int y);
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern void mouse_event(uint flags, int dx, int dy, uint data, UIntPtr extra);
+        private const uint MOUSEEVENTF_RIGHTDOWN = 0x0008;
+        private const uint MOUSEEVENTF_RIGHTUP = 0x0010;
+
+        private static void Pump(int ms)
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            while (sw.ElapsedMilliseconds < ms) { Application.DoEvents(); System.Threading.Thread.Sleep(10); }
         }
 
         private static Rectangle ScreenRect(Control c)        {
