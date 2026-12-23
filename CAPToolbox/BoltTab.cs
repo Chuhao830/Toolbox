@@ -165,7 +165,7 @@ namespace Toolbox
 
         private static readonly string[] HeadCn = { "规格", "头部直径", "头部直径", "头部厚度", "内六角对边", "内六角深度", "螺纹长度" };
 
-        private const int Gap = 3;            // v1.6.3：960x600 下 19 行不滚动，缝 5→3
+        private const int Gap = 2;            // v1.6.3：960x600 下 19 行不滚动，缝 5→2
         private const int HeadCellH = 30;     // v1.6.3：表头块 34→30
         private const int RowCellH = 17;      // v1.6.3：数据块 22→17
         private static Color TabHoverFill => Theme.HoverFill;   // 与未选中 Tab 的悬停底色同一色值

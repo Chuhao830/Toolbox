@@ -353,9 +353,9 @@ namespace Toolbox
         {            
             if (_dimCells == null) return;
             _dimCells[0, 0].Text = "公称尺寸 M×螺距 P";
-            _dimCells[1, 0].Text = "大径 D = d";
-            _dimCells[2, 0].Text = "中径 D2 = d2";
-            _dimCells[3, 0].Text = "小径 D1 = d1";
+            _dimCells[1, 0].Text = "大径 D=d";   // v1.6.3：960 宽下等号两侧空格会挤成第二行，去掉
+            _dimCells[2, 0].Text = "中径 D2=d2";
+            _dimCells[3, 0].Text = "小径 D1=d1";
 
             // v1.5.57（用户：E11 的两个数字后面加一个很淡的 *）：
             // E11 的螺距 1.0 与灯口小径 9.60 属行业通用值（GB/T 1406.1-2008 活页原文需付费），
