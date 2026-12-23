@@ -74,12 +74,12 @@ namespace Toolbox
             var ico = new PictureBox { Left = 0, Top = 6, Width = 28, Height = 28, SizeMode = PictureBoxSizeMode.StretchImage, Image = Glyph.Make(GlyphKind.Bolt, Theme.TealDark, 28, 1.7f) };
             var title = new Label { Text = "螺纹底孔查询", Left = 38, Top = 5, AutoSize = true, Font = Theme.F(15.75f, FontStyle.Bold), ForeColor = Theme.Ink };
 
-            var headRight = new Panel { Dock = DockStyle.Right, Width = 344, BackColor = Theme.PageBg };
+            var headRight = new Panel { Dock = DockStyle.Right, Width = 300, BackColor = Theme.PageBg };
             var catLabel = new Label { Text = "螺纹类别", Left = 0, Top = 0, Width = 76, Height = 40, TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(10.5f), ForeColor = Theme.Sub };
             cbCat = new ComboBox
             {
                 // v1.5.5：统一 30 高、Top=5 与 40 高标签行垂直居中（原 26 高被圆角内边距压到 22，文字偏上）
-                Left = 78, Top = 5, Width = 262, Height = 30, DropDownStyle = ComboBoxStyle.DropDownList,
+                Left = 78, Top = 5, Width = 218, Height = 30, DropDownStyle = ComboBoxStyle.DropDownList,
                 Font = Theme.F(10.5f), FlatStyle = FlatStyle.Flat, IntegralHeight = false
             };
             // v1.5.29：钢丝螺套（牙套）已独立成主选项卡，这里不再出现该类别
@@ -106,7 +106,7 @@ namespace Toolbox
             // 右：规格列表卡（300）
             var listCard = new RoundPanel
             {
-                Dock = DockStyle.Right, Width = 300, Radius = -1,
+                Dock = DockStyle.Right, Width = 252, Radius = -1,   // v1.6.3：右列裁短（左侧尺寸表列宽不动）
                 FillColor = Theme.CardBg, BorderColor = Theme.CardLine,   // Arous 浅灰细边
                 Margin = new Padding(16, 0, 0, 0),
                 Padding = new Padding(10, 10, 4, 10)   // 子控件内缩到圆角弧以内；v1.6.2 右侧 10→4 让细条贴边

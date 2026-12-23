@@ -205,15 +205,18 @@ namespace Toolbox
             Invalidate();
         }
 
-        /// <summary>按可用宽度铺满：不足最小宽时保持最小宽（外层出现横向滚动），富余按权重等比分配。</summary>
+        /// <summary>列宽：不足最小宽时保持最小宽（外层横向滚动）；富余宽度最多再涨 6%，其余留白。</summary>
         public void FitWidth(int avail)
         {
             int sum = 0; foreach (int x in WMin) sum += x;
-            int extra = Math.Max(0, avail - sum - Gap * (WMin.Length - 1));
+            int need = sum + Gap * (WMin.Length - 1);
+            int extra = Math.Max(0, avail - need);
+            // v1.6.3（用户：这些格子宽度都可以调小）：以前富余宽度按权重全部分光，格子永远铺满整页，
+            // 看着还是宽。现在只允许最多涨 6%，多出来的留白，列宽按内容走。
+            int cap = sum * 6 / 100;
+            if (extra > cap) extra = cap;
             for (int i = 0; i < WMin.Length; i++)
                 _w[i] = WMin[i] + extra * WMin[i] / sum;
-            int slack = avail - TotalW;          // 整数除法的余量（≤ 列数），补到最后一列，避免右侧空一条
-            if (slack > 0 && TotalW < avail) _w[WMin.Length - 1] += slack;
             Width = TotalW;
             Height = TotalH;
             Invalidate();
