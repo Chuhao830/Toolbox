@@ -838,7 +838,8 @@ namespace Toolbox
             int L = (int)MathF.Round(dev.Left), T = (int)MathF.Round(dev.Top);
             int R = (int)MathF.Round(dev.Right), B = (int)MathF.Round(dev.Bottom);
             if (R - L - (gap + w) * 2 < 8 || B - T - (gap + w) * 2 < 8) return;
-            var outer = new RectangleF(L + gap, T + gap, R - L - gap * 2, B - T - gap * 2);
+            // GDI+ 的填充把给定坐标当像素中心，整像素边界会各沾 50%，所以整体 -0.5 让带宽正好铺满整像素。
+            var outer = new RectangleF(L + gap - 0.5f, T + gap - 0.5f, R - L - gap * 2, B - T - gap * 2);
             var inner = new RectangleF(outer.X + w, outer.Y + w, outer.Width - w * 2, outer.Height - w * 2);
             float radOut = devRadius <= 0.01f ? 0f : Math.Max(0f, devRadius - gap);
             float radIn = devRadius <= 0.01f ? 0f : Math.Max(0f, radOut - w);
