@@ -815,30 +815,33 @@ namespace Toolbox
         }
         /// <summary>v1.6.3 修：悬停框三条硬要求——①四边等宽不糊边 ②完全居中 ③半径跟随「直角/圆角」主题。
         /// 矩阵绘制在 Translate/Scale 之后（极限偏差页还是非等比 sx≠sy），逻辑坐标描边会被拉成横竖不同宽，
-        /// 所以整框（含圆角）都放到**设备像素空间**画，并且：
-        /// · 线宽取整数，框线中心落在「整像素 + 0.5」网格上 —— 2px 笔正好铺满两行像素，不出 0.5/1/0.5 的糊边；
-        /// · 框尺寸按「格子尺寸 − 两侧各留(线宽+线宽/2)」算完再对中心取整，余量对半分到两条边，四缝才一样宽；
-        /// · 半径取同心值（外半径 − 进深），直角主题下 RadiusSmall=0，直接方角，不再永远带 R 角。</summary>
+        /// 所以整框（含圆角）都放到**设备像素空间**画。
+        /// 画法是「圆角矩形环」而不是描边：外框 = 格子按浮点坐标对称内缩 gap，内框 = 外框再内缩线宽，
+        /// 用 FillMode.Alternate 填成一个环。因为整条环严格以格子几何中心对称，四边到格子边的距离在数学上
+        /// 完全相等，抗锯齿覆盖比例也完全一致 —— 不会再出现「先取整再内缩」造成的单边多 1px。
+        /// 半径取同心值（外半径 = 格子圆角 − gap，内半径 = 外半径 − 线宽），直角主题 RadiusSmall=0 直接方角。</summary>
         internal static void DrawEqualFrame(Graphics g, Color color, RectangleF dev, float devRadius, float px)
         {
             int w = Math.Max(1, (int)MathF.Round(px));
             float gap = w;                                     // 框线与格子边框之间留的空
-            if (dev.Width - gap * 2 - w * 2 < 8 || dev.Height - gap * 2 - w * 2 < 8) return;
-            // 先把格子矩形对齐到整像素，再按固定整数进深往里收：四条线到格子边的距离都一样，
-            // 余量全部落在内侧留白（看不见），所以四缝必然等宽，且 2px 笔画正好铺满两行整像素。
-            int cl = (int)MathF.Round(dev.Left), ct = (int)MathF.Round(dev.Top);
-            int cr = (int)MathF.Round(dev.Right), cb = (int)MathF.Round(dev.Bottom);
-            if (cr - cl - (gap + w) * 2 < 8 || cb - ct - (gap + w) * 2 < 8) return;
-            // 笔心落到「整像素+0.5」网格：2px 笔画正好铺满两行整像素，不出 0.5/1/0.5 的糊边。
-            // 左/上往外 +0.5、右/下往外 -0.5，两侧缝隙才都是 gap 个整像素。
-            float cL = cl + gap + w / 2f + 0.5f, cR = cr - gap - w / 2f - 0.5f;
-            float cT = ct + gap + w / 2f + 0.5f, cB = cb - gap - w / 2f - 0.5f;
-            float rad = devRadius <= 0.01f ? 0f : Math.Max(0f, devRadius - gap);
+            if (dev.Width - (gap + w) * 2 < 8 || dev.Height - (gap + w) * 2 < 8) return;
+            float radOut = devRadius <= 0.01f ? 0f : Math.Max(0f, devRadius - gap);
+            float radIn = devRadius <= 0.01f ? 0f : Math.Max(0f, radOut - w);
+            // 严格围绕格子中心对称内缩（浮点，不取整），四缝天然等宽。
+            var outer = new RectangleF(dev.X + gap, dev.Y + gap, dev.Width - gap * 2, dev.Height - gap * 2);
+            var inner = new RectangleF(outer.X + w, outer.Y + w, outer.Width - w * 2, outer.Height - w * 2);
+            if (inner.Width < 4 || inner.Height < 4) return;
             var st = g.Save();
             g.ResetTransform();
-            using (var hp = Glyph.RoundedRect(new RectangleF(cL, cT, cR - cL, cB - cT), rad))
-            using (var ph = new Pen(color, w))
-                g.DrawPath(ph, hp);
+            using (var path = new GraphicsPath(FillMode.Alternate))
+            using (var po = Glyph.RoundedRect(outer, radOut))
+            using (var pi = Glyph.RoundedRect(inner, radIn))
+            using (var br = new SolidBrush(color))
+            {
+                path.AddPath(po, false);
+                path.AddPath(pi, false);
+                g.FillPath(br, path);
+            }
             g.Restore(st);
         }
 
