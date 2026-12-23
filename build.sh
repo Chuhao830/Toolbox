@@ -13,6 +13,9 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJ="$ROOT/CAPToolbox"
 VER=1.6.3
 NAME="工具箱_v${VER}"
+# 构建标记：只写进 exe 的「详细信息 → 产品版本」，界面与版本号都不动，用来分辨同一版的不同构建
+BUILDTAG="${VER}+build.$(date +%y%m%d-%H%M)"
+export TOOLBOX_BUILDTAG="$BUILDTAG"
 
 export PATH="$HOME/.dotnet:$PATH"
 export DOTNET_CLI_TELEMETRY_OPTOUT=1
@@ -29,12 +32,12 @@ dotnet publish "$PROJ/CAPToolbox.csproj" -c Release -r win-x64 --self-contained 
   -p:PublishSingleFile=true \
   -p:IncludeNativeLibrariesForSelfExtract=true \
   -p:EnableCompressionInSingleFile=true \
-  -o "$ROOT/.build/single" -v q
+  -p:InformationalVersion="$BUILDTAG" -o "$ROOT/.build/single" -v q
 
 echo "==> [2/4] 文件夹版自包含发布 win-x64（不写 %TEMP% 解压缓存）..."
 dotnet publish "$PROJ/CAPToolbox.csproj" -c Release -r win-x64 --self-contained true \
   -p:PublishSingleFile=false \
-  -o "$ROOT/.build/folder" -v q
+  -p:InformationalVersion="$BUILDTAG" -o "$ROOT/.build/folder" -v q
 
 echo "==> [3/4] 组装便携文件夹 + 单文件 exe ..."
 STAGE="$ROOT/.build/$NAME"
