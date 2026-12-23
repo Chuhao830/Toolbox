@@ -593,7 +593,8 @@ namespace Toolbox
             };
             row1.Controls.Add(Cap("起始"));
             _d1y = DateBox(out _d1m, out _d1d, row1, _dateA);
-            _d1y.Name = "DateYearStart";   // UIA AutomationId，供 CI 定位起始年输入框并造选中态
+            _d1y.Name = "DateYearStart";               // UIA AutomationId
+            _d1y.AccessibleName = "DateYearStart";     // UIA Name（默认取 Text，这里给稳定标识，供 CI 造选中态）
             row1.Controls.Add(Cap("结束", 14));
             _d2y = DateBox(out _d2m, out _d2d, row1, _dateB);
 

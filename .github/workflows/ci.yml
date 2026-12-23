@@ -1418,8 +1418,11 @@ jobs:
                   [void](Shot-Tab $winT $dateName "u_71_calc_date")
                   Start-Sleep -Milliseconds 700
                   $winT = Get-Win4
-                  $yIdCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::AutomationIdProperty, "DateYearStart")
-                  $elY = $winT.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $yIdCond)
+                  $elY = Find-ByName $winT "DateYearStart"
+                  if ($elY -eq $null) {
+                    $yIdCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::AutomationIdProperty, "DateYearStart")
+                    $elY = $winT.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $yIdCond)
+                  }
                   if ($elY -ne $null) {
                     [void](Click-At $elY)
                     Start-Sleep -Milliseconds 500
