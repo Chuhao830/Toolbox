@@ -1418,13 +1418,15 @@ jobs:
                   [void](Shot-Tab $winT $dateName "u_71_calc_date")
                   Start-Sleep -Milliseconds 700
                   $winT = Get-Win4
-                  $elY = Find-ByName $winT "DateYearStart"
+                  $yIdCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::AutomationIdProperty, "DateYearStart")
+                  $elY = $winT.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $yIdCond)
                   if ($elY -ne $null) {
                     [void](Click-At $elY)
                     Start-Sleep -Milliseconds 500
                     [System.Windows.Forms.SendKeys]::SendWait("^a")
                     Start-Sleep -Milliseconds 500
                     Save-Shot2 $p4 "u_72_calc_date_sel"
+                    Write-Host "u: date sel shot done"
                     Write-Host "u: calc date selection shot saved"
                   } else { Write-Host "u: DateYearStart not found in UIA" }
                 } catch { Write-Host ("u: calc date sel shot failed (non-blocking): " + $_) }
