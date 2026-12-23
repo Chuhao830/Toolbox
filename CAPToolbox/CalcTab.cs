@@ -987,7 +987,7 @@ namespace Toolbox
         /// <summary>大写结果复制：单击 / 右键都直接进剪贴板，不出图标、不再点第二次。</summary>
         private void CopyUpper()
         {
-            if (_upMoney == null || _upMoney.Text == "—") return;
+            if (_upMoney == null || string.IsNullOrEmpty(_upMoney.Text)) return;
             Theme.CopyText(_upMoney.Text, this);
         }
 
@@ -1016,10 +1016,11 @@ namespace Toolbox
             decimal v;
             if (!UpperNum.TryParse(_upEdit != null ? _upEdit.Text : "", out v))
             {
-                _upMoney.Text = "—";
-                _upDigitsVal = "—";
+                // v1.6.3 修（用户：清空后不要这两个横杠）：金额大写 / 逐位大写直接留空，不再占位画「—」
+                _upMoney.Text = "";
+                _upDigitsVal = "";
                 _upRawVal = _upEdit != null ? _upEdit.Text.Trim() : "";
-                _upDigits.Text = "逐位大写：—";
+                _upDigits.Text = "";
                 _upRaw.Text = "输入阿拉伯数字，支持两位小数（角 / 分），最大到万亿。";
                 return;
             }
@@ -1111,6 +1112,17 @@ namespace Toolbox
                 // 3) 真实鼠标注入：走完整消息链路（等同用户手动右键）。
                 // 逐点各按一次，每点都要求剪贴板变成「金额大写」——
                 // 覆盖输入行 / 金额 / 逐位 / 原文 / 卡片空白，用户能点到的位置全部要过。
+                // 清空态自检：金额大写 / 逐位大写必须为空，不能画占位横杠
+                string keep = _upEdit != null ? _upEdit.Text : "";
+                if (_upEdit != null) _upEdit.Text = "";
+                RefreshUpper();
+                bool clearOk = (_upMoney != null && _upMoney.Text == "")
+                               && (_upDigits != null && _upDigits.Text == "")
+                               && (_upRaw == null || _upRaw.Text.IndexOf('—') < 0);
+                if (_upEdit != null) _upEdit.Text = keep;
+                RefreshUpper();
+                sb.AppendLine("clear.empty=" + (clearOk ? "OK" : "NG") + " [money='" + (_upMoney != null ? _upMoney.Text : "") + "' digits='" + (_upDigits != null ? _upDigits.Text : "") + "']");
+
                 string expMoney = _upMoney != null ? _upMoney.Text : "";
                 string expInput = _upEdit != null ? _upEdit.Text.Trim() : "";
                 var probes = new (string name, Point p, string exp)[]

@@ -1729,7 +1729,9 @@ jobs:
             Write-Host ("calc right-click {0} => {1} [{2}]" -f $n, $line, $val)
             if ($line -ne "OK") { $script:ok = $false }
           }
-          if (-not $script:ok) { throw "计算器右键复制自检失败（大写页五个落点未全过）" }
+          if ($txt -notmatch "clear\.empty=OK") { Write-Host "清空态自检：NG（金额大写/逐位大写没清空或还在画横杠）"; $script:ok = $false }
+          else { Write-Host "清空态自检：OK（金额大写、逐位大写均留空）" }
+          if (-not $script:ok) { throw "计算器右键复制自检失败（大写页五个落点/清空态未全过）" }
           Write-Host "结果卡右键复制自检通过"
 
       - name: 大写页两个格子框像素断言（在单文件 exe 的截图上量，看不见框就让构建失败）
