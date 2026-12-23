@@ -587,6 +587,7 @@ namespace Toolbox
                                   " client=" + page.ClientSize.Width + "x" + page.ClientSize.Height);
                     DumpOverflow(page, sb, 0);
                     DumpTips(page, sb, page);
+                    DumpTree(page, sb, page, 0);
                     System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "page_" + i + ".txt"), sb.ToString());
                 }
                 SelectTab(0);
@@ -610,6 +611,20 @@ namespace Toolbox
                                   " [" + (c.Text ?? "") + "] bounds=" + c.Bounds +
                                   " parent=" + parent.GetType().Name + " " + pc);
                 DumpOverflow(c, sb, depth + 1);
+            }
+        }
+
+        /// <summary>把页面控件树的矩形（换算成页面坐标）写出来，定位「卡片比可视区高」这类问题。</summary>
+        private static void DumpTree(Control parent, System.Text.StringBuilder sb, Control pageRoot, int depth)
+        {
+            if (depth > 6) return;
+            foreach (Control c in parent.Controls)
+            {
+                if (!c.Visible) continue;
+                var r = pageRoot.RectangleToClient(c.RectangleToScreen(c.ClientRectangle));
+                if (r.Width > 120 && r.Height > 40)
+                    sb.AppendLine("  TREE" + new string(' ', depth * 2) + " " + c.GetType().Name + " " + r);
+                DumpTree(c, sb, pageRoot, depth + 1);
             }
         }
 
@@ -898,8 +913,9 @@ namespace Toolbox
 
         public TabBar(string[] names)
         {
-            // v1.6.3：标题条去掉后，标签条自身留顶距；高度 44 让卡片上下仍有呼吸。
-            Height = 44;
+            // v1.6.3：标题条去掉后，卡片在「标题栏底 → 页面首行」之间上下等距居中：
+            // 上方留 12px，下方由各页 wrap 的 14px 顶内边距承接（用户：上下空位不一样、没居中）。
+            Height = 46;
             Instance = this;
             _tipTimer = new System.Windows.Forms.Timer { Interval = 60 };
             _tipTimer.Tick += (s, e) =>
@@ -914,7 +930,7 @@ namespace Toolbox
             _btns = new TabButton[names.Length];
             // v1.5.9 Arous 卡片化：4 个 Tab 为各自独立的白卡，卡间留 10px 灰底缝隙；
             // 不再重叠 1px、不再用最左遮罩（旧重叠是为消除连体胶囊的 HWND 接缝，独立卡片自带描边后无需）。
-            const int gap = 10;
+            const int gap = 7;
             const int cardH = 34;
             int x = 18;
             for (int i = 0; i < names.Length; i++)
@@ -922,7 +938,7 @@ namespace Toolbox
                 var b = new TabButton(i + 1, names[i])
                 {
                     Left = x,
-                    Top = (Height - cardH) / 2,   // 卡片在标签条内垂直居中
+                    Top = 12,                      // 上留白 12，与页面顶部 14px 内边距视觉等距
                     Height = cardH
                 };
                 b.Width = b.PreferredWidth;
@@ -1084,7 +1100,7 @@ namespace Toolbox
             {
                 var sz = TextRenderer.MeasureText(g, text, Font);
                 // v1.5.13 用户要求去掉 1/2/3/4 数字与圆点：左右对称 16px 内边距，文字居中
-                PreferredWidth = sz.Width + 32;
+                PreferredWidth = sz.Width + 22;   // v1.6.3：8 个标签整体收窄（用户：宽度调小一些）
             }
         }
 

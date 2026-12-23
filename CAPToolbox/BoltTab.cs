@@ -62,7 +62,7 @@ namespace Toolbox
             _tip = new TipBar
             {
                 CardStyle = true, Height = 40,
-                Text = "温馨提示：数据取自 GB/T 70.1—2008（内六角圆柱头螺钉，等同 ISO 4762）与 DIN 912，M18 / M22 / M27 为 DIN 912 规格。b 为参考螺纹长度，随公称长度分档；加工前请以现行标准与图纸复核。"
+                Text = "温馨提示：数据取自 GB/T 70.1—2008 / DIN 912，M18 / M22 / M27 为 DIN 912 规格；b 为参考螺纹长度，加工前请以现行标准与图纸复核。"
             };
             _tip.Margin = new Padding(0, 14, 0, 0);
 
@@ -160,7 +160,7 @@ namespace Toolbox
     {
         private readonly BoltTab.Row[] _rows;
         // 列宽权重（最小宽度）：d1 / dk max 不滚花 / dk max 滚花 / k max / s / t min / b
-        private static readonly int[] WMin = { 108, 172, 158, 158, 148, 158, 178 };
+        private static readonly int[] WMin = { 80, 124, 118, 112, 124, 118, 132 };   // v1.6.3：列宽按内容收紧
         private int[] _w = (int[])WMin.Clone();
 
         private static readonly string[] HeadCn = { "规格", "头部直径", "头部直径", "头部厚度", "内六角对边", "内六角深度", "螺纹长度" };

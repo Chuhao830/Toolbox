@@ -1703,7 +1703,7 @@ jobs:
           # 分别在 1024×620 与 960×600 下把 8 个主页面逐页离屏渲染，核对缩小后布局是否完整。
           $exe = (Resolve-Path ".build/single/Toolbox.exe").Path
           $ok = $true
-          foreach ($sz in @(,@(1080,700))) {
+          foreach ($sz in @(@(1000,660), @(1000,700))) {
             $w = $sz[0]; $h = $sz[1]
             $dir = ".build/shots_small/$w`x$h"
             Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
