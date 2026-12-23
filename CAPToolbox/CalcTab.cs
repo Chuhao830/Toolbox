@@ -1050,10 +1050,11 @@ namespace Toolbox
                 Dock = DockStyle.Top, Height = 46, BackColor = Theme.CardBg,
                 Padding = new Padding(0, 2, 0, 8), Margin = new Padding(0)
             };
-            var title = new Label
+            // 用 InkLabel 而不是 Label：Label 按行盒居中，粗体会比右侧「清空」低 1px
+            var title = new InkLabel
             {
-                Text = "历史记录", Dock = DockStyle.Left, AutoSize = false, Width = 110,
-                TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(10.5f, FontStyle.Bold), ForeColor = Theme.Ink
+                Text = "历史记录", Dock = DockStyle.Left, Width = 110,
+                Font = Theme.F(10.5f, FontStyle.Bold), ForeColor = Theme.Ink
             };
             var clr = new RoundButton
             {

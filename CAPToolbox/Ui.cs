@@ -967,6 +967,32 @@ namespace Toolbox
     }
 
     /// <summary>
+    /// v1.6.3（用户：一排里的文字忽高忽低）：按真实字形墨迹垂直居中的单行文字。
+    /// 原生 Label 是按「行盒」居中，行盒上下留白随字号/字重变化 —— 粗体 10.5pt 的标题会比旁边
+    /// 按钮里的同号字低 1px（实测 199~210 vs 200~211）。用它就能和按钮文字落在同一行像素上。
+    /// </summary>
+    public class InkLabel : Control
+    {
+        internal TextInk.Align Align = TextInk.Align.Left;
+        public int LeftPad;
+        public InkLabel()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
+                     ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw |
+                     ControlStyles.SupportsTransparentBackColor, true);
+            BackColor = Theme.CardBg;
+            ForeColor = Theme.Ink;
+            Font = Theme.F(10.5f);
+        }
+        public override string Text { get { return base.Text; } set { base.Text = value; Invalidate(); } }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            using (var b = new SolidBrush(BackColor)) e.Graphics.FillRectangle(b, ClientRectangle);
+            TextInk.DrawCentered(e.Graphics, Text, Font, ClientRectangle, ForeColor, Align, LeftPad);
+        }
+    }
+
+    /// <summary>
     /// v1.5.31：单位换算的 ⇄ 双向切换按钮。原来是字体符号（Segoe UI Symbol 的 ⇄），
     /// 放大后笔画细、糊，且方框只能跟着字号走。改为矢量自绘：圆角方框 + 两支实心箭头，
     /// 任意尺寸都清晰，悬停走主题浅青。
