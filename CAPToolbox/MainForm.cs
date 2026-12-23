@@ -43,7 +43,7 @@ namespace Toolbox
             var wa0 = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1280, 800);
             // v1.6.3（用户：确保所有布局正常的情况下最小尺寸再小一些）：标题条去掉省了 46px，
             // 下限从 1120×700 收到 1024×620；CI 在 1024×620 与 960×600 两档逐页截图核对后才定这个值。
-            MinimumSize = new Size(Math.Min(1080, wa0.Width), Math.Min(700, wa0.Height));
+            MinimumSize = new Size(Math.Min(1000, wa0.Width), Math.Min(700, wa0.Height));
             if (_shotWidth > 0)
             {
                 // CI 截图钩子：句柄创建前强制普通窗口 + 指定宽度，跳过小屏自动最大化。
@@ -258,7 +258,7 @@ namespace Toolbox
                 var wa = Screen.FromControl(this).WorkingArea;
                 if (_shotWidth == 0 && WindowState != FormWindowState.Maximized && (wa.Width < 1280 || wa.Height < 840))
                 {
-                    MinimumSize = new Size(Math.Min(1080, wa.Width), Math.Min(700, wa.Height));
+                    MinimumSize = new Size(Math.Min(1000, wa.Width), Math.Min(700, wa.Height));
                     WindowState = FormWindowState.Maximized;
                 }
             }
