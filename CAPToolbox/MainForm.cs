@@ -328,6 +328,14 @@ namespace Toolbox
                     txt = page == null ? "NO_TOLERANCE_TAB" : page.RClickSelfTest();
                 }
                 catch (Exception ex) { txt = "EX " + ex; }
+                // v1.6.3：计算器右键复制自测（大写页整卡命中，一次点击就复制）
+                try
+                {
+                    SelectTab(6);
+                    var ct = _pages != null && _pages.Length > 6 ? _pages[6] as CalcTab : null;
+                    txt += "\r\n" + (ct == null ? "NO_CALC_TAB" : ct.RClickSelfTest());
+                }
+                catch (Exception ex) { txt += "\r\nEX calc " + ex.Message; }
                 try { System.IO.File.WriteAllText(outPath, txt); } catch { }
                 try { Application.Exit(); } catch { }
             };

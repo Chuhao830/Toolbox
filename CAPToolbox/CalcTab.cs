@@ -1010,8 +1010,44 @@ namespace Toolbox
             return false;
         }
 
-        private static Rectangle ScreenRect(Control c)
+        /// <summary>
+        /// CI 自测（用户：先右键复制 1 区域后，2 区域要点两次）：验证大写页整卡都是复制区，
+        /// 而且落点在输入行上也能一次复制到「金额大写」。返回诊断文本写进 rclick_test.txt。
+        /// </summary>
+        internal string RClickSelfTest()
         {
+            var sb = new System.Text.StringBuilder();
+            try
+            {
+                DebugSetMode(4);
+                if (_upEdit != null) _upEdit.Text = "1234.56";
+                if (_upCard == null || !_upCard.IsHandleCreated) return "NO_UPPER_CARD";
+                var card = ScreenRect(_upCard);
+                string exp = _upMoney != null ? _upMoney.Text : "";
+
+                // 1) 落点在输入行（x 已在输入框内），旧逻辑这里不复制
+                var pIn = new Point(card.Left + 140, card.Top + 22);
+                sb.AppendLine("zone.in=" + HitCopyZone(pIn));
+                sb.AppendLine("copy.hit=" + CopyAt(pIn));
+                sb.AppendLine("copy.got=[" + ClipText() + "]");
+
+                // 2) 紧接一次落在「金额大写」上，必须也是一次就复制
+                var rm = ScreenRect(_upMoney);
+                var pMoney = new Point(Math.Min(rm.Left + 40, rm.Right - 2), rm.Top + rm.Height / 2);
+                sb.AppendLine("copy2.hit=" + CopyAt(pMoney));
+                sb.AppendLine("copy2.got=[" + ClipText() + "]");
+                sb.AppendLine("copy.exp=[" + exp + "]");
+            }
+            catch (Exception ex) { sb.AppendLine("EX " + ex.Message); }
+            return sb.ToString().Trim();
+        }
+
+        private static string ClipText()
+        {
+            try { return Clipboard.ContainsText() ? Clipboard.GetText() : ""; } catch { return "<clipboard n/a>"; }
+        }
+
+        private static Rectangle ScreenRect(Control c)        {
             if (c == null || !c.IsHandleCreated) return Rectangle.Empty;
             return c.RectangleToScreen(c.ClientRectangle);
         }
