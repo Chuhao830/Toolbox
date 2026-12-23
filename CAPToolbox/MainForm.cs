@@ -353,16 +353,26 @@ namespace Toolbox
         /// </summary>
         private string HoverSelfTest()
         {
-            var navRect = _tabStrip != null ? _tabStrip.ButtonRect(0) : Rectangle.Empty;
+            var nav = _tabStrip != null ? _tabStrip.ButtonControl(0) : null;
             var calc = _pages != null && _pages.Length > 6 ? _pages[6] as CalcTab : null;
-            var modeRect = calc != null ? calc.ModeButtonRect(1) : Rectangle.Empty;
-            Color cNav = HoverSample(navRect);
-            Color cMode = HoverSample(modeRect);
+            var mode = calc != null ? calc.ModeButtonControl(1) : null;
+            Color cNav = HoverSample(nav);
+            Color cMode = HoverSample(mode);
             Color exp = Theme.HoverFill;
             bool same = !cNav.IsEmpty && !cMode.IsEmpty
                         && cNav.ToArgb() == cMode.ToArgb() && cNav.ToArgb() == exp.ToArgb();
-            return "hover.nav=" + HexOf(cNav) + " hover.mode=" + HexOf(cMode) +
-                   " exp=" + HexOf(exp) + " same=" + (same ? "OK" : "NG");
+            string txt = "hover.nav=" + HexOf(cNav) + " hover.mode=" + HexOf(cMode) +
+                         " exp=" + HexOf(exp) + " same=" + (same ? "OK" : "NG");
+            // 收尾：把悬停态撤掉，别影响后面截图
+            try
+            {
+                if (nav != null && nav.IsHandleCreated) SendMessage(nav.Handle, WM_MOUSELEAVE, IntPtr.Zero, IntPtr.Zero);
+                if (mode != null && mode.IsHandleCreated) SendMessage(mode.Handle, WM_MOUSELEAVE, IntPtr.Zero, IntPtr.Zero);
+                SetCursorPos(4, 4);
+                PumpMs(120);
+            }
+            catch { }
+            return txt;
         }
 
         private static string HexOf(Color c)
@@ -371,23 +381,30 @@ namespace Toolbox
             return "#" + c.R.ToString("X2") + c.G.ToString("X2") + c.B.ToString("X2");
         }
 
-        private static Color HoverSample(Rectangle r)
+        private static Color HoverSample(Control c)
         {
-            if (r.IsEmpty) return Color.Empty;
-            var p = new Point(r.Left + 8, r.Top + r.Height / 2);
-            SetCursorPos(p.X, p.Y);
-            mouse_event(MOUSEEVENTF_MOVE, 1, 0, 0, UIntPtr.Zero);
-            PumpMs(200);
+            if (c == null || !c.IsHandleCreated) return Color.Empty;
+            // 取左侧内边距处（避开居中文字），坐标用客户区 (8, h/2)
+            int cx = 8, cy = Math.Max(1, c.Height / 2);
+            var sp = c.PointToScreen(new Point(cx, cy));
             try
             {
+                SetCursorPos(sp.X, sp.Y);
+                // 只靠 SetCursorPos 在 CI 上不一定产生 WM_MOUSEMOVE（相对移动被指针加速吞掉），
+                // 直接往控件句柄发一条 WM_MOUSEMOVE，WinForms 才会走到 OnMouseEnter 触发悬停重绘。
+                SendMessage(c.Handle, WM_MOUSEMOVE, IntPtr.Zero, (IntPtr)((cy << 16) | (cx & 0xFFFF)));
+                PumpMs(260);
                 using (var bmp = new Bitmap(1, 1))
                 {
-                    using (var g = Graphics.FromImage(bmp)) g.CopyFromScreen(p.X, p.Y, 0, 0, new Size(1, 1));
+                    using (var g = Graphics.FromImage(bmp)) g.CopyFromScreen(sp.X, sp.Y, 0, 0, new Size(1, 1));
                     return bmp.GetPixel(0, 0);
                 }
             }
             catch { return Color.Empty; }
         }
+
+        private const int WM_MOUSEMOVE = 0x0200;
+        private const int WM_MOUSELEAVE = 0x02A3;
 
         private static void PumpMs(int ms)
         {
@@ -731,6 +748,13 @@ namespace Toolbox
             if (_btns == null || i < 0 || i >= _btns.Length) return Rectangle.Empty;
             var b = _btns[i];
             return b.IsHandleCreated ? b.RectangleToScreen(b.ClientRectangle) : Rectangle.Empty;
+        }
+
+        /// <summary>CI 取证：第 i 个主 Tab 控件本身（要往里发 WM_MOUSEMOVE 触发悬停）。</summary>
+        public Control ButtonControl(int i)
+        {
+            if (_btns == null || i < 0 || i >= _btns.Length) return null;
+            return _btns[i];
         }
 
         public TabBar(string[] names)

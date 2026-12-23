@@ -1117,12 +1117,13 @@ namespace Toolbox
                 string keep = _upEdit != null ? _upEdit.Text : "";
                 if (_upEdit != null) _upEdit.Text = "";
                 RefreshUpper();
-                bool clearOk = (_upMoney != null && _upMoney.Text == "")
-                               && (_upDigits != null && _upDigits.Text == "")
+                string clearMoney = _upMoney != null ? _upMoney.Text : "?";
+                string clearDigits = _upDigits != null ? _upDigits.Text : "?";
+                bool clearOk = clearMoney == "" && clearDigits == ""
                                && (_upRaw == null || _upRaw.Text.IndexOf('—') < 0);
                 if (_upEdit != null) _upEdit.Text = keep;
                 RefreshUpper();
-                sb.AppendLine("clear.empty=" + (clearOk ? "OK" : "NG") + " [money='" + (_upMoney != null ? _upMoney.Text : "") + "' digits='" + (_upDigits != null ? _upDigits.Text : "") + "']");
+                sb.AppendLine("clear.empty=" + (clearOk ? "OK" : "NG") + " [money='" + clearMoney + "' digits='" + clearDigits + "']");
 
                 string expMoney = _upMoney != null ? _upMoney.Text : "";
                 string expInput = _upEdit != null ? _upEdit.Text.Trim() : "";
@@ -1199,6 +1200,13 @@ namespace Toolbox
         {
             if (_modeBtns == null || idx < 0 || idx >= _modeBtns.Length) return Rectangle.Empty;
             return ScreenRect(_modeBtns[idx]);
+        }
+
+        /// <summary>CI 取证：第 idx 个模式按钮控件本身（要往里发 WM_MOUSEMOVE 触发悬停）。</summary>
+        public Control ModeButtonControl(int idx)
+        {
+            if (_modeBtns == null || idx < 0 || idx >= _modeBtns.Length) return null;
+            return _modeBtns[idx];
         }
 
         private static Rectangle ScreenRect(Control c)        {
