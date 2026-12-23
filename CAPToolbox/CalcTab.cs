@@ -827,6 +827,7 @@ namespace Toolbox
         // ===================== 大写（数字 → 中文大写） =====================
         private RoundPanel _upCard;
         private Panel _upSub;
+        private RoundPanel _upBoxA;   // 金额大写那个格子框
         private PlainBox _upEdit;
         private Label _upMoney, _upDigits, _upRaw;
         private Control _upChip, _upShell;              // 输入行「阿拉伯数字」标签框 + 输入壳（右键复制阿拉伯数字）
@@ -901,23 +902,30 @@ namespace Toolbox
                 Font = Theme.F(9.5f), ForeColor = Theme.Ink3
             };
 
-            // v1.6.3 修（用户：去掉内框分界，只要一个框）：逐位大写 / 原文不再套第二层边框卡，
-            // 直接排在大框里，层次只靠留白和字色区分 —— 整页只有一个外框。
-            var sub = new Panel
+            // v1.6.3 修（用户：金额大写 / 逐位大写原文 各做一个格子框起来）：
+            // 大框里再分两个格子，各自 1px 描边、底色与大框同为白（不留浅底、不出现第二层白边）。
+            var boxA = new RoundPanel
             {
-                BackColor = Theme.CardBg, Padding = new Padding(0)
+                FillColor = Theme.CardBg, BorderColor = Theme.Line, Radius = -1
+            };
+            boxA.Controls.Add(cap);
+            boxA.Controls.Add(_upMoney);
+
+            var sub = new RoundPanel
+            {
+                FillColor = Theme.CardBg, BorderColor = Theme.Line, Radius = -1
             };
             sub.Controls.Add(_upRaw);
             sub.Controls.Add(_upDigits);
             _upSub = sub;
+            _upBoxA = boxA;
 
             _upChip = chip;
             _upShell = shell;
             body.Controls.Add(chip);
             body.Controls.Add(shell);
             body.Controls.Add(clr);
-            body.Controls.Add(cap);
-            body.Controls.Add(_upMoney);
+            body.Controls.Add(boxA);
             body.Controls.Add(sub);
 
             // v1.6.3 修（用户：右键复制还是没反应）：不再只靠主窗体的消息过滤器 ——
@@ -931,7 +939,7 @@ namespace Toolbox
                 c.MouseUp += (s2, e2) => { if (e2.Button == MouseButtons.Right) copy(); };
             }
             HookRight(card, CopyUpper); HookRight(body, CopyUpper); HookRight(_upMoney, CopyUpper);
-            HookRight(sub, CopyUpper);
+            HookRight(boxA, CopyUpper); HookRight(sub, CopyUpper);
             HookRight(_upDigits, CopyDigits); HookRight(_upRaw, CopyRaw);
             HookRight(chip, CopyInput); HookRight(shell, CopyInput); HookRight(_upEdit, CopyInput);
             // 左键同理：点哪个区就复制哪个区的内容
@@ -947,13 +955,18 @@ namespace Toolbox
                 chip.SetBounds(0, 0, ChipW, RowH);
                 shell.SetBounds(ChipW + Gap, 0, Math.Max(120, w - ChipW - Gap * 2 - ClrW), RowH);
                 clr.SetBounds(w - ClrW, 0, ClrW, RowH);
-                cap.SetBounds(0, RowH + 18, w, 20);
-                _upMoney.SetBounds(0, RowH + 38, w, 52);
-                int subTop = RowH + 98;
-                int subH = Math.Min(84, Math.Max(56, h - subTop));
+                // 两个格子：金额大写一个、逐位大写 + 原文一个；格子内左右各留 14 的内缩
+                const int Inset = 14;
+                int boxATop = RowH + 16;
+                const int boxAH = 96;
+                boxA.SetBounds(0, boxATop, w, boxAH);
+                cap.SetBounds(Inset, 10, Math.Max(40, w - Inset * 2), 18);
+                _upMoney.SetBounds(Inset, 28, Math.Max(40, w - Inset * 2), 54);
+                int subTop = boxATop + boxAH + 12;
+                int subH = Math.Min(88, Math.Max(64, h - subTop));
                 sub.SetBounds(0, subTop, w, subH);
-                _upDigits.SetBounds(0, 2, Math.Max(40, w), 32);
-                _upRaw.SetBounds(0, 36, Math.Max(40, w), Math.Max(20, subH - 38));
+                _upDigits.SetBounds(Inset, 9, Math.Max(40, w - Inset * 2), 30);
+                _upRaw.SetBounds(Inset, 40, Math.Max(40, w - Inset * 2), Math.Max(20, subH - 48));
             };
 
             card.Controls.Add(body);
