@@ -1703,7 +1703,7 @@ jobs:
           # 分别在 1024×620 与 960×600 下把 8 个主页面逐页离屏渲染，核对缩小后布局是否完整。
           $exe = (Resolve-Path ".build/single/Toolbox.exe").Path
           $ok = $true
-          foreach ($sz in @(,@(1080,700))) {
+          foreach ($sz in @(@(1080,660), @(1080,700))) {
             $w = $sz[0]; $h = $sz[1]
             $dir = ".build/shots_small/$w`x$h"
             Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
@@ -1732,6 +1732,19 @@ jobs:
               Write-Host ("{0}x{1} page_{2}: {3}x{4} 非底色占比 {5}%" -f $w, $h, $i, $b.Width, $b.Height, $ratio)
               if ($b.Width -lt ($w - 40) -or $b.Width -gt ($w + 12) -or $b.Height -lt ($h - 70) -or $b.Height -gt ($h + 12)) { Write-Host "  尺寸异常（窗口没按 $w`x$h 起来）"; $ok = $false }
               if ($ratio -lt 3) { Write-Host "  页面几乎全空，布局可能塌了"; $ok = $false }
+              # 计算器页：主色实底块（"=" 键）底部必须离窗口底边 ≥8px，否则说明键盘被窗口切掉
+              if ($i -eq 6) {
+                $maxTeal = -1
+                for ($y = 0; $y -lt $b.Height; $y++) {
+                  for ($x = 0; $x -lt $b.Width; $x += 3) {
+                    $c = $b.GetPixel($x, $y)
+                    if ([Math]::Abs($c.R - 19) -le 10 -and [Math]::Abs($c.G - 168) -le 12 -and [Math]::Abs($c.B - 154) -le 12) { $maxTeal = $y }
+                  }
+                }
+                $gap = $b.Height - 1 - $maxTeal
+                Write-Host ("  计算器等号键底距窗口底 {0}px" -f $gap)
+                if ($gap -lt 8) { Write-Host "  计算器键盘被切（间距不足 8px）"; $ok = $false }
+              }
               $b.Dispose()
             }
           }
