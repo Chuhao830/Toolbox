@@ -825,7 +825,8 @@ namespace Toolbox
         }
 
         // ===================== 大写（数字 → 中文大写） =====================
-        private RoundPanel _upCard, _upSub;
+        private RoundPanel _upCard;
+        private Panel _upSub;
         private PlainBox _upEdit;
         private Label _upMoney, _upDigits, _upRaw;
 
@@ -898,11 +899,11 @@ namespace Toolbox
                 Font = Theme.F(9.5f), ForeColor = Theme.Ink3
             };
 
-            // 逐位大写 / 原文：一个浅边框小卡（用户：加边框）
-            var sub = new RoundPanel
+            // v1.6.3 修（用户：去掉内框分界，只要一个框）：逐位大写 / 原文不再套第二层边框卡，
+            // 直接排在大框里，层次只靠留白和字色区分 —— 整页只有一个外框。
+            var sub = new Panel
             {
-                FillColor = Theme.ResultBg, BorderColor = Theme.ResultLine, Radius = -1,
-                Padding = new Padding(14, 8, 14, 8)
+                BackColor = Theme.CardBg, Padding = new Padding(0)
             };
             sub.Controls.Add(_upRaw);
             sub.Controls.Add(_upDigits);
@@ -925,10 +926,10 @@ namespace Toolbox
                 cap.SetBounds(0, RowH + 18, w, 20);
                 _upMoney.SetBounds(0, RowH + 38, w, 52);
                 int subTop = RowH + 98;
-                int subH = Math.Min(96, Math.Max(60, h - subTop));
+                int subH = Math.Min(84, Math.Max(56, h - subTop));
                 sub.SetBounds(0, subTop, w, subH);
-                _upDigits.SetBounds(14, 8, Math.Max(40, w - 28), 34);
-                _upRaw.SetBounds(14, 42, Math.Max(40, w - 28), Math.Max(20, subH - 50));
+                _upDigits.SetBounds(0, 2, Math.Max(40, w), 32);
+                _upRaw.SetBounds(0, 36, Math.Max(40, w), Math.Max(20, subH - 38));
             };
 
             card.Controls.Add(body);
