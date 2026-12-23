@@ -1724,8 +1724,9 @@ jobs:
 
           # v1.6.3：计算器大写页五个落点（真实鼠标注入，不是调函数），必须全部 OK
           foreach ($n in @("input","money","digits","raw","blank")) {
-            $line = if ($txt -match ("real\." + $n + "=(\w+)")) { $matches[1] } else { "__missing__" }
-            Write-Host ("calc right-click {0} => {1}" -f $n, $line)
+            $line = if ($txt -match ("real\." + $n + "=(\w+)(?:\s+\[([^\]]*)\])?")) { $matches[1] } else { "__missing__" }
+            $val = if ($txt -match ("real\." + $n + "=\w+\s+\[([^\]]*)\]")) { $matches[1] } else { "" }
+            Write-Host ("calc right-click {0} => {1} [{2}]" -f $n, $line, $val)
             if ($line -ne "OK") { $script:ok = $false }
           }
           if (-not $script:ok) { throw "计算器右键复制自检失败（大写页五个落点未全过）" }

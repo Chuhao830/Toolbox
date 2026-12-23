@@ -829,6 +829,8 @@ namespace Toolbox
         private Panel _upSub;
         private PlainBox _upEdit;
         private Label _upMoney, _upDigits, _upRaw;
+        private Control _upChip, _upShell;              // 输入行「阿拉伯数字」标签框 + 输入壳（右键复制阿拉伯数字）
+        private string _upDigitsVal = "", _upRawVal = "";  // 逐位大写 / 原文的纯值（不带前缀，用来复制）
 
         /// <summary>v1.6.3 新增（用户：计算器加一个输入阿拉伯数字出大写中文字）：第 5 个模式「大写」。
         /// 排版沿用全站语言：左侧说明文字（Cap）+ PlainBox 圆角输入壳 + 右侧清空次要按钮，
@@ -909,6 +911,8 @@ namespace Toolbox
             sub.Controls.Add(_upDigits);
             _upSub = sub;
 
+            _upChip = chip;
+            _upShell = shell;
             body.Controls.Add(chip);
             body.Controls.Add(shell);
             body.Controls.Add(clr);
@@ -918,13 +922,23 @@ namespace Toolbox
 
             // v1.6.3 修（用户：右键复制还是没反应）：不再只靠主窗体的消息过滤器 ——
             // 卡片本体、金额、逐位、原文、输入框各自直接吃右键，控件级与过滤器级任一命中即复制。
-            void HookRight(Control c)
+            // v1.6.3 修（用户：这里右键复制阿拉伯数字 / 那里右键复制大写汉字）：右键按区域取内容，
+            // 输入行（阿拉伯数字标签框 + 输入框）= 阿拉伯数字，逐位大写那行 = 逐位大写，原文那行 = 原文，
+            // 其余（金额大写、卡片空白）= 金额大写。
+            void HookRight(Control c, Action copy)
             {
                 if (c == null) return;
-                c.MouseUp += (s2, e2) => { if (e2.Button == MouseButtons.Right) CopyUpper(); };
+                c.MouseUp += (s2, e2) => { if (e2.Button == MouseButtons.Right) copy(); };
             }
-            HookRight(card); HookRight(body); HookRight(_upMoney);
-            HookRight(_upDigits); HookRight(_upRaw); HookRight(sub); HookRight(_upEdit);
+            HookRight(card, CopyUpper); HookRight(body, CopyUpper); HookRight(_upMoney, CopyUpper);
+            HookRight(sub, CopyUpper);
+            HookRight(_upDigits, CopyDigits); HookRight(_upRaw, CopyRaw);
+            HookRight(chip, CopyInput); HookRight(shell, CopyInput); HookRight(_upEdit, CopyInput);
+            // 左键同理：点哪个区就复制哪个区的内容
+            _upDigits.Cursor = Cursors.Hand;
+            _upRaw.Cursor = Cursors.Hand;
+            _upDigits.Click += (s2, e2) => CopyDigits();
+            _upRaw.Click += (s2, e2) => CopyRaw();
 
             // 一条竖基线 + 固定行高，全部在 Resize 里重算（不靠 Margin/Padding 拼）
             body.Resize += (s2, e2) =>
@@ -962,6 +976,25 @@ namespace Toolbox
             Theme.CopyText(_upMoney.Text, this);
         }
 
+        /// <summary>输入行右键：复制阿拉伯数字（用户：这里右键 复制为阿拉伯数字）。</summary>
+        private void CopyInput()
+        {
+            string t = _upEdit != null ? _upEdit.Text.Trim() : "";
+            if (t.Length > 0) Theme.CopyText(t, this);
+        }
+
+        /// <summary>逐位大写那行右键：复制逐位大写本身（不带「逐位大写：」前缀）。</summary>
+        private void CopyDigits()
+        {
+            if (!string.IsNullOrEmpty(_upDigitsVal) && _upDigitsVal != "—") Theme.CopyText(_upDigitsVal, this);
+        }
+
+        /// <summary>原文那行右键：复制原文数字（不带「原文：」前缀）。</summary>
+        private void CopyRaw()
+        {
+            if (!string.IsNullOrEmpty(_upRawVal)) Theme.CopyText(_upRawVal, this);
+        }
+
         private void RefreshUpper()
         {
             if (_upMoney == null) return;
@@ -969,13 +1002,17 @@ namespace Toolbox
             if (!UpperNum.TryParse(_upEdit != null ? _upEdit.Text : "", out v))
             {
                 _upMoney.Text = "—";
+                _upDigitsVal = "—";
+                _upRawVal = _upEdit != null ? _upEdit.Text.Trim() : "";
                 _upDigits.Text = "逐位大写：—";
                 _upRaw.Text = "输入阿拉伯数字，支持两位小数（角 / 分），最大到万亿。";
                 return;
             }
             _upMoney.Text = UpperNum.Money(v);
-            _upDigits.Text = "逐位大写：" + UpperNum.DigitByDigit(_upEdit.Text);
-            _upRaw.Text = "原文：" + _upEdit.Text.Trim();
+            _upDigitsVal = UpperNum.DigitByDigit(_upEdit.Text);
+            _upRawVal = _upEdit.Text.Trim();
+            _upDigits.Text = "逐位大写：" + _upDigitsVal;
+            _upRaw.Text = "原文：" + _upRawVal;
         }
 
         // ===================== 通用小件 =====================
@@ -1014,12 +1051,18 @@ namespace Toolbox
                 Theme.CopyText(_disp.Value, this);
                 return true;
             }
-            if (_mode == 4 && _upCard != null && _upCard.Visible && ScreenRect(_upCard).Contains(screenPt))
-            {
-                CopyUpper();
-                return true;
-            }
+            if (_mode != 4 || _upCard == null || !_upCard.Visible) return false;
+            // 大字写页按区域取内容：输入行 → 阿拉伯数字 / 逐位那行 → 逐位大写 / 原文那行 → 原文 / 其余 → 金额大写
+            if (InScreen(_upChip, screenPt) || InScreen(_upShell, screenPt)) { CopyInput(); return true; }
+            if (InScreen(_upDigits, screenPt)) { CopyDigits(); return true; }
+            if (InScreen(_upRaw, screenPt)) { CopyRaw(); return true; }
+            if (ScreenRect(_upCard).Contains(screenPt)) { CopyUpper(); return true; }
             return false;
+        }
+
+        private static bool InScreen(Control c, Point pt)
+        {
+            return c != null && c.Visible && c.IsHandleCreated && ScreenRect(c).Contains(pt);
         }
 
         /// <summary>
@@ -1053,14 +1096,15 @@ namespace Toolbox
                 // 3) 真实鼠标注入：走完整消息链路（等同用户手动右键）。
                 // 逐点各按一次，每点都要求剪贴板变成「金额大写」——
                 // 覆盖输入行 / 金额 / 逐位 / 原文 / 卡片空白，用户能点到的位置全部要过。
-                string exp2 = _upMoney != null ? _upMoney.Text : "";
-                var probes = new (string name, Point p)[]
+                string expMoney = _upMoney != null ? _upMoney.Text : "";
+                string expInput = _upEdit != null ? _upEdit.Text.Trim() : "";
+                var probes = new (string name, Point p, string exp)[]
                 {
-                    ("input", new Point(card.Left + 200, card.Top + 22)),
-                    ("money", new Point(card.Left + 60, ScreenRect(_upMoney).Top + 24)),
-                    ("digits", CenterOf(_upDigits, card)),
-                    ("raw", CenterOf(_upRaw, card)),
-                    ("blank", new Point(card.Left + 60, card.Bottom - 40)),
+                    ("input", new Point(card.Left + 200, card.Top + 22), expInput),
+                    ("money", new Point(card.Left + 60, ScreenRect(_upMoney).Top + 24), expMoney),
+                    ("digits", CenterOf(_upDigits, card), _upDigitsVal),
+                    ("raw", CenterOf(_upRaw, card), _upRawVal),
+                    ("blank", new Point(card.Left + 60, card.Bottom - 40), expMoney),
                 };
                 foreach (var pr in probes)
                 {
@@ -1077,7 +1121,7 @@ namespace Toolbox
                     }
                     catch (Exception ex) { sb.AppendLine("inject.ex=" + pr.name + " " + ex.Message); }
                     string got = ClipText();
-                    sb.AppendLine("real." + pr.name + "=" + (got == exp2 ? "OK" : "NG") + " [" + got + "]");
+                    sb.AppendLine("real." + pr.name + "=" + (got == pr.exp ? "OK" : "NG") + " [" + got + "]");
                 }
             }
             catch (Exception ex) { sb.AppendLine("EX " + ex.Message); }
