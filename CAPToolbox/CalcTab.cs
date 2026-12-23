@@ -834,44 +834,30 @@ namespace Toolbox
         /// 结果放在 ResultBg 结果卡里（和日期页两块结果卡同一套），点/右键即可复制。</summary>
         private void BuildUpper()
         {
-            // v1.6.3 修（用户：下框扩大 高度和右边的历史记录一样 / 阿拉伯数字那排放到这个框内 / 不要线 /
-            // 逐位大写原文加边框）：整页只留一个大框 —— 框顶 = 左列显示区顶边，框底 = 键盘末行底边
-            // （即与右列历史列表卡同顶同底），第一行是「阿拉伯数字 [输入] 清空」，行下不再画分隔线，
-            // 逐位大写 / 原文收紧到一个浅底小卡里。
+            // v1.6.3 修（用户：下框扩大 高度和右边的历史记录一样 / 阿拉伯数字那排放到这个框内 /
+            // 不要线 / 逐位大写原文加边框）：整页只留一个大框 —— 框顶 = 左列显示区顶边，
+            // 框底 = 键盘末行底边（即与右列历史列表卡同顶同底）；第一行是「阿拉伯数字 [输入] 清空」，
+            // 行下不画分隔线，逐位大写 / 原文收紧到一个浅底小卡里。
+            // 这里不用 TableLayoutPanel 分带：本页只有一条 30 高的输入带 + 三段固定块，
+            // 直接按「一条基线 + 固定行高」绝对摆放，避免嵌套表格在首帧把行高压成半截。
+            const int RowH = 30;      // 输入带高度 = 「清空」按钮高度 = 「阿拉伯数字」标签框高度
+            const int ChipW = 104;
+            const int ClrW = 70;
+            const int Gap = 8;
+
             var card = new RoundPanel
             {
                 FillColor = Theme.CardBg, BorderColor = Theme.ResultLine, Radius = -1,
-                Dock = DockStyle.Fill, Margin = new Padding(4, 2, 4, 4), Padding = new Padding(16, 10, 16, 12)
+                Dock = DockStyle.Fill, Margin = new Padding(4, 2, 4, 4), Padding = new Padding(18, 10, 18, 12)
             };
             _upCard = card;
 
-            var inner = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill, BackColor = Theme.CardBg, ColumnCount = 1, RowCount = 6,
-                Margin = new Padding(0), Padding = new Padding(0)
-            };
-            inner.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            inner.RowStyles.Add(new RowStyle(SizeType.Absolute, 30f));    // 输入行（与「清空」同高）
-            inner.RowStyles.Add(new RowStyle(SizeType.Absolute, 14f));
-            inner.RowStyles.Add(new RowStyle(SizeType.Absolute, 22f));    // 小标题「金额大写」
-            inner.RowStyles.Add(new RowStyle(SizeType.Absolute, 54f));    // 金额大写（大字）
-            inner.RowStyles.Add(new RowStyle(SizeType.Absolute, 96f));    // 逐位大写 / 原文 小卡
-            inner.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
-
-            // ---- 第一行：标签框 + 输入 + 清空，三者同一带、同高 30 ----
-            var row = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill, BackColor = Theme.CardBg, ColumnCount = 3, RowCount = 1,
-                Margin = new Padding(0), Padding = new Padding(0)
-            };
-            row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 104f));
-            row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 70f));
+            var body = new Panel { Dock = DockStyle.Fill, BackColor = Theme.CardBg, Margin = new Padding(0) };
 
             var chip = new RoundPanel
             {
-                Dock = DockStyle.Fill, Radius = 6, FillColor = Theme.CardBg,
-                BorderColor = Theme.CardLine, Margin = new Padding(0)
+                Radius = Theme.RadiusPanel, FillColor = Theme.CardBg, BorderColor = Theme.CardLine,
+                Padding = new Padding(2)
             };
             var chipText = new InkLabel
             {
@@ -879,7 +865,6 @@ namespace Toolbox
                 Font = Theme.F(10.5f), ForeColor = Theme.Ink
             };
             chip.Controls.Add(chipText);
-            row.Controls.Add(chip, 0, 0);
 
             _upEdit = new PlainBox
             {
@@ -888,70 +873,70 @@ namespace Toolbox
                 Name = "UpperEdit", AccessibleName = "UpperEdit"
             };
             var shell = RoundInputs.WrapField(_upEdit, new Rectangle(0, 0, 320 + RoundFrame.TextInset + 2, RoundFrame.FieldH));
-            shell.Dock = DockStyle.Fill;
-            shell.Margin = new Padding(8, 0, 8, 0);
             _upEdit.Text = "1234.56";
             _upEdit.TextChanged += (s2, e2) => RefreshUpper();
-            row.Controls.Add(shell, 1, 0);
 
             var clr = new RoundButton
             {
-                Text = "清空", Dock = DockStyle.Fill, StyleMode = 2, TabStop = false,
-                Font = Theme.F(10.5f), Margin = new Padding(0)
+                Text = "清空", StyleMode = 2, TabStop = false, Font = Theme.F(10.5f)
             };
             clr.Click += (s2, e2) => { _upEdit.Text = ""; _upEdit.Focus(); };
-            row.Controls.Add(clr, 2, 0);
-            inner.Controls.Add(row, 0, 0);
 
             var cap = new Label
             {
-                Text = "金额大写", Dock = DockStyle.Fill, AutoSize = false,
+                Text = "金额大写", AutoSize = false,
                 TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(9.5f), ForeColor = Theme.Sub
             };
-            inner.Controls.Add(cap, 0, 2);
-
             _upMoney = new Label
             {
-                Text = "壹仟贰佰叁拾肆元伍角陆分", Dock = DockStyle.Fill, AutoSize = false,
+                Text = "壹仟贰佰叁拾肆元伍角陆分", AutoSize = false,
                 TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(19f, FontStyle.Bold), ForeColor = Theme.Ink
             };
-            inner.Controls.Add(_upMoney, 0, 3);
-
-            // ---- 逐位大写 / 原文：一个浅边框小卡（用户：加边框）----
-            var sub = new RoundPanel
-            {
-                FillColor = Theme.ResultBg, BorderColor = Theme.ResultLine, Radius = -1,
-                Dock = DockStyle.Fill, Margin = new Padding(0, 2, 0, 0), Padding = new Padding(14, 10, 14, 10)
-            };
-            var subInner = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill, BackColor = Theme.ResultBg, ColumnCount = 1, RowCount = 2,
-                Margin = new Padding(0), Padding = new Padding(0)
-            };
-            subInner.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            subInner.RowStyles.Add(new RowStyle(SizeType.Absolute, 40f));
-            subInner.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
             _upDigits = new Label
             {
-                Dock = DockStyle.Fill, AutoSize = false,
-                TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(11f), ForeColor = Theme.TealDark
+                AutoSize = false, TextAlign = ContentAlignment.MiddleLeft,
+                Font = Theme.F(11f), ForeColor = Theme.TealDark
             };
             _upRaw = new Label
             {
-                Dock = DockStyle.Fill, AutoSize = false,
-                TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(9.5f), ForeColor = Theme.Ink3
+                AutoSize = false, TextAlign = ContentAlignment.MiddleLeft,
+                Font = Theme.F(9.5f), ForeColor = Theme.Ink3
             };
-            subInner.Controls.Add(_upDigits, 0, 0);
-            subInner.Controls.Add(_upRaw, 0, 1);
-            sub.Controls.Add(subInner);
-            _upSub = sub;
-            sub.Cursor = Cursors.Hand;
-            sub.Click += (s2, e2) => CopyUpper();
-            _upMoney.Cursor = Cursors.Hand;
-            _upMoney.Click += (s2, e2) => CopyUpper();
-            inner.Controls.Add(sub, 0, 4);
 
-            card.Controls.Add(inner);
+            // 逐位大写 / 原文：一个浅边框小卡（用户：加边框）
+            var sub = new RoundPanel
+            {
+                FillColor = Theme.ResultBg, BorderColor = Theme.ResultLine, Radius = -1,
+                Padding = new Padding(14, 8, 14, 8)
+            };
+            sub.Controls.Add(_upRaw);
+            sub.Controls.Add(_upDigits);
+            _upSub = sub;
+
+            body.Controls.Add(chip);
+            body.Controls.Add(shell);
+            body.Controls.Add(clr);
+            body.Controls.Add(cap);
+            body.Controls.Add(_upMoney);
+            body.Controls.Add(sub);
+
+            // 一条竖基线 + 固定行高，全部在 Resize 里重算（不靠 Margin/Padding 拼）
+            body.Resize += (s2, e2) =>
+            {
+                int w = body.ClientSize.Width, h = body.ClientSize.Height;
+                chip.SetBounds(0, 0, ChipW, RowH);
+                shell.SetBounds(ChipW + Gap, 0, Math.Max(120, w - ChipW - Gap * 2 - ClrW), RowH);
+                clr.SetBounds(w - ClrW, 0, ClrW, RowH);
+                cap.SetBounds(0, RowH + 18, w, 20);
+                _upMoney.SetBounds(0, RowH + 38, w, 52);
+                int subTop = RowH + 98;
+                int subH = Math.Min(96, Math.Max(60, h - subTop));
+                sub.SetBounds(0, subTop, w, subH);
+                _upDigits.SetBounds(14, 8, Math.Max(40, w - 28), 34);
+                _upRaw.SetBounds(14, 42, Math.Max(40, w - 28), Math.Max(20, subH - 50));
+            };
+
+            card.Controls.Add(body);
             _stage.Controls.Add(card);
             RefreshUpper();
         }
@@ -1080,7 +1065,7 @@ namespace Toolbox
             var host = new Panel
             {
                 Dock = DockStyle.Fill, BackColor = Theme.CardBg, Visible = false,
-                Padding = new Padding(HistPadL, 0, HistPadR, 2), Margin = new Padding(0)
+                Padding = new Padding(HistPadL, 0, HistPadR, 0), Margin = new Padding(0)
             };
 
             // v1.6.1（用户：历史栏的灰色方角滚动条要跟全站统一）：原生 ListBox 的系统滚动条改不掉，
@@ -1130,8 +1115,9 @@ namespace Toolbox
             // 标题做成和「清空」同高（36）的小标签框，左缘与下方列表卡左缘共用 host 的左内缩 → 一条竖线到底。
             var chip = new RoundPanel
             {
-                Dock = DockStyle.Left, Width = 94, Radius = 6,
-                FillColor = Theme.CardBg, BorderColor = Theme.CardLine, Margin = new Padding(0)
+                Dock = DockStyle.Left, Width = 94, Radius = Theme.RadiusPanel,
+                FillColor = Theme.CardBg, BorderColor = Theme.CardLine,
+                Margin = new Padding(0), Padding = new Padding(2)
             };
             // 用 InkLabel 而不是 Label：Label 按行盒居中，粗体会比右侧「清空」低 1px
             var title = new InkLabel
