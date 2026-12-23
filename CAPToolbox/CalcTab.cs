@@ -547,8 +547,8 @@ namespace Toolbox
         }
 
         // ===================== 日期计算 =====================
-        private TextBox _d1y, _d1m, _d1d, _d2y, _d2m, _d2d;
-        private TextBox _d3y, _d3m, _d3d, _d3n;
+        private PlainBox _d1y, _d1m, _d1d, _d2y, _d2m, _d2d;
+        private PlainBox _d3y, _d3m, _d3d, _d3n;
         private Label _lblDiff, _lblDiffStat, _lblDiffSub, _lblShift, _lblShiftStat, _lblShiftSub;
         private RoundButton _btnPlus, _btnUnit;
         private string _shiftUnit = "天";
@@ -593,6 +593,7 @@ namespace Toolbox
             };
             row1.Controls.Add(Cap("起始"));
             _d1y = DateBox(out _d1m, out _d1d, row1, _dateA);
+            _d1y.Name = "DateYearStart";   // UIA AutomationId，供 CI 定位起始年输入框并造选中态
             row1.Controls.Add(Cap("　结束"));
             _d2y = DateBox(out _d2m, out _d2d, row1, _dateB);
 
@@ -655,14 +656,8 @@ namespace Toolbox
             };
             _btnPlus.Click += (s, e) => { _shiftPlus = !_shiftPlus; SyncShiftButtons(); CalcShift(); };
             row2.Controls.Add(_btnPlus);
-            _d3n = new TextBox
-            {
-                Width = 62, Text = "30", TextAlign = HorizontalAlignment.Center,
-                Font = Theme.F(10.5f), BorderStyle = BorderStyle.FixedSingle,
-                BackColor = Theme.CardBg, ForeColor = Theme.Ink, Margin = new Padding(10, 5, 4, 0)
-            };
+            _d3n = DateField(row2, "30", 62);
             _d3n.TextChanged += (s, e) => CalcShift();
-            row2.Controls.Add(_d3n);
             _btnUnit = new RoundButton
             {
                 Text = "天", Width = 58, Height = 30, StyleMode = 2, TabStop = false,
@@ -722,7 +717,7 @@ namespace Toolbox
             };
         }
 
-        private TextBox DateBox(out TextBox month, out TextBox day, Control host, DateTime init)
+        private PlainBox DateBox(out PlainBox month, out PlainBox day, Control host, DateTime init)
         {
             var y = DateField(host, init.Year.ToString("0000"), 58);
             var m = DateField(host, init.Month.ToString("00"), 40);
@@ -734,15 +729,19 @@ namespace Toolbox
             return y;
         }
 
-        private TextBox DateField(Control host, string text, int w)
+        /// <summary>日期小框：v1.6.3 修（用户：没有统一选中填充色）——原生 TextBox 的选区是系统蓝，
+        /// 换成全站统一的 PlainBox（自绘选区底 + 主题青光标），外面套同一个圆角输入壳，
+        /// 与公差/质量/单位页的输入框完全同一套观感。</summary>
+        private PlainBox DateField(Control host, string text, int w)
         {
-            var t = new TextBox
+            var t = new PlainBox
             {
-                Width = w, Text = text, TextAlign = HorizontalAlignment.Center,
-                Font = Theme.F(10.5f), BorderStyle = BorderStyle.FixedSingle,
-                BackColor = Theme.CardBg, ForeColor = Theme.Ink, Margin = new Padding(0, 5, 4, 0)
+                Width = w, Height = RoundFrame.FieldH - 2, Text = text, TextAlign = HorizontalAlignment.Center,
+                Font = Theme.F(10.5f), BackColor = Theme.CardBg, ForeColor = Theme.Ink
             };
-            host.Controls.Add(t);
+            var shell = RoundInputs.WrapField(t, new Rectangle(0, 0, w + RoundFrame.TextInset + 2, RoundFrame.FieldH));
+            shell.Margin = new Padding(0, 4, 4, 0);
+            host.Controls.Add(shell);
             return t;
         }
 

@@ -1411,6 +1411,23 @@ jobs:
                     Write-Host "u: calc history alignment shot saved"
                   } else { Write-Host "u: history button not found in UIA" }
                 } catch { Write-Host ("u: calc hist shot failed (non-blocking): " + $_) }
+                # v1.6.3 补：日期计算页选中态截图（原生 TextBox 的系统蓝必须消失，改主题青选中底）
+                try {
+                  $winT = Get-Win4
+                  $dateName = U 0x65E5,0x671F,0x8BA1,0x7B97   # 日期计算
+                  [void](Shot-Tab $winT $dateName "u_71_calc_date")
+                  Start-Sleep -Milliseconds 700
+                  $winT = Get-Win4
+                  $elY = Find-ByName $winT "DateYearStart"
+                  if ($elY -ne $null) {
+                    [void](Click-At $elY)
+                    Start-Sleep -Milliseconds 500
+                    [System.Windows.Forms.SendKeys]::SendWait("^a")
+                    Start-Sleep -Milliseconds 500
+                    Save-Shot2 $p4 "u_72_calc_date_sel"
+                    Write-Host "u: calc date selection shot saved"
+                  } else { Write-Host "u: DateYearStart not found in UIA" }
+                } catch { Write-Host ("u: calc date sel shot failed (non-blocking): " + $_) }
                 Write-Host "u: v1.5.17 settings/legend shots done"
               } else { Write-Host "u: radius cards not found in UIA" }
             } catch { Write-Host "u: v1.5.17 settings/legend shots failed (non-blocking): $_" }
