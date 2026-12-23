@@ -882,16 +882,21 @@ namespace Toolbox
         // ===================== 历史记录 =====================
         private Panel BuildHistoryPanel()
         {
-            // v1.6.3 修（用户：要对齐）：历史栏里「标题 / 清空 / 列表卡片」共用同一个左右内缩，
-            // 之前标题贴左、列表卡片又各自带 10/2 的 margin，导致列表卡片左边缘比标题缩进一大截、
-            // 右边缘又和「清空」差 2px，上下也不等。现在统一用 HistPad。
+            // v1.6.3 修（用户：要对齐）：历史栏里「标题 / 清空 / 列表卡片」必须共用同一个左右内缩。
+            // 注意：普通 Panel 里 Dock 不认 Margin（只有 TableLayout/FlowLayout 认），
+            // 之前给列表卡片写的 10/2 margin 其实完全没生效 —— 所以改成用 host.Padding 统一内缩，
+            // 分隔线改成 host 自己画，不参与布局，这样标题、清空、列表卡片三条边严格对齐。
             const int HistPad = 12;
             var host = new Panel
             {
                 Dock = DockStyle.Fill, BackColor = Theme.CardBg, Visible = false,
-                Padding = new Padding(0, 4, 0, 2), Margin = new Padding(0)
+                Padding = new Padding(HistPad, 4, HistPad, 2), Margin = new Padding(0)
             };
-            var divider = new Panel { Dock = DockStyle.Left, Width = 1, BackColor = Theme.CardLine, Margin = new Padding(0) };
+            host.Paint += (s2, e2) =>
+            {
+                using (var pn = new Pen(Theme.CardLine, 1f))
+                    e2.Graphics.DrawLine(pn, 0.5f, 0f, 0.5f, host.Height);
+            };
 
             // v1.6.1（用户：历史栏的灰色方角滚动条要跟全站统一）：原生 ListBox 的系统滚动条改不掉，
             // 换成项目里既有的自绘平滑列表（右侧自带 6px 淡入淡出细条，钢丝螺套页规格列表同款）。
@@ -913,7 +918,7 @@ namespace Toolbox
             var box = new RoundPanel
             {
                 FillColor = Theme.ResultBg, BorderColor = Theme.ResultLine, Radius = -1,
-                Dock = DockStyle.Fill, Margin = new Padding(HistPad, 8, HistPad, 0), Padding = new Padding(2, 6, 2, 2)
+                Dock = DockStyle.Fill, Margin = new Padding(0, 8, 0, 0), Padding = new Padding(2, 6, 2, 2)
             };
             box.Controls.Add(_histList);
             box.Controls.Add(_histEmpty);
@@ -922,7 +927,7 @@ namespace Toolbox
             var head = new Panel
             {
                 Dock = DockStyle.Top, Height = 36, BackColor = Theme.CardBg,
-                Padding = new Padding(HistPad, 0, HistPad, 0), Margin = new Padding(0)
+                Padding = new Padding(0), Margin = new Padding(0)
             };
             var title = new Label
             {
@@ -939,7 +944,6 @@ namespace Toolbox
             head.Controls.Add(clr);
 
             host.Controls.Add(box);
-            host.Controls.Add(divider);
             host.Controls.Add(head);
             return host;
         }
