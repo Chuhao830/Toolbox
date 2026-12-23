@@ -340,20 +340,25 @@ namespace Toolbox
             public ToleranceRightClickFilter(MainForm f) { _form = f; }
             public bool PreFilterMessage(ref Message m)
             {
+                const int WM_RBUTTONDOWN = 0x0204;
                 const int WM_RBUTTONUP = 0x0205;
-                if (m.Msg != WM_RBUTTONUP) return false;
+                if (m.Msg != WM_RBUTTONUP && m.Msg != WM_RBUTTONDOWN) return false;
                 Point pt;
                 try { pt = Cursor.Position; } catch { return false; }
                 var tab = _form.CurrentTolerance;
-                if (tab != null)
+                if (tab != null && m.Msg == WM_RBUTTONUP)
                 {
                     ToleranceTab.RClickLog("[filter] RBUTTONUP at " + pt.X + "," + pt.Y +
                         "  limit=" + tab.LimitCardScreenRect() + "  fit=" + tab.FitCardScreenRect());
                     if (tab.HandleRightClickAt(pt)) return true;
                 }
-                // v1.6.3：计算器结果区（显示区 / 大写结果）右键同样直接复制，不弹菜单
+                // v1.6.3：计算器结果区右键同样直接复制，不弹菜单。
+                // 在 RBUTTONDOWN 就处理并吞掉消息：输入框类的控件收不到这次按下，也就不会进捕获态
+                // （之前只吞 UP，输入框先吃了 DOWN，第一次右键白点一下、第二次才复制）。
                 var calc = _form.CurrentCalc;
-                return calc != null && calc.HandleRightClickAt(pt);
+                if (calc == null) return false;
+                if (m.Msg == WM_RBUTTONDOWN) return calc.CopyAt(pt);
+                return calc.HitCopyZone(pt);   // UP 只吞消息，避免再复制一次 / 弹出系统菜单
             }
         }
 

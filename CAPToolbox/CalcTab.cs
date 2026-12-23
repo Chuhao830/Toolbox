@@ -34,7 +34,7 @@ namespace Toolbox
         private bool _histOpen;
         private const int HistWidth = 226;
 
-        private int _mode;                       // 0 标准 / 1 科学 / 2 程序员 / 3 日期
+        private int _mode;                       // 0 标准 / 1 科学 / 2 程序员 / 3 日期 / 4 大写
         private static readonly string[] ModeNames = { "标准", "科学", "程序员", "日期计算", "大写" };
         private static readonly string[] ModeSubs =
         {
@@ -978,8 +978,23 @@ namespace Toolbox
             return d;
         }
 
-        /// <summary>结果区右键：不弹菜单，直接复制（与公差页同一套）。坐标是屏幕坐标。</summary>
-        public bool HandleRightClickAt(Point screenPt)
+        /// <summary>
+        /// 结果区右键：不弹菜单，直接复制（与公差页同一套）。坐标是屏幕坐标。
+        /// v1.6.3 修（用户：先右键复制 1 区域后，再右键 2 区域要点两次才复制）：
+        /// 命中区原来是「金额大写 / 逐位小卡」两块矩形，输入行走不到，而且只吞 RBUTTONUP ——
+        /// 输入框先收到 RBUTTONDOWN 就进入自己的捕获态，第一次右键被吃掉、第二次才生效。
+        /// 现在命中区放大成整张大写卡（含输入行），并在 RBUTTONDOWN 就处理，控件根本收不到这次右键。
+        /// </summary>
+        public bool HitCopyZone(Point screenPt)
+        {
+            if (!Visible) return false;
+            if (_disp != null && _disp.Visible && ScreenRect(_disp).Contains(screenPt)) return true;
+            if (_mode == 4 && _upCard != null && _upCard.Visible && ScreenRect(_upCard).Contains(screenPt)) return true;
+            return false;
+        }
+
+        /// <summary>命中复制区就复制当前结果；返回是否命中。</summary>
+        public bool CopyAt(Point screenPt)
         {
             if (!Visible) return false;
             if (_disp != null && _disp.Visible && ScreenRect(_disp).Contains(screenPt))
@@ -987,11 +1002,9 @@ namespace Toolbox
                 Theme.CopyText(_disp.Value, this);
                 return true;
             }
-            bool inUpper = (_upMoney != null && _upMoney.Visible && ScreenRect(_upMoney).Contains(screenPt)) ||
-                           (_upSub != null && _upSub.Visible && ScreenRect(_upSub).Contains(screenPt));
-            if (inUpper)
+            if (_mode == 4 && _upCard != null && _upCard.Visible && ScreenRect(_upCard).Contains(screenPt))
             {
-                Theme.CopyText(_upMoney.Text, this);
+                CopyUpper();
                 return true;
             }
             return false;
