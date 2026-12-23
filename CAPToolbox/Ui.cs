@@ -606,6 +606,7 @@ namespace Toolbox
             try
             {
                 if (c is RoundPanel rp) rp.RefreshRadius();
+                else if (c is LabelChip lc) lc.RefreshRadius();
                 else if (c is RoundFrame rf) rf.RefreshRadius();
                 else if (c is RoundButton rb) rb.RefreshRadius();
                 else if (c is RoundCheckBox rc) rc.RefreshRadius();
@@ -989,6 +990,71 @@ namespace Toolbox
         {
             using (var b = new SolidBrush(BackColor)) e.Graphics.FillRectangle(b, ClientRectangle);
             TextInk.DrawCentered(e.Graphics, Text, Font, ClientRectangle, ForeColor, Align, LeftPad);
+        }
+    }
+
+    /// <summary>
+    /// v1.6.3（用户：有些直角写死了，不随主题变化）：文字标签框。
+    /// 原来写法是「RoundPanel + 里面塞一个 Dock=Fill 的 InkLabel」——子控件按矩形铺自己的底色，
+    /// 会把外层的圆角弧面和 1px 描边一起盖掉，看着永远是直角（不管主题是圆角还是直角）。
+    /// 这里收成单控件自绘：圆角矩形 + 1px 描边 + 墨迹居中文字，半径实时读 Theme.RadiusPanel，
+    /// 设置页切「直角 / 圆角」立刻跟着变；框里不再有子控件，圆角不可能被盖住。
+    /// </summary>
+    public class LabelChip : Control
+    {
+        internal TextInk.Align Align = TextInk.Align.Center;
+        public int LeftPad;
+        public Color FillColor = Theme.CardBg;
+        public Color BorderColor = Theme.CardLine;
+        public int Radius = -1;                                   // -1 = 跟随主题（面板档）
+        public int EffectiveRadius => Radius < 0 ? Theme.RadiusPanel : Radius;
+
+        public LabelChip()
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
+                     ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            BackColor = Theme.CardBg;
+            ForeColor = Theme.Ink;
+            Font = Theme.F(10.5f);
+            TabStop = false;
+        }
+
+        public override string Text { get { return base.Text; } set { base.Text = value; Invalidate(); } }
+
+        /// <summary>设置页切换直角/圆角后调用：半径在 OnPaint 实时读取，仅需重绘。</summary>
+        public void RefreshRadius() { Invalidate(); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+            using (var b0 = new SolidBrush(Parent != null && Parent.BackColor != Color.Transparent ? Parent.BackColor : FillColor))
+                g.FillRectangle(b0, ClientRectangle);
+
+            var rect = new RectangleF(0.5f, 0.5f, Math.Max(0, Width - 1), Math.Max(0, Height - 1));
+            int r = EffectiveRadius;
+            if (r <= 0)
+            {
+                using (var b = new SolidBrush(FillColor))
+                using (var p = new Pen(BorderColor, 1f))
+                {
+                    g.FillRectangle(b, rect);
+                    g.DrawRectangle(p, rect.X, rect.Y, rect.Width, rect.Height);
+                }
+            }
+            else
+            {
+                using (var path = Glyph.RoundedRect(rect, r))
+                using (var b = new SolidBrush(FillColor))
+                using (var p = new Pen(BorderColor, 1f))
+                {
+                    g.FillPath(b, path);
+                    g.DrawPath(p, path);
+                }
+            }
+
+            TextInk.DrawCentered(g, Text, Font, ClientRectangle, ForeColor, Align, LeftPad);
         }
     }
 

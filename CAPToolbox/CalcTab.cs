@@ -854,17 +854,12 @@ namespace Toolbox
 
             var body = new Panel { Dock = DockStyle.Fill, BackColor = Theme.CardBg, Margin = new Padding(0) };
 
-            var chip = new RoundPanel
+            // v1.6.3 修（用户：有些直角写死了，不随主题变化）：标签框改成单控件自绘，
+            // 圆角 + 描边由它自己在 OnPaint 里画，框内不再有「铺底色的子控件」把圆角盖成直角。
+            var chip = new LabelChip
             {
-                Radius = Theme.RadiusPanel, FillColor = Theme.CardBg, BorderColor = Theme.CardLine,
-                Padding = new Padding(2)
+                Text = "阿拉伯数字", Font = Theme.F(10.5f), ForeColor = Theme.Ink
             };
-            var chipText = new InkLabel
-            {
-                Text = "阿拉伯数字", Dock = DockStyle.Fill, BackColor = Theme.CardBg,
-                Font = Theme.F(10.5f), ForeColor = Theme.Ink, Align = TextInk.Align.Center
-            };
-            chip.Controls.Add(chipText);
 
             _upEdit = new PlainBox
             {
@@ -1121,19 +1116,14 @@ namespace Toolbox
             };
             // v1.6.3 修（用户：加边框 / 格子高度要一致 / 竖直边框对齐）：
             // 标题做成和「清空」同高（36）的小标签框，左缘与下方列表卡左缘共用 host 的左内缩 → 一条竖线到底。
-            var chip = new RoundPanel
+            // 文字走 LabelChip 自绘（墨迹居中，粗体也不会比右侧「清空」低 1px；
+            // 框内没有子控件，圆角不会被铺底色盖成直角）
+            var chip = new LabelChip
             {
-                Dock = DockStyle.Left, Width = 94, Radius = Theme.RadiusPanel,
-                FillColor = Theme.CardBg, BorderColor = Theme.CardLine,
-                Margin = new Padding(0), Padding = new Padding(2)
+                Text = "历史记录", Dock = DockStyle.Left, Width = 94,
+                Font = Theme.F(10.5f, FontStyle.Bold), ForeColor = Theme.Ink,
+                Margin = new Padding(0)
             };
-            // 用 InkLabel 而不是 Label：Label 按行盒居中，粗体会比右侧「清空」低 1px
-            var title = new InkLabel
-            {
-                Text = "历史记录", Dock = DockStyle.Fill, BackColor = Theme.CardBg,
-                Font = Theme.F(10.5f, FontStyle.Bold), ForeColor = Theme.Ink, Align = TextInk.Align.Center
-            };
-            chip.Controls.Add(title);
 
             var clr = new RoundButton
             {
