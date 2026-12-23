@@ -384,20 +384,28 @@ namespace Toolbox
         private static Color HoverSample(Control c)
         {
             if (c == null || !c.IsHandleCreated) return Color.Empty;
-            // 取左侧内边距处（避开居中文字），坐标用客户区 (8, h/2)
-            int cx = 8, cy = Math.Max(1, c.Height / 2);
-            var sp = c.PointToScreen(new Point(cx, cy));
+            // CI 的桌面是隐藏会话，CopyFromScreen 取不到窗口像素；改为把控件悬停态直接渲染到位图上取色，
+            // 走的是同一条 OnPaint 路径，测的就是「悬停时到底填哪个 token」。
             try
             {
-                SetCursorPos(sp.X, sp.Y);
-                // 只靠 SetCursorPos 在 CI 上不一定产生 WM_MOUSEMOVE（相对移动被指针加速吞掉），
-                // 直接往控件句柄发一条 WM_MOUSEMOVE，WinForms 才会走到 OnMouseEnter 触发悬停重绘。
-                SendMessage(c.Handle, WM_MOUSEMOVE, IntPtr.Zero, (IntPtr)((cy << 16) | (cx & 0xFFFF)));
-                PumpMs(260);
-                using (var bmp = new Bitmap(1, 1))
+                var rb = c as RoundButton;
+                var tb = c as TabButton;
+                try
                 {
-                    using (var g = Graphics.FromImage(bmp)) g.CopyFromScreen(sp.X, sp.Y, 0, 0, new Size(1, 1));
-                    return bmp.GetPixel(0, 0);
+                    if (rb != null) rb.DebugHover(true);
+                    if (tb != null) tb.DebugHover(true);
+                    System.Windows.Forms.Application.DoEvents();
+                    using (var bmp = new Bitmap(Math.Max(1, c.Width), Math.Max(1, c.Height)))
+                    {
+                        c.DrawToBitmap(bmp, new Rectangle(0, 0, c.Width, c.Height));
+                        return bmp.GetPixel(8, Math.Max(1, c.Height / 2));
+                    }
+                }
+                finally
+                {
+                    if (rb != null) rb.DebugHover(false);
+                    if (tb != null) tb.DebugHover(false);
+                    System.Windows.Forms.Application.DoEvents();
                 }
             }
             catch { return Color.Empty; }
@@ -916,6 +924,9 @@ namespace Toolbox
                 PreferredWidth = sz.Width + 32;
             }
         }
+
+        /// <summary>CI 取证：直接置悬停态（不依赖真实鼠标）。</summary>
+        public void DebugHover(bool on) { _hover = on; Invalidate(); }
 
         protected override void OnPaint(PaintEventArgs e)
         {

@@ -1802,6 +1802,18 @@ jobs:
           $bmp2.Dispose()
           Write-Host "大写页两个格子框像素断言通过（含上下留白等齐）"
 
+      - name: 悬停色 token 单源检查（交互控件只许用 HoverFill，禁止再引中性 HoverTint）
+        shell: pwsh
+        run: |
+          $bad = Select-String -Path "CAPToolbox/*.cs" -Pattern "Theme\.HoverTint" | Where-Object { $_.Filename -ne "Ui.cs" }
+          if ($bad) {
+            $bad | ForEach-Object { Write-Host ("{0}:{1}  {2}" -f $_.Filename, $_.LineNumber, $_.Line.Trim()) }
+            throw "仍有控件在用中性 HoverTint：悬停色必须全站走 Theme.HoverFill"
+          }
+          $kind = (Select-String -Path "CAPToolbox/Ui.cs" -Pattern "public static Color HoverFill => TealLight;").Count
+          if ($kind -ne 1) { throw "Theme.HoverFill 定义被改动或缺失" }
+          Write-Host "悬停色单源检查通过：HoverFill = TealLight（主色派生），控件无不一致用法"
+
       - name: 上传启动截图
         if: always()
         uses: actions/upload-artifact@v4

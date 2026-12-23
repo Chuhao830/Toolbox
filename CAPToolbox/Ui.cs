@@ -848,6 +848,8 @@ namespace Toolbox
             Cursor = Cursors.Hand;
         }
         public void RefreshRadius() { Invalidate(); }
+        /// <summary>CI 取证：直接置悬停态（不依赖真实鼠标），用于把「悬停底色」渲染到位图上取色。</summary>
+        public void DebugHover(bool on) { _hover = on; Invalidate(); }
         protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); _hover = true; Invalidate(); }
         protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); _hover = false; _pressed = false; Invalidate(); }
         protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); _pressed = true; Invalidate(); }
