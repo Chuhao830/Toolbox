@@ -1755,7 +1755,36 @@ jobs:
           }
           Write-Host ("大写页描边横线行：{0}" -f (($groups | ForEach-Object { $_ }) -join ","))
           if ($groups.Count -lt 4) { throw ("大写页格子框像素断言失败：只找到 {0} 条描边横线，应为 4 条（两个格子各上下一条）" -f $groups.Count) }
-          Write-Host "大写页两个格子框像素断言通过"
+
+          # 每个格子里「上留白 = 下留白」（用户：上下留白不一样）：量格子内第一/最后一行字身，
+          # 上留白与下留白差超过 2px 就让构建失败；左右裁掉 30px 避开右侧历史栏。
+          $bmp2 = [System.Drawing.Bitmap]::FromFile((Resolve-Path $f).Path)
+          $pairs = @(@($groups[1], $groups[2], "上格(金额大写)"), @($groups[3], $groups[4], "下格(逐位+原文)"))
+          foreach ($pr in $pairs) {
+            $top = [int]$pr[0]; $bot = [int]$pr[1]; $nm = $pr[2]
+            if ($bot - $top -lt 40) { throw ("{0} 高度异常：{1}..{2}" -f $nm, $top, $bot) }
+            $l = 99999; $r = -1
+            for ($x = 100; $x -lt $bmp2.Width - 100; $x++) {
+              $c = $bmp2.GetPixel($x, [int](($top + $bot) / 2))
+              if ([Math]::Abs($c.R - 221) -le 12 -and [Math]::Abs($c.G - 227) -le 12 -and [Math]::Abs($c.B - 229) -le 12) { if ($x -lt $l) { $l = $x }; if ($x -gt $r) { $r = $x } }
+            }
+            if ($r -lt 0) { throw ("{0} 找不到左右描边" -f $nm) }
+            $first = -1; $last = -1
+            for ($y = $top + 2; $y -lt $bot - 1; $y++) {
+              $has = $false
+              for ($x = $l + 30; $x -lt $r - 30; $x++) {
+                $c = $bmp2.GetPixel($x, $y)
+                if (($c.R + $c.G + $c.B) -lt 700) { $has = $true; break }
+              }
+              if ($has) { if ($first -lt 0) { $first = $y }; $last = $y }
+            }
+            if ($first -lt 0) { throw ("{0} 里量不到字身" -f $nm) }
+            $gapTop = $first - $top; $gapBot = $bot - $last
+            Write-Host ("{0}: 上留白 {1}px / 下留白 {2}px" -f $nm, $gapTop, $gapBot)
+            if ([Math]::Abs($gapTop - $gapBot) -gt 2) { throw ("{0} 上下留白不齐：{1} vs {2}" -f $nm, $gapTop, $gapBot) }
+          }
+          $bmp2.Dispose()
+          Write-Host "大写页两个格子框像素断言通过（含上下留白等齐）"
 
       - name: 上传启动截图
         if: always()

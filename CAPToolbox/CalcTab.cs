@@ -958,12 +958,14 @@ namespace Toolbox
                 // 两个格子：金额大写一个、逐位大写 + 原文一个；格子内左右各留 14 的内缩
                 const int Inset = 14;
                 int boxATop = RowH + 16;
-                const int boxAH = 96;
+                // 上格高度按「上留白 = 下留白」反推：金钱大写字身底约在格内 +68，上下各留 14
+                const int boxAH = 82;
                 boxA.SetBounds(0, boxATop, w, boxAH);
                 cap.SetBounds(Inset, 10, Math.Max(40, w - Inset * 2), 18);
                 _upMoney.SetBounds(Inset, 28, Math.Max(40, w - Inset * 2), 54);
                 int subTop = boxATop + boxAH + 12;
-                int subH = Math.Min(88, Math.Max(64, h - subTop));
+                // 下格同理：逐位字身顶 +18、原文底 +66，上下留白对齐为 18
+                int subH = Math.Min(84, Math.Max(64, h - subTop));
                 sub.SetBounds(0, subTop, w, subH);
                 _upDigits.SetBounds(Inset, 9, Math.Max(40, w - Inset * 2), 30);
                 _upRaw.SetBounds(Inset, 40, Math.Max(40, w - Inset * 2), Math.Max(20, subH - 48));
