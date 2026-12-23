@@ -92,6 +92,9 @@ namespace Toolbox
                 FillColor = Theme.CardBg, BorderColor = Theme.CardLine, Radius = -1,
                 Padding = new Padding(14, 12, 4, 12)   // v1.6.2：右内边距 14→4，历史栏细条贴边
             };
+            // 关键：卡片高度交给 Anchor（Top|Bottom）由框架跟随父容器拉伸，
+            // 不能只靠手动 PlaceCard —— 窗口收缩时手工 Bounds 会留在旧高度，键盘末行被窗口切掉。
+            _card.Anchor = AnchorStyles.Top | AnchorStyles.Bottom;
             _body.Controls.Add(_card);
             // v1.6.3 修（用户：小窗口下键盘末行被窗口底边切掉）：
             // 只挂 Layout 时，窗口缩小时 _body 已变更而卡片高度还停在旧值 —— 卡片比页面高，

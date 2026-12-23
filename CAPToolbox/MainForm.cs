@@ -621,11 +621,20 @@ namespace Toolbox
             foreach (Control c in parent.Controls)
             {
                 if (!c.Visible) continue;
-                var r = pageRoot.RectangleToClient(c.RectangleToScreen(c.ClientRectangle));
+                var r = RelRect(c, pageRoot);
                 if (r.Width > 60 && r.Height > 24)
                     sb.AppendLine("  TREE" + new string(' ', depth * 2) + " " + c.GetType().Name + " " + r);
                 DumpTree(c, sb, pageRoot, depth + 1);
             }
+        }
+
+        /// <summary>控件相对页面左上角的矩形（不依赖屏幕坐标，隐藏窗口下也准）。</summary>
+        private static Rectangle RelRect(Control c, Control stopAt)
+        {
+            int x = 0, y = 0;
+            var p = c;
+            while (p != null && p != stopAt) { x += p.Left; y += p.Top; p = p.Parent; }
+            return new Rectangle(x, y, c.Width, c.Height);
         }
 
         /// <summary>把页面里所有提示条的绝对矩形换成页面坐标写出来（小窗口取证用）。</summary>
