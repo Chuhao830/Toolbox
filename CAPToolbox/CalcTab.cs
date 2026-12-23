@@ -882,10 +882,14 @@ namespace Toolbox
         // ===================== 历史记录 =====================
         private Panel BuildHistoryPanel()
         {
+            // v1.6.3 修（用户：要对齐）：历史栏里「标题 / 清空 / 列表卡片」共用同一个左右内缩，
+            // 之前标题贴左、列表卡片又各自带 10/2 的 margin，导致列表卡片左边缘比标题缩进一大截、
+            // 右边缘又和「清空」差 2px，上下也不等。现在统一用 HistPad。
+            const int HistPad = 12;
             var host = new Panel
             {
                 Dock = DockStyle.Fill, BackColor = Theme.CardBg, Visible = false,
-                Padding = new Padding(14, 4, 0, 0), Margin = new Padding(0)
+                Padding = new Padding(0, 4, 0, 2), Margin = new Padding(0)
             };
             var divider = new Panel { Dock = DockStyle.Left, Width = 1, BackColor = Theme.CardLine, Margin = new Padding(0) };
 
@@ -909,13 +913,17 @@ namespace Toolbox
             var box = new RoundPanel
             {
                 FillColor = Theme.ResultBg, BorderColor = Theme.ResultLine, Radius = -1,
-                Dock = DockStyle.Fill, Margin = new Padding(10, 6, 2, 2), Padding = new Padding(2, 6, 2, 2)
+                Dock = DockStyle.Fill, Margin = new Padding(HistPad, 8, HistPad, 0), Padding = new Padding(2, 6, 2, 2)
             };
             box.Controls.Add(_histList);
             box.Controls.Add(_histEmpty);
             box.Controls.SetChildIndex(_histEmpty, 0);   // 空态提示压在列表之上，否则永远看不见
 
-            var head = new Panel { Dock = DockStyle.Top, Height = 36, BackColor = Theme.CardBg };
+            var head = new Panel
+            {
+                Dock = DockStyle.Top, Height = 36, BackColor = Theme.CardBg,
+                Padding = new Padding(HistPad, 0, HistPad, 0), Margin = new Padding(0)
+            };
             var title = new Label
             {
                 Text = "历史记录", Dock = DockStyle.Left, AutoSize = false, Width = 110,

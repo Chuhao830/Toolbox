@@ -1396,6 +1396,21 @@ jobs:
                 [void](Shot-Tab $winT $limDev "u_17_legend_round")
                 $winT = Get-Win4
                 [void](Shot-Tab $winT $tabBolt "u_26_bolt_round_full")
+                # v1.6.3 补：计算器「历史记录」栏对齐截图（标题 / 清空 / 列表卡片共用同一内缩）
+                try {
+                  $winT = Get-Win4
+                  [void](Shot-Tab $winT $tabCalc "u_69a_calc")
+                  Start-Sleep -Milliseconds 600
+                  $winT = Get-Win4
+                  $histName = U 0x5386,0x53F2   # 历史
+                  $elHist = Find-ByName $winT $histName
+                  if ($elHist -ne $null) {
+                    [void](Click-At $elHist)
+                    Start-Sleep -Milliseconds 1000
+                    Save-Shot2 $p4 "u_70_calc_hist"
+                    Write-Host "u: calc history alignment shot saved"
+                  } else { Write-Host "u: history button not found in UIA" }
+                } catch { Write-Host ("u: calc hist shot failed (non-blocking): " + $_) }
                 Write-Host "u: v1.5.17 settings/legend shots done"
               } else { Write-Host "u: radius cards not found in UIA" }
             } catch { Write-Host "u: v1.5.17 settings/legend shots failed (non-blocking): $_" }
