@@ -834,7 +834,7 @@ namespace Toolbox
         internal static void DrawEqualFrame(Graphics g, Color color, RectangleF dev, float devRadius, float px)
         {
             int w = Math.Max(1, (int)MathF.Round(px));
-            float gap = 0f;                                    // v1.6.3：框线紧贴格子边，不再留白缝
+            float gap = 1f;                                    // v1.6.3：紧贴格子线（格子线本身占 1px），既不重合也不留白缝
             int L = (int)MathF.Round(dev.Left), T = (int)MathF.Round(dev.Top);
             int R = (int)MathF.Round(dev.Right), B = (int)MathF.Round(dev.Bottom);
             if (R - L - (gap + w) * 2 < 8 || B - T - (gap + w) * 2 < 8) return;
