@@ -839,7 +839,9 @@ namespace Toolbox
             int R = (int)MathF.Round(dev.Right), B = (int)MathF.Round(dev.Bottom);
             if (R - L - (gap + w) * 2 < 8 || B - T - (gap + w) * 2 < 8) return;
             // GDI+ 的填充把给定坐标当像素中心，整像素边界会各沾 50%，所以整体 -0.5 让带宽正好铺满整像素。
-            var outer = new RectangleF(L + gap - 0.5f, T + gap - 0.5f, R - L - gap * 2, B - T - gap * 2);
+            // 宽高按「首末像素都算进去」取：内侧可用像素 = R-L-1，环占满除两侧 gap 之外的全部，
+            // 这样左右（上下）两条框线都紧贴格子线，不会出现一侧贴住、另一侧差 1px。
+            var outer = new RectangleF(L + gap - 0.5f, T + gap - 0.5f, R - L - gap * 2 + 1, B - T - gap * 2 + 1);
             var inner = new RectangleF(outer.X + w, outer.Y + w, outer.Width - w * 2, outer.Height - w * 2);
             float radOut = devRadius <= 0.01f ? 0f : Math.Max(0f, devRadius - gap);
             float radIn = devRadius <= 0.01f ? 0f : Math.Max(0f, radOut - w);
