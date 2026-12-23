@@ -502,7 +502,9 @@ namespace Toolbox
             g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
 
             // 行块统一左右各内缩 4px（与卡片 6px 圆角、10px 内边距呼应，左右对称、四角一致）
-            var rr = new RectangleF(bounds.X + 4, bounds.Y + 2, bounds.Width - 8, bounds.Height - 4);
+            // v1.6.3：行内上下留白必须等齐（用户：选中框没有在淡灰色中间、上下间隙不一样）。
+            // 行高 45、底边那条 1px 发丝线算在行内，所以块高取 RowH-5：上留 2px、下留 2px 到发丝线，左右同为 4px。
+            var rr = new RectangleF(bounds.X + 4, bounds.Y + 2, bounds.Width - 8, bounds.Height - 5);
             int radius = Theme.RadiusControl;
             if (sel)
             {
@@ -515,8 +517,17 @@ namespace Toolbox
                 using (var path = Glyph.RoundedRect(rr, radius))
                 using (var bg = new SolidBrush(hover ? Theme.HoverFill : Theme.CardBg))
                     g.FillPath(bg, path);
+            }
+            // 发丝线每一行都画（含选中/悬停行）——网格连续，块才能被判成「居中在两条线之间」
+            if (index < _view.Count - 1)
+            {
+                // 线必须落成整 1px：关掉抗锯齿/半像素偏移，否则会糊成 2px 把下留白吃掉 1px
+                var sm = g.SmoothingMode; var po = g.PixelOffsetMode;
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.None;
+                g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.None;
                 using (var pen = new Pen(Theme.CellLine, 1))   // 浅灰分隔线（两端内缩，不顶到圆角）
                     g.DrawLine(pen, bounds.X + 14, bounds.Bottom - 1, bounds.Right - 14, bounds.Bottom - 1);
+                g.SmoothingMode = sm; g.PixelOffsetMode = po;
             }
             Color fg = sel ? Color.White : Theme.DeepInk;
             var icon = sel ? _boltWhite : _boltGray;
@@ -526,6 +537,59 @@ namespace Toolbox
             {
                 TextInk.DrawCentered(g, sp.Designation, f,
                     new Rectangle(bounds.X + 47, bounds.Y, Math.Max(10, bounds.Width - 62), bounds.Height), fg, TextInk.Align.Left);
+            }
+        }
+
+        /// <summary>
+        /// v1.6.3：规格列表行块几何自检（CI 专用）。把列表控件渲染到位图，量「选中行实底块」
+        /// 到上一条发丝线、到下一条发丝线的留白是否等齐，并确认每一行都有发丝线。
+        /// 输出形如：spec.gap=2/2 box=40 rows=4 hair=OK gap=OK
+        /// </summary>
+        public string SpecRowSelfTest()
+        {
+            if (specList == null || !specList.IsHandleCreated) return "spec.nolist";
+            int sel = specList.SelectedIndex;
+            if (sel < 1) sel = 1;                      // 取中间行，上下都有发丝线可比
+            if (specList.Count < 3) return "spec.toofew";
+            try
+            {
+                if (sel >= specList.Count - 1) sel = specList.Count - 2;
+                specList.SelectedIndex = sel;
+                Application.DoEvents();
+            }
+            catch { }
+
+            using (var bmp = new Bitmap(Math.Max(1, specList.Width), Math.Max(1, specList.Height)))
+            {
+                specList.DrawToBitmap(bmp, new Rectangle(0, 0, bmp.Width, bmp.Height));
+                int x = Math.Max(20, bmp.Width - 40);   // 块内、避开文字与右侧滚动条车道；又在发丝线左右内缩范围之内
+                int teal = Theme.Teal.ToArgb();
+                Color cl = Theme.CellLine;
+                int top = -1, bot = -1;
+                int lineEndAbove = -1, lineStartBelow = -1, hairs = 0;
+                bool inLine = false;
+                for (int y = 0; y < bmp.Height; y++)
+                {
+                    Color c = bmp.GetPixel(x, y);
+                    if (c.ToArgb() == teal) { if (top < 0) top = y; bot = y; }
+                    bool isLine = Math.Abs(c.R - cl.R) <= 8 && Math.Abs(c.G - cl.G) <= 8 && Math.Abs(c.B - cl.B) <= 8;
+                    if (isLine)
+                    {
+                        if (!inLine) { hairs++; if (top >= 0 && bot >= 0 && y > bot && lineStartBelow < 0) lineStartBelow = y; }
+                        inLine = true;
+                        if (top < 0) lineEndAbove = y;
+                    }
+                    else inLine = false;
+                }
+                if (top < 0) return "spec.nofill";
+                if (lineEndAbove < 0 || lineStartBelow < 0) return "spec.nohair";
+                int gapTop = top - lineEndAbove - 1;
+                int gapBot = lineStartBelow - bot - 1;
+                int box = bot - top + 1;
+                bool gapOk = gapTop == gapBot && gapTop >= 1 && gapTop <= 3;
+                bool hairOk = hairs >= 3;
+                return "spec.gap=" + gapTop + "/" + gapBot + " box=" + box + " rows=" + hairs +
+                       " hair=" + (hairOk ? "OK" : "NG") + " gap=" + (gapOk ? "OK" : "NG");
             }
         }
 

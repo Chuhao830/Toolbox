@@ -340,6 +340,15 @@ namespace Toolbox
                 // v1.6.3：悬停色一致性自检（顶部导航 vs 计算器模式条，真鼠标移过去取屏幕像素）
                 try { txt += "\r\n" + HoverSelfTest(); }
                 catch (Exception ex) { txt += "\r\nEX hover " + ex.Message; }
+                // v1.6.3：螺纹页规格列表行块几何自检（选中块上下留白是否等齐、每行是否都有发丝线）
+                try
+                {
+                    SelectTab(1);
+                    var th = _pages != null && _pages.Length > 1 ? _pages[1] as ThreadTab : null;
+                    txt += "\r\n" + (th == null ? "spec.notab" : th.SpecRowSelfTest());
+                    SelectTab(0);
+                }
+                catch (Exception ex) { txt += "\r\nEX spec " + ex.Message; }
                 try { System.IO.File.WriteAllText(outPath, txt); } catch { }
                 try { Application.Exit(); } catch { }
             };

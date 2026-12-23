@@ -1738,6 +1738,11 @@ jobs:
           }
           if ($txt -notmatch "clear\.empty=OK") { Write-Host "清空态自检：NG（金额大写/逐位大写没清空或还在画横杠）"; $script:ok = $false }
           else { Write-Host "清空态自检：OK（金额大写、逐位大写均留空）" }
+          # v1.6.3（用户：选中框没有在淡灰色中间、上下间隙不一样）：行块上下留白必须等齐
+          if ($txt -match "spec\.gap=([^ ]+) box=(\d+) rows=(\d+) hair=(\w+) gap=(\w+)") {
+            Write-Host ("规格列表行块：gap={0} box={1} 发丝线行数={2} hair={3} gap={4}" -f $matches[1], $matches[2], $matches[3], $matches[4], $matches[5])
+            if ($matches[5] -ne "OK" -or $matches[4] -ne "OK") { $script:ok = $false }
+          } else { Write-Host "规格列表行块：未输出（自检没跑到）"; $script:ok = $false }
           if (-not $script:ok) { throw "计算器右键复制自检失败（大写页五个落点/清空态未全过）" }
           Write-Host "结果卡右键复制自检通过"
 
