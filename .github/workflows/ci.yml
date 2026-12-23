@@ -1730,7 +1730,7 @@ jobs:
               }
               $ratio = [Math]::Round(100.0 * $nonBg / [Math]::Max(1, ($b.Width / 7) * ($b.Height / 7)), 1)
               Write-Host ("{0}x{1} page_{2}: {3}x{4} 非底色占比 {5}%" -f $w, $h, $i, $b.Width, $b.Height, $ratio)
-              if ($b.Width -lt ($w - 40) -or $b.Height -lt ($h - 80)) { Write-Host "  尺寸异常（窗口没按 $w`x$h 起来）"; $ok = $false }
+              if ($b.Width -lt ($w - 40) -or $b.Width -gt ($w + 12) -or $b.Height -lt ($h - 70) -or $b.Height -gt ($h + 12)) { Write-Host "  尺寸异常（窗口没按 $w`x$h 起来）"; $ok = $false }
               if ($ratio -lt 3) { Write-Host "  页面几乎全空，布局可能塌了"; $ok = $false }
               $b.Dispose()
             }

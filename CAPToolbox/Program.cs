@@ -89,10 +89,10 @@ namespace Toolbox
                 {
                     if (a == null) continue;
                     if (a.StartsWith("--shot-w=", StringComparison.OrdinalIgnoreCase) &&
-                        int.TryParse(a.Substring("--shot-w=".Length), out int w) && w >= 1120 && w <= 2560)
+                        int.TryParse(a.Substring("--shot-w=".Length), out int w) && w >= 880 && w <= 2560)
                         shotW = w;
                     else if (a.StartsWith("--shot-h=", StringComparison.OrdinalIgnoreCase) &&
-                        int.TryParse(a.Substring("--shot-h=".Length), out int h) && h >= 700 && h <= 2400)
+                        int.TryParse(a.Substring("--shot-h=".Length), out int h) && h >= 560 && h <= 2400)
                         shotH = h;
                     else if (a.Equals("--shot-tip", StringComparison.OrdinalIgnoreCase))
                         shotTip = true;
