@@ -342,13 +342,18 @@ namespace Toolbox
             {
                 const int WM_RBUTTONUP = 0x0205;
                 if (m.Msg != WM_RBUTTONUP) return false;
-                var tab = _form.CurrentTolerance;
-                if (tab == null) return false;
                 Point pt;
                 try { pt = Cursor.Position; } catch { return false; }
-                ToleranceTab.RClickLog("[filter] RBUTTONUP at " + pt.X + "," + pt.Y +
-                    "  limit=" + tab.LimitCardScreenRect() + "  fit=" + tab.FitCardScreenRect());
-                return tab.HandleRightClickAt(pt);
+                var tab = _form.CurrentTolerance;
+                if (tab != null)
+                {
+                    ToleranceTab.RClickLog("[filter] RBUTTONUP at " + pt.X + "," + pt.Y +
+                        "  limit=" + tab.LimitCardScreenRect() + "  fit=" + tab.FitCardScreenRect());
+                    if (tab.HandleRightClickAt(pt)) return true;
+                }
+                // v1.6.3：计算器结果区（显示区 / 大写结果）右键同样直接复制，不弹菜单
+                var calc = _form.CurrentCalc;
+                return calc != null && calc.HandleRightClickAt(pt);
             }
         }
 
@@ -364,6 +369,16 @@ namespace Toolbox
                 if (r != null) return r;
             }
             return null;
+        }
+
+        /// <summary>当前显示的计算器页（结果区右键消息过滤器用），非计算器页返回 null。</summary>
+        internal CalcTab CurrentCalc
+        {
+            get
+            {
+                var t = _pages != null && _pages.Length > 6 ? _pages[6] as CalcTab : null;
+                return t != null && t.Visible ? t : null;
+            }
         }
 
         /// <summary>当前显示的公差页（结果卡右键消息过滤器用），非公差页返回 null。</summary>
