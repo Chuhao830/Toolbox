@@ -577,12 +577,38 @@ namespace Toolbox
                                  System.Drawing.Imaging.ImageFormat.Png);
                     }
                 }
+                // 顺带把每页的「越界控件」写出来（CI 里用来定位到底哪块在小窗口下压出边界）
+                for (int i = 0; i < _pages.Length; i++)
+                {
+                    var page = _pages[i];
+                    if (page == null) continue;
+                    var sb = new System.Text.StringBuilder();
+                    sb.AppendLine("page=" + i + " size=" + page.Width + "x" + page.Height +
+                                  " client=" + page.ClientSize.Width + "x" + page.ClientSize.Height);
+                    DumpOverflow(page, sb, 0);
+                    System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "page_" + i + ".txt"), sb.ToString());
+                }
                 SelectTab(0);
                 PumpMs(200);
             }
             catch (Exception ex)
             {
                 try { System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "pages_err.txt"), ex.ToString()); } catch { }
+            }
+        }
+
+        /// <summary>列出越出父容器可视区的子控件（小窗口布局取证用）。</summary>
+        private static void DumpOverflow(Control parent, System.Text.StringBuilder sb, int depth)
+        {
+            var pc = parent.ClientSize;
+            foreach (Control c in parent.Controls)
+            {
+                if (!c.Visible) continue;
+                if (c.Right > pc.Width + 1 || c.Bottom > pc.Height + 1)
+                    sb.AppendLine("  " + new string(' ', depth * 2) + c.GetType().Name +
+                                  " [" + (c.Text ?? "") + "] bounds=" + c.Bounds +
+                                  " parent=" + parent.GetType().Name + " " + pc);
+                DumpOverflow(c, sb, depth + 1);
             }
         }
 
