@@ -93,7 +93,11 @@ namespace Toolbox
                 Padding = new Padding(14, 12, 4, 12)   // v1.6.2：右内边距 14→4，历史栏细条贴边
             };
             _body.Controls.Add(_card);
+            // v1.6.3 修（用户：小窗口下键盘末行被窗口底边切掉）：
+            // 只挂 Layout 时，窗口缩小时 _body 已变更而卡片高度还停在旧值 —— 卡片比页面高，
+            // 键盘末行就顶到窗口外。Resize 一并挂上，并把卡片高度夹在可视区内。
             _body.Layout += (s3, e3) => PlaceCard();
+            _body.Resize += (s3, e3) => PlaceCard();
 
             var root = new TableLayoutPanel
             {
@@ -163,8 +167,9 @@ namespace Toolbox
         private void PlaceCard()
         {
             if (_body == null || _card == null) return;
-            int w = Math.Min(CardW + (_histOpen ? HistWidth : 0), _body.ClientSize.Width);
-            _card.Bounds = new Rectangle((_body.ClientSize.Width - w) / 2, 0, w, _body.ClientSize.Height);
+            int w = Math.Min(CardW + (_histOpen ? HistWidth : 0), Math.Max(1, _body.ClientSize.Width));
+            int h = Math.Max(1, _body.ClientSize.Height);
+            _card.Bounds = new Rectangle((_body.ClientSize.Width - w) / 2, 0, w, h);
         }
 
         private void SelectMode(int idx)
