@@ -882,14 +882,17 @@ namespace Toolbox
             };
             var inner = new TableLayoutPanel
             {
-                Dock = DockStyle.Fill, BackColor = Theme.ResultBg, ColumnCount = 1, RowCount = 4,
+                Dock = DockStyle.Fill, BackColor = Theme.ResultBg, ColumnCount = 1, RowCount = 6,
                 Margin = new Padding(0), Padding = new Padding(0)
             };
             inner.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            // 上下各留一段弹性空白，让「金额大写」这一块落在卡片竖向中间（否则卡片底下空一大片）
+            inner.RowStyles.Add(new RowStyle(SizeType.Percent, 50f));
             inner.RowStyles.Add(new RowStyle(SizeType.Absolute, 24f));   // 小标题
             inner.RowStyles.Add(new RowStyle(SizeType.Absolute, 52f));   // 金额大写（大字）
             inner.RowStyles.Add(new RowStyle(SizeType.Absolute, 30f));   // 逐位大写
-            inner.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));   // 原文 + 说明
+            inner.RowStyles.Add(new RowStyle(SizeType.Absolute, 24f));   // 原文 + 说明
+            inner.RowStyles.Add(new RowStyle(SizeType.Percent, 50f));
 
             var cap = new Label
             {
@@ -911,10 +914,10 @@ namespace Toolbox
                 Dock = DockStyle.Fill, AutoSize = false,
                 TextAlign = ContentAlignment.TopLeft, Font = Theme.F(9.5f), ForeColor = Theme.Ink3
             };
-            inner.Controls.Add(cap, 0, 0);
-            inner.Controls.Add(_upMoney, 0, 1);
-            inner.Controls.Add(_upDigits, 0, 2);
-            inner.Controls.Add(_upRaw, 0, 3);
+            inner.Controls.Add(cap, 0, 1);
+            inner.Controls.Add(_upMoney, 0, 2);
+            inner.Controls.Add(_upDigits, 0, 3);
+            inner.Controls.Add(_upRaw, 0, 4);
             res.Controls.Add(inner);
 
             _menuResult = MakeMenu("复制大写", () => Theme.CopyText(_upMoney.Text, this));
