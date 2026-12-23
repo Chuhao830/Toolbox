@@ -335,6 +335,21 @@ internal static class Regression
         CalcHistory.Clear();
         Check("hist 清空归零", CalcHistory.Count == 0, CalcHistory.Count.ToString());
 
+        // ===== 大写：阿拉伯数字 → 中文大写（v1.6.3 新增模式）=====
+        EqS("upper 1234.56", UpperNum.Money(1234.56m), "壹仟贰佰叁拾肆元伍角陆分");
+        EqS("upper 100 整", UpperNum.Money(100m), "壹佰元整");
+        EqS("upper 0.05 零五分", UpperNum.Money(0.05m), "零元零伍分");
+        EqS("upper 0", UpperNum.Money(0m), "零元整");
+        EqS("upper 10.5 壹拾元伍角整", UpperNum.Money(10.5m), "壹拾元伍角整");
+        EqS("upper 1001 壹仟零壹", UpperNum.Money(1001m), "壹仟零壹元整");
+        EqS("upper 100000010", UpperNum.Money(100000010m), "壹亿零壹拾元整");
+        EqS("upper 10000000 壹仟万", UpperNum.Money(10000000m), "壹仟万元整");
+        EqS("upper 逐位 1234.56", UpperNum.DigitByDigit("1234.56"), "壹贰叁肆点伍陆");
+        EqS("upper 负号", UpperNum.Money(-3m), "负叁元整");
+        decimal uv;
+        Check("upper 解析千分位", UpperNum.TryParse("1,234.5", out uv) && uv == 1234.5m, uv.ToString());
+        Check("upper 空串非法", !UpperNum.TryParse("", out uv));
+
         Console.WriteLine();
         Console.WriteLine($"===== RESULT: {_pass} passed, {_fail} failed =====");
         Environment.Exit(_fail == 0 ? 0 : 1);
@@ -356,6 +371,9 @@ internal static class Regression
 
     private static void Eq(string name, double actual, double expected, double tol = 0.001)
         => Check(name, Math.Abs(actual - expected) <= tol, $"actual={actual} expected={expected}");
+
+    private static void EqS(string name, string actual, string expected)
+        => Check(name, actual == expected, $"actual={actual} expected={expected}");
 
     private static void EqI(string name, int actual, int expected)
         => Check(name, actual == expected, $"actual={actual} expected={expected}");

@@ -958,8 +958,10 @@ namespace Toolbox
             {
                 // v1.5.31（用户：这些字体和其他的不一样、发虚）：按钮文字从 GDI+ DrawString
                 // 改成 TextRenderer（GDI+ClearType 网格对齐），与标签、表格文字同一套渲染，不再发虚
-                TextRenderer.DrawText(g, Text, Font, new Rectangle(0, 0, Width, Height), fg,
-                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                // v1.6.3 修（用户：一排按钮文字忽高忽低）：VerticalCenter 是按「行盒」居中，
+                // 行盒上下留白随字号/字重变化，9pt 与 10.5pt 摆在一起就高低差 1~2px。
+                // 改成全站同一把尺——按真实字形墨迹居中（TextInk），按钮文字从此共用一条基线。
+                TextInk.DrawCentered(g, Text, Font, new Rectangle(0, 0, Width, Height), fg, TextInk.Align.Center);
             }
         }
     }

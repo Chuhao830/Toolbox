@@ -23,7 +23,7 @@ namespace Toolbox
         private Label _sub;
         private Panel _body;
         private RoundPanel _card;
-        private readonly RoundButton[] _modeBtns = new RoundButton[4];
+        private readonly RoundButton[] _modeBtns = new RoundButton[5];
         private ContextMenuStrip _menuResult, _menuMem;
 
         private TableLayoutPanel _outer;
@@ -35,13 +35,14 @@ namespace Toolbox
         private const int HistWidth = 226;
 
         private int _mode;                       // 0 标准 / 1 科学 / 2 程序员 / 3 日期
-        private static readonly string[] ModeNames = { "标准", "科学", "程序员", "日期计算" };
+        private static readonly string[] ModeNames = { "标准", "科学", "程序员", "日期计算", "大写" };
         private static readonly string[] ModeSubs =
         {
             "标准型　·　四则运算　·　支持键盘输入",
             "科学型　·　三角函数　·　对数指数　·　表达式运算",
             "程序员型　·　HEX / DEC / OCT / BIN　·　位运算",
-            "日期计算　·　两个日期之差　·　日期加减"
+            "日期计算　·　两个日期之差　·　日期加减",
+            "大写　·　阿拉伯数字 → 中文大写金额　·　逐位大写"
         };
         // v1.6.1（用户：切换模式时框起的位置大小不要变化）：四种模式共用同一卡片宽度（按最宽的日期页取 720）。
         // 键位都是百分比列，只换内容不换框，切换时卡片像素级不动。
@@ -105,12 +106,12 @@ namespace Toolbox
 
             var bar = new TableLayoutPanel
             {
-                Dock = DockStyle.Fill, BackColor = Theme.CardBg, ColumnCount = 5, RowCount = 1,
+                Dock = DockStyle.Fill, BackColor = Theme.CardBg, ColumnCount = 6, RowCount = 1,
                 Margin = new Padding(0), Padding = new Padding(0)
             };
-            for (int i = 0; i < 4; i++) bar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 23.5f));
-            bar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 74f));
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < 5; i++) bar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 19.2f));
+            bar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 78f));
+            for (int i = 0; i < 5; i++)
             {
                 int idx = i;
                 var b = new RoundButton
@@ -127,10 +128,12 @@ namespace Toolbox
             _histBtn = new RoundButton
             {
                 Text = "历史", Dock = DockStyle.Fill, StyleMode = 2, TabStop = false,
-                Margin = new Padding(4, 2, 2, 8), Font = Theme.F(9f), ForeColor = Theme.Ink
+                // v1.6.3 修（用户：文字忽高忽低 / 横向不对齐）：字号与模式键统一 10.5pt，
+                // 右边距 4 与模式键、显示区同一节奏（模式键右缘 = 显示区右缘）。
+                Margin = new Padding(4, 2, 4, 8), Font = Theme.F(10.5f), ForeColor = Theme.Ink
             };
             _histBtn.Click += (s, e) => ToggleHistory(!_histOpen);
-            bar.Controls.Add(_histBtn, 4, 0);
+            bar.Controls.Add(_histBtn, 5, 0);
 
             root.Controls.Add(bar, 0, 0);
 
@@ -168,7 +171,7 @@ namespace Toolbox
         {
             if (idx == _mode) return;
             _mode = idx;
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < 5; i++)
             {
                 _modeBtns[i].StyleMode = i == idx ? 1 : 2;
                 _modeBtns[i].Font = Theme.F(10.5f, i == idx ? FontStyle.Bold : FontStyle.Regular);
@@ -184,11 +187,11 @@ namespace Toolbox
         /// <summary>CI 取证用：直接切到第 idx 个模式（0 标准 / 1 科学 / 2 程序员 / 3 日期），不做过渡动画。</summary>
         public void DebugSetMode(int idx)
         {
-            if (idx < 0 || idx > 3) return;
+            if (idx < 0 || idx > 4) return;
             SelectMode(idx);
         }
 
-        public static string DebugModeName(int idx) { return idx >= 0 && idx < 4 ? ModeNames[idx] : "?"; }
+        public static string DebugModeName(int idx) { return idx >= 0 && idx < 5 ? ModeNames[idx] : "?"; }
 
         /// <summary>CI 取证用：开/关历史栏（截图核对历史面板宽度与列表排版）。</summary>
         public void DebugToggleHistory(bool open) { ToggleHistory(open); }
@@ -219,7 +222,8 @@ namespace Toolbox
                 case 0: BuildStandard(); break;
                 case 1: BuildSci(); break;
                 case 2: BuildProg(); break;
-                default: BuildDate(); break;
+                case 3: BuildDate(); break;
+                default: BuildUpper(); break;
             }
             RefreshDisplay();
         }
@@ -826,6 +830,120 @@ namespace Toolbox
             CalcShift();
         }
 
+        // ===================== 大写（数字 → 中文大写） =====================
+        private PlainBox _upEdit;
+        private Label _upMoney, _upDigits, _upRaw;
+
+        /// <summary>v1.6.3 新增（用户：计算器加一个输入阿拉伯数字出大写中文字）：第 5 个模式「大写」。
+        /// 排版沿用全站语言：左侧说明文字（Cap）+ PlainBox 圆角输入壳 + 右侧清空次要按钮，
+        /// 结果放在 ResultBg 结果卡里（和日期页两块结果卡同一套），点/右键即可复制。</summary>
+        private void BuildUpper()
+        {
+            var stack = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill, BackColor = Theme.CardBg,
+                ColumnCount = 1, RowCount = 2, Margin = new Padding(0), Padding = new Padding(0)
+            };
+            stack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            stack.RowStyles.Add(new RowStyle(SizeType.Absolute, 46f));
+            stack.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+
+            var row = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill, BackColor = Theme.CardBg, Height = 40,
+                FlowDirection = FlowDirection.LeftToRight, WrapContents = false, Margin = new Padding(0)
+            };
+            row.Controls.Add(Cap("阿拉伯数字"));
+            _upEdit = new PlainBox
+            {
+                Width = 320, Height = RoundFrame.FieldH - 2, Font = Theme.F(12f, FontStyle.Bold),
+                TextAlign = HorizontalAlignment.Left, BackColor = Theme.CardBg, ForeColor = Theme.Ink,
+                Name = "UpperEdit", AccessibleName = "UpperEdit"
+            };
+            var shell = RoundInputs.WrapField(_upEdit, new Rectangle(0, 0, 320 + RoundFrame.TextInset + 2, RoundFrame.FieldH));
+            shell.Margin = new Padding(0, 5, 6, 0);
+            _upEdit.Text = "1234.56";
+            _upEdit.TextChanged += (s2, e2) => RefreshUpper();
+            row.Controls.Add(shell);
+
+            var clr = new RoundButton
+            {
+                Text = "清空", Width = 70, Height = RoundFrame.FieldH, StyleMode = 2, TabStop = false,
+                Font = Theme.F(10.5f), Margin = new Padding(10, 5, 4, 0)
+            };
+            clr.Click += (s2, e2) => { _upEdit.Text = ""; _upEdit.Focus(); };
+            row.Controls.Add(clr);
+            stack.Controls.Add(row, 0, 0);
+
+            var res = new RoundPanel
+            {
+                FillColor = Theme.ResultBg, BorderColor = Theme.ResultLine, Radius = -1,
+                Dock = DockStyle.Fill, Margin = new Padding(4, 4, 4, 8), Padding = new Padding(20, 16, 20, 16)
+            };
+            var inner = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill, BackColor = Theme.ResultBg, ColumnCount = 1, RowCount = 4,
+                Margin = new Padding(0), Padding = new Padding(0)
+            };
+            inner.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            inner.RowStyles.Add(new RowStyle(SizeType.Absolute, 24f));   // 小标题
+            inner.RowStyles.Add(new RowStyle(SizeType.Absolute, 52f));   // 金额大写（大字）
+            inner.RowStyles.Add(new RowStyle(SizeType.Absolute, 30f));   // 逐位大写
+            inner.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));   // 原文 + 说明
+
+            var cap = new Label
+            {
+                Text = "金额大写", Dock = DockStyle.Fill, AutoSize = false,
+                TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(9.5f), ForeColor = Theme.Sub
+            };
+            _upMoney = new Label
+            {
+                Text = "壹仟贰佰叁拾肆元伍角陆分", Dock = DockStyle.Fill, AutoSize = false,
+                TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(19f, FontStyle.Bold), ForeColor = Theme.Ink
+            };
+            _upDigits = new Label
+            {
+                Dock = DockStyle.Fill, AutoSize = false,
+                TextAlign = ContentAlignment.MiddleLeft, Font = Theme.F(11f), ForeColor = Theme.TealDark
+            };
+            _upRaw = new Label
+            {
+                Dock = DockStyle.Fill, AutoSize = false,
+                TextAlign = ContentAlignment.TopLeft, Font = Theme.F(9.5f), ForeColor = Theme.Ink3
+            };
+            inner.Controls.Add(cap, 0, 0);
+            inner.Controls.Add(_upMoney, 0, 1);
+            inner.Controls.Add(_upDigits, 0, 2);
+            inner.Controls.Add(_upRaw, 0, 3);
+            res.Controls.Add(inner);
+
+            _menuResult = MakeMenu("复制大写", () => Theme.CopyText(_upMoney.Text, this));
+            res.ContextMenuStrip = _menuResult;
+            _upMoney.ContextMenuStrip = _menuResult;
+            res.Cursor = Cursors.Hand;
+            res.Click += (s2, e2) => Theme.CopyText(_upMoney.Text, this);
+
+            stack.Controls.Add(res, 0, 1);
+            _stage.Controls.Add(stack);
+            RefreshUpper();
+        }
+
+        private void RefreshUpper()
+        {
+            if (_upMoney == null) return;
+            decimal v;
+            if (!UpperNum.TryParse(_upEdit != null ? _upEdit.Text : "", out v))
+            {
+                _upMoney.Text = "—";
+                _upDigits.Text = "逐位大写：—";
+                _upRaw.Text = "输入阿拉伯数字，支持两位小数（角 / 分），最大到万亿。";
+                return;
+            }
+            _upMoney.Text = UpperNum.Money(v);
+            _upDigits.Text = "逐位大写：" + UpperNum.DigitByDigit(_upEdit.Text);
+            _upRaw.Text = "原文：" + _upEdit.Text.Trim() + "　·　点结果或右键可复制大写";
+        }
+
         // ===================== 通用小件 =====================
         private CalcDisplay NewDisplay(Padding margin)
         {
@@ -890,16 +1008,14 @@ namespace Toolbox
             // 注意：普通 Panel 里 Dock 不认 Margin（只有 TableLayout/FlowLayout 认），
             // 之前给列表卡片写的 10/2 margin 其实完全没生效 —— 所以改成用 host.Padding 统一内缩，
             // 分隔线改成 host 自己画，不参与布局，这样标题、清空、列表卡片三条边严格对齐。
-            const int HistPad = 12;
+            // v1.6.3 修（用户：多一条线做什么）：删掉 host 自画的竖分隔线，边界交给卡片自家圆角描边。
+            // 左内缩 4 与模式键间距同节奏（收起右缘 4 + 历史栏左侧 4 = 8，和两个模式键之间一样宽），
+            // 右内缩 12 让列表卡右缘、清空右缘贴齐；头上不再留 4px 顶距，标题/清空与模式键同一条水平基准。
+            const int HistPadL = 4, HistPadR = 12;
             var host = new Panel
             {
                 Dock = DockStyle.Fill, BackColor = Theme.CardBg, Visible = false,
-                Padding = new Padding(HistPad, 4, HistPad, 2), Margin = new Padding(0)
-            };
-            host.Paint += (s2, e2) =>
-            {
-                using (var pn = new Pen(Theme.CardLine, 1f))
-                    e2.Graphics.DrawLine(pn, 0.5f, 0f, 0.5f, host.Height);
+                Padding = new Padding(HistPadL, 0, HistPadR, 2), Margin = new Padding(0)
             };
 
             // v1.6.1（用户：历史栏的灰色方角滚动条要跟全站统一）：原生 ListBox 的系统滚动条改不掉，
@@ -928,10 +1044,11 @@ namespace Toolbox
             box.Controls.Add(_histEmpty);
             box.Controls.SetChildIndex(_histEmpty, 0);   // 空态提示压在列表之上，否则永远看不见
 
+            // 头行高 46 = 模式条行高：内部 Padding 上 2 / 下 8，让「清空」按钮正好落在模式键那条 36px 带上
             var head = new Panel
             {
-                Dock = DockStyle.Top, Height = 36, BackColor = Theme.CardBg,
-                Padding = new Padding(0), Margin = new Padding(0)
+                Dock = DockStyle.Top, Height = 46, BackColor = Theme.CardBg,
+                Padding = new Padding(0, 2, 0, 8), Margin = new Padding(0)
             };
             var title = new Label
             {
@@ -940,8 +1057,8 @@ namespace Toolbox
             };
             var clr = new RoundButton
             {
-                Text = "清空", Dock = DockStyle.Right, Width = 54, StyleMode = 2, TabStop = false,
-                Font = Theme.F(9f), Margin = new Padding(0, 2, 0, 2)
+                Text = "清空", Dock = DockStyle.Right, Width = 58, StyleMode = 2, TabStop = false,
+                Font = Theme.F(10.5f), Margin = new Padding(0)
             };
             clr.Click += (s, e) => { CalcHistory.Clear(); RefreshHistory(); };
             head.Controls.Add(title);

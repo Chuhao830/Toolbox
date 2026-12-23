@@ -1433,6 +1433,16 @@ jobs:
                     Write-Host "u: calc date selection shot saved"
                   } else { Write-Host "u: DateYearStart not found in UIA" }
                 } catch { Write-Host ("u: calc date sel shot failed (non-blocking): " + $_) }
+                # v1.6.3 补：大写模式截图（阿拉伯数字 → 中文大写金额 / 逐位大写）
+                try {
+                  $winT = Get-Win4
+                  $upName = U 0x5927,0x5199   # 大写
+                  [void](Shot-Tab $winT $upName "u_73_calc_upper")
+                  Start-Sleep -Milliseconds 700
+                  $winT = Get-Win4
+                  [void](Shot-Tab $winT $upName "u_73_calc_upper2")
+                  Write-Host "u: calc upper shot saved"
+                } catch { Write-Host ("u: calc upper shot failed (non-blocking): " + $_) }
                 Write-Host "u: v1.5.17 settings/legend shots done"
               } else { Write-Host "u: radius cards not found in UIA" }
             } catch { Write-Host "u: v1.5.17 settings/legend shots failed (non-blocking): $_" }
