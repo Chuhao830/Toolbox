@@ -34,7 +34,18 @@ namespace Toolbox
             _shotWidth = shotWidth;
             _shotHeight = shotHeight;
             string ver = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "1.2.1";
-            Text = "工具箱 v" + ver;
+            // v1.6.3：同一版会被反复替换，标题栏带上构建号（形如 v1.6.3 · b261223-1705），
+            // 界面其余不动、版本号仍是 1.6.3，只为一眼确认手上这份是不是最新构建。
+            string buildTag = "";
+            try
+            {
+                var info = Assembly.GetExecutingAssembly()
+                    .GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "";
+                int k = info.IndexOf('+');
+                if (k >= 0 && k + 1 < info.Length) buildTag = " · " + info.Substring(k + 1).Replace("build.", "b");
+            }
+            catch { }
+            Text = "工具箱 v" + ver + buildTag;
             Width = 1280;
             Height = 840;
             StartPosition = FormStartPosition.CenterScreen;

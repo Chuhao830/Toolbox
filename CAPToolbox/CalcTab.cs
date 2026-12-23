@@ -916,6 +916,16 @@ namespace Toolbox
             body.Controls.Add(_upMoney);
             body.Controls.Add(sub);
 
+            // v1.6.3 修（用户：右键复制还是没反应）：不再只靠主窗体的消息过滤器 ——
+            // 卡片本体、金额、逐位、原文、输入框各自直接吃右键，控件级与过滤器级任一命中即复制。
+            void HookRight(Control c)
+            {
+                if (c == null) return;
+                c.MouseUp += (s2, e2) => { if (e2.Button == MouseButtons.Right) CopyUpper(); };
+            }
+            HookRight(card); HookRight(body); HookRight(_upMoney);
+            HookRight(_upDigits); HookRight(_upRaw); HookRight(sub); HookRight(_upEdit);
+
             // 一条竖基线 + 固定行高，全部在 Resize 里重算（不靠 Margin/Padding 拼）
             body.Resize += (s2, e2) =>
             {
@@ -976,6 +986,7 @@ namespace Toolbox
             // 不再挂 ContextMenuStrip（右键弹菜单再点一次是老毛病）。
             var d = new CalcDisplay { Dock = DockStyle.Fill, Margin = margin, Cursor = Cursors.Hand };
             d.Click += (s, e) => Theme.CopyText(d.Value, this);
+            d.MouseUp += (s, e) => { if (e.Button == MouseButtons.Right) Theme.CopyText(d.Value, this); };
             return d;
         }
 
@@ -1039,21 +1050,35 @@ namespace Toolbox
                 sb.AppendLine("copy2.got=[" + ClipText() + "]");
                 sb.AppendLine("copy.exp=[" + exp + "]");
 
-                // 3) 真实鼠标注入：走完整消息链路（等同用户手动右键），验证 IMessageFilter 那一段
-                try { Clipboard.SetText("__probe__"); } catch { }
-                var pInject = new Point(card.Left + 140, card.Top + 22);
-                RClickTrace.AppendLine("[selftest] inject at " + pInject);
-                try
+                // 3) 真实鼠标注入：走完整消息链路（等同用户手动右键）。
+                // 逐点各按一次，每点都要求剪贴板变成「金额大写」——
+                // 覆盖输入行 / 金额 / 逐位 / 原文 / 卡片空白，用户能点到的位置全部要过。
+                string exp2 = _upMoney != null ? _upMoney.Text : "";
+                var probes = new (string name, Point p)[]
                 {
-                    SetCursorPos(pInject.X, pInject.Y);
-                    Pump(120);
-                    mouse_event(MOUSEEVENTF_RIGHTDOWN, 0, 0, 0, UIntPtr.Zero);
-                    Pump(60);
-                    mouse_event(MOUSEEVENTF_RIGHTUP, 0, 0, 0, UIntPtr.Zero);
-                    Pump(500);
+                    ("input", new Point(card.Left + 200, card.Top + 22)),
+                    ("money", new Point(card.Left + 60, ScreenRect(_upMoney).Top + 24)),
+                    ("digits", CenterOf(_upDigits, card)),
+                    ("raw", CenterOf(_upRaw, card)),
+                    ("blank", new Point(card.Left + 60, card.Bottom - 40)),
+                };
+                foreach (var pr in probes)
+                {
+                    try { Clipboard.SetText("__probe__"); } catch { }
+                    RClickTrace.AppendLine("[selftest] right-click " + pr.name + " at " + pr.p);
+                    try
+                    {
+                        SetCursorPos(pr.p.X, pr.p.Y);
+                        Pump(120);
+                        mouse_event(MOUSEEVENTF_RIGHTDOWN, 0, 0, 0, UIntPtr.Zero);
+                        Pump(50);
+                        mouse_event(MOUSEEVENTF_RIGHTUP, 0, 0, 0, UIntPtr.Zero);
+                        Pump(320);
+                    }
+                    catch (Exception ex) { sb.AppendLine("inject.ex=" + pr.name + " " + ex.Message); }
+                    string got = ClipText();
+                    sb.AppendLine("real." + pr.name + "=" + (got == exp2 ? "OK" : "NG") + " [" + got + "]");
                 }
-                catch (Exception ex) { sb.AppendLine("inject.ex=" + ex.Message); }
-                sb.AppendLine("real.got=[" + ClipText() + "]");
             }
             catch (Exception ex) { sb.AppendLine("EX " + ex.Message); }
             return sb.ToString().Trim();
@@ -1062,6 +1087,17 @@ namespace Toolbox
         private static string ClipText()
         {
             try { return Clipboard.ContainsText() ? Clipboard.GetText() : ""; } catch { return "<clipboard n/a>"; }
+        }
+
+        /// <summary>CI 自测用：控件屏幕中心点（控件未就绪时退回卡片内的近似点）。</summary>
+        private static Point CenterOf(Control c, Rectangle fallback)
+        {
+            if (c != null && c.IsHandleCreated)
+            {
+                var r = ScreenRect(c);
+                if (r.Width > 4 && r.Height > 4) return new Point(r.Left + r.Width / 2, r.Top + r.Height / 2);
+            }
+            return new Point(fallback.Left + 60, fallback.Top + 200);
         }
 
         /// <summary>CI 自测用：右键过滤器每次看到的坐标命中情况（写进 rclick_test.txt）。</summary>
