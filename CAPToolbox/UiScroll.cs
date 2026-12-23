@@ -630,7 +630,7 @@ namespace Toolbox
             using (var bHead = new SolidBrush(Theme.ColHeadBg))
             using (var bWhite = new SolidBrush(Theme.CardBg))
             using (var bSel = new SolidBrush(Theme.Teal))
-            using (var bHover = new SolidBrush(Theme.TealLight))
+            using (var bHover = new SolidBrush(Theme.HoverFill))
             using (var bInk = new SolidBrush(Theme.Ink))
             using (var bHeadTxt = new SolidBrush(Theme.Ink2))
             using (var bSub = new SolidBrush(Theme.Sub))

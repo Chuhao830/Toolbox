@@ -353,10 +353,10 @@ namespace Toolbox
             Color corner = opt.Parent != null && opt.Parent.BackColor != Color.Transparent ? opt.Parent.BackColor : Theme.CardBg;
             using (var b0 = new SolidBrush(corner))
                 g.FillRectangle(b0, opt.ClientRectangle);
-            using (var path = Glyph.RoundedRect(rect, Theme.RadiusPanel))
+            using (var path = Glyph.RoundedRect(rect, Theme.RadiusControl))
             {
                 // v1.5.27（用户：选中时色块填充、同主选项卡）：选中 = 主题色实底块，未选中/悬停仍是白卡与极浅青
-                using (var br = new SolidBrush(sel ? Theme.Teal : (_radiusHover[idx] ? Theme.HoverTint : Theme.CardBg)))
+                using (var br = new SolidBrush(sel ? Theme.Teal : (_radiusHover[idx] ? Theme.HoverFill : Theme.CardBg)))
                     g.FillPath(br, path);
                 // v1.5.10：笔宽统一 1px（1.4 在奇数坐标会落成 2px，两张卡的"分界线"看着一粗一细）；
                 // 选中只靠颜色 + 浅底区分，粗细永远一致。
@@ -571,7 +571,7 @@ namespace Toolbox
                 var r = new RectangleF(i * (bw + SegGap) + 0.5f, 0.5f, bw - 1f, Height - 1f);
                 using (var path = Glyph.RoundedRect(r, R))
                 {
-                    Color fill = on ? Theme.Teal : (i == _hover ? Theme.HoverTint : Theme.CardBg);
+                    Color fill = on ? Theme.Teal : (i == _hover ? Theme.HoverFill : Theme.CardBg);
                     using (var b = new SolidBrush(fill)) g.FillPath(b, path);
                     using (var pen = new Pen(on ? Theme.TealDark : Theme.CardLine, 1f)) g.DrawPath(pen, path);
                 }

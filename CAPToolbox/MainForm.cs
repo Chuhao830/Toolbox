@@ -337,11 +337,73 @@ namespace Toolbox
                     txt += "\r\n-- trace --\r\n" + CalcTab.RClickTrace.ToString().Trim();
                 }
                 catch (Exception ex) { txt += "\r\nEX calc " + ex.Message; }
+                // v1.6.3：悬停色一致性自检（顶部导航 vs 计算器模式条，真鼠标移过去取屏幕像素）
+                try { txt += "\r\n" + HoverSelfTest(); }
+                catch (Exception ex) { txt += "\r\nEX hover " + ex.Message; }
                 try { System.IO.File.WriteAllText(outPath, txt); } catch { }
                 try { Application.Exit(); } catch { }
             };
             tt.Start();
         }
+
+        /// <summary>
+        /// v1.6.3（用户：预选填充色你用了两种数值，全站统一）：CI 里把鼠标真移到「顶部导航某个未选中 Tab」
+        /// 和「计算器模式条某个未选中模式」上，各取一次屏幕像素，两者必须相等且等于 Theme.HoverFill。
+        /// 取色点放在左侧内边距处，避开居中文字。
+        /// </summary>
+        private string HoverSelfTest()
+        {
+            var navRect = _tabStrip != null ? _tabStrip.ButtonRect(0) : Rectangle.Empty;
+            var calc = _pages != null && _pages.Length > 6 ? _pages[6] as CalcTab : null;
+            var modeRect = calc != null ? calc.ModeButtonRect(1) : Rectangle.Empty;
+            Color cNav = HoverSample(navRect);
+            Color cMode = HoverSample(modeRect);
+            Color exp = Theme.HoverFill;
+            bool same = !cNav.IsEmpty && !cMode.IsEmpty
+                        && cNav.ToArgb() == cMode.ToArgb() && cNav.ToArgb() == exp.ToArgb();
+            return "hover.nav=" + HexOf(cNav) + " hover.mode=" + HexOf(cMode) +
+                   " exp=" + HexOf(exp) + " same=" + (same ? "OK" : "NG");
+        }
+
+        private static string HexOf(Color c)
+        {
+            if (c.IsEmpty) return "-";
+            return "#" + c.R.ToString("X2") + c.G.ToString("X2") + c.B.ToString("X2");
+        }
+
+        private static Color HoverSample(Rectangle r)
+        {
+            if (r.IsEmpty) return Color.Empty;
+            var p = new Point(r.Left + 8, r.Top + r.Height / 2);
+            SetCursorPos(p.X, p.Y);
+            mouse_event(MOUSEEVENTF_MOVE, 1, 0, 0, UIntPtr.Zero);
+            PumpMs(200);
+            try
+            {
+                using (var bmp = new Bitmap(1, 1))
+                {
+                    using (var g = Graphics.FromImage(bmp)) g.CopyFromScreen(p.X, p.Y, 0, 0, new Size(1, 1));
+                    return bmp.GetPixel(0, 0);
+                }
+            }
+            catch { return Color.Empty; }
+        }
+
+        private static void PumpMs(int ms)
+        {
+            var end = Environment.TickCount + ms;
+            while (Environment.TickCount < end)
+            {
+                System.Windows.Forms.Application.DoEvents();
+                System.Threading.Thread.Sleep(15);
+            }
+        }
+
+        private const uint MOUSEEVENTF_MOVE = 0x0001;
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool SetCursorPos(int x, int y);
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern void mouse_event(uint flags, int dx, int dy, uint data, UIntPtr extra);
 
         internal sealed class ToleranceRightClickFilter : IMessageFilter
         {
@@ -663,6 +725,13 @@ namespace Toolbox
         private readonly TabButton[] _btns;
         private int _selected;
         public event Action<int> TabChanged;
+        /// <summary>CI 取证：第 i 个主 Tab 的屏幕矩形。</summary>
+        public Rectangle ButtonRect(int i)
+        {
+            if (_btns == null || i < 0 || i >= _btns.Length) return Rectangle.Empty;
+            var b = _btns[i];
+            return b.IsHandleCreated ? b.RectangleToScreen(b.ClientRectangle) : Rectangle.Empty;
+        }
 
         public TabBar(string[] names)
         {
@@ -848,7 +917,7 @@ namespace Toolbox
             }
             else if (_hover)
             {
-                fill = Theme.HoverTint;                                    // 未选中 hover：极浅青
+                fill = Theme.HoverFill;                                    // 未选中 hover：主色浅底（全站唯一悬停色）
                 border = Theme.CardLineStrong;                                              // 描边加深
             }
             else

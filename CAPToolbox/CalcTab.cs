@@ -1194,6 +1194,13 @@ namespace Toolbox
             while (sw.ElapsedMilliseconds < ms) { Application.DoEvents(); System.Threading.Thread.Sleep(10); }
         }
 
+        /// <summary>CI 取证：第 idx 个模式按钮的屏幕矩形（悬停取色用）。</summary>
+        public Rectangle ModeButtonRect(int idx)
+        {
+            if (_modeBtns == null || idx < 0 || idx >= _modeBtns.Length) return Rectangle.Empty;
+            return ScreenRect(_modeBtns[idx]);
+        }
+
         private static Rectangle ScreenRect(Control c)        {
             if (c == null || !c.IsHandleCreated) return Rectangle.Empty;
             return c.RectangleToScreen(c.ClientRectangle);
@@ -1370,8 +1377,11 @@ namespace Toolbox
             var all = CalcHistory.All;
             if (index < 0 || index >= all.Count) return;
             var it = all[index];
-            using (var bg = new SolidBrush(selected ? Theme.TealLight : (hover ? Theme.HoverTint : Theme.ResultBg)))
+            using (var bg = new SolidBrush(selected ? Theme.TealLight : (hover ? Theme.HoverFill : Theme.ResultBg)))
                 g.FillRectangle(bg, bounds);
+            if (selected)
+                using (var bar = new SolidBrush(Theme.Teal))
+                    g.FillRectangle(bar, bounds.X, bounds.Y, 3, bounds.Height);
             if (index < all.Count - 1)
                 using (var pen = new Pen(Theme.ResultLine, 1f))
                     g.DrawLine(pen, bounds.X + 8, bounds.Bottom - 1, bounds.Right - 8, bounds.Bottom - 1);

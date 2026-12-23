@@ -168,7 +168,7 @@ namespace Toolbox
         private const int Gap = 5;            // 块与块之间的缝（横竖等距，行也断开）
         private const int HeadCellH = 34;     // 表头块高度（v1.5.53：去掉英文副行，只留中文单行）
         private const int RowCellH = 22;      // 数据块高度
-        private static Color TabHoverFill => Theme.HoverTint;   // 与未选中 Tab 的悬停底色同一色值
+        private static Color TabHoverFill => Theme.HoverFill;   // 与未选中 Tab 的悬停底色同一色值
         private int _dbgPaint;
         private int _hoverRow = -1, _hoverCol = -1;   // 悬停：只加深该格描边
         private int _selRow = -1, _selCol = -1;       // 选中：单格，配色与主选项卡选中态一致

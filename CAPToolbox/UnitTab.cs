@@ -634,7 +634,7 @@ namespace Toolbox
                     var rect = new RectangleF(_left[i] + 0.5f, _tops[i] + 0.5f, _widths[i] - 1, ChipH - 1);
                     using (var path = Glyph.RoundedRect(rect, Theme.RadiusControl))
                     {
-                        using (var bb = new SolidBrush(sel ? Theme.Teal : (i == _hover ? Theme.HoverTint : Theme.CardBg)))
+                        using (var bb = new SolidBrush(sel ? Theme.Teal : (i == _hover ? Theme.HoverFill : Theme.CardBg)))
                             g.FillPath(bb, path);
                         using (var pen = new Pen(sel ? Theme.TealDark : (i == _hover ? Theme.CardLineStrong : Theme.CardLine), 1f))
                             g.DrawPath(pen, path);
@@ -829,7 +829,7 @@ namespace Toolbox
                     {
                         var r = new Rectangle(ColX(c), RowY(i), ColW(c), RowH);
                         Block(g, r,
-                              sel ? Theme.Teal : (hov ? Theme.HoverTint : Theme.CardBg),
+                              sel ? Theme.Teal : (hov ? Theme.HoverFill : Theme.CardBg),
                               sel ? Theme.TealDark : (hov ? Theme.CardLineStrong : Theme.CardLine), rad);
                         string txt = c == 0 ? cell.Cn : c == 1 ? cell.Sym : cell.Val;
                         if (c == 0 && cell.Input) txt = "● " + txt;      // 源单位加圆点标记

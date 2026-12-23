@@ -1729,6 +1729,13 @@ jobs:
             Write-Host ("calc right-click {0} => {1} [{2}]" -f $n, $line, $val)
             if ($line -ne "OK") { $script:ok = $false }
           }
+          # v1.6.3（用户：预选填充色两套数值，统一）：真鼠标悬停取色，导航与模式条必须同色且等于 HoverFill
+          if ($txt -match "hover\.nav=([^ ]+) hover\.mode=([^ ]+) exp=([^ ]+) same=(\w+)") {
+            Write-Host ("悬停取色：nav={0} mode={1} exp={2} => {3}" -f $matches[1], $matches[2], $matches[3], $matches[4])
+            if ($matches[4] -ne "OK") { $script:ok = $false }
+          } else {
+            Write-Host "悬停取色：未输出（自检没跑到）"; $script:ok = $false
+          }
           if ($txt -notmatch "clear\.empty=OK") { Write-Host "清空态自检：NG（金额大写/逐位大写没清空或还在画横杠）"; $script:ok = $false }
           else { Write-Host "清空态自检：OK（金额大写、逐位大写均留空）" }
           if (-not $script:ok) { throw "计算器右键复制自检失败（大写页五个落点/清空态未全过）" }

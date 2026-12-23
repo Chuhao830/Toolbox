@@ -62,7 +62,11 @@ namespace Toolbox
         public static Color TipBg => Dark ? C(0x2C, 0x2D, 0x34) : C(0xEC, 0xEE, 0xF1);
         public static Color TipLine => Dark ? C(0x3B, 0x3B, 0x3B) : C(0xE2, 0xE5, 0xE9);
         public static Color Panel => Dark ? C(0x2D, 0x2D, 0x2D) : C(0xF7, 0xFA, 0xFA);
-        /// <summary>悬停底：深色下比控件面再抬一档，鼠标扫过能看出反馈。</summary>
+        /// <summary>v1.6.3（用户：预选填充色你用了两种数值，统一用深一点的那套）：
+        /// 全站交互控件（选项卡 / 分段 / 列表条目 / 下拉条目 / 复选项）悬停与预选底，只有这一个 token，
+        /// 由主色派生（RebuildAccent 里算），深色模式同源，不再另写中性灰。</summary>
+        public static Color HoverFill => TealLight;
+        /// <summary>数据表格（公差矩阵 / 螺纹表）行格专用的中性悬停底：数据区不泛主色，避免整行发绿。</summary>
         public static Color HoverTint => Dark ? C(0x32, 0x32, 0x32) : C(0xF6, 0xFA, 0xF9);
         /// <summary>牙型图 / 示意图画布底（深色沉到窗口底下一层）。</summary>
         public static Color DiagramBg => Dark ? C(0x26, 0x26, 0x26) : C(0xFC, 0xFE, 0xFE);
@@ -864,7 +868,8 @@ namespace Toolbox
             {
                 // 主按钮：实底主题色，悬停/按下加深
                 bg = !Enabled ? Theme.DisabledBg : (_hover || _pressed) ? Theme.TealDark : Theme.Teal;
-                bc = bg; bs = 0;
+                // v1.6.3（统一选中态）：主色实底一律带 1px 主题深色描边，与顶部导航/设置页选项卡同一套
+                bc = Theme.TealDark; bs = 1;
                 _fg = Enabled ? Color.White : Theme.Ink3;
             }
             else if (StyleMode == 3)
@@ -1685,7 +1690,7 @@ namespace Toolbox
         {
             var g = e.Graphics;
             bool en = _cb != null && _cb.Enabled;
-            using (var b = new SolidBrush(_hover && en ? Theme.HoverTint : Theme.CardBg))
+            using (var b = new SolidBrush(_hover && en ? Theme.HoverFill : Theme.CardBg))
                 g.FillRectangle(b, ClientRectangle);
 
             g.SmoothingMode = SmoothingMode.AntiAlias;

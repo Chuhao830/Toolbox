@@ -513,7 +513,7 @@ namespace Toolbox
             else
             {
                 using (var path = Glyph.RoundedRect(rr, radius))
-                using (var bg = new SolidBrush(hover ? Theme.HoverTint : Theme.CardBg))
+                using (var bg = new SolidBrush(hover ? Theme.HoverFill : Theme.CardBg))
                     g.FillPath(bg, path);
                 using (var pen = new Pen(Theme.CellLine, 1))   // 浅灰分隔线（两端内缩，不顶到圆角）
                     g.DrawLine(pen, bounds.X + 14, bounds.Bottom - 1, bounds.Right - 14, bounds.Bottom - 1);
