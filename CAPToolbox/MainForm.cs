@@ -41,7 +41,9 @@ namespace Toolbox
             // 小屏/笔记本（1366×768、CI 1024×768 等）工作区放不下设计尺寸时：
             // 同步下调最小尺寸并最大化，避免窗口底部伸入任务栏、右侧超出屏幕。
             var wa0 = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1280, 800);
-            MinimumSize = new Size(Math.Min(1120, wa0.Width), Math.Min(700, wa0.Height));
+            // v1.6.3（用户：确保所有布局正常的情况下最小尺寸再小一些）：标题条去掉省了 46px，
+            // 下限从 1120×700 收到 1024×620；CI 在 1024×620 与 960×600 两档逐页截图核对后才定这个值。
+            MinimumSize = new Size(Math.Min(1024, wa0.Width), Math.Min(620, wa0.Height));
             if (_shotWidth > 0)
             {
                 // CI 截图钩子：句柄创建前强制普通窗口 + 指定宽度，跳过小屏自动最大化。
@@ -69,14 +71,8 @@ namespace Toolbox
         /// </summary>
         private void BuildUi()
         {
-            // 顶部渐变头
-            var header = new HeaderPanel
-            {
-                Dock = DockStyle.Top,
-                Height = 46,
-                Title = "工具箱",
-                Sub = ""
-            };
+            // v1.6.3（用户：这排包括「工具箱」三个字去掉、节省空间）：删掉 46px 高的标题条，
+            // 「已复制」提示随之改画到标签条「设置」按钮右侧（见 TabBar.ShowTipGlobal）。
 
             _pages = new UserControl[8];
             _pageFactory = new Func<UserControl>[]
@@ -116,7 +112,6 @@ namespace Toolbox
             // 停靠顺序：Fill 先加，Top 后加
             Controls.Add(_content);
             Controls.Add(_tabStrip);
-            Controls.Add(header);
 
             SelectTab(_startTab);
         }
@@ -261,7 +256,7 @@ namespace Toolbox
                 var wa = Screen.FromControl(this).WorkingArea;
                 if (_shotWidth == 0 && WindowState != FormWindowState.Maximized && (wa.Width < 1280 || wa.Height < 840))
                 {
-                    MinimumSize = new Size(Math.Min(1120, wa.Width), Math.Min(700, wa.Height));
+                    MinimumSize = new Size(Math.Min(1024, wa.Width), Math.Min(620, wa.Height));
                     WindowState = FormWindowState.Maximized;
                 }
             }
@@ -508,6 +503,12 @@ namespace Toolbox
         {
             base.OnShown(e);
             Application.AddMessageFilter(new ToleranceRightClickFilter(this));   // v1.5.91：结果卡右键兜底
+            try
+            {
+                string sp = Environment.GetEnvironmentVariable("TOOLBOX_SHOT_PAGES");
+                if (!string.IsNullOrEmpty(sp)) SavePageShots(sp);
+            }
+            catch { }
             if (!string.IsNullOrEmpty(_shotProfiles)) SaveProfileShots(_shotProfiles);
             if (!string.IsNullOrEmpty(_shotCalc)) SaveCalcShots(_shotCalc);
             RunFieldSelfTest();
@@ -523,7 +524,7 @@ namespace Toolbox
                 {
                     // 只在前几秒常驻（开局截图能核对位置）；之后停掉，避免盖掉真实复制提示（v1.5.30）
                     if (++shown > 6) { tt.Stop(); tt.Dispose(); return; }
-                    HeaderPanel.ShowTipGlobal("已复制：Φ100 H6：上偏差 +0.022，下偏差 0；最大 100.022 mm，最小 100.000 mm");
+                    TabBar.ShowTipGlobal("已复制：Φ100 H6：上偏差 +0.022，下偏差 0；最大 100.022 mm，最小 100.000 mm");
                 };
                 tt.Start();
             }
@@ -554,6 +555,35 @@ namespace Toolbox
         /// CI 取证：把五种牙型（60°/55°/梯形/ACME/锯齿）各渲染一张 PNG。
         /// 图是同一套绘制代码离屏画出来的，用于逐张核对角度标注与文字有没有压线。
         /// </summary>
+        /// <summary>
+        /// v1.6.3（CI 钩子）：环境变量 TOOLBOX_SHOT_PAGES=&lt;dir&gt; 时，把 8 个主页面在小窗口尺寸下
+        /// 逐页渲染成 PNG（离屏 DrawToBitmap，隐藏桌面也能取到），用来核对缩小后的布局是否还完整。
+        /// </summary>
+        private void SavePageShots(string dir)
+        {
+            try
+            {
+                System.IO.Directory.CreateDirectory(dir);
+                for (int i = 0; i < _pages.Length; i++)
+                {
+                    SelectTab(i);
+                    PumpMs(350);
+                    using (var bmp = new Bitmap(Math.Max(1, ClientSize.Width), Math.Max(1, ClientSize.Height)))
+                    {
+                        DrawToBitmap(bmp, new Rectangle(0, 0, bmp.Width, bmp.Height));
+                        bmp.Save(System.IO.Path.Combine(dir, "page_" + i + ".png"),
+                                 System.Drawing.Imaging.ImageFormat.Png);
+                    }
+                }
+                SelectTab(0);
+                PumpMs(200);
+            }
+            catch (Exception ex)
+            {
+                try { System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "pages_err.txt"), ex.ToString()); } catch { }
+            }
+        }
+
         private void SaveProfileShots(string dir)
         {
             try
@@ -759,6 +789,55 @@ namespace Toolbox
         private readonly TabButton[] _btns;
         private int _selected;
         public event Action<int> TabChanged;
+
+        // v1.6.3（用户：去掉顶部「工具箱」标题条、节省空间；复制的提示放到设置按钮后面）：
+        // 全局「已复制：…」提示改画在标签条最右侧——即「设置」按钮之后的空白区，单行、超长省略、3.5s 后淡出。
+        internal static TabBar Instance;
+        private string _tipText;
+        private long _tipStartMs = long.MinValue;
+        private readonly int TipHoldMs = 3500;
+        private readonly int TipFadeMs = 500;
+        private readonly System.Windows.Forms.Timer _tipTimer;
+
+        /// <summary>把「已复制」提示打到标签条右侧（没有标签条时返回 false，由调用方回退到旧 ToolTip）。</summary>
+        internal static bool ShowTipGlobal(string text)
+        {
+            var b = Instance;
+            if (b == null || b.IsDisposed) return false;
+            b.ShowTip(text);
+            return true;
+        }
+
+        internal void ShowTip(string text)
+        {
+            _tipText = text ?? "";
+            _tipStartMs = Environment.TickCount64;
+            _tipTimer.Stop();
+            _tipTimer.Start();
+            Invalidate();
+        }
+
+        private float TipAlpha()
+        {
+            if (string.IsNullOrEmpty(_tipText)) return 0f;
+            long e = Environment.TickCount64 - _tipStartMs;
+            if (e <= TipHoldMs) return 1f;
+            if (e >= TipHoldMs + TipFadeMs) return 0f;
+            return 1f - (e - TipHoldMs) / (float)TipFadeMs;
+        }
+
+        /// <summary>CI 取证：当前提示文字与透明度（0 表示已淡出）。</summary>
+        internal string TipTextForTest { get { return _tipText; } }
+        internal float TipAlphaForTest { get { return TipAlpha(); } }
+
+        /// <summary>CI 取证：提示区左边界（「设置」按钮右缘 + 16px）与可用宽度。</summary>
+        internal Rectangle TipRect()
+        {
+            if (_btns == null || _btns.Length == 0) return Rectangle.Empty;
+            int x = _btns[_btns.Length - 1].Right + 16;
+            return new Rectangle(x, 0, Math.Max(0, Width - x - 18), Height);
+        }
+
         /// <summary>CI 取证：第 i 个主 Tab 的屏幕矩形。</summary>
         public Rectangle ButtonRect(int i)
         {
@@ -776,7 +855,16 @@ namespace Toolbox
 
         public TabBar(string[] names)
         {
-            Height = 42;
+            // v1.6.3：标题条去掉后，标签条自身留顶距；高度 44 让卡片上下仍有呼吸。
+            Height = 44;
+            Instance = this;
+            _tipTimer = new System.Windows.Forms.Timer { Interval = 60 };
+            _tipTimer.Tick += (s, e) =>
+            {
+                float a = TipAlpha();
+                if (a <= 0f) { _tipTimer.Stop(); _tipText = null; }
+                Invalidate(TipRect());
+            };
             BackColor = Theme.PageBg;   // v1.5.5：与内容区同色，消除白底通栏分界（用户反馈底部横线太长、超过 R 角）
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
 
@@ -791,7 +879,7 @@ namespace Toolbox
                 var b = new TabButton(i + 1, names[i])
                 {
                     Left = x,
-                    Top = (Height - cardH) / 2,   // 卡片在 42 高 TabBar 内垂直居中（上下各 4px）
+                    Top = (Height - cardH) / 2,   // 卡片在标签条内垂直居中
                     Height = cardH
                 };
                 b.Width = b.PreferredWidth;
@@ -824,6 +912,29 @@ namespace Toolbox
             // v1.5.5：去掉横贯所有 Tab 的长轨道线与底部 3px 指示条（用户反馈“横线太长、超过 R 角”）。
             // 选中态完全由 TabButton 的圆角胶囊 + 青绿圆点 + 加粗文字表达；TabBar 与内容区同为 PageBg，
             // 顶部不再有任何通栏分界线，圆角/直角随全局设置。
+
+            // v1.6.3：全局「已复制」提示画在「设置」按钮右侧的空白区（原来在已删除的标题条里）
+            float ta = TipAlpha();
+            var tr = TipRect();
+            if (ta > 0.01f && !string.IsNullOrEmpty(_tipText) && tr.Width > 40)
+            {
+                Color ink = Theme.Ink, bg = BackColor;
+                var blended = Color.FromArgb(255,
+                    (int)(bg.R + (ink.R - bg.R) * ta),
+                    (int)(bg.G + (ink.G - bg.G) * ta),
+                    (int)(bg.B + (ink.B - bg.B) * ta));
+                g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+                using (var f = Theme.F(9.6f))
+                using (var sf = new StringFormat
+                {
+                    Alignment = StringAlignment.Near,
+                    LineAlignment = StringAlignment.Center,
+                    Trimming = StringTrimming.EllipsisCharacter,
+                    FormatFlags = StringFormatFlags.NoWrap
+                })
+                using (var b = new SolidBrush(blended))
+                    g.DrawString(_tipText, f, b, tr, sf);
+            }
         }
     }
 

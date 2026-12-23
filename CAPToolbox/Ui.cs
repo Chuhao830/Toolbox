@@ -501,7 +501,7 @@ namespace Toolbox
                 // 头条右侧有整条空白可用，砍字会让“…”出现在明明放得下的地方。
                 // 粘贴内容保持完整；仅在“提示条”里去掉末尾的「（依据 GB/T …）」长串，尽量不出现省略号。
                 string shown = System.Text.RegularExpressions.Regex.Replace(text, @"\s*（依据[^）]*）\s*$", "");
-                if (HeaderPanel.ShowTipGlobal("已复制：" + shown)) return true;
+                if (Toolbox.TabBar.ShowTipGlobal("已复制：" + shown)) return true;
                 string shortText = "已复制：" + (text.Length > 40 ? text.Substring(0, 40) + "…" : text);
                 var tip = new ToolTip();
                 tip.Show(shortText, owner, 0, 0, 1200);
@@ -634,127 +634,6 @@ namespace Toolbox
                     c.Region = new Region(path);
             }
             catch { }
-        }
-    }
-
-    /// <summary>应用顶部渐变头（标题 + 副标题）。</summary>
-    public class HeaderPanel : Panel
-    {
-        public string Title { get; set; }
-        public string Sub { get; set; }
-
-        // v1.5.13：全局“已复制”提示改到标题右侧的空白区（原来用 ToolTip 弹在内容区左上角，
-        // 会压住第一张卡片的顶部）。提示单行、左侧固定距标题 18px、超长省略，3.5s 后 0.5s 淡出。
-        private static HeaderPanel _inst;
-        private string _tipText;
-        private long _tipStartMs = long.MinValue;
-        private const int TipHoldMs = 3500;
-        private const int TipFadeMs = 500;
-        private readonly System.Windows.Forms.Timer _tipTimer;
-
-        /// <summary>把提示打到当前窗口的头条（没有头条时返回 false，由调用方回退）。</summary>
-        public static bool ShowTipGlobal(string text)
-        {
-            var h = _inst;
-            if (h == null || h.IsDisposed) return false;
-            h.ShowTip(text);
-            return true;
-        }
-
-        public void ShowTip(string text)
-        {
-            _tipText = text ?? "";
-            _tipStartMs = Environment.TickCount64;
-            _tipTimer.Stop();
-            _tipTimer.Start();
-            Invalidate();
-        }
-
-        private float TipAlpha()
-        {
-            if (string.IsNullOrEmpty(_tipText)) return 0f;
-            long e = Environment.TickCount64 - _tipStartMs;
-            if (e <= TipHoldMs) return 1f;
-            if (e >= TipHoldMs + TipFadeMs) return 0f;
-            return 1f - (e - TipHoldMs) / (float)TipFadeMs;
-        }
-
-        public HeaderPanel()
-        {
-            _inst = this;
-            _tipTimer = new System.Windows.Forms.Timer { Interval = 60 };
-            _tipTimer.Tick += (s, e) =>
-            {
-                float a = TipAlpha();
-                if (a <= 0f)
-                {
-                    _tipTimer.Stop();
-                    _tipText = null;
-                }
-                Invalidate();
-            };
-            DoubleBuffered = true;
-            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true);
-            BackColor = Theme.PageBg;   // v1.5.5：与 TabBar/内容区同色，去掉通栏底线，顶部一体化
-        }
-        protected override void OnPaint(PaintEventArgs e)
-        {
-            var g = e.Graphics;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
-            g.Clear(Theme.PageBg);
-
-            // v1.5.5：移除原底部通栏 1px 分隔线（用户反馈“横线太长、超过 R 角”）；顶部与内容区同色，
-            // 层次改由白色圆角卡片承担，不再用横贯全窗的硬线切分。
-
-            if (!string.IsNullOrEmpty(Title))
-            {
-                using (var f = Theme.F(15f, FontStyle.Bold))
-                using (var b = new SolidBrush(Theme.TealDark))
-                {
-                    var t = new TextLayer(g, 1f, 1f, 0f, 0f);
-                    t.Add(Title, f, b.Col(), new RectangleF(18, 0, Width - 36, Height), StringAlignment.Near);
-                    t.Flush();
-                }
-            }
-            if (!string.IsNullOrEmpty(Sub))
-            {
-                using (var f = Theme.F(8.6f))
-                using (var b = new SolidBrush(Theme.Sub))
-                {
-                    var t = new TextLayer(g, 1f, 1f, 0f, 0f);
-                    t.AddAt(Sub, f, b.Col(), 20, 32);
-                    t.Flush();
-                }
-            }
-
-            // 标题右侧“已复制”提示：与标题同一基线、单行、超长省略
-            float ta = TipAlpha();
-            if (ta > 0.01f && !string.IsNullOrEmpty(_tipText))
-            {
-                int titleW;
-                using (var ft = Theme.F(15f, FontStyle.Bold))
-                    titleW = TextRenderer.MeasureText(Title ?? "", ft).Width;
-                // v1.5.14：用户要求“改黑色字、右边还有大量空间就尽量多显示”——
-                // 起点仍紧贴标题右侧 14px，右端一直放到窗口内边距 14px，正文用正文黑（Theme.Ink）而非主题青。
-                float tx = 18 + titleW + 14;
-                const int TipRightPad = 14;
-                Color c = Theme.Ink;
-                var blended = Color.FromArgb(
-                    255,
-                    (int)(Theme.PageBg.R + (c.R - Theme.PageBg.R) * ta),
-                    (int)(Theme.PageBg.G + (c.G - Theme.PageBg.G) * ta),
-                    (int)(Theme.PageBg.B + (c.B - Theme.PageBg.B) * ta));
-                using (var f = Theme.F(10f))
-                using (var b = new SolidBrush(blended))
-                {
-                    var t = new TextLayer(g, 1f, 1f, 0f, 0f);
-                    t.Add(_tipText, f, b.Col(),
-                          new RectangleF(tx, 0, Math.Max(20, Width - tx - TipRightPad), Height), StringAlignment.Near);
-                    t.Flush();
-                }
-            }
-            base.OnPaint(e);
         }
     }
 

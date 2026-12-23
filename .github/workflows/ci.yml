@@ -1696,6 +1696,49 @@ jobs:
             Get-ChildItem ".build/shots/calc_*.png" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host ("calc shot: " + $_.Name) }
           } catch { Write-Host ("calc shots failed (non-blocking): " + $_) }
 
+      - name: 小窗口布局取证（1024×620 / 960×600 逐页离屏截图 + 结构断言）
+        run: |
+          $ErrorActionPreference = "Continue"
+          # v1.6.3（用户：确保所有布局正常的情况下最小尺寸再小一些）：用要发布的单文件 exe，
+          # 分别在 1024×620 与 960×600 下把 8 个主页面逐页离屏渲染，核对缩小后布局是否完整。
+          $exe = (Resolve-Path ".build/single/Toolbox.exe").Path
+          $ok = $true
+          foreach ($sz in @(@(1024,620), @(960,600))) {
+            $w = $sz[0]; $h = $sz[1]
+            $dir = ".build/shots_small/$w`x$h"
+            Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
+            New-Item -ItemType Directory -Force -Path $dir | Out-Null
+            $env:TOOLBOX_SHOT_PAGES = (Resolve-Path $dir).Path
+            $p = Start-Process -FilePath $exe -PassThru -ArgumentList "--shot-w=$w","--shot-h=$h"
+            Start-Sleep -Seconds 12
+            try { if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force } } catch {}
+            if (Test-Path (Join-Path $dir "pages_err.txt")) {
+              Write-Host "--- pages_err.txt ($w x $h) ---"; Get-Content (Join-Path $dir "pages_err.txt") -Raw; $ok = $false
+            }
+            Add-Type -AssemblyName System.Drawing
+            for ($i = 0; $i -lt 8; $i++) {
+              $f = Join-Path $dir ("page_" + $i + ".png")
+              if (-not (Test-Path $f)) { Write-Host "缺页截图 $w`x$h page_$i"; $ok = $false; continue }
+              $b = [System.Drawing.Bitmap]::FromFile((Resolve-Path $f).Path)
+              # 结构断言：整窗渲染尺寸必须等于窗口客户区，且页面上不能只剩一片死白
+              $nonBg = 0
+              for ($y = 0; $y -lt $b.Height; $y += 7) {
+                for ($x = 0; $x -lt $b.Width; $x += 7) {
+                  $c = $b.GetPixel($x, $y)
+                  if ([Math]::Abs($c.R - 243) -gt 6 -or [Math]::Abs($c.G - 243) -gt 6 -or [Math]::Abs($c.B - 243) -gt 6) { $nonBg++ }
+                }
+              }
+              $ratio = [Math]::Round(100.0 * $nonBg / [Math]::Max(1, ($b.Width / 7) * ($b.Height / 7)), 1)
+              Write-Host ("{0}x{1} page_{2}: {3}x{4} 非底色占比 {5}%" -f $w, $h, $i, $b.Width, $b.Height, $ratio)
+              if ($b.Width -lt ($w - 40) -or $b.Height -lt ($h - 80)) { Write-Host "  尺寸异常（窗口没按 $w`x$h 起来）"; $ok = $false }
+              if ($ratio -lt 3) { Write-Host "  页面几乎全空，布局可能塌了"; $ok = $false }
+              $b.Dispose()
+            }
+          }
+          Remove-Item Env:TOOLBOX_SHOT_PAGES -ErrorAction SilentlyContinue
+          if (-not $ok) { throw "小窗口布局取证失败（见上面的缺页/尺寸/空页提示）" }
+          Write-Host "小窗口布局取证通过"
+
       - name: 结果卡右键复制自检（跑发布出去的单文件 exe + 真实鼠标右键 → 读剪贴板）
         run: |
           $ErrorActionPreference = "Continue"
@@ -1825,6 +1868,14 @@ jobs:
         with:
           name: startup-screenshot
           path: .build/shots/*
+          if-no-files-found: ignore
+
+      - name: 上传小窗口布局截图
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: small-window-shots
+          path: .build/shots_small/**
           if-no-files-found: ignore
 
       - name: 上传被测单文件 exe（发布资产就用这一份，与上面测过的完全一致）
