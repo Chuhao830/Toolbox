@@ -816,9 +816,10 @@ namespace Toolbox
         /// <summary>v1.6.3 修：悬停框三条硬要求——①四边等宽不糊边 ②完全居中 ③半径跟随「直角/圆角」主题。
         /// 矩阵绘制在 Translate/Scale 之后（极限偏差页还是非等比 sx≠sy），逻辑坐标描边会被拉成横竖不同宽，
         /// 所以整框（含圆角）都放到**设备像素空间**画。
-        /// 画法是「圆角矩形环」而不是描边：外框 = 格子按浮点坐标对称内缩 gap，内框 = 外框再内缩线宽，
-        /// 用 FillMode.Alternate 填成一个环。因为整条环严格以格子几何中心对称，四边到格子边的距离在数学上
-        /// 完全相等，抗锯齿覆盖比例也完全一致 —— 不会再出现「先取整再内缩」造成的单边多 1px。
+        /// 画法是「圆角矩形环」而不是描边：外框 + 内框用 FillMode.Alternate 填成一个环，环厚 = 整数线宽。
+        /// 位置严格以格子几何中心为基准（不先取整格子边界），四缝到格子边的距离在数学上完全相等；
+        /// 环的宽高再按「让外框边缘落在整像素相位」挑奇偶（两种候选只差 1px，缝隙依旧等宽，因为始终居中），
+        /// 这样上下、左右两条边的抗锯齿相位相同 —— 不会一边实心一边糊，也不会一边多 1px。
         /// 半径取同心值（外半径 = 格子圆角 − gap，内半径 = 外半径 − 线宽），直角主题 RadiusSmall=0 直接方角。</summary>
         internal static void DrawEqualFrame(Graphics g, Color color, RectangleF dev, float devRadius, float px)
         {
@@ -827,9 +828,11 @@ namespace Toolbox
             if (dev.Width - (gap + w) * 2 < 8 || dev.Height - (gap + w) * 2 < 8) return;
             float radOut = devRadius <= 0.01f ? 0f : Math.Max(0f, devRadius - gap);
             float radIn = devRadius <= 0.01f ? 0f : Math.Max(0f, radOut - w);
-            // 严格围绕格子中心对称内缩（浮点，不取整），四缝天然等宽。
-            var outer = new RectangleF(dev.X + gap, dev.Y + gap, dev.Width - gap * 2, dev.Height - gap * 2);
-            var inner = new RectangleF(outer.X + w, outer.Y + w, outer.Width - w * 2, outer.Height - w * 2);
+            float cx = (dev.Left + dev.Right) / 2f, cy = (dev.Top + dev.Bottom) / 2f;
+            float ow = PickCrispLen(dev.Width - gap * 2, cx);
+            float oh = PickCrispLen(dev.Height - gap * 2, cy);
+            var outer = new RectangleF(cx - ow / 2f, cy - oh / 2f, ow, oh);
+            var inner = new RectangleF(outer.X + w, outer.Y + w, ow - w * 2, oh - w * 2);
             if (inner.Width < 4 || inner.Height < 4) return;
             var st = g.Save();
             g.ResetTransform();
@@ -843,6 +846,19 @@ namespace Toolbox
                 g.FillPath(br, path);
             }
             g.Restore(st);
+        }
+
+        /// <summary>挑一个长度，使「以 center 为中心」时两侧边缘落在同一抗锯齿相位：
+        /// 偶数长度要求 center 的小数部分≈0，奇数长度要求≈0.5，取更接近的那种（残差 ≤0.25px，两条边完全对称）。</summary>
+        private static float PickCrispLen(float span, float center)
+        {
+            int a = (int)MathF.Floor(span);
+            if (a < 8) a = 8;
+            float phi = center - MathF.Floor(center);
+            bool wantOdd = phi > 0.25f && phi < 0.75f;
+            bool isOdd = (a & 1) == 1;
+            if (isOdd != wantOdd) a -= 1;
+            return a;
         }
 
     }
