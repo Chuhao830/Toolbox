@@ -622,7 +622,7 @@ namespace Toolbox
             {
                 if (!c.Visible) continue;
                 var r = pageRoot.RectangleToClient(c.RectangleToScreen(c.ClientRectangle));
-                if (r.Width > 120 && r.Height > 40)
+                if (r.Width > 60 && r.Height > 24)
                     sb.AppendLine("  TREE" + new string(' ', depth * 2) + " " + c.GetType().Name + " " + r);
                 DumpTree(c, sb, pageRoot, depth + 1);
             }

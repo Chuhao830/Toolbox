@@ -97,7 +97,7 @@ namespace Toolbox
             // 只挂 Layout 时，窗口缩小时 _body 已变更而卡片高度还停在旧值 —— 卡片比页面高，
             // 键盘末行就顶到窗口外。Resize 一并挂上，并把卡片高度夹在可视区内。
             _body.Layout += (s3, e3) => PlaceCard();
-            _body.Resize += (s3, e3) => PlaceCard();
+            _body.Resize += (s3, e3) => { PlaceCard(); try { BeginInvoke((Action)PlaceCard); } catch { } };
 
             var root = new TableLayoutPanel
             {
@@ -161,6 +161,7 @@ namespace Toolbox
             wrap.Controls.Add(_body);
             wrap.Controls.Add(head);
             Controls.Add(wrap);
+            Resize += (s4, e4) => { PlaceCard(); try { BeginInvoke((Action)PlaceCard); } catch { } };
             PlaceCard();
         }
 
