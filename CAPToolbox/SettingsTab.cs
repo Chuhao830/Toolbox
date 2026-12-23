@@ -38,12 +38,15 @@ namespace Toolbox
             // WinForms 会把已偏移的 Location 当成原始坐标，滚回顶部后内容整体下移、上方留一大片空白。
             var canvas = new Panel { Left = 0, Top = 0, BackColor = Theme.PageBg };
 
-            var title = new Label { Text = "设置", Left = 28, Top = 12, AutoSize = true, Font = Theme.F(16f, FontStyle.Bold), ForeColor = Theme.Ink };
-            var sub = new Label { Text = "外观、数据位置与版本信息。偏好随程序目录保存，不写系统盘、不写注册表。", Left = 28, Top = 42, AutoSize = true, Font = Theme.F(10f), ForeColor = Theme.Sub };
+            // v1.6.3（用户：设置两字移到外观前面，利用空间）：「设置」当行内前缀，跟着说明文字同一行，
+            // 省掉原来独占的一整行（约 28px），960x600 下多出来的高度留给螺栓页不滚动。
+            var title = new Label { Text = "设置", Left = 28, Top = 12, AutoSize = true, Font = Theme.F(13f, FontStyle.Bold), ForeColor = Theme.Ink };
+            var sub = new Label { Text = "外观、数据位置与版本信息。偏好随程序目录保存，不写系统盘、不写注册表。", Left = 28, Top = 14, AutoSize = true, Font = Theme.F(10f), ForeColor = Theme.Sub };
             canvas.Controls.Add(title); canvas.Controls.Add(sub);
+            canvas.Layout += (s2, e2) => { sub.Left = title.Right + 12; sub.Top = title.Top + (title.Height - sub.Height) / 2 + 1; };
 
             // 左列：界面外观卡
-            var leftCol = new Panel { Left = 28, Top = 66, Width = 620, Height = 560, BackColor = Theme.PageBg };
+            var leftCol = new Panel { Left = 28, Top = 42, Width = 620, Height = 580, BackColor = Theme.PageBg };
             var appearance = MakeCard(leftCol, 0, 0, 620, 268, "界面外观", "明暗与圆角两态，切换后立即生效。", GlyphKind.Gear);
 
             // v1.5.84（用户：三处框起的去掉不要）：主题行前的 ⓘ 图标删除，文字与「主题色」同一条左缘

@@ -69,7 +69,7 @@ namespace Toolbox
             var wrap = new Panel { Dock = DockStyle.Fill, BackColor = Theme.PageBg, Padding = new Padding(16, 14, 16, 12) };
 
             // ---- 顶部标题行 ----
-            var head = new Panel { Dock = DockStyle.Top, Height = 40, BackColor = Theme.PageBg, Margin = new Padding(0, 0, 0, 8) };
+            var head = new Panel { Dock = DockStyle.Top, Height = 36, BackColor = Theme.PageBg, Margin = new Padding(0, 0, 0, 8) };
             var ico = new PictureBox
             {
                 Left = 0, Top = 6, Width = 28, Height = 28, SizeMode = PictureBoxSizeMode.StretchImage,
@@ -165,9 +165,9 @@ namespace Toolbox
 
         private static readonly string[] HeadCn = { "规格", "头部直径", "头部直径", "头部厚度", "内六角对边", "内六角深度", "螺纹长度" };
 
-        private const int Gap = 5;            // 块与块之间的缝（横竖等距，行也断开）
-        private const int HeadCellH = 34;     // 表头块高度（v1.5.53：去掉英文副行，只留中文单行）
-        private const int RowCellH = 22;      // 数据块高度
+        private const int Gap = 3;            // v1.6.3：960x600 下 19 行不滚动，缝 5→3
+        private const int HeadCellH = 30;     // v1.6.3：表头块 34→30
+        private const int RowCellH = 17;      // v1.6.3：数据块 22→17
         private static Color TabHoverFill => Theme.HoverFill;   // 与未选中 Tab 的悬停底色同一色值
         private int _dbgPaint;
         private int _hoverRow = -1, _hoverCol = -1;   // 悬停：只加深该格描边
