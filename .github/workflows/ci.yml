@@ -1696,10 +1696,12 @@ jobs:
             Get-ChildItem ".build/shots/calc_*.png" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host ("calc shot: " + $_.Name) }
           } catch { Write-Host ("calc shots failed (non-blocking): " + $_) }
 
-      - name: 结果卡右键复制自检（真实鼠标右键 → 读剪贴板）
+      - name: 结果卡右键复制自检（跑发布出去的单文件 exe + 真实鼠标右键 → 读剪贴板）
         run: |
           $ErrorActionPreference = "Continue"
-          $exe = (Resolve-Path ".build/folder/Toolbox.exe").Path
+          # v1.6.3：这里必须用「要发给用户的那个单文件 exe」，不是开发目录里的 exe ——
+          # 保证被测二进制与交付二进制是同一个文件。
+          $exe = (Resolve-Path ".build/single/Toolbox.exe").Path
           $out = Join-Path (Get-Location) ".build/shots/rclick_test.txt"
           Remove-Item $out -ErrorAction SilentlyContinue
           $env:TOOLBOX_RCLICK_TEST = $out
@@ -1719,6 +1721,14 @@ jobs:
             if (-not $same) { $script:ok = $false }
           }
           if (-not $script:ok) { throw "结果卡右键复制自检失败" }
+
+          # v1.6.3：计算器大写页五个落点（真实鼠标注入，不是调函数），必须全部 OK
+          foreach ($n in @("input","money","digits","raw","blank")) {
+            $line = if ($txt -match ("real\." + $n + "=(\w+)")) { $matches[1] } else { "__missing__" }
+            Write-Host ("calc right-click {0} => {1}" -f $n, $line)
+            if ($line -ne "OK") { $script:ok = $false }
+          }
+          if (-not $script:ok) { throw "计算器右键复制自检失败（大写页五个落点未全过）" }
           Write-Host "结果卡右键复制自检通过"
 
       - name: 上传启动截图
@@ -1727,6 +1737,14 @@ jobs:
         with:
           name: startup-screenshot
           path: .build/shots/*
+          if-no-files-found: ignore
+
+      - name: 上传被测单文件 exe（发布资产就用这一份，与上面测过的完全一致）
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: toolbox-single
+          path: .build/single/Toolbox.exe
           if-no-files-found: ignore
 
       - name: 组装发布附件（仅 v* 标签，全 ASCII 文件名以兼容 Windows runner）
