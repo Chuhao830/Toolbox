@@ -51,6 +51,8 @@ namespace Toolbox
                 WindowState = FormWindowState.Normal;
                 StartPosition = FormStartPosition.Manual;
                 Location = new Point(0, 0);
+                // v1.6.3：取证要能测到 MinimumSize 以下的尺寸（比如 960×600），否则会被下限夹回去
+                MinimumSize = new Size(640, 480);
                 Width = _shotWidth;
                 Height = _shotHeight > 0 ? _shotHeight : 820;
             }
