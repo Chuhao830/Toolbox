@@ -212,10 +212,10 @@ namespace Toolbox
                 Margin = new Padding(0)
             };
             // 第一列加宽到 30%，容纳“公称尺寸 M×螺距 P / 最小底孔径（咬合率）”，其余三列等宽
-            dimTlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 38f));
-            dimTlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20.66f));
-            dimTlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20.66f));
-            dimTlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20.68f));
+            dimTlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 35.5f));
+            dimTlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 21.5f));
+            dimTlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 21.5f));
+            dimTlp.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 21.5f));
             float[] rp = { 15f, 19f, 18f, 30f, 18f };
             foreach (var p in rp) dimTlp.RowStyles.Add(new RowStyle(SizeType.Percent, p));
 
