@@ -1761,7 +1761,14 @@ jobs:
           # 每个格子里「上留白 = 下留白」（用户：上下留白不一样）：量格子内第一/最后一行字身，
           # 上留白与下留白差超过 2px 就让构建失败；左右裁掉 30px 避开右侧历史栏。
           $bmp2 = [System.Drawing.Bitmap]::FromFile((Resolve-Path $f).Path)
-          $pairs = @(@($groups[1], $groups[2], "上格(金额大写)"), @($groups[3], $groups[4], "下格(逐位+原文)"))
+          # 按「相邻两条长横线、间距 60..110」认格子，不按序号硬配（大框顶边/输入行底边也算长横线）
+          $pairs = New-Object System.Collections.ArrayList
+          for ($i = 0; $i -lt $groups.Count - 1; $i++) {
+            $d = $groups[$i + 1] - $groups[$i]
+            if ($d -ge 60 -and $d -le 110) { [void]$pairs.Add(@($groups[$i], $groups[$i + 1], ("第{0}格" -f ($pairs.Count + 1)))) }
+          }
+          if ($pairs.Count -ne 2) { throw ("大写页格子配对失败：认出 {0} 个格子，应为 2 个" -f $pairs.Count) }
+          $pairs[0][2] = "上格(金额大写)"; $pairs[1][2] = "下格(逐位+原文)"
           foreach ($pr in $pairs) {
             $top = [int]$pr[0]; $bot = [int]$pr[1]; $nm = $pr[2]
             if ($bot - $top -lt 40) { throw ("{0} 高度异常：{1}..{2}" -f $nm, $top, $bot) }

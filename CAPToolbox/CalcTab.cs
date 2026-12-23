@@ -962,13 +962,14 @@ namespace Toolbox
                 const int boxAH = 82;
                 boxA.SetBounds(0, boxATop, w, boxAH);
                 cap.SetBounds(Inset, 10, Math.Max(40, w - Inset * 2), 18);
-                _upMoney.SetBounds(Inset, 28, Math.Max(40, w - Inset * 2), 54);
+                // 文字块底边离格子底边留 2px，避免 Label 底色把格子下描边盖掉
+                _upMoney.SetBounds(Inset, 28, Math.Max(40, w - Inset * 2), 50);
                 int subTop = boxATop + boxAH + 12;
                 // 下格同理：逐位字身顶 +18、原文底 +66，上下留白对齐为 18
                 int subH = Math.Min(84, Math.Max(64, h - subTop));
                 sub.SetBounds(0, subTop, w, subH);
                 _upDigits.SetBounds(Inset, 9, Math.Max(40, w - Inset * 2), 30);
-                _upRaw.SetBounds(Inset, 40, Math.Max(40, w - Inset * 2), Math.Max(20, subH - 48));
+                _upRaw.SetBounds(Inset, 40, Math.Max(40, w - Inset * 2), Math.Max(20, subH - 46));
             };
 
             card.Controls.Add(body);
