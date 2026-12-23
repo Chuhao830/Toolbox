@@ -32,12 +32,12 @@ dotnet publish "$PROJ/CAPToolbox.csproj" -c Release -r win-x64 --self-contained 
   -p:PublishSingleFile=true \
   -p:IncludeNativeLibrariesForSelfExtract=true \
   -p:EnableCompressionInSingleFile=true \
-  -p:InformationalVersion="$BUILDTAG" -o "$ROOT/.build/single" -v q
+  -p:InformationalVersion="$BUILDTAG" -p:IncludeSourceRevisionInInformationalVersion=false -o "$ROOT/.build/single" -v q
 
 echo "==> [2/4] 文件夹版自包含发布 win-x64（不写 %TEMP% 解压缓存）..."
 dotnet publish "$PROJ/CAPToolbox.csproj" -c Release -r win-x64 --self-contained true \
   -p:PublishSingleFile=false \
-  -p:InformationalVersion="$BUILDTAG" -o "$ROOT/.build/folder" -v q
+  -p:InformationalVersion="$BUILDTAG" -p:IncludeSourceRevisionInInformationalVersion=false -o "$ROOT/.build/folder" -v q
 
 echo "==> [3/4] 组装便携文件夹 + 单文件 exe ..."
 STAGE="$ROOT/.build/$NAME"

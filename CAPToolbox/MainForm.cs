@@ -41,8 +41,8 @@ namespace Toolbox
             {
                 var info = Assembly.GetExecutingAssembly()
                     .GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "";
-                int k = info.IndexOf('+');
-                if (k >= 0 && k + 1 < info.Length) buildTag = " · " + info.Substring(k + 1).Replace("build.", "b");
+                int k = info.IndexOf("+build.", StringComparison.Ordinal);
+                if (k >= 0) buildTag = " · " + info.Substring(k + 1).Replace("build.", "b");
             }
             catch { }
             Text = "工具箱 v" + ver + buildTag;
