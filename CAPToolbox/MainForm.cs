@@ -586,6 +586,7 @@ namespace Toolbox
                     sb.AppendLine("page=" + i + " size=" + page.Width + "x" + page.Height +
                                   " client=" + page.ClientSize.Width + "x" + page.ClientSize.Height);
                     DumpOverflow(page, sb, 0);
+                    DumpTips(page, sb, page);
                     System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "page_" + i + ".txt"), sb.ToString());
                 }
                 SelectTab(0);
@@ -609,6 +610,20 @@ namespace Toolbox
                                   " [" + (c.Text ?? "") + "] bounds=" + c.Bounds +
                                   " parent=" + parent.GetType().Name + " " + pc);
                 DumpOverflow(c, sb, depth + 1);
+            }
+        }
+
+        /// <summary>把页面里所有提示条的绝对矩形换成页面坐标写出来（小窗口取证用）。</summary>
+        private static void DumpTips(Control parent, System.Text.StringBuilder sb, Control pageRoot)
+        {
+            foreach (Control c in parent.Controls)
+            {
+                if (c is TipBar)
+                {
+                    var r = pageRoot.RectangleToClient(c.RectangleToScreen(c.ClientRectangle));
+                    sb.AppendLine("  TIPBAR " + r + " pageClient=" + pageRoot.ClientSize);
+                }
+                DumpTips(c, sb, pageRoot);
             }
         }
 
