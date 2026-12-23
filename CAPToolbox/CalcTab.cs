@@ -848,7 +848,7 @@ namespace Toolbox
             var card = new RoundPanel
             {
                 FillColor = Theme.CardBg, BorderColor = Theme.ResultLine, Radius = -1,
-                Dock = DockStyle.Fill, Margin = new Padding(4, 2, 4, 4), Padding = new Padding(18, 10, 18, 12)
+                Dock = DockStyle.Fill, Margin = new Padding(0), Padding = new Padding(18, 10, 18, 12)
             };
             _upCard = card;
 
@@ -862,7 +862,7 @@ namespace Toolbox
             var chipText = new InkLabel
             {
                 Text = "阿拉伯数字", Dock = DockStyle.Fill, BackColor = Theme.CardBg,
-                Font = Theme.F(10.5f), ForeColor = Theme.Ink
+                Font = Theme.F(10.5f), ForeColor = Theme.Ink, Align = TextInk.Align.Center
             };
             chip.Controls.Add(chipText);
 
@@ -937,7 +937,15 @@ namespace Toolbox
             };
 
             card.Controls.Add(body);
-            _stage.Controls.Add(card);
+            // 注意：普通 Panel 里 Dock 不认 Margin（只有 TableLayout/FlowLayout 认），
+            // 所以外面套一层带 Padding 的壳，让大框顶边 = 显示区顶边、底边 = 键盘末行底边。
+            var wrapUp = new Panel
+            {
+                Dock = DockStyle.Fill, BackColor = Theme.CardBg, Margin = new Padding(0),
+                Padding = new Padding(4, 2, 4, 4)
+            };
+            wrapUp.Controls.Add(card);
+            _stage.Controls.Add(wrapUp);
             RefreshUpper();
         }
 
@@ -1123,7 +1131,7 @@ namespace Toolbox
             var title = new InkLabel
             {
                 Text = "历史记录", Dock = DockStyle.Fill, BackColor = Theme.CardBg,
-                Font = Theme.F(10.5f, FontStyle.Bold), ForeColor = Theme.Ink
+                Font = Theme.F(10.5f, FontStyle.Bold), ForeColor = Theme.Ink, Align = TextInk.Align.Center
             };
             chip.Controls.Add(title);
 
