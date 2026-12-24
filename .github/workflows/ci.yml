@@ -1811,7 +1811,7 @@ jobs:
                 if ($gt -lt 4 -or $gb -lt 4) { Write-Host ("  [失败] 模式{0} 留白过小（{1}/{2}）" -f $mi, $gt, $gb); $ok = $false }
               }
             }
-            foreach ($m in [regex]::Matches($t, "MODE (\d) HIST .*?dTop=(-?\d+) dBot=(-?\d+)")) {
+            foreach ($m in [regex]::Matches($t, "MODE (\d) GAP .*?HIST .*?dTop=(-?\d+) dBot=(-?\d+)")) {
               $mi = $m.Groups[1].Value
               $dt2 = [int]$m.Groups[2].Value; $db2 = [int]$m.Groups[3].Value
               Write-Host ("模式{0} 历史卡对齐: dTop={1} dBot={2}" -f $mi, $dt2, $db2)
@@ -1819,6 +1819,11 @@ jobs:
                 if ([Math]::Abs($dt2) -gt 1 -or [Math]::Abs($db2) -gt 1) { Write-Host ("  [失败] 模式{0} 历史卡与显示区/键盘没有同上同下" -f $mi); $ok = $false }
               }
             }
+          }
+          # v1.6.4：科学 / 程序员 / 日期 / 大写 四种模式各要有一张截图（用户逐张批注留白与历史卡底边）
+          foreach ($mi in 1..4) {
+            $pf = @(Get-ChildItem ".build/shots_small" -Recurse -Filter ("calc_mode{0}.png" -f $mi))
+            if ($pf.Count -eq 0) { Write-Host ("  [失败] 缺 calc_mode{0}.png" -f $mi); $ok = $false }
           }
           Remove-Item Env:TOOLBOX_SHOT_PAGES -ErrorAction SilentlyContinue
           if (-not $ok) { throw "小窗口布局取证失败（见上面的缺页/尺寸/空页提示）" }

@@ -613,6 +613,24 @@ namespace Toolbox
                     if (ctH != null)
                     {
                         ctH.DebugSeedHistory();
+                        // v1.6.4（用户逐张批注了科学 / 程序员 / 大写三条带的留白）：这四张也各出一张图，
+                        // 免得只靠 txt 数字自证 —— 交付时用户能直接看到每种模式的实际画面。
+                        for (int mi = 1; mi <= 4; mi++)
+                        {
+                            ctH.DebugSetMode(mi);
+                            PumpMs(200);
+                            try
+                            {
+                                using (var bM2 = new Bitmap(Math.Max(1, ClientSize.Width), Math.Max(1, ClientSize.Height)))
+                                {
+                                    DrawToBitmap(bM2, new Rectangle(0, 0, bM2.Width, bM2.Height));
+                                    bM2.Save(System.IO.Path.Combine(dir, "calc_mode" + mi + ".png"), System.Drawing.Imaging.ImageFormat.Png);
+                                }
+                            }
+                            catch { }
+                        }
+                        ctH.DebugSetMode(0);
+                        PumpMs(150);
                         ctH.DebugToggleHistory(true);
                         PumpMs(220);
                         try

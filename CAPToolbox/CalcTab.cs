@@ -238,7 +238,15 @@ namespace Toolbox
             var box = _histWrap.Controls[0];
             int bt = _outer.PointToClient(box.PointToScreen(Point.Empty)).Y;
             int bb = bt + box.Height;
-            int dt = _disp != null ? _outer.PointToClient(_disp.PointToScreen(Point.Empty)).Y : -1;
+            // 左列「该模式最上面那一块」的顶边：历史卡必须与它同顶。
+            // 标准 = 显示区；科学 = 显示区；程序员 = 舞台上沿（进制条那一排的容器顶）；大写 = 大框顶。
+            int dt = -1;
+            if (_mode == 4 && _upCard != null)
+                dt = _outer.PointToClient(_upCard.PointToScreen(Point.Empty)).Y;
+            else if (_mode == 2 && _stage != null)
+                dt = _outer.PointToClient(_stage.PointToScreen(Point.Empty)).Y;
+            else if (_disp != null)
+                dt = _outer.PointToClient(_disp.PointToScreen(Point.Empty)).Y;
             // 按键白块底 = pad 底 − 按键 Margin 4（跟用户看到的「= 键」下边比，不再拿容器底自欺）
             int pb = _stdPad != null
                 ? _outer.PointToClient(_stdPad.PointToScreen(new Point(0, _stdPad.Height))).Y - 4
