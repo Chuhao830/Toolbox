@@ -582,6 +582,11 @@ namespace Toolbox
                 {
                     var page = _pages[i];
                     if (page == null) continue;
+                    // v1.6.3：先切到该页再 dump —— 原来只有最后一个 tab 的 Visible=true，
+                    // DumpTree/DumpOverflow 开头就 `if (!c.Visible) continue;`，
+                    // 于是 page_i.txt 永远只剩首行，越界控件一直没打出来。
+                    SelectTab(i);
+                    PumpMs(200);
                     var sb = new System.Text.StringBuilder();
                     sb.AppendLine("page=" + i + " size=" + page.Width + "x" + page.Height +
                                   " client=" + page.ClientSize.Width + "x" + page.ClientSize.Height);

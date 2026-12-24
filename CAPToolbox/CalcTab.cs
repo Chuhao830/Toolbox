@@ -27,6 +27,13 @@ namespace Toolbox
         private ContextMenuStrip _menuMem;
 
         private TableLayoutPanel _outer;
+        // v1.6.3（用户：键盘末行贴窗口底）：
+        // 标准模式纵向是「显示区 + 记忆键行 + 键盘」三段，前两段写死 Absolute，不跟窗口收缩，
+        // 窗口一矮，减掉的高度全部砸到 6 行键盘上，键盘按自身最小行高把最后一行顶出卡片。
+        // 这里把两段的 RowStyle 留成字段，按可用高度实时分配。
+        private RowStyle _stdRowDisp;
+        private RowStyle _stdRowMem;
+        private const int ModeRowH = 46;    // root 第一行（标准/科学/… 模式条）高度
         private Panel _histHost;
         private SmoothList _histList;
         private Label _histEmpty;
@@ -174,6 +181,35 @@ namespace Toolbox
             int w = Math.Min(CardW + (_histOpen ? HistWidth : 0), Math.Max(1, _body.ClientSize.Width));
             int h = Math.Max(1, _body.ClientSize.Height);
             _card.Bounds = new Rectangle((_body.ClientSize.Width - w) / 2, 0, w, h);
+            FitStdHeights();
+        }
+
+        /// <summary>
+        /// v1.6.3：按卡片实际可用高度给「显示区 / 记忆键行 / 键盘」三段分高度。
+        /// 规则：优先保住显示区 132 与键盘 6×28；不够就先压显示区（下限 96），再不够压记忆键行。
+        /// 键盘最后一行的底边永远留 8px，不再贴窗口底。
+        /// </summary>
+        private void FitStdHeights()
+        {
+            if (_stdRowDisp == null || _stdRowMem == null || _card == null || _body == null) return;
+            int contentH = Math.Max(1, _body.ClientSize.Height) - _card.Padding.Vertical;
+            int stageH = contentH - ModeRowH;              // 去掉模式条那一条
+            if (stageH <= 0) return;
+
+            const int padMin = 168;                        // 键盘 6 行 × 28（键面 20 + 上下留白 8）
+            const int bottomGap = 8;                       // 键盘末行到卡片底边的留白
+            int memH = stageH >= 430 ? 40 : 32;
+            int dispH = 132;
+            int padH = stageH - memH - dispH - bottomGap;
+            if (padH < padMin)
+            {
+                dispH = Math.Max(96, stageH - memH - padMin - bottomGap);
+                padH = stageH - memH - dispH - bottomGap;
+            }
+            if (padH < 96) padH = 96;                      // 兜底，低于这个值字会压线
+
+            if ((int)Math.Round(_stdRowDisp.Height) != dispH) _stdRowDisp.Height = dispH;
+            if ((int)Math.Round(_stdRowMem.Height) != memH) _stdRowMem.Height = memH;
         }
 
         private void SelectMode(int idx)
@@ -225,6 +261,7 @@ namespace Toolbox
             foreach (Control c in _stage.Controls) c.Dispose();
             _stage.Controls.Clear();
             _disp = null;
+            _stdRowDisp = null; _stdRowMem = null;   // 每次重建都重新挂行高度引用
 
             switch (_mode)
             {
@@ -235,6 +272,7 @@ namespace Toolbox
                 default: BuildUpper(); break;
             }
             RefreshDisplay();
+            FitStdHeights();
         }
 
         // ===================== 标准 =====================
@@ -246,8 +284,10 @@ namespace Toolbox
                 ColumnCount = 1, RowCount = 3, Margin = new Padding(0), Padding = new Padding(0)
             };
             stack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            stack.RowStyles.Add(new RowStyle(SizeType.Absolute, 132f));
-            stack.RowStyles.Add(new RowStyle(SizeType.Absolute, 40f));
+            _stdRowDisp = new RowStyle(SizeType.Absolute, 132f);
+            _stdRowMem = new RowStyle(SizeType.Absolute, 40f);
+            stack.RowStyles.Add(_stdRowDisp);
+            stack.RowStyles.Add(_stdRowMem);
             stack.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
 
             _disp = NewDisplay(new Padding(4, 2, 4, 8));
@@ -1235,9 +1275,19 @@ namespace Toolbox
             return pad;
         }
 
+        /// <summary>
+        /// 计算器键：重写 PreferredSize 返回 0，
+        /// 否则 TableLayoutPanel 会把每一行撑到「按钮文字最小高 + Margin」，
+        /// 空间不足时宁可溢出容器也不压缩 —— 就是末行被窗口切掉的直接原因。
+        /// </summary>
+        private class CalcKey : RoundButton
+        {
+            public override Size GetPreferredSize(Size proposedSize) { return new Size(0, 0); }
+        }
+
         private RoundButton Key(string text, int mode, Action act, float size)
         {
-            var b = new RoundButton
+            var b = new CalcKey
             {
                 Text = text, Dock = DockStyle.Fill, StyleMode = mode,
                 Margin = new Padding(4), TabStop = false,
@@ -1250,7 +1300,7 @@ namespace Toolbox
 
         private RoundButton BackKey()
         {
-            var bk = new RoundButton
+            var bk = new CalcKey
             {
                 Dock = DockStyle.Fill, StyleMode = 4, Margin = new Padding(4), TabStop = false,
                 Image = Glyph.Make(GlyphKind.Backspace, Theme.Ink, 20, 1.7f),

@@ -759,7 +759,11 @@ namespace Toolbox
                 if (!Enabled) { bg = Theme.DisabledBg; bc = Theme.CardLine; _fg = Theme.Ink3; }
                 else if (_pressed) { bg = Theme.Teal; bc = Theme.TealDark; _fg = Color.White; }
                 else if (_hover) { bg = Theme.TealLight; bc = Theme.TealDark; _fg = Theme.TealDark; }
-                else { bg = Theme.TealLight; bc = Theme.TealLl; _fg = Theme.TealDark; }
+                // v1.6.3（用户：计算器有多处默认填充的没有边界线）：
+                // 原来默认态描边用 TealLl(#F2FAF9)，与键面 TealLight(#E2F4F2) 只差几个色阶，
+                // 1px 抗锯齿一糊就整条消失 —— 运算符那一列看上去是「没框的色块」。
+                // 统一改成和数字键/功能键同一根发丝边 CardLineStrong，全站按键一圈边一致，只靠底色分主次。
+                else { bg = Theme.TealLight; bc = Theme.CardLineStrong; _fg = Theme.TealDark; }
                 bs = 1;
             }
             else if (StyleMode == 5)
