@@ -570,29 +570,33 @@ namespace Toolbox
                 {
                     SelectTab(i);
                     PumpMs(350);
+                    var page = _pages[i];
+                    var sb = new System.Text.StringBuilder();
+                    if (page != null)
+                    {
+                        sb.AppendLine("page=" + i + " size=" + page.Width + "x" + page.Height +
+                                      " client=" + page.ClientSize.Width + "x" + page.ClientSize.Height);
+                        DumpOverflow(page, sb, 0);
+                        DumpTips(page, sb, page);
+                        DumpTree(page, sb, page, 0);
+                        var ct0 = page as CalcTab;
+                        if (ct0 != null) sb.AppendLine("FIT " + ct0.DumpFit());
+                        sb.AppendLine("== before shot ==");
+                    }
                     using (var bmp = new Bitmap(Math.Max(1, ClientSize.Width), Math.Max(1, ClientSize.Height)))
                     {
                         DrawToBitmap(bmp, new Rectangle(0, 0, bmp.Width, bmp.Height));
                         bmp.Save(System.IO.Path.Combine(dir, "page_" + i + ".png"),
                                  System.Drawing.Imaging.ImageFormat.Png);
                     }
-                }
-                // 顺带把每页的「越界控件」写出来（CI 里用来定位到底哪块在小窗口下压出边界）
-                for (int i = 0; i < _pages.Length; i++)
-                {
-                    var page = _pages[i];
-                    if (page == null) continue;
-                    // v1.6.3：先切到该页再 dump —— 原来只有最后一个 tab 的 Visible=true，
-                    // DumpTree/DumpOverflow 开头就 `if (!c.Visible) continue;`，
-                    // 于是 page_i.txt 永远只剩首行，越界控件一直没打出来。
-                    SelectTab(i);
-                    PumpMs(200);
-                    var sb = new System.Text.StringBuilder();
-                    sb.AppendLine("page=" + i + " size=" + page.Width + "x" + page.Height +
-                                  " client=" + page.ClientSize.Width + "x" + page.ClientSize.Height);
-                    DumpOverflow(page, sb, 0);
-                    DumpTips(page, sb, page);
-                    DumpTree(page, sb, page, 0);
+                    // 截完再 dump 一次：DrawToBitmap 会强制重排，两段对比就能看出「取图那一刻」有没有被挤出去
+                    if (page != null)
+                    {
+                        sb.AppendLine("== after shot ==");
+                        DumpTree(page, sb, page, 0);
+                        var ct1 = page as CalcTab;
+                        if (ct1 != null) sb.AppendLine("FIT " + ct1.DumpFit());
+                    }
                     System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "page_" + i + ".txt"), sb.ToString());
                 }
                 SelectTab(0);

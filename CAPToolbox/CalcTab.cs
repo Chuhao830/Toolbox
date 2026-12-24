@@ -33,6 +33,7 @@ namespace Toolbox
         // 这里把两段的 RowStyle 留成字段，按可用高度实时分配。
         private RowStyle _stdRowDisp;
         private RowStyle _stdRowMem;
+        private TableLayoutPanel _stdStack;
         private const int ModeRowH = 46;    // root 第一行（标准/科学/… 模式条）高度
         private Panel _histHost;
         private SmoothList _histList;
@@ -101,7 +102,10 @@ namespace Toolbox
             };
             // 关键：卡片高度交给 Anchor（Top|Bottom）由框架跟随父容器拉伸，
             // 不能只靠手动 PlaceCard —— 窗口收缩时手工 Bounds 会留在旧高度，键盘末行被窗口切掉。
-            _card.Anchor = AnchorStyles.Top | AnchorStyles.Bottom;
+            // v1.6.3：高度只认 PlaceCard 一个真源。原来再加 Top|Bottom 锚定，
+            // 框架会把卡片拉到父容器高度、PlaceCard 又设一次，两处写同一个值，
+            // DrawToBitmap 强制重排时就会抢到「旧高度」，键盘末行被推出窗口。
+            _card.Anchor = AnchorStyles.Top | AnchorStyles.Left;
             _body.Controls.Add(_card);
             // v1.6.3 修（用户：小窗口下键盘末行被窗口底边切掉）：
             // 只挂 Layout 时，窗口缩小时 _body 已变更而卡片高度还停在旧值 —— 卡片比页面高，
@@ -189,11 +193,24 @@ namespace Toolbox
         /// 规则：优先保住显示区 132 与键盘 6×28；不够就先压显示区（下限 96），再不够压记忆键行。
         /// 键盘最后一行的底边永远留 8px，不再贴窗口底。
         /// </summary>
+        /// <summary>CI 取证：把标准模式三段实际分到的高度写出来。</summary>
+        public string DumpFit()
+        {
+            if (_stdStack == null || _stdRowDisp == null || _stdRowMem == null) return "calc mode=" + _mode + " (no std stack)";
+            return "calc mode=" + _mode +
+                   " stackH=" + _stdStack.ClientSize.Height +
+                   " disp=" + _stdRowDisp.Height +
+                   " mem=" + _stdRowMem.Height +
+                   " pad=" + (_stdStack.ClientSize.Height - _stdRowDisp.Height - _stdRowMem.Height);
+        }
+
         private void FitStdHeights()
         {
-            if (_stdRowDisp == null || _stdRowMem == null || _card == null || _body == null) return;
-            int contentH = Math.Max(1, _body.ClientSize.Height) - _card.Padding.Vertical;
-            int stageH = contentH - ModeRowH;              // 去掉模式条那一条
+            if (_stdRowDisp == null || _stdRowMem == null) return;
+            int stageH = _stdStack != null ? _stdStack.ClientSize.Height
+                                           : (_body != null && _card != null
+                                              ? Math.Max(1, _body.ClientSize.Height) - _card.Padding.Vertical - ModeRowH
+                                              : 0);
             if (stageH <= 0) return;
 
             const int padMin = 168;                        // 键盘 6 行 × 28（键面 20 + 上下留白 8）
@@ -261,7 +278,7 @@ namespace Toolbox
             foreach (Control c in _stage.Controls) c.Dispose();
             _stage.Controls.Clear();
             _disp = null;
-            _stdRowDisp = null; _stdRowMem = null;   // 每次重建都重新挂行高度引用
+            _stdRowDisp = null; _stdRowMem = null; _stdStack = null;   // 每次重建都重新挂行高度引用
 
             switch (_mode)
             {
@@ -284,6 +301,12 @@ namespace Toolbox
                 ColumnCount = 1, RowCount = 3, Margin = new Padding(0), Padding = new Padding(0)
             };
             stack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            _stdStack = stack;
+            // 高度分配直接跟着 stack 自己的实际尺寸走：
+            // 不再依赖「卡片的 Bounds 何时被 PlaceCard 刷成新的」——DrawToBitmap / 首次布局时
+            // 卡片高度可能还是上一拍的旧值，按 _body 算就会把键盘排到窗口外面去。
+            stack.Layout += (s6, e6) => FitStdHeights();
+            stack.SizeChanged += (s6, e6) => FitStdHeights();
             _stdRowDisp = new RowStyle(SizeType.Absolute, 132f);
             _stdRowMem = new RowStyle(SizeType.Absolute, 40f);
             stack.RowStyles.Add(_stdRowDisp);
