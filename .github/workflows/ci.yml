@@ -1752,6 +1752,21 @@ jobs:
                 Write-Host ("  螺栓表最后一条通栏横线 y={0}（要求 ≥{1}）" -f $last, $need)
                 if ($last -lt $need) { Write-Host "  [失败] 螺栓表没有随窗口长高（高度仍写死）"; $ok = $false }
               }
+              # 质量页：矮窗口下 9 行必须全部落在左卡内（v1.6.4 起按卡片实高自动压缩行距 34~48）
+              if ($i -eq 4) {
+                $mf = Join-Path $dir "mass_gram.txt"
+                if (Test-Path $mf) {
+                  $line = (Get-Content $mf | Where-Object { $_ -match '^MASSL ' } | Select-Object -First 1)
+                  if ($line) {
+                    $kv = @{}
+                    foreach ($tok in ($line -split ' ')) { $p2 = $tok -split '='; if ($p2.Count -eq 2) { $kv[$p2[0]] = $p2[1] } }
+                    $step = [int]$kv['step']; $cardH = [int]$kv['cardH']; $dimBot = [int]$kv['dimBot']
+                    Write-Host ("  质量页行距 step={0} cardH={1} 尺寸行底={2}" -f $step, $cardH, $dimBot)
+                    if ($step -lt 34) { Write-Host "  [失败] 质量页行距被压到 34 以下"; $ok = $false }
+                    if ($cardH -gt 0 -and $dimBot -gt $cardH) { Write-Host "  [失败] 质量页尺寸行超出左卡（高 H 跑出窗口）"; $ok = $false }
+                  } else { Write-Host "  [失败] mass_gram.txt 里没有 MASSL 行"; $ok = $false }
+                } else { Write-Host "  [失败] 缺少 mass_gram.txt"; $ok = $false }
+              }
               # 质量页：结果读数（含下方口径小字）与底部提示条之间必须留出 ≥8px 白，不许贴边
               if ($i -eq 4) {
                 # v1.6.4：原来只探 0.75W 一个点，卡片里任意浅灰像素都会把「提示条顶」误判到页面中部

@@ -23,6 +23,13 @@ namespace Toolbox
         private readonly List<RoundFrame> _dimFrames = new List<RoundFrame>();
         private readonly List<RoundFrame> _dimUnitFrames = new List<RoundFrame>();
         private readonly List<Control> _rows = new List<Control>();
+        // v1.6.4（用户：960×600 下质量页纵向放不下、高 H 跑出窗口）：
+        // 记下每行「图标 / 标签 / 控件宿主」，矮窗口按卡片实高自动压缩行距，保证 9 行全在栏内。
+        private readonly List<Control[]> _rowParts = new List<Control[]>();
+        private readonly List<PictureBox> _dimIcos = new List<PictureBox>();
+        private readonly List<Label> _dimLabs = new List<Label>();
+        private int _rowStep = 48;
+        private const int FormTop = 68;      // 标题块 18 + 50，第一行 y
         private readonly Dictionary<Control, int[]> _geo = new Dictionary<Control, int[]>();
         private Panel _leftHost;
         private RoundPanel _leftCard;
@@ -55,7 +62,57 @@ namespace Toolbox
                     else { c.Left = (int)Math.Round(b[0] * k); c.Width = Math.Max(20, (int)Math.Round(b[1] * k)); }
                 }
             }
+            LayoutRowsV();
             LayoutDimRows(w);
+            ClampTipToWindow();
+        }
+
+        /// <summary>按左卡实高决定行距：够高就 48（原样），不够高按 34~48 压缩，保证 9 行全部落在卡内。</summary>
+        private void LayoutRowsV()
+        {
+            if (_leftCard == null || _rowParts.Count == 0) return;
+            int cardH = _leftCard.Height > 60 ? _leftCard.Height : 0;
+            if (_leftHost != null && _leftHost.Height > 60)
+                cardH = cardH > 0 ? Math.Min(cardH, _leftHost.Height) : _leftHost.Height;
+            cardH -= 2;
+            int dims = Math.Max(1, _dimFrames.Count);
+            int need = FormTop + _rowParts.Count * 48 + 12 + dims * 48 + 6;
+            int step = 48;
+            if (cardH > 120 && need > cardH)
+            {
+                int avail = cardH - FormTop - 12 - 6;
+                step = Math.Max(34, Math.Min(48, avail / (_rowParts.Count + dims)));
+            }
+            _rowStep = step;
+            for (int i = 0; i < _rowParts.Count; i++)
+            {
+                var t = _rowParts[i];
+                int top = FormTop + i * step;
+                t[0].Top = top + (step >= 46 ? 6 : 5);
+                t[1].Top = top + 3;
+                t[2].Top = top;
+            }
+            if (dimHost != null) dimHost.Top = FormTop + _rowParts.Count * step + 12;
+        }
+
+        /// <summary>页面若比窗口客户区还高（矮窗口下宿主多给了高度），把底部提示条按差距上提，别被窗口底边切掉半行。</summary>
+        private void ClampTipToWindow()
+        {
+            if (_tip == null) return;
+            int over = 0;
+            try
+            {
+                var f = FindForm();
+                if (f != null && IsHandleCreated && f.IsHandleCreated)
+                {
+                    int pageBottom = PointToScreen(new Point(0, Height)).Y;
+                    int formBottom = f.PointToScreen(new Point(0, f.ClientSize.Height)).Y;
+                    over = Math.Max(0, pageBottom - formBottom);
+                }
+            }
+            catch { over = 0; }
+            var mg = new Padding(0, 14, 0, over);
+            if (_tip.Margin != mg) _tip.Margin = mg;
         }
 
         private void LayoutDimRows(int w)
@@ -73,6 +130,22 @@ namespace Toolbox
                 f1.Left = 123; f1.Width = tbW;
                 if (i < _dimUnitFrames.Count) { var f2 = _dimUnitFrames[i]; f2.Left = cbX; f2.Width = cbW; }
             }
+            LayoutDimRowsV();
+        }
+
+        private void LayoutDimRowsV()
+        {
+            if (dimHost == null || _dimFrames.Count == 0) return;
+            int step = _rowStep > 0 ? _rowStep : 48;
+            for (int i = 0; i < _dimFrames.Count; i++)
+            {
+                int top = i * step;
+                if (i < _dimIcos.Count) _dimIcos[i].Top = top + (step >= 46 ? 6 : 5);
+                if (i < _dimLabs.Count) _dimLabs[i].Top = top + 3;
+                _dimFrames[i].Top = top + 3;
+                if (i < _dimUnitFrames.Count) _dimUnitFrames[i].Top = top + 3;
+            }
+            dimHost.Height = _dimFrames.Count * step + 6;
         }
         private Panel dimHost;
         private MassShapeBox diagram;
@@ -374,6 +447,23 @@ namespace Toolbox
         private static void SetCue(Control tb, string cue) => PlainBox.SetCue(tb, cue);
 
         // 左表单行：图标(26) + 标签(60,宽78) + 控件宿主(149,宽301)；返回下一 y
+        /// <summary>CI 用：矮窗口下行距/尺寸行是否全部落在左卡内（dimBot 必须 ≤ cardH）。</summary>
+        public string DumpMassFit()
+        {
+            int over = 0;
+            try
+            {
+                var f = FindForm();
+                if (f != null && IsHandleCreated && f.IsHandleCreated)
+                    over = Math.Max(0, PointToScreen(new Point(0, Height)).Y - f.PointToScreen(new Point(0, f.ClientSize.Height)).Y);
+            }
+            catch { over = 0; }
+            return string.Format("MASSL step={0} cardH={1} dimTop={2} dimBot={3} rows={4} tipW={5} tipH={6} over={7}",
+                _rowStep, _leftCard != null ? _leftCard.Height : -1,
+                dimHost != null ? dimHost.Top : -1, dimHost != null ? dimHost.Top + dimHost.Height : -1,
+                _rowParts.Count, _tip != null ? _tip.Width : -1, _tip != null ? _tip.Height : -1, over);
+        }
+
         private int AddRow(Control parent, int y, string label, GlyphKind icon, out Panel host)
         {
             var ico = new PictureBox
@@ -389,6 +479,7 @@ namespace Toolbox
             };
             host = new Panel { Left = 149, Top = y, Width = 301, Height = 36 };
             parent.Controls.Add(ico); parent.Controls.Add(l); parent.Controls.Add(host);
+            _rowParts.Add(new Control[] { ico, l, host });
             return y + 48;
         }
 
@@ -396,6 +487,7 @@ namespace Toolbox
         private void RebuildDimRows()
         {
             _dimBoxes.Clear(); _dimUnits.Clear(); _dimFrames.Clear(); _dimUnitFrames.Clear();
+            _dimIcos.Clear(); _dimLabs.Clear();
             dimHost.Controls.Clear();
             string[] names = KeyNames[_shape];
             string[] keys = Keys[_shape];
@@ -419,14 +511,15 @@ namespace Toolbox
                 tb.TextChanged += (s, e) => Recalc();
                 cb.SelectedIndexChanged += (s, e) => Recalc();
                 dimHost.Controls.Add(ico); dimHost.Controls.Add(lab);
+                _dimIcos.Add(ico); _dimLabs.Add(lab);
                 var f1 = RoundInputs.WrapField(tb, new Rectangle(123, top + 3, 193, 30));
                 var f2 = RoundInputs.WrapField(cb, new Rectangle(320, top + 3, 104, 30));
                 dimHost.Controls.Add(f1); dimHost.Controls.Add(f2);
                 _dimFrames.Add(f1); _dimUnitFrames.Add(f2);
                 _dimBoxes.Add(tb); _dimUnits.Add(cb);
             }
-            dimHost.Height = names.Length * 48 + 4;
-            LayoutDimRows(_leftHost != null ? _leftHost.Width : 472);
+            dimHost.Height = names.Length * (_rowStep > 0 ? _rowStep : 48) + 6;
+            LayoutForm();
         }
 
         // ---------------- 尺寸串识别 ----------------

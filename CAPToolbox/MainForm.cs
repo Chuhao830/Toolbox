@@ -666,7 +666,8 @@ namespace Toolbox
                                 DrawToBitmap(bM, new Rectangle(0, 0, bM.Width, bM.Height));
                                 bM.Save(System.IO.Path.Combine(dir, "mass_gram.png"), System.Drawing.Imaging.ImageFormat.Png);
                             }
-                            System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "mass_gram.txt"), gramInfo + Environment.NewLine);
+                            System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "mass_gram.txt"),
+                                gramInfo + Environment.NewLine + mtG.DumpMassFit() + Environment.NewLine);
                         }
                         catch { }
                         mtG.DebugResetPriceUnit();
