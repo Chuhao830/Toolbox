@@ -781,15 +781,14 @@ namespace Toolbox
                 {
                     using (var fSub = Theme.F(8.5f))
                     {
-                        // 整控件宽度内居中（用 MeasureString 算小矩形会被 ClearType 的宽度差裁掉尾巴）
-                        // v1.6.4（用户：刚才那行里的字母 g 被遮挡）：原来画在 14px 高的矩形里，
-                        // 8.5pt 中文行高约 15–16px，g / j / y 这类下伸部分正好被矩形下沿切掉，
-                        // 看着就成了「没有尾巴的 g」。改成按字体实际行高 + 3 开矩形（顶边不动）。
-                        int subBoxH = fSub.Height + 3;
-                        TextRenderer.DrawText(g, _sub, fSub,
-                            new Rectangle(0, (int)(lineY + lineH + 1), Width, subBoxH), Theme.Weak,
-                            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter
-                            | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+                        // v1.6.4（用户：这行里的字母 g 被遮挡）：原来画在固定 14px 高的矩形里。
+                        // 100% 缩放下 8.5pt 的行高正好 11px 没事；但用户机器是放大显示（字体行高约 14px），
+                        // 矩形下沿就把 g / j / y 的下伸部分切掉了，看着像「没有尾巴的 g」或糊成 a。
+                        // 改成 TextRenderer 的点定位重载：不套矩形 = 永远不会切字形，水平仍按实测宽度居中。
+                        var subFlags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix;
+                        var szSub = TextRenderer.MeasureText(g, _sub, fSub, new Size(int.MaxValue, int.MaxValue), subFlags);
+                        int sx = Math.Max(0, (Width - szSub.Width) / 2);
+                        TextRenderer.DrawText(g, _sub, fSub, new Point(sx, (int)(lineY + lineH + 1) + 1), Theme.Weak, subFlags);
                     }
                 }
             }

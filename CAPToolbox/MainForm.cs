@@ -618,6 +618,8 @@ namespace Toolbox
                         for (int mi = 1; mi <= 4; mi++)
                         {
                             ctH.DebugSetMode(mi);
+                            // 用户批注的两张都是「历史栏展开」的画面，这里也开着历史栏拍
+                            if (mi != 3) ctH.DebugToggleHistory(true);
                             PumpMs(200);
                             try
                             {
@@ -628,6 +630,7 @@ namespace Toolbox
                                 }
                             }
                             catch { }
+                            if (mi != 3) ctH.DebugToggleHistory(false);
                         }
                         ctH.DebugSetMode(0);
                         PumpMs(150);
