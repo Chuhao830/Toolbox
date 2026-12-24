@@ -206,7 +206,8 @@ namespace Toolbox
         {
             if (_histHead == null || _histWrap == null) return;
             if (_histHead.Height != ModeRowH) _histHead.Height = ModeRowH;
-            var pad = new Padding(0, _mode == 0 ? 0 : 2, 0, _mode == 0 ? 20 : 4);
+            // 底内缩 24 = 键盘底留白 20 + 按键自身 Margin 4：历史卡底边与「= 键」白块底边严格同一条线
+            var pad = new Padding(0, _mode == 0 ? 0 : 2, 0, _mode == 0 ? 24 : 8);
             if (_histWrap.Padding != pad) _histWrap.Padding = pad;
         }
 
@@ -236,13 +237,39 @@ namespace Toolbox
             int bt = _outer.PointToClient(box.PointToScreen(Point.Empty)).Y;
             int bb = bt + box.Height;
             int dt = _disp != null ? _outer.PointToClient(_disp.PointToScreen(Point.Empty)).Y : -1;
+            // 按键白块底 = pad 底 − 按键 Margin 4（跟用户看到的「= 键」下边比，不再拿容器底自欺）
             int pb = _stdPad != null
-                ? _outer.PointToClient(_stdPad.PointToScreen(new Point(0, _stdPad.Height))).Y
+                ? _outer.PointToClient(_stdPad.PointToScreen(new Point(0, _stdPad.Height))).Y - 4
                 : _outer.PointToClient(_stage.PointToScreen(new Point(0, _stage.Height))).Y - 4;
             return "HIST box=" + bt + ".." + bb + " left=" + dt + ".." + pb +
                    " dTop=" + (bt - dt) + " dBot=" + (bb - pb) +
                    " hostH=" + _histHost.Height + " headH=" + _histHead.Height +
                    " pad=" + _histWrap.Padding.Top + "/" + _histWrap.Padding.Bottom;
+        }
+
+        /// <summary>CI 取证：显示区 / 记忆键行 / 键盘 / 历史卡 四条边是否落在同一组基线上。</summary>
+        public string DumpStdAlign()
+        {
+            if (_stdHost == null || _disp == null || _stdPad == null || _stdMemRow == null) return "STD notab";
+            Func<Control, Rectangle> r = c => new Rectangle(
+                _stdHost.PointToClient(c.PointToScreen(Point.Empty)),
+                c.Size);
+            var d = r(_disp); var m = r(_stdMemRow); var p = r(_stdPad);
+            string extra = "";
+            int dL = 0, dR = 0, dB = 0;
+            if (_histWrap != null && _histWrap.Controls.Count > 0)
+            {
+                var box = _histWrap.Controls[0];
+                var hr = new Rectangle(_stdHost.PointToClient(box.PointToScreen(Point.Empty)), box.Size);
+                dL = hr.Left - (p.Left + 4);
+                dR = (p.Right - 4) - hr.Right;
+                dB = (p.Bottom - 4) - hr.Bottom;
+                extra = " hist=" + hr.Left + ".." + hr.Right + " bottom=" + hr.Bottom;
+            }
+            return "STD disp=" + d.Left + ".." + d.Right + " bottom=" + d.Bottom +
+                   " mem=" + m.Left + ".." + m.Right +
+                   " pad=" + p.Left + ".." + p.Right + " bottom=" + p.Bottom + extra +
+                   " dL=" + dL + " dR=" + dR + " dB=" + dB;
         }
 
         private void SelectMode(int idx)
@@ -401,9 +428,13 @@ namespace Toolbox
             }
             if (padH < 96) padH = 96;
 
-            _disp.SetBounds(0, 0, W, dispH);
-            _stdMemRow.SetBounds(0, dispH, W, memH);
-            _stdPad.SetBounds(0, dispH + memH, W, padH);
+            // v1.6.3（用户用箭头指了显示区左缘、记忆键左缘、键盘右缘）：
+            // 三段统一左右内缩 4 = 按键自身 Margin 4，这样显示区淡色块与按键外缘落在同一条竖线上。
+            const int sideIn = 4;
+            int cw = Math.Max(40, W - sideIn * 2);
+            _disp.SetBounds(sideIn, 0, cw, dispH);
+            _stdMemRow.SetBounds(sideIn, dispH, cw, memH);
+            _stdPad.SetBounds(sideIn, dispH + memH, cw, padH);
         }
 
         // ===================== 科学 =====================

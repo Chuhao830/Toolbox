@@ -1752,6 +1752,24 @@ jobs:
                 Write-Host ("  螺栓表最后一条通栏横线 y={0}（要求 ≥{1}）" -f $last, $need)
                 if ($last -lt $need) { Write-Host "  [失败] 螺栓表没有随窗口长高（高度仍写死）"; $ok = $false }
               }
+              # 质量页：结果读数（含下方口径小字）与底部提示条之间必须留出 ≥8px 白，不许贴边
+              if ($i -eq 4) {
+                $tipTop = -1
+                for ($y = [int]($b.Height * 0.6); $y -lt $b.Height; $y++) {
+                  $c = $b.GetPixel([int]($b.Width * 0.75), $y)
+                  if ([Math]::Abs($c.R - 236) -le 3 -and [Math]::Abs($c.G - 238) -le 3 -and [Math]::Abs($c.B - 241) -le 3) { $tipTop = $y; break }
+                }
+                if ($tipTop -gt 20) {
+                  $probe = $tipTop - 8
+                  $dirty = 0
+                  for ($x = [int]($b.Width * 0.52); $x -lt [int]($b.Width * 0.95); $x++) {
+                    $c = $b.GetPixel($x, $probe)
+                    if ($c.R -lt 238 -or $c.G -lt 238 -or $c.B -lt 238) { $dirty++ }
+                  }
+                  Write-Host ("  质量页：提示条顶 y={0}，其上 8px 处非白像素 {1} 个" -f $tipTop, $dirty)
+                  if ($dirty -gt 0) { Write-Host "  [失败] 结果读数/口径小字压到了提示条"; $ok = $false }
+                }
+              }
               # 计算器页：主色实底块（"=" 键）底部必须离窗口底边 ≥8px，否则说明键盘被窗口切掉
               if ($i -eq 6) {
                 $maxTeal = -1
@@ -1766,6 +1784,20 @@ jobs:
                 if ($gap -lt 8) { Write-Host "  [诊断] 计算器键盘末行贴近窗口底（待收敛）" }
               }
               $b.Dispose()
+            }
+          }
+          # v1.6.3（用户用箭头指了显示区左缘/键盘右缘/历史卡底边）：三块必须落在同一组基线上
+          foreach ($f in Get-ChildItem ".build/shots_small" -Recurse -Filter calc_hist.txt) {
+            $t = Get-Content $f.FullName -Raw
+            if ($t -match "dTop=(-?\d+) dBot=(-?\d+)") {
+              $dt = [int]$matches[1]; $db = [int]$matches[2]
+              Write-Host ("历史栏对齐 {0}: dTop={1} dBot={2}" -f $f.Directory.Name, $dt, $db)
+              if ([Math]::Abs($dt) -gt 1 -or [Math]::Abs($db) -gt 1) { Write-Host "  [失败] 历史卡与显示区/键盘没有同上同下"; $ok = $false }
+            }
+            if ($t -match "dL=(-?\d+) dR=(-?\d+) dB=(-?\d+)") {
+              $al = [int]$matches[1]; $ar = [int]$matches[2]; $ab = [int]$matches[3]
+              Write-Host ("标准三段基线 {0}: dL={1} dR={2} dB={3}" -f $f.Directory.Name, $al, $ar, $ab)
+              if ([Math]::Abs($al) -gt 1 -or [Math]::Abs($ar) -gt 1 -or [Math]::Abs($ab) -gt 1) { Write-Host "  [失败] 显示区/键盘/历史卡左右或底部不在同一条线"; $ok = $false }
             }
           }
           Remove-Item Env:TOOLBOX_SHOT_PAGES -ErrorAction SilentlyContinue

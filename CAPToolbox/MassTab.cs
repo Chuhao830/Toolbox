@@ -200,14 +200,15 @@ namespace Toolbox
             {
                 Dock = DockStyle.Fill,
                 BackColor = Theme.CardBg, FillColor = Theme.CardBg, BorderColor = Theme.CardLine, Radius = -1,
-                Padding = new Padding(20, 12, 20, 10),
+                // 底内缩 18（原 10）：结果卡两行口径小字压在卡片底边、紧贴下方提示条，用户箭头指的就是这里
+                Padding = new Padding(20, 12, 20, 18),
                 Margin = new Padding(7, 0, 0, 0)
             };
 
             // 底部结果行：TableLayoutPanel 三列（kg | 竖线 | 元），彻底避免两个 Fill 组重叠
             var resultRow = new TableLayoutPanel
             {
-                Dock = DockStyle.Bottom, Height = 92, ColumnCount = 3, RowCount = 1,
+                Dock = DockStyle.Bottom, Height = 98, ColumnCount = 3, RowCount = 1,
                 BackColor = Theme.CardBg, Padding = new Padding(0, 4, 0, 2)
             };
             resultRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));

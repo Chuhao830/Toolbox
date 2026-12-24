@@ -623,7 +623,7 @@ namespace Toolbox
                                 bH.Save(System.IO.Path.Combine(dir, "calc_hist.png"), System.Drawing.Imaging.ImageFormat.Png);
                             }
                             System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "calc_hist.txt"),
-                                ctH.DumpHistAlign() + Environment.NewLine + "FIT " + ctH.DumpFit() + Environment.NewLine);
+                                ctH.DumpHistAlign() + Environment.NewLine + ctH.DumpStdAlign() + Environment.NewLine + "FIT " + ctH.DumpFit() + Environment.NewLine);
                         }
                         catch { }
                         ctH.DebugToggleHistory(false);
