@@ -418,6 +418,26 @@ namespace Toolbox
         }
 
         // ---------------- 计算引擎（6 形状 + 单位） ----------------
+        /// <summary>CI 取证：切到「元/克」并把单价设 99，验证 7 位数金额按宽度缩字号、不被裁尾。</summary>
+        public string DebugPriceGram()
+        {
+            if (cbPriceUnit == null) return "mass.notab";
+            cbPriceUnit.SelectedIndex = 1;
+            if (txtPrice != null) txtPrice.Text = "99";
+            Application.DoEvents();
+            if (amtBox != null) { amtBox.Invalidate(); Application.DoEvents(); }
+            return "gram " + ReadOut() + " amtW=" + (amtBox == null ? 0 : amtBox.Width);
+        }
+
+        /// <summary>取证后复位到出厂状态（元/kg、8.50）。</summary>
+        public void DebugResetPriceUnit()
+        {
+            if (cbPriceUnit == null) return;
+            cbPriceUnit.SelectedIndex = 0;
+            if (txtPrice != null) txtPrice.Text = "8.50";
+            Application.DoEvents();
+        }
+
         /// <summary>CI 自检用：读当前三项输出。</summary>
         private string ReadOut()
         {

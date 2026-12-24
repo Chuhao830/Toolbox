@@ -630,6 +630,26 @@ namespace Toolbox
                         PumpMs(120);
                     }
 
+                    // v1.6.3 专项取证：质量页切「元/克」（单价 99）后的 7 位数金额，字号必须缩到不裁尾
+                    var mtG = page as MassTab;
+                    if (mtG != null)
+                    {
+                        string gramInfo = mtG.DebugPriceGram();
+                        PumpMs(220);
+                        try
+                        {
+                            using (var bM = new Bitmap(Math.Max(1, ClientSize.Width), Math.Max(1, ClientSize.Height)))
+                            {
+                                DrawToBitmap(bM, new Rectangle(0, 0, bM.Width, bM.Height));
+                                bM.Save(System.IO.Path.Combine(dir, "mass_gram.png"), System.Drawing.Imaging.ImageFormat.Png);
+                            }
+                            System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "mass_gram.txt"), gramInfo + Environment.NewLine);
+                        }
+                        catch { }
+                        mtG.DebugResetPriceUnit();
+                        PumpMs(120);
+                    }
+
                     // v1.6.4 专项取证：单位换算货币页（刷新汇率改成小格子后，13 类仍要一行）
                     var utC = page as UnitTab;
                     if (utC != null)
