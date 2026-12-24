@@ -439,10 +439,21 @@ namespace Toolbox
                     over = Math.Max(0, PointToScreen(new Point(0, Height)).Y - f.PointToScreen(new Point(0, f.ClientSize.Height)).Y);
             }
             catch { over = 0; }
+            string hostInfo = "";
+            try
+            {
+                var f2 = FindForm();
+                if (f2 != null && IsHandleCreated && f2.IsHandleCreated)
+                {
+                    int pageTop = PointToScreen(Point.Empty).Y - f2.PointToScreen(Point.Empty).Y;
+                    hostInfo = string.Format(" pageTop={0} pageH={1} formCH={2}", pageTop, Height, f2.ClientSize.Height);
+                }
+            }
+            catch { }
             return string.Format("MASSL step={0} cardH={1} dimTop={2} dimBot={3} rows={4} tipW={5} tipH={6} over={7}",
                 _rowStep, _leftCard != null ? _leftCard.Height : -1,
                 dimHost != null ? dimHost.Top : -1, dimHost != null ? dimHost.Top + dimHost.Height : -1,
-                _rowParts.Count, _tip != null ? _tip.Width : -1, _tip != null ? _tip.Height : -1, over);
+                _rowParts.Count, _tip != null ? _tip.Width : -1, _tip != null ? _tip.Height : -1, over) + hostInfo;
         }
 
         private int AddRow(Control parent, int y, string label, GlyphKind icon, out Panel host)

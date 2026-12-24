@@ -880,6 +880,38 @@ namespace Toolbox
             catch (Exception ex) { DiagLog.Write("calc 截图失败: " + ex.Message); }
         }
 
+        /// <summary>
+        /// v1.6.4：标签条（Dock.Top）高度在首帧之后还会被字体/DPI 再调一次，
+        /// 内容区（Dock.Fill）可能仍停在「按旧条高」算出的高度上 —— 每个页面就比可见区高 40px 左右，
+        /// 页面里贴底的东西（质量页/单位换算的提示条）会被窗口底边切掉半行。
+        /// 这里每次布局都按标签条「当前实高」重摆内容区；本来就对的时候是空操作。
+        /// </summary>
+        protected override void OnLayout(LayoutEventArgs e)
+        {
+            base.OnLayout(e);
+            SyncContentBounds();
+        }
+
+        private bool _syncingContent;
+
+        private void SyncContentBounds()
+        {
+            if (_syncingContent || _content == null || _tabStrip == null) return;
+            try
+            {
+                _syncingContent = true;
+                int top = _tabStrip.Height;
+                var r = new Rectangle(0, top, ClientSize.Width, Math.Max(0, ClientSize.Height - top));
+                if (_content.Dock != DockStyle.None || _content.Bounds != r)
+                {
+                    _content.Dock = DockStyle.None;
+                    _content.Bounds = r;
+                }
+            }
+            catch { }
+            finally { _syncingContent = false; }
+        }
+
         private void SelectTab(int idx)
         {
             if (idx < 0 || _pages == null || idx >= _pages.Length) return;
