@@ -117,7 +117,12 @@ namespace Toolbox
                 // v1.6.4（用户：留白不一样宽）：原来让 20px、细条只占 10px，右留白就成了 4+20=24 而左边是 14。
                 // 现在永远只让出细条本身的宽度 —— 左右留白都是 14，箭头两边一样宽。
                 bool needBar = _table.FitSize(innerW, innerH);
-                _table.FitSize(innerW - thinBar.Width, innerH);
+                int fitW = Math.Max(1, innerW - thinBar.Width);
+                _table.FitSize(fitW, innerH);
+                // v1.6.4：FitSize 只把列宽撑到「各列上限」就停手（Width = TotalW），剩下的宽度没人吃，
+                // 表格右缘就停在离卡片 18px 的地方。这里显式把控件宽给到留白线，
+                // 绘制时多出来的宽度由最后一列吸收 —— 左右留白才真正都是 14。
+                if (_table.Width != fitW) _table.Width = fitW;
                 thinBar.Visible = needBar;
                 thinBar.Bounds = new Rectangle(Math.Max(0, card.ClientSize.Width - card.Padding.Right - thinBar.Width),
                                                card.Padding.Top, thinBar.Width,
