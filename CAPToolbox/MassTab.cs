@@ -526,6 +526,14 @@ namespace Toolbox
             lblVol.Text = "V = " + volCm3.ToString("0.##", CultureInfo.InvariantCulture) + " cm³";
             kgBox.Value = totalKg.ToString("F2", CultureInfo.InvariantCulture);
             amtBox.Value = amount.ToString("F2", CultureInfo.InvariantCulture);
+            // v1.6.4：把口径写在数字下面 —— 「元/件」时金额只随件数变，不写出来就像数值卡死
+            kgBox.Sub = "V " + volCm3.ToString("0.##", CultureInfo.InvariantCulture) + " cm³ × " +
+                        den.ToString("0.###", CultureInfo.InvariantCulture) + " g/cm³";
+            amtBox.Sub = cbPriceUnit.SelectedIndex == 1
+                ? qty.ToString("0.###", CultureInfo.InvariantCulture) + " 件 × " +
+                  price.ToString("0.##", CultureInfo.InvariantCulture) + " 元/件"
+                : totalKg.ToString("F2", CultureInfo.InvariantCulture) + " kg × " +
+                  price.ToString("0.##", CultureInfo.InvariantCulture) + " 元/kg";
         }
 
         /// <summary>自定义材质：弹窗输入名称 + 密度，写入下拉并参与计算（v1.5.29）。</summary>
@@ -672,6 +680,15 @@ namespace Toolbox
         }
         public string Unit = "kg";
 
+        // v1.6.4（用户：数值无联动变化，写死了）：数字下面直接写出计算口径。
+        // 「元/件」时金额本来只随件数变（不随密度/尺寸变），没有这行字看着就像数值卡死。
+        private string _sub = "";
+        public string Sub
+        {
+            get => _sub;
+            set { if (_sub != value) { _sub = value ?? ""; Invalidate(); } }
+        }
+
         public BigNumberBox()
         {
             DoubleBuffered = true;
@@ -699,10 +716,11 @@ namespace Toolbox
                 float x = (Width - totalW) / 2f;
                 if (x < 4) x = 4;
 
-                // 数字垂直居中，下划线在数字下方
+                // 数字垂直居中，下划线在数字下方；数字块 + 口径小字整体居中
                 float numH = szNum.Height;
                 float lineH = 2.5f;
-                float blockH = numH + 6 + lineH;
+                float subH = string.IsNullOrEmpty(_sub) ? 0f : 14f;
+                float blockH = numH + 6 + lineH + subH;
                 float top = (Height - blockH) / 2f;
                 float numY = top;
                 var t = new TextLayer(g, 1f, 1f, 0f, 0f);
@@ -715,6 +733,18 @@ namespace Toolbox
                 float unitY = numY + numH - szUnit.Height - 2;
                 t.AddAt(Unit, fUnit, bUnit.Col(), unitX, unitY);
                 t.Flush();
+
+                if (subH > 0f)
+                {
+                    using (var fSub = Theme.F(8.5f))
+                    {
+                        var szSub = g.MeasureString(_sub, fSub);
+                        int sx = (int)((Width - szSub.Width) / 2f);
+                        if (sx < 2) sx = 2;
+                        TextInk.DrawCentered(g, _sub, fSub,
+                            new Rectangle(sx, (int)(lineY + lineH + 1), (int)szSub.Width, 14), Theme.Weak);
+                    }
+                }
             }
         }
 
