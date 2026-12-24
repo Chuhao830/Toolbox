@@ -416,6 +416,54 @@ namespace Toolbox
         }
 
         // ---------------- 计算引擎（6 形状 + 单位） ----------------
+        /// <summary>CI 自检用：读当前三项输出。</summary>
+        private string ReadOut()
+        {
+            return "V=[" + (lblVol == null ? "" : lblVol.Text) + "] kg=[" + (kgBox == null ? "" : kgBox.Value) +
+                   "] amt=[" + (amtBox == null ? "" : amtBox.Value) + "]";
+        }
+
+        /// <summary>
+        /// CI 自检（用户：数值无联动变化，写死了）：只改动真实控件（文本框文本 / 下拉选中项），
+        /// 不直接调 Recalc —— 走的就是用户敲键盘、拉下拉的那条事件链。
+        /// 每一步都要求读数发生变化，任一步不变就 changed=NG，CI 直接让构建失败。
+        /// </summary>
+        public string LinkSelfTest()
+        {
+            if (lblVol == null || kgBox == null || amtBox == null) return "link.notab";
+            var steps = new List<KeyValuePair<string, Action>>
+            {
+                new KeyValuePair<string, Action>("density",   () => txtDensity.Text = "3.85"),
+                new KeyValuePair<string, Action>("qty",       () => txtQty.Text = "3"),
+                new KeyValuePair<string, Action>("price",     () => txtPrice.Text = "99"),
+                new KeyValuePair<string, Action>("priceUnit", () => cbPriceUnit.SelectedIndex = 1),
+                new KeyValuePair<string, Action>("dimLen",    () => { if (_dimBoxes.Count > 0) _dimBoxes[0].Text = "200"; }),
+                new KeyValuePair<string, Action>("dimH",      () => { if (_dimBoxes.Count > 2) _dimBoxes[2].Text = "100"; }),
+                new KeyValuePair<string, Action>("denUnit",   () => cbDenUnit.SelectedIndex = 1),
+                new KeyValuePair<string, Action>("shape",     () => cbShape.SelectedIndex = 1),
+            };
+            var sb = new System.Text.StringBuilder();
+            string prev = ReadOut();
+            sb.AppendLine("link.base " + prev);
+            int ok = 0, ng = 0;
+            foreach (var st in steps)
+            {
+                try { st.Value(); Application.DoEvents(); }
+                catch (Exception ex)
+                {
+                    sb.AppendLine("link." + st.Key + " EX " + ex.Message);
+                    ng++; prev = ReadOut(); continue;
+                }
+                string now = ReadOut();
+                bool changed = now != prev;
+                if (changed) ok++; else ng++;
+                sb.AppendLine("link." + st.Key + " changed=" + (changed ? "OK" : "NG") + " " + now);
+                prev = now;
+            }
+            sb.AppendLine("link.result ok=" + ok + " ng=" + ng + " " + (ng == 0 ? "OK" : "NG"));
+            return sb.ToString().TrimEnd();
+        }
+
         private void Recalc()
         {
             if (lblVol == null || _dimBoxes.Count == 0) return;

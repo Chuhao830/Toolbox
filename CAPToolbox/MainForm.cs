@@ -346,6 +346,15 @@ namespace Toolbox
                     SelectTab(0);
                 }
                 catch (Exception ex) { txt += "\r\nEX spec " + ex.Message; }
+                // v1.6.4：质量页联动自检（改密度/数量/单价/尺寸/单位/形状，每次都必须引起结果变化）
+                try
+                {
+                    SelectTab(4);
+                    var mt = _pages != null && _pages.Length > 4 ? _pages[4] as MassTab : null;
+                    txt += "\r\n" + (mt == null ? "link.notab" : mt.LinkSelfTest());
+                    SelectTab(0);
+                }
+                catch (Exception ex) { txt += "\r\nEX link " + ex.Message; }
                 try { System.IO.File.WriteAllText(outPath, txt); } catch { }
                 try { Application.Exit(); } catch { }
             };

@@ -193,28 +193,21 @@ namespace Toolbox
         }
 
         /// <summary>
-        /// v1.6.4（用户：历史栏上下分界线没和左边对齐）：
-        /// 原来历史栏是死数 —— 头行 46、列表卡上下内缩 2/4，而左侧键盘底从 8px 改成 20px 留白后两者就差开了。
-        /// 现在改成按左侧实测像素定：列表卡顶边 = 显示区顶边（标准模式 0，其他模式 2 = 显示区自身 Margin），
-        /// 底边 = 键盘末行底边（标准模式留 20，其他模式 4 = 键自身 Margin）。
+        /// v1.6.4（用户：历史栏下边界没对齐 —— 列表卡底边比键盘底高出一截）：
+        /// 上一版用「host 高 − 实测坐标」倒算内缩，但首帧取到的 host 还是旧高度（窗口刚变大/刚打开历史栏时
+        /// 比实际小 35px 的差值会整个加到下内缩上），于是列表卡底边被顶上去一截。
+        /// 现在不使用任何实测高度，直接给与左侧同一套常量：
+        /// 头行 = 模式条 46（chip 正好落在模式键那条 36px 带上）；
+        /// 顶内缩 = 显示区自身 Margin（标准模式 0，其他模式 2）；
+        /// 底内缩 = 键盘底留白（标准模式 20 = LayoutStdStack 的 bottomGap，其他模式 4 = 键自身 Margin）。
+        /// 在 host.Layout 里应用，任何一次重排之后都成立。
         /// </summary>
         private void AlignHistory()
         {
-            if (_histHost == null || _histHead == null || _histWrap == null) return;
-            if (_stage == null || _outer == null) return;
-            int stageTop = _outer.PointToClient(_stage.PointToScreen(Point.Empty)).Y;
-            int hostH = _histHost.Height;
-            if (stageTop <= 0 || stageTop >= hostH || _stage.Height <= 0) return;
-
-            _histHead.Height = stageTop;                        // 标题 / 清空仍落在模式条那条 36px 带上
-            int topInset = _mode == 0 ? 0 : 2;                  // 相对舞台顶
-            int bottomInset = _mode == 0 ? 20 : 4;              // 相对舞台底
-            int listTop = stageTop + topInset;
-            int listBottom = stageTop + _stage.Height - bottomInset;
-            _histWrap.Padding = new Padding(0,
-                Math.Max(0, listTop - stageTop),
-                0,
-                Math.Max(0, hostH - listBottom));
+            if (_histHead == null || _histWrap == null) return;
+            if (_histHead.Height != ModeRowH) _histHead.Height = ModeRowH;
+            var pad = new Padding(0, _mode == 0 ? 0 : 2, 0, _mode == 0 ? 20 : 4);
+            if (_histWrap.Padding != pad) _histWrap.Padding = pad;
         }
 
         /// <summary>
@@ -1483,6 +1476,9 @@ namespace Toolbox
 
             host.Controls.Add(boxWrap);
             host.Controls.Add(head);
+            // 每次重排都重新贴一次（窗口大小变、切模式、开合历史栏都会走到这里）
+            host.Layout += (s, e) => AlignHistory();
+            AlignHistory();
             return host;
         }
 
