@@ -311,7 +311,7 @@ namespace Toolbox
                 if (_mode == 2 && _baseBtns != null && _disp != null && _stage != null)
                 {
                     var bb = r(_baseBtns[0]);
-                    int top = bb.Top - r(_stage).Top;
+                    int top = bb.Top - (_modeBtns != null && _modeBtns[0] != null ? r(_modeBtns[0]).Bottom : r(_stage).Top);
                     int bot = r(_disp).Top - bb.Bottom;
                     return "GAP prog top=" + top + " bot=" + bot + " rowH=" + bb.Height;
                 }
@@ -620,7 +620,7 @@ namespace Toolbox
                 ColumnCount = 1, RowCount = 4, Margin = new Padding(0), Padding = new Padding(0)
             };
             stack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            stack.RowStyles.Add(new RowStyle(SizeType.Absolute, 44f));   // 进制切换（v1.6.4：38→44，上下各 8）
+            stack.RowStyles.Add(new RowStyle(SizeType.Absolute, 36f));   // 进制切换（v1.6.4：38→36，上下各 8：上靠模式键自身 8px 下边距，下靠本行 4 + 显示区 4）
             stack.RowStyles.Add(new RowStyle(SizeType.Absolute, 118f));  // 显示
             stack.RowStyles.Add(new RowStyle(SizeType.Absolute, 34f));   // 字长
             stack.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));   // 键盘
@@ -641,7 +641,7 @@ namespace Toolbox
                 {
                     Text = codes[i], Dock = DockStyle.Fill, TabStop = false,
                     StyleMode = codes[i] == _prog.BaseCode ? 1 : 2,
-                    Margin = new Padding(4, 8, 4, 4), Font = Theme.F(9.5f, FontStyle.Bold),
+                    Margin = new Padding(4, 0, 4, 4), Font = Theme.F(9.5f, FontStyle.Bold),
                     ForeColor = Theme.Ink
                 };
                 b.Click += (s, e) => SetBase(codes[idx]);
@@ -650,7 +650,7 @@ namespace Toolbox
             }
             stack.Controls.Add(baseRow, 0, 0);
 
-            // v1.6.4（用户：进制条上下留白不等高）：上 8（键 Margin 8）、下 8（Margin top 4 + 键 Margin 4）
+            // v1.6.4（用户：进制条上下留白不等高）：上 8（模式键下边距 8 + 本行 Margin 0）、下 8（本行 Margin 4 + 显示区 Margin 4）
             _disp = NewDisplay(new Padding(4, 4, 4, 8));
             stack.Controls.Add(_disp, 0, 1);
 
