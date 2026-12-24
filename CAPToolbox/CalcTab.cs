@@ -209,7 +209,9 @@ namespace Toolbox
             // 底内缩 24 = 键盘底留白 20 + 按键自身 Margin 4：历史卡底边与「= 键」白块底边严格同一条线
             // v1.6.4（用户：科学 / 程序员模式历史卡底边比「=」键高一截）：非标准模式原来写 8，
             // 但键盘容器底到按键白块的留白只有「键自身 Margin 4」，多出的 4 就是把底边顶上去了 —— 改成 4。
-            var pad = new Padding(0, _mode == 0 ? 0 : 2, 0, _mode == 0 ? 24 : 4);
+            // 程序员模式顶内缩 8：它的最上面一块是「进制条」，白块离舞台上沿正好 8（键 Margin 8），
+            // 历史卡顶边要压在进制条白块那条线上，不能比它冒出 6px。
+            var pad = new Padding(0, _mode == 0 ? 0 : (_mode == 2 ? 8 : 2), 0, _mode == 0 ? 24 : 4);
             if (_histWrap.Padding != pad) _histWrap.Padding = pad;
         }
 
@@ -243,8 +245,8 @@ namespace Toolbox
             int dt = -1;
             if (_mode == 4 && _upCard != null)
                 dt = _outer.PointToClient(_upCard.PointToScreen(Point.Empty)).Y;
-            else if (_mode == 2 && _stage != null)
-                dt = _outer.PointToClient(_stage.PointToScreen(Point.Empty)).Y;
+            else if (_mode == 2 && _baseBtns != null && _baseBtns[0] != null)
+                dt = _outer.PointToClient(_baseBtns[0].PointToScreen(Point.Empty)).Y;   // 进制条白块顶
             else if (_disp != null)
                 dt = _outer.PointToClient(_disp.PointToScreen(Point.Empty)).Y;
             // 按键白块底 = pad 底 − 按键 Margin 4（跟用户看到的「= 键」下边比，不再拿容器底自欺）
