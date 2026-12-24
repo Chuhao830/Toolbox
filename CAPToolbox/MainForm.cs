@@ -598,6 +598,47 @@ namespace Toolbox
                         if (ct1 != null) sb.AppendLine("FIT " + ct1.DumpFit());
                     }
                     System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "page_" + i + ".txt"), sb.ToString());
+
+                    // v1.6.4 专项取证：计算器历史栏展开时的上下对齐（dTop / dBot 必须都是 0）
+                    var ctH = page as CalcTab;
+                    if (ctH != null)
+                    {
+                        ctH.DebugSeedHistory();
+                        ctH.DebugToggleHistory(true);
+                        PumpMs(220);
+                        try
+                        {
+                            using (var bH = new Bitmap(Math.Max(1, ClientSize.Width), Math.Max(1, ClientSize.Height)))
+                            {
+                                DrawToBitmap(bH, new Rectangle(0, 0, bH.Width, bH.Height));
+                                bH.Save(System.IO.Path.Combine(dir, "calc_hist.png"), System.Drawing.Imaging.ImageFormat.Png);
+                            }
+                            System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "calc_hist.txt"),
+                                ctH.DumpHistAlign() + Environment.NewLine + "FIT " + ctH.DumpFit() + Environment.NewLine);
+                        }
+                        catch { }
+                        ctH.DebugToggleHistory(false);
+                        PumpMs(120);
+                    }
+
+                    // v1.6.4 专项取证：单位换算货币页（刷新汇率改成小格子后，13 类仍要一行）
+                    var utC = page as UnitTab;
+                    if (utC != null)
+                    {
+                        utC.DebugSelectGroup("货币");
+                        PumpMs(220);
+                        try
+                        {
+                            using (var bU = new Bitmap(Math.Max(1, ClientSize.Width), Math.Max(1, ClientSize.Height)))
+                            {
+                                DrawToBitmap(bU, new Rectangle(0, 0, bU.Width, bU.Height));
+                                bU.Save(System.IO.Path.Combine(dir, "unit_currency.png"), System.Drawing.Imaging.ImageFormat.Png);
+                            }
+                        }
+                        catch { }
+                        utC.DebugSelectGroup("长度");
+                        PumpMs(120);
+                    }
                 }
                 SelectTab(0);
                 PumpMs(200);
