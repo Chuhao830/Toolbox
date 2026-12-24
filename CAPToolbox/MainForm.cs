@@ -623,7 +623,9 @@ namespace Toolbox
                                 bH.Save(System.IO.Path.Combine(dir, "calc_hist.png"), System.Drawing.Imaging.ImageFormat.Png);
                             }
                             System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "calc_hist.txt"),
-                                ctH.DumpHistAlign() + Environment.NewLine + ctH.DumpStdAlign() + Environment.NewLine + "FIT " + ctH.DumpFit() + Environment.NewLine);
+                                ctH.DumpHistAlign() + Environment.NewLine + ctH.DumpStdAlign() + Environment.NewLine
+                                + ctH.DumpGaps() + Environment.NewLine + ctH.DebugDumpAllAlign()
+                                + "FIT " + ctH.DumpFit() + Environment.NewLine);
                         }
                         catch { }
                         ctH.DebugToggleHistory(false);
@@ -819,7 +821,9 @@ namespace Toolbox
                 try
                 {
                     System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "calc_hist.txt"),
-                        ct.DumpHistAlign() + Environment.NewLine + "FIT " + ct.DumpFit() + Environment.NewLine);
+                        ct.DumpHistAlign() + Environment.NewLine + ct.DumpStdAlign() + Environment.NewLine
+                        + ct.DumpGaps() + Environment.NewLine + ct.DebugDumpAllAlign()
+                        + "FIT " + ct.DumpFit() + Environment.NewLine);
                 }
                 catch { }
                 ct.DebugToggleHistory(false);

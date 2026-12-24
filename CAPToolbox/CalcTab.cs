@@ -207,7 +207,9 @@ namespace Toolbox
             if (_histHead == null || _histWrap == null) return;
             if (_histHead.Height != ModeRowH) _histHead.Height = ModeRowH;
             // 底内缩 24 = 键盘底留白 20 + 按键自身 Margin 4：历史卡底边与「= 键」白块底边严格同一条线
-            var pad = new Padding(0, _mode == 0 ? 0 : 2, 0, _mode == 0 ? 24 : 8);
+            // v1.6.4（用户：科学 / 程序员模式历史卡底边比「=」键高一截）：非标准模式原来写 8，
+            // 但键盘容器底到按键白块的留白只有「键自身 Margin 4」，多出的 4 就是把底边顶上去了 —— 改成 4。
+            var pad = new Padding(0, _mode == 0 ? 0 : 2, 0, _mode == 0 ? 24 : 4);
             if (_histWrap.Padding != pad) _histWrap.Padding = pad;
         }
 
@@ -272,6 +274,67 @@ namespace Toolbox
                    " mem=" + m.Left + ".." + m.Right +
                    " pad=" + p.Left + ".." + p.Right + " bottom=" + p.Bottom + extra +
                    " dL=" + dL + " dR=" + dR + " dB=" + dB;
+        }
+
+        /// <summary>
+        /// CI 取证（用户：记忆键行 / 进制条 / 阿拉伯数字行「上下留白不等高」）：
+        /// 每一条「带」的上下两个留白必须相等，返回 top / bot 两个值。
+        /// 标准 = 显示区底 → 记忆键白块顶 / 记忆键白块底 → 键盘首行白块顶；
+        /// 程序员 = 舞台顶 → 进制条白块顶 / 进制条白块底 → 显示区块顶；
+        /// 大写 = 大框内顶 → 阿拉伯数字行顶 / 阿拉伯数字行底 → 金额大写出格顶。
+        /// </summary>
+        public string DumpGaps()
+        {
+            if (_outer == null) return "GAP none";
+            Func<Control, Rectangle> r = c => new Rectangle(_outer.PointToClient(c.PointToScreen(Point.Empty)), c.Size);
+            try
+            {
+                if (_mode == 0 && _disp != null && _stdMemRow != null && _stdPad != null && _stdMemRow.Controls.Count > 0)
+                {
+                    var mk = r(_stdMemRow.Controls[0]);
+                    var padT = _stdPad as TableLayoutPanel;
+                    var p0 = padT != null ? padT.GetControlFromPosition(0, 0) : null;
+                    int top = mk.Top - r(_disp).Bottom;
+                    int bot = p0 != null ? r(p0).Top - mk.Bottom : -999;
+                    return "GAP std top=" + top + " bot=" + bot + " rowH=" + mk.Height;
+                }
+                if (_mode == 2 && _baseBtns != null && _disp != null && _stage != null)
+                {
+                    var bb = r(_baseBtns[0]);
+                    int top = bb.Top - r(_stage).Top;
+                    int bot = r(_disp).Top - bb.Bottom;
+                    return "GAP prog top=" + top + " bot=" + bot + " rowH=" + bb.Height;
+                }
+                if (_mode == 4 && _upCard != null && _upChip != null && _upBoxA != null)
+                {
+                    var ch = r(_upChip);
+                    int top = ch.Top - r(_upCard).Top - 1;      // 扣掉大框 1px 描边
+                    int bot = r(_upBoxA).Top - ch.Bottom;
+                    return "GAP upper top=" + top + " bot=" + bot + " rowH=" + ch.Height;
+                }
+            }
+            catch { }
+            return "GAP n/a";
+        }
+
+        /// <summary>CI 取证：逐模式（0 标准 / 1 科学 / 2 程序员 / 3 日期 / 4 大写）把边线与留白全量倒一遍。</summary>
+        public string DebugDumpAllAlign()
+        {
+            var sb = new System.Text.StringBuilder();
+            int keepMode = _mode; bool keepHist = _histOpen;
+            for (int i = 0; i < 5; i++)
+            {
+                DebugSetMode(i);
+                if (i != 3 && !_histOpen) DebugToggleHistory(true);
+                if (_stage != null) _stage.PerformLayout();
+                if (_outer != null) _outer.PerformLayout();
+                Application.DoEvents();
+                sb.AppendLine("MODE " + i + " " + DumpGaps() + " | " + DumpHistAlign());
+                sb.AppendLine("MODE " + i + " " + DumpStdAlign());
+            }
+            DebugSetMode(keepMode);
+            if (_histOpen != keepHist) DebugToggleHistory(keepHist);
+            return sb.ToString();
         }
 
         private void SelectMode(int idx)
@@ -364,7 +427,10 @@ namespace Toolbox
             for (int i = 0; i < memKeys.Length; i++)
             {
                 var b = Key(memKeys[i], 4, memActs[i], 9.5f);
-                b.Margin = new Padding(4, 2, 4, 4);
+                // v1.6.4（用户：记忆键行上下留白不等高）：原来上 2 下 4 —— 记忆键与显示区只隔 2px、
+                // 与下面的键盘隔 8px，看着就是这条被压在上沿。改成上 8 下 4（+键盘键自身 Margin 4 = 8），
+                // 上下一律 8，与键与键之间的 8 同一节奏。
+                b.Margin = new Padding(4, 8, 4, 4);
                 memRow.Controls.Add(b, i, 0);
             }
             stack.Controls.Add(memRow);
@@ -420,7 +486,8 @@ namespace Toolbox
             // v1.6.3：8px 太窄，末行仍然贴着窗口底边走。留 20px，
             // 600 高时键盘压到 32px/行（键面 24），末行离窗口底正好一条留白。
             const int bottomGap = 20;
-            int memH = H >= 430 ? 40 : 32;
+            // v1.6.4：记忆键行自身高 44（键面 32 = 44 − 上 8 − 下 4），上下各留 8。
+            int memH = H >= 430 ? 44 : 36;
             int dispH = 132;
             int padH = H - memH - dispH - bottomGap;
             if (padH < padNeedMin)
@@ -543,7 +610,7 @@ namespace Toolbox
                 ColumnCount = 1, RowCount = 4, Margin = new Padding(0), Padding = new Padding(0)
             };
             stack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            stack.RowStyles.Add(new RowStyle(SizeType.Absolute, 38f));   // 进制切换
+            stack.RowStyles.Add(new RowStyle(SizeType.Absolute, 44f));   // 进制切换（v1.6.4：38→44，上下各 8）
             stack.RowStyles.Add(new RowStyle(SizeType.Absolute, 118f));  // 显示
             stack.RowStyles.Add(new RowStyle(SizeType.Absolute, 34f));   // 字长
             stack.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));   // 键盘
@@ -564,7 +631,7 @@ namespace Toolbox
                 {
                     Text = codes[i], Dock = DockStyle.Fill, TabStop = false,
                     StyleMode = codes[i] == _prog.BaseCode ? 1 : 2,
-                    Margin = new Padding(4, 2, 4, 4), Font = Theme.F(9.5f, FontStyle.Bold),
+                    Margin = new Padding(4, 8, 4, 4), Font = Theme.F(9.5f, FontStyle.Bold),
                     ForeColor = Theme.Ink
                 };
                 b.Click += (s, e) => SetBase(codes[idx]);
@@ -573,7 +640,8 @@ namespace Toolbox
             }
             stack.Controls.Add(baseRow, 0, 0);
 
-            _disp = NewDisplay(new Padding(4, 2, 4, 8));
+            // v1.6.4（用户：进制条上下留白不等高）：上 8（键 Margin 8）、下 8（Margin top 4 + 键 Margin 4）
+            _disp = NewDisplay(new Padding(4, 4, 4, 8));
             stack.Controls.Add(_disp, 0, 1);
 
             // 字长：8 / 16 / 32 / 64
@@ -1111,7 +1179,8 @@ namespace Toolbox
                 clr.SetBounds(w - ClrW, 0, ClrW, RowH);
                 // 两个格子：金额大写一个、逐位大写 + 原文一个；格子内左右各留 14 的内缩
                 const int Inset = 14;
-                int boxATop = RowH + 16;
+                // v1.6.4（用户：阿拉伯数字这排上下留白不等高）：原来上 10 下 16，改成上下一律 10。
+                int boxATop = RowH + 10;
                 // 上格高度按「上留白 = 下留白」反推：金钱大写字身底约在格内 +68，上下各留 14
                 const int boxAH = 82;
                 boxA.SetBounds(0, boxATop, w, boxAH);

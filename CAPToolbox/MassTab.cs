@@ -782,8 +782,12 @@ namespace Toolbox
                     using (var fSub = Theme.F(8.5f))
                     {
                         // 整控件宽度内居中（用 MeasureString 算小矩形会被 ClearType 的宽度差裁掉尾巴）
+                        // v1.6.4（用户：刚才那行里的字母 g 被遮挡）：原来画在 14px 高的矩形里，
+                        // 8.5pt 中文行高约 15–16px，g / j / y 这类下伸部分正好被矩形下沿切掉，
+                        // 看着就成了「没有尾巴的 g」。改成按字体实际行高 + 3 开矩形（顶边不动）。
+                        int subBoxH = fSub.Height + 3;
                         TextRenderer.DrawText(g, _sub, fSub,
-                            new Rectangle(0, (int)(lineY + lineH + 1), Width, 14), Theme.Weak,
+                            new Rectangle(0, (int)(lineY + lineH + 1), Width, subBoxH), Theme.Weak,
                             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter
                             | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
                     }
