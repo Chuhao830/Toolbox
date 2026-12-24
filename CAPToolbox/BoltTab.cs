@@ -98,6 +98,9 @@ namespace Toolbox
 
             var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Theme.CardBg };
             var thinBar = new ScrollThinBar { Target = scroll, BackColor = Theme.CardBg };   // 底色跟卡片同白，避免露出一条灰带
+            // v1.6.4（留白不一样宽）：细条从 16 收到 10（滑块 6 + 右留 4），
+            // 这样「卡片右内边距 4 + 细条 10」正好等于左边的 14，表格左右留白等宽。
+            thinBar.Width = 10;
             _table = new BoltTableBox(Data) { Left = 0, Top = 0 };
             scroll.Controls.Add(_table);
             card.Controls.Add(scroll);
@@ -110,16 +113,21 @@ namespace Toolbox
                 int innerW = Math.Max(0, card.ClientSize.Width - card.Padding.Horizontal);
                 int innerH = Math.Max(0, card.ClientSize.Height - card.Padding.Vertical);
                 // 细滚动条是覆盖层，常驻会把表格最后一列盖掉 8px（用户截图「右边缺失了」的真因）：
-                // 只有表格确实放不下（行高已压到最小仍超高）时才出现，并从表格宽度里让出一条 20px 的槽位。
-                // v1.6.4：先按满宽排一次拿「是否超高」，超了再让槽位重排，宽度不会平白少一截。
+                // 只有表格确实放不下（行高已压到最小仍超高）时才出现，并从表格宽度里让出一条槽位。
+                // v1.6.4（用户：留白不一样宽）：原来让 20px、细条只占 10px，右留白就成了 4+20=24 而左边是 14。
+                // 现在永远只让出细条本身的宽度 —— 左右留白都是 14，箭头两边一样宽。
                 bool needBar = _table.FitSize(innerW, innerH);
-                if (needBar) _table.FitSize(innerW - 20, innerH);
+                _table.FitSize(innerW - thinBar.Width, innerH);
                 thinBar.Visible = needBar;
                 thinBar.Bounds = new Rectangle(Math.Max(0, card.ClientSize.Width - card.Padding.Right - thinBar.Width),
                                                card.Padding.Top, thinBar.Width,
                                                Math.Max(0, card.ClientSize.Height - card.Padding.Vertical));
                 if (needBar) thinBar.BringToFront();
+                // v1.6.4：左右留白实测（箭头两边应一样宽：左 = Padding.Left，右 = 卡右缘 − 表格右缘）
+                int gapL = _table.Left;
+                int gapR = Math.Max(0, card.ClientSize.Width - (_table.Left + _table.Width));
                 Dbg("fit innerW=" + innerW + " innerH=" + innerH + " tableW=" + _table.Width + " tableH=" + _table.Height +
+                    " gapL=" + gapL + " gapR=" + gapR + " barW=" + thinBar.Width +
                     " needBar=" + needBar + " cardClient=" + card.ClientSize.Width + " scrollClient=" + scroll.ClientSize.Width);
             };
             card.Layout += (s, e) => fit();

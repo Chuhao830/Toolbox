@@ -1710,6 +1710,7 @@ jobs:
             Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
             New-Item -ItemType Directory -Force -Path $dir | Out-Null
             $env:TOOLBOX_SHOT_PAGES = (Resolve-Path $dir).Path
+            $env:BOLT_DEBUG = (Join-Path (Resolve-Path $dir).Path "bolt_debug.txt")   # v1.6.4：逐档记录螺栓表左右留白
             $p = Start-Process -FilePath $exe -PassThru -ArgumentList "--shot-w=$w","--shot-h=$h"
             Start-Sleep -Seconds 12
             try { if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force } } catch {}
@@ -1765,6 +1766,17 @@ jobs:
                     if ($step -lt 34) { Write-Host "  [失败] 质量页行距被压到 34 以下"; $ok = $false }
                     if ($cardH -gt 0 -and $dimBot -gt $cardH) { Write-Host "  [失败] 质量页尺寸行超出左卡（高 H 跑出窗口）"; $ok = $false }
                   } else { Write-Host "  [失败] mass_gram.txt 里没有 MASSL 行"; $ok = $false }
+                  # v1.6.4（用户：加三个边界线框起 / 最底部和三框水平对齐）：
+                  # kg 框与元框必须等宽同底，左栏最后一行底边必须和两框底边落在同一条水平线上。
+                  if ($line) {
+                    $kgB = [int]$kv['kgB']; $amtB = [int]$kv['amtB']; $leftB = [int]$kv['leftB']
+                    $kgW = [int]$kv['kgW']; $amtW = [int]$kv['amtW']
+                    Write-Host ("  质量页三框：kg底={0} 元底={1} 左栏末行底={2} kg宽={3} 元宽={4}" -f $kgB, $amtB, $leftB, $kgW, $amtW)
+                    if ([Math]::Abs($kgB - $amtB) -gt 1) { Write-Host "  [失败] kg/元 两个读数框底边不在同一条线"; $ok = $false }
+                    if ([Math]::Abs($leftB - $kgB) -gt 3) { Write-Host "  [失败] 左栏最底部与三个读数框底边没对齐"; $ok = $false }
+                    if ([Math]::Abs($kgW - $amtW) -gt 1) { Write-Host "  [失败] kg/元 两个读数框宽度不等"; $ok = $false }
+                    if ($kgW -le 0) { Write-Host "  [失败] 没有读到读数框宽度（框没建出来）"; $ok = $false }
+                  }
                 } else { Write-Host "  [失败] 缺少 mass_gram.txt"; $ok = $false }
               }
               # 质量页：结果读数（含下方口径小字）与底部提示条之间必须留出 ≥8px 白，不许贴边
@@ -1833,6 +1845,12 @@ jobs:
                 if ($gt -lt 4 -or $gb -lt 4) { Write-Host ("  [失败] 模式{0} 留白过小（{1}/{2}）" -f $mi, $gt, $gb); $ok = $false }
               }
             }
+            # v1.6.4（用户：竖直方向对齐）：模式条首键左缘 = 显示区左缘、末键右缘 = 显示区右缘
+            foreach ($m in [regex]::Matches($t, "BARL dL=(-?\d+) dR=(-?\d+)")) {
+              $bl = [int]$m.Groups[1].Value; $br = [int]$m.Groups[2].Value
+              Write-Host ("模式条竖线: dL={0} dR={1}" -f $bl, $br)
+              if ([Math]::Abs($bl) -gt 1 -or [Math]::Abs($br) -gt 1) { Write-Host "  [失败] 模式条首/末键没有和显示区左右同线"; $ok = $false }
+            }
             foreach ($m in [regex]::Matches($t, "MODE (\d) GAP .*?HIST .*?dTop=(-?\d+) dBot=(-?\d+)")) {
               $mi = $m.Groups[1].Value
               $dt2 = [int]$m.Groups[2].Value; $db2 = [int]$m.Groups[3].Value
@@ -1846,6 +1864,21 @@ jobs:
           foreach ($mi in 1..4) {
             $pf = @(Get-ChildItem ".build/shots_small" -Recurse -Filter ("calc_mode{0}.png" -f $mi))
             if ($pf.Count -eq 0) { Write-Host ("  [失败] 缺 calc_mode{0}.png" -f $mi); $ok = $false }
+          }
+          # v1.6.4（用户：螺栓查询页留白不一样宽）：表格左右留白必须等宽（左 14 / 右 14）
+          $bf = ".build/shots_small/960x600/bolt_debug.txt"
+          if (-not (Test-Path $bf)) { $bf = ".build/shots/bolt_debug.txt" }
+          if (Test-Path $bf) {
+            $bl = @(Get-Content $bf | Where-Object { $_ -match 'gapL=(\d+) gapR=(\d+)' })
+            if ($bl.Count -gt 0) {
+              $lastLine = $bl[$bl.Count - 1]
+              if ($lastLine -match 'gapL=(\d+) gapR=(\d+)') {
+                $gl = [int]$matches[1]; $gr = [int]$matches[2]
+                Write-Host ("螺栓表留白: 左={0} 右={1}（共 {2} 次排版）" -f $gl, $gr, $bl.Count)
+                if ([Math]::Abs($gl - $gr) -gt 2) { Write-Host "  [失败] 螺栓表左右留白不等宽"; $ok = $false }
+                if ($gl -lt 8 -or $gr -lt 8) { Write-Host "  [失败] 螺栓表贴着卡片边（留白过小）"; $ok = $false }
+              }
+            } else { Write-Host "  [诊断] bolt_debug.txt 里没有 gapL/gapR（未记录排版）" }
           }
           Remove-Item Env:TOOLBOX_SHOT_PAGES -ErrorAction SilentlyContinue
           if (-not $ok) { throw "小窗口布局取证失败（见上面的缺页/尺寸/空页提示）" }

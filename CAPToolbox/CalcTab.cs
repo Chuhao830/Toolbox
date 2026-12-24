@@ -42,6 +42,8 @@ namespace Toolbox
         private SmoothList _histList;
         private Label _histEmpty;
         private RoundButton _histBtn;
+        private Panel _bar;                      // 模式条容器（手排，见 LayoutBar）
+        private List<RoundButton> _barChips;     // 5 个模式键 + 历史键
         private bool _histOpen;
         private const int HistWidth = 226;
 
@@ -127,38 +129,36 @@ namespace Toolbox
             root.RowStyles.Add(new RowStyle(SizeType.Absolute, 46f));    // 模式切换
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));    // 各模式内容
 
-            var bar = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill, BackColor = Theme.CardBg, ColumnCount = 6, RowCount = 1,
-                // v1.6.4（用户：模式条与显示区/键盘没对齐）：左右各补 4 —— 模式键自身 Margin 左右 4，
-                // 补上后「标准」左缘 = 显示区左缘、「历史」右缘 = 键盘右缘（同一根竖线）。
-                Margin = new Padding(0), Padding = new Padding(4, 0, 4, 0)
-            };
-            for (int i = 0; i < 5; i++) bar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 19.2f));
-            bar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 78f));
+            // v1.6.4（用户：竖直方向对齐）：原来模式条是「百分比列 + 78 绝对列」的 TableLayoutPanel，
+            // 六列总宽会超出可用宽度，末键被顶出条外 3~7px，左右都对不上显示区。
+            // 改成普通 Panel + 手排：首键左缘 = 显示区左缘、末键右缘 = 显示区右缘，一条竖线拉到底。
+            var bar = new Panel { Dock = DockStyle.Fill, BackColor = Theme.CardBg, Margin = new Padding(0) };
             for (int i = 0; i < 5; i++)
             {
                 int idx = i;
                 var b = new RoundButton
                 {
-                    Text = ModeNames[i], Dock = DockStyle.Fill, StyleMode = i == 0 ? 1 : 2,
-                    Margin = new Padding(4, 2, 4, 8), TabStop = false,
+                    Text = ModeNames[i], StyleMode = i == 0 ? 1 : 2, TabStop = false,
                     Font = Theme.F(10.5f, i == 0 ? FontStyle.Bold : FontStyle.Regular),
                     ForeColor = Theme.Ink
                 };
                 b.Click += (s, e) => SelectMode(idx);
                 _modeBtns[i] = b;
-                bar.Controls.Add(b, i, 0);
+                bar.Controls.Add(b);
             }
             _histBtn = new RoundButton
             {
-                Text = "历史", Dock = DockStyle.Fill, StyleMode = 2, TabStop = false,
-                // v1.6.3 修（用户：文字忽高忽低 / 横向不对齐）：字号与模式键统一 10.5pt，
-                // 右边距 4 与模式键、显示区同一节奏（模式键右缘 = 显示区右缘）。
-                Margin = new Padding(4, 2, 4, 8), Font = Theme.F(10.5f), ForeColor = Theme.Ink
+                Text = "历史", StyleMode = 2, TabStop = false,
+                Font = Theme.F(10.5f), ForeColor = Theme.Ink
             };
+            _barChips = new List<RoundButton>();
+            for (int i = 0; i < 5; i++) _barChips.Add(_modeBtns[i]);
+            _barChips.Add(_histBtn);
+            _bar = bar;
             _histBtn.Click += (s, e) => ToggleHistory(!_histOpen);
-            bar.Controls.Add(_histBtn, 5, 0);
+            bar.Controls.Add(_histBtn);
+            bar.Layout += (s, e) => LayoutBar();
+            bar.Resize += (s, e) => LayoutBar();
 
             root.Controls.Add(bar, 0, 0);
 
@@ -193,7 +193,44 @@ namespace Toolbox
             int h = Math.Max(1, _body.ClientSize.Height);
             _card.Bounds = new Rectangle((_body.ClientSize.Width - w) / 2, 0, w, h);
             LayoutStdStack();
+            LayoutBar();
             AlignHistory();
+        }
+
+        /// <summary>
+        /// v1.6.4（用户：竖直方向对齐）：模式条手排。
+        /// 目标只有一条：首键左缘 = 显示区左缘，末键右缘 = 显示区右缘（显示区自身带 4px 内容边距，
+        /// 所以条的左右内缩也取 4），中间 8px 等缝，末键「历史」固定 78 宽。
+        /// 用显示区实测坐标反推内缩，卡片宽度/历史栏开合/窗口缩放都能自洽。
+        /// </summary>
+        private void LayoutBar()
+        {
+            if (_bar == null || _barChips == null || _barChips.Count == 0) return;
+            int W = _bar.ClientSize.Width, H = _bar.ClientSize.Height;
+            if (W < 240 || H < 20) return;
+            int inset = 4, gap = 8, histW = 78;
+            // 显示区相对本条的左内缩（正常 = 4；取不到就按 4）
+            if (_disp != null && _disp.Parent != null)
+            {
+                var p = _bar.PointToClient(_disp.PointToScreen(Point.Empty));
+                inset = Math.Max(0, Math.Min(24, p.X));
+            }
+            int n = _barChips.Count;
+            int flexible = n - 1;
+            int avail = W - inset * 2 - gap * (n - 1) - histW;
+            int cw = Math.Max(40, avail / Math.Max(1, flexible));
+            int hh = Math.Max(16, H - 10);
+            int x = inset;
+            for (int i = 0; i < flexible; i++)
+            {
+                var c = _barChips[i];
+                var b = new Rectangle(x, 2, cw, hh);
+                if (c.Bounds != b) c.Bounds = b;
+                x += cw + gap;
+            }
+            var lastChip = _barChips[n - 1];
+            var lb = new Rectangle(W - inset - histW, 2, histW, hh);
+            if (lastChip.Bounds != lb) lastChip.Bounds = lb;
         }
 
         /// <summary>
@@ -345,15 +382,27 @@ namespace Toolbox
                 Application.DoEvents();
                 sb.AppendLine("MODE " + i + " " + DumpGaps() + " | " + DumpHistAlign());
                 sb.AppendLine("MODE " + i + " " + DumpStdAlign());
+                sb.AppendLine("MODE " + i + " " + DumpBarLine());
             }
             DebugSetMode(keepMode);
             if (_histOpen != keepHist) DebugToggleHistory(keepHist);
             return sb.ToString();
         }
 
-        private void SelectMode(int idx)
+        /// <summary>v1.6.4 探针：模式条首键左缘 / 末键右缘 与显示区左右边框的差（都应 = 0）。</summary>
+        internal string DumpBarLine()
         {
-            if (idx == _mode) return;
+            if (_bar == null || _barChips == null || _barChips.Count == 0 || _disp == null) return "BARL none";
+            Func<Control, Rectangle> r = c => new Rectangle(_card.PointToClient(c.PointToScreen(Point.Empty)), c.Size);
+            var d = r(_disp);
+            var f = r(_barChips[0]);
+            var l = r(_barChips[_barChips.Count - 1]);
+            return "BARL dL=" + (f.Left - d.Left) + " dR=" + (l.Right - d.Right) +
+                   " chipL=" + f.Left + " chipR=" + l.Right + " disp=" + d.Left + ".." + d.Right;
+        }
+
+        private void SelectMode(int idx)
+        {            if (idx == _mode) return;
             _mode = idx;
             for (int i = 0; i < 5; i++)
             {
