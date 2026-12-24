@@ -251,18 +251,20 @@ namespace Toolbox
         public string DumpStdAlign()
         {
             if (_stdHost == null || _disp == null || _stdPad == null || _stdMemRow == null) return "STD notab";
-            Func<Control, Rectangle> r = c => new Rectangle(
-                _stdHost.PointToClient(c.PointToScreen(Point.Empty)),
-                c.Size);
+            // 所有矩形都换算到 _outer 同一坐标系（disp 在左列、历史卡在右列，拿 _stdHost 换会错位一整个列宽）
+            var parent = (Control)_outer ?? _stdHost;
+            Func<Control, Rectangle> r = c => new Rectangle(parent.PointToClient(c.PointToScreen(Point.Empty)), c.Size);
             var d = r(_disp); var m = r(_stdMemRow); var p = r(_stdPad);
             string extra = "";
             int dL = 0, dR = 0, dB = 0;
             if (_histWrap != null && _histWrap.Controls.Count > 0)
             {
                 var box = _histWrap.Controls[0];
-                var hr = new Rectangle(_stdHost.PointToClient(box.PointToScreen(Point.Empty)), box.Size);
-                dL = hr.Left - (p.Left + 4);
-                dR = (p.Right - 4) - hr.Right;
+                var hr = r(box);
+                // 左/右：显示区淡色块 vs 按键白块（pad 内的键还有 4px Margin）
+                dL = d.Left - (p.Left + 4);
+                dR = (p.Right - 4) - d.Right;
+                // 底：历史卡底边 vs 「= 键」白块底边
                 dB = (p.Bottom - 4) - hr.Bottom;
                 extra = " hist=" + hr.Left + ".." + hr.Right + " bottom=" + hr.Bottom;
             }
@@ -430,9 +432,14 @@ namespace Toolbox
 
             // v1.6.3（用户用箭头指了显示区左缘、记忆键左缘、键盘右缘）：
             // 三段统一左右内缩 4 = 按键自身 Margin 4，这样显示区淡色块与按键外缘落在同一条竖线上。
-            const int sideIn = 4;
+            const int sideIn = 4;         // 键盘容器自身的外边距
+            const int keyIn = 4;          // 按键 Margin 4：按键白块的左右边线在容器内再进 4
             int cw = Math.Max(40, W - sideIn * 2);
-            _disp.SetBounds(sideIn, 0, cw, dispH);
+            // 显示区淡色块铺满自身控件，所以控件要落在「按键白块」那两条线上（sideIn+keyIn），
+            // 而不是落在容器线上 —— 否则淡色块比按键网格每侧宽出 4px，看着就是没对齐。
+            int inX = sideIn + keyIn;
+            int inW = Math.Max(40, W - inX * 2);
+            _disp.SetBounds(inX, 0, inW, dispH);
             _stdMemRow.SetBounds(sideIn, dispH, cw, memH);
             _stdPad.SetBounds(sideIn, dispH + memH, cw, padH);
         }

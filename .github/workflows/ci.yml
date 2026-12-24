@@ -1764,7 +1764,8 @@ jobs:
                   $dirty = 0
                   for ($x = [int]($b.Width * 0.52); $x -lt [int]($b.Width * 0.95); $x++) {
                     $c = $b.GetPixel($x, $probe)
-                    if ($c.R -lt 238 -or $c.G -lt 238 -or $c.B -lt 238) { $dirty++ }
+                    # 只认「文字的墨色」，卡片描边 #ECECEC / 圆角阴影不算（否则 2 个浅像素就误报）
+                    if ($c.R -lt 215 -and $c.G -lt 215 -and $c.B -lt 215) { $dirty++ }
                   }
                   Write-Host ("  质量页：提示条顶 y={0}，其上 8px 处非白像素 {1} 个" -f $tipTop, $dirty)
                   if ($dirty -gt 0) { Write-Host "  [失败] 结果读数/口径小字压到了提示条"; $ok = $false }
