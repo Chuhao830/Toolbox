@@ -738,11 +738,11 @@ namespace Toolbox
                 {
                     using (var fSub = Theme.F(8.5f))
                     {
-                        var szSub = g.MeasureString(_sub, fSub);
-                        int sx = (int)((Width - szSub.Width) / 2f);
-                        if (sx < 2) sx = 2;
-                        TextInk.DrawCentered(g, _sub, fSub,
-                            new Rectangle(sx, (int)(lineY + lineH + 1), (int)szSub.Width, 14), Theme.Weak);
+                        // 整控件宽度内居中（用 MeasureString 算小矩形会被 ClearType 的宽度差裁掉尾巴）
+                        TextRenderer.DrawText(g, _sub, fSub,
+                            new Rectangle(0, (int)(lineY + lineH + 1), Width, 14), Theme.Weak,
+                            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter
+                            | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
                     }
                 }
             }
