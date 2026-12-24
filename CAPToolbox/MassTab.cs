@@ -166,7 +166,9 @@ namespace Toolbox
             y = AddRow(left, y, "单 价：", GlyphKind.Tag, out var priceHost);
             txtPrice = new PlainBox { Left = 0, Top = 3, Width = 193, Height = 30, Text = "8.50", Font = Theme.F(11f), BorderStyle = BorderStyle.FixedSingle };
             cbPriceUnit = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(10.5f), FlatStyle = FlatStyle.Flat };
-            cbPriceUnit.Items.AddRange(new object[] { "元/kg", "元/件" });
+            // 单价只按重量计（元/kg、元/克）：原来带「元/件」时金额只随件数变，
+            // 改密度/尺寸金额纹丝不动，看着就是"写死了"。全部按重量计价后左边任何一项改，右边三项都动。
+            cbPriceUnit.Items.AddRange(new object[] { "元/kg", "元/克" });
             cbPriceUnit.SelectedIndex = 0;
             cbPriceUnit.SelectedIndexChanged += (s, e) => Recalc();
             txtPrice.TextChanged += (s, e) => Recalc();
@@ -431,16 +433,18 @@ namespace Toolbox
         public string LinkSelfTest()
         {
             if (lblVol == null || kgBox == null || amtBox == null) return "link.notab";
-            var steps = new List<KeyValuePair<string, Action>>
+            // mass=true 的步骤属于「几何/重量」输入：必须同时让重量与金额都变，只动一个都算 NG。
+            var steps = new List<(string key, Action act, bool mass)>
             {
-                new KeyValuePair<string, Action>("density",   () => txtDensity.Text = "3.85"),
-                new KeyValuePair<string, Action>("qty",       () => txtQty.Text = "3"),
-                new KeyValuePair<string, Action>("price",     () => txtPrice.Text = "99"),
-                new KeyValuePair<string, Action>("priceUnit", () => cbPriceUnit.SelectedIndex = 1),
-                new KeyValuePair<string, Action>("dimLen",    () => { if (_dimBoxes.Count > 0) _dimBoxes[0].Text = "200"; }),
-                new KeyValuePair<string, Action>("dimH",      () => { if (_dimBoxes.Count > 2) _dimBoxes[2].Text = "100"; }),
-                new KeyValuePair<string, Action>("denUnit",   () => cbDenUnit.SelectedIndex = 1),
-                new KeyValuePair<string, Action>("shape",     () => cbShape.SelectedIndex = 1),
+                ("density",   () => txtDensity.Text = "3.85", true),
+                ("qty",       () => txtQty.Text = "3", true),
+                ("price",     () => txtPrice.Text = "99", false),
+                ("priceUnit", () => cbPriceUnit.SelectedIndex = 1, false),
+                ("dimLen",    () => { if (_dimBoxes.Count > 0) _dimBoxes[0].Text = "200"; }, true),
+                ("dimW",      () => { if (_dimBoxes.Count > 1) _dimBoxes[1].Text = "120"; }, true),
+                ("dimH",      () => { if (_dimBoxes.Count > 2) _dimBoxes[2].Text = "100"; }, true),
+                ("denUnit",   () => cbDenUnit.SelectedIndex = 1, true),
+                ("shape",     () => cbShape.SelectedIndex = 1, true),
             };
             var sb = new System.Text.StringBuilder();
             string prev = ReadOut();
@@ -448,16 +452,20 @@ namespace Toolbox
             int ok = 0, ng = 0;
             foreach (var st in steps)
             {
-                try { st.Value(); Application.DoEvents(); }
+                string prevKg = kgBox.Value, prevAmt = amtBox.Value;
+                bool massOk;
+                try { st.act(); Application.DoEvents(); }
                 catch (Exception ex)
                 {
-                    sb.AppendLine("link." + st.Key + " EX " + ex.Message);
+                    sb.AppendLine("link." + st.key + " EX " + ex.Message);
                     ng++; prev = ReadOut(); continue;
                 }
                 string now = ReadOut();
-                bool changed = now != prev;
+                massOk = !st.mass || (kgBox.Value != prevKg && amtBox.Value != prevAmt);
+                bool changed = (now != prev) && massOk;
                 if (changed) ok++; else ng++;
-                sb.AppendLine("link." + st.Key + " changed=" + (changed ? "OK" : "NG") + " " + now);
+                sb.AppendLine("link." + st.key + " changed=" + (changed ? "OK" : "NG") +
+                              (st.mass ? " kg+amt=" + (massOk ? "OK" : "NG") : "") + " " + now);
                 prev = now;
             }
             sb.AppendLine("link.result ok=" + ok + " ng=" + ng + " " + (ng == 0 ? "OK" : "NG"));
@@ -519,21 +527,20 @@ namespace Toolbox
             decimal massG = (decimal)volCm3 * (decimal)den;
             decimal massKg = massG / 1000m;
             decimal totalKg = massKg * qty;
-            decimal amount = cbPriceUnit.SelectedIndex == 1
-                ? Math.Round(qty * price, 2, MidpointRounding.AwayFromZero)
-                : Math.Round(totalKg * price, 2, MidpointRounding.AwayFromZero);
+            // 金额恒等于「总重 × 单价」：改尺寸 → 体积变 → 重量变 → 金额变；改密度、改数量同理。
+            // 不再有"只随件数变"的分支，右侧三个读数都与左侧输入联动。
+            decimal pricePerKg = cbPriceUnit.SelectedIndex == 1 ? price * 1000m : price;
+            decimal amount = Math.Round(totalKg * pricePerKg, 2, MidpointRounding.AwayFromZero);
 
             lblVol.Text = "V = " + volCm3.ToString("0.##", CultureInfo.InvariantCulture) + " cm³";
             kgBox.Value = totalKg.ToString("F2", CultureInfo.InvariantCulture);
             amtBox.Value = amount.ToString("F2", CultureInfo.InvariantCulture);
-            // v1.6.4：把口径写在数字下面 —— 「元/件」时金额只随件数变，不写出来就像数值卡死
+            // 口径写在数字下面：两行都显示「来源量 × 单价」，改动哪一项都能一眼看出钱是怎么变出来的
             kgBox.Sub = "V " + volCm3.ToString("0.##", CultureInfo.InvariantCulture) + " cm³ × " +
                         den.ToString("0.###", CultureInfo.InvariantCulture) + " g/cm³";
-            amtBox.Sub = cbPriceUnit.SelectedIndex == 1
-                ? qty.ToString("0.###", CultureInfo.InvariantCulture) + " 件 × " +
-                  price.ToString("0.##", CultureInfo.InvariantCulture) + " 元/件"
-                : totalKg.ToString("F2", CultureInfo.InvariantCulture) + " kg × " +
-                  price.ToString("0.##", CultureInfo.InvariantCulture) + " 元/kg";
+            amtBox.Sub = totalKg.ToString("F2", CultureInfo.InvariantCulture) + " kg × " +
+                         price.ToString("0.##", CultureInfo.InvariantCulture) +
+                         (cbPriceUnit.SelectedIndex == 1 ? " 元/克" : " 元/kg");
         }
 
         /// <summary>自定义材质：弹窗输入名称 + 密度，写入下拉并参与计算（v1.5.29）。</summary>
@@ -680,8 +687,8 @@ namespace Toolbox
         }
         public string Unit = "kg";
 
-        // v1.6.4（用户：数值无联动变化，写死了）：数字下面直接写出计算口径。
-        // 「元/件」时金额本来只随件数变（不随密度/尺寸变），没有这行字看着就像数值卡死。
+        // v1.6.3（用户：数值无联动变化，写死了）：数字下面直接写出计算口径，
+        // 让每一项改动对结果的影响可见（体积×密度→重量，重量×单价→金额）。
         private string _sub = "";
         public string Sub
         {
