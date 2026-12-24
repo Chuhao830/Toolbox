@@ -32,6 +32,7 @@ namespace Toolbox
         private const int FormTop = 68;      // 标题块 18 + 50，第一行 y
         private readonly Dictionary<Control, int[]> _geo = new Dictionary<Control, int[]>();
         private Panel _leftHost;
+        private Panel _wrap;
         private RoundPanel _leftCard;
 
         /// <summary>记下这一行里各控件在 301 宽基准下的左缘/宽度，供按栏宽等比重排。</summary>
@@ -62,19 +63,39 @@ namespace Toolbox
                     else { c.Left = (int)Math.Round(b[0] * k); c.Width = Math.Max(20, (int)Math.Round(b[1] * k)); }
                 }
             }
+            PlaceBottom();
             LayoutRowsV();
             LayoutDimRows(w);
-            ClampTipToWindow();
+        }
+
+        /// <summary>
+        /// v1.6.4（用户：960×600 下底部提示条被窗口底边切掉半行）：
+        /// 提示条/内容区不再靠 Dock 链推，按本页实高直接算 —— 提示条永远是「页面底边往上 12px、高 40」，
+        /// 内容区在上面，页面被宿主给多了高度也不会把提示条顶到窗口外面。
+        /// </summary>
+        private void PlaceBottom()
+        {
+            if (_wrap == null || _tip == null) return;
+            int h = ClientSize.Height, w = ClientSize.Width;
+            if (h < 160 || w < 200) return;
+            const int padB = 12, tipH = 40, gap = 14, padX = 16;
+            int tipY = h - padB - tipH;
+            var tipR = new Rectangle(padX, tipY, Math.Max(60, w - padX * 2), tipH);
+            if (_tip.Dock != DockStyle.None) _tip.Dock = DockStyle.None;
+            if (_tip.Bounds != tipR) _tip.Bounds = tipR;
+            int wrapH = Math.Max(120, tipY - gap);
+            var wrapR = new Rectangle(0, 0, w, wrapH);
+            if (_wrap.Dock != DockStyle.None) _wrap.Dock = DockStyle.None;
+            if (_wrap.Bounds != wrapR) _wrap.Bounds = wrapR;
         }
 
         /// <summary>按左卡实高决定行距：够高就 48（原样），不够高按 34~48 压缩，保证 9 行全部落在卡内。</summary>
         private void LayoutRowsV()
         {
             if (_leftCard == null || _rowParts.Count == 0) return;
-            int cardH = _leftCard.Height > 60 ? _leftCard.Height : 0;
-            if (_leftHost != null && _leftHost.Height > 60)
-                cardH = cardH > 0 ? Math.Min(cardH, _leftHost.Height) : _leftHost.Height;
-            cardH -= 2;
+            int cardH = 0;
+            if (_wrap != null && _wrap.Height > 100) cardH = _wrap.Height - 14 - 12 - 2;   // 去掉 wrap 上下内边距
+            else if (_leftCard.Height > 60) cardH = _leftCard.Height - 2;
             int dims = Math.Max(1, _dimFrames.Count);
             int need = FormTop + _rowParts.Count * 48 + 12 + dims * 48 + 6;
             int step = 48;
@@ -93,26 +114,6 @@ namespace Toolbox
                 t[2].Top = top;
             }
             if (dimHost != null) dimHost.Top = FormTop + _rowParts.Count * step + 12;
-        }
-
-        /// <summary>页面若比窗口客户区还高（矮窗口下宿主多给了高度），把底部提示条按差距上提，别被窗口底边切掉半行。</summary>
-        private void ClampTipToWindow()
-        {
-            if (_tip == null) return;
-            int over = 0;
-            try
-            {
-                var f = FindForm();
-                if (f != null && IsHandleCreated && f.IsHandleCreated)
-                {
-                    int pageBottom = PointToScreen(new Point(0, Height)).Y;
-                    int formBottom = f.PointToScreen(new Point(0, f.ClientSize.Height)).Y;
-                    over = Math.Max(0, pageBottom - formBottom);
-                }
-            }
-            catch { over = 0; }
-            var mg = new Padding(0, 14, 0, over);
-            if (_tip.Margin != mg) _tip.Margin = mg;
         }
 
         private void LayoutDimRows(int w)
@@ -420,7 +421,7 @@ namespace Toolbox
             _tip.Margin = new Padding(0, 14, 0, 0);
 
             // 统一灰底留白容器：左表单卡 + 右结果卡 + 底部提示条（外边距由 wrap.Padding 统一提供）
-            var wrap = new Panel { Dock = DockStyle.Fill, BackColor = Theme.PageBg, Padding = new Padding(16, 14, 16, 12) };
+            var wrap = _wrap = new Panel { Dock = DockStyle.Fill, BackColor = Theme.PageBg, Padding = new Padding(16, 14, 16, 12) };
             // Dock 顺序：Fill 先加，Left 后加，Bottom 最后加（后加先停靠：tip 占底、left 占左、right 填中）
             wrap.Controls.Add(right);
             wrap.Controls.Add(leftHost);
