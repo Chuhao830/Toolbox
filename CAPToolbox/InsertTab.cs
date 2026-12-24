@@ -112,10 +112,11 @@ namespace Toolbox
             card.Controls.Add(_grid);
             card.Controls.Add(_foot);
 
+            // v1.6.3：说明精简成一行多（62 → 40），腾出的高度全给表格
             var note = new Label
             {
-                Dock = DockStyle.Bottom, Height = 62, BackColor = Theme.PageBg,
-                Font = Theme.F(8.6f), ForeColor = Theme.Sub, Padding = new Padding(2, 6, 2, 0),
+                Dock = DockStyle.Bottom, Height = 40, BackColor = Theme.PageBg,
+                Font = Theme.F(8.6f), ForeColor = Theme.Sub, Padding = new Padding(2, 4, 2, 0),
                 Text = ThreadData.StiNote
             };
 

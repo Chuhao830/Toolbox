@@ -188,7 +188,7 @@ namespace Toolbox
         private bool _sync;                // 防止双栏互相触发
         private UnitGridBox _grid;
         private UnitChipBar _chips;
-        private RoundButton _btnRate;
+        private UnitMiniChip _btnRate;
         private Label _lblRate;
         private Action _chipLayout;
 
@@ -284,15 +284,17 @@ namespace Toolbox
 
             var chipRow = new Panel { Dock = DockStyle.Top, BackColor = Theme.CardBg, Height = 40 };
             _chips = new UnitChipBar(Groups) { Dock = DockStyle.Fill, BackColor = Theme.CardBg };
-            _btnRate = new RoundButton
+            // v1.6.3 修（用户：刷新汇率改成常规小格子，和左边「货币」「角度」那种一样大）：
+            // 原来是 84 宽的圆角按钮 + 210 宽的整句时间，把 13 个分类挤到第二行。
+            // 现在按钮换成与分类 chip 同一套度量（30 高 / 10pt 粗体 / 同一根发丝边 / 同圆角），时间只留 "12-23 19:01"。
+            _btnRate = new UnitMiniChip
             {
-                Text = "刷新汇率", StyleMode = 2, Width = 84, Height = 28, Dock = DockStyle.Right,
-                Margin = new Padding(8, 4, 8, 4), TabStop = false, Font = Theme.F(9.5f), Visible = false
+                Text = "刷新汇率", Dock = DockStyle.Right, Visible = false, TabStop = false
             };
             _btnRate.Click += (s2, e2) => { CurrencyRates.RefreshAsync(); UpdateRateUi(); };
             _lblRate = new Label
             {
-                Dock = DockStyle.Right, Width = 210, TextAlign = ContentAlignment.MiddleRight,
+                Dock = DockStyle.Right, Width = 84, TextAlign = ContentAlignment.MiddleRight,
                 Font = Theme.F(9f), ForeColor = Theme.Sub, Visible = false, Text = ""
             };
             chipRow.Controls.Add(_chips);
@@ -474,7 +476,15 @@ namespace Toolbox
             if (!cur) return;
             _btnRate.Enabled = !CurrencyRates.Busy;
             _btnRate.Text = CurrencyRates.Busy ? "刷新中…" : "刷新汇率";
-            string t = CurrencyRates.StampText;
+            // v1.6.3：整句「汇率时间 2026-12-23 19:01」占掉 150+ px，全都在挤分类那一行；
+            // 改成 "12-23 19:01"（过期再加两个字），年份对汇率时效判断没意义。
+            string t;
+            if (CurrencyRates.Stamp == DateTime.MinValue) t = "汇率未获取";
+            else
+            {
+                t = CurrencyRates.Stamp.ToString("MM-dd HH:mm", CultureInfo.InvariantCulture);
+                if ((DateTime.Now - CurrencyRates.Stamp).TotalHours >= 24) t += " 过期";
+            }
             if (!string.IsNullOrEmpty(CurrencyRates.LastError) && !CurrencyRates.HasData) t = "汇率未获取";
             _lblRate.Text = t;
             if (_chipLayout != null) _chipLayout();
@@ -560,7 +570,9 @@ namespace Toolbox
         private int _rows = 1;
         public event Action<int> Changed;
 
-        private const int ChipH = 30, GapX = 8, GapY = 6;
+        // v1.6.3 修（用户：右边改小，最小化时左边不要换行）：缝 8→6、内边距 26→20，
+        // 13 个分类在 960 宽下必须排成一行，不再掉到第二行把首行撑成 76px。
+        private const int ChipH = 30, GapX = 6, GapY = 6, ChipPad = 20;
 
         public UnitChipBar(UnitTab.G[] groups)
         {
@@ -591,8 +603,8 @@ namespace Toolbox
             {
                 for (int i = 0; i < _names.Length; i++)
                 {
-                    int w = (g == null ? Math.Max(46, _names[i].Length * 12 + 26)
-                                       : TextRenderer.MeasureText(g, _names[i], f, Size.Empty, TextFormatFlags.NoPadding).Width + 26);
+                    int w = (g == null ? Math.Max(40, _names[i].Length * 12 + ChipPad)
+                                       : TextRenderer.MeasureText(g, _names[i], f, Size.Empty, TextFormatFlags.NoPadding).Width + ChipPad);
                     if (x > 0 && x + w > width - 2) { x = 0; y += ChipH + GapY; rows++; }
                     _left[i] = x; _widths[i] = w; _tops[i] = y;
                     x += w + GapX;
@@ -953,6 +965,83 @@ namespace Toolbox
         {
             if (disposing && _timer != null) { _timer.Stop(); _timer.Dispose(); }
             base.Dispose(disposing);
+        }
+    }
+
+    /// <summary>
+    /// v1.6.3（用户：刷新汇率改成常规的小格子，和左边「货币」「角度」那种一样大）：
+    /// 与 UnitChipBar 的分类 chip 共用一套度量 —— 30 高、10pt 粗体、同一根发丝边、同一圆角，
+    /// 只在行内右端占一格。控件本身撑满行高（40），胶囊垂直居中，所以与左侧 chip 同顶同底。
+    /// </summary>
+    internal class UnitMiniChip : Control
+    {
+        private const int ChipH = 30, PadX = 20, SidePad = 4;
+        private string _text = "";
+        private bool _hover;
+
+        public override string Text
+        {
+            get { return _text; }
+            set { _text = value ?? ""; AutoWidth(); Invalidate(); }
+        }
+
+        public UnitMiniChip()
+        {
+            DoubleBuffered = true;
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint
+                     | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            BackColor = Theme.CardBg;
+            Cursor = Cursors.Hand;
+            AutoWidth();
+        }
+
+        private void AutoWidth()
+        {
+            using (var f = Theme.F(10f, FontStyle.Bold))
+                Width = TextRenderer.MeasureText(_text, f, Size.Empty, TextFormatFlags.NoPadding).Width
+                        + PadX + SidePad * 2;
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+            g.Clear(BackColor);
+
+            int top = (Height - ChipH) / 2;
+            var rect = new RectangleF(SidePad + 0.5f, top + 0.5f, Width - SidePad * 2 - 1, ChipH - 1);
+            using (var path = Glyph.RoundedRect(rect, Theme.RadiusControl))
+            {
+                using (var bb = new SolidBrush(Enabled && _hover ? Theme.HoverFill : Theme.CardBg))
+                    g.FillPath(bb, path);
+                using (var pen = new Pen(Enabled && _hover ? Theme.CardLineStrong : Theme.CardLine, 1f))
+                    g.DrawPath(pen, path);
+            }
+            using (var f = Theme.F(10f, FontStyle.Bold))
+                TextInk.DrawCentered(g, _text, f,
+                    new Rectangle(SidePad, top, Width - SidePad * 2, ChipH),
+                    Enabled ? Theme.Ink : Theme.Ink3);
+        }
+
+        protected override void OnMouseEnter(EventArgs e)
+        {
+            base.OnMouseEnter(e);
+            if (Enabled) { _hover = true; Invalidate(); }
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+            if (_hover) { _hover = false; Invalidate(); }
+        }
+
+        protected override void OnEnabledChanged(EventArgs e)
+        {
+            base.OnEnabledChanged(e);
+            Cursor = Enabled ? Cursors.Hand : Cursors.Default;
+            Invalidate();
         }
     }
 }

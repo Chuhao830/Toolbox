@@ -37,6 +37,8 @@ namespace Toolbox
         private Control _stdPad;
         private const int ModeRowH = 46;    // root 第一行（标准/科学/… 模式条）高度
         private Panel _histHost;
+        private Panel _histHead;                 // 历史栏头行（标题 + 清空），高度按左侧模式条实测
+        private Panel _histWrap;                 // 列表卡的承载层，上下内缩由 AlignHistory 实时算
         private SmoothList _histList;
         private Label _histEmpty;
         private RoundButton _histBtn;
@@ -187,6 +189,32 @@ namespace Toolbox
             int h = Math.Max(1, _body.ClientSize.Height);
             _card.Bounds = new Rectangle((_body.ClientSize.Width - w) / 2, 0, w, h);
             LayoutStdStack();
+            AlignHistory();
+        }
+
+        /// <summary>
+        /// v1.6.4（用户：历史栏上下分界线没和左边对齐）：
+        /// 原来历史栏是死数 —— 头行 46、列表卡上下内缩 2/4，而左侧键盘底从 8px 改成 20px 留白后两者就差开了。
+        /// 现在改成按左侧实测像素定：列表卡顶边 = 显示区顶边（标准模式 0，其他模式 2 = 显示区自身 Margin），
+        /// 底边 = 键盘末行底边（标准模式留 20，其他模式 4 = 键自身 Margin）。
+        /// </summary>
+        private void AlignHistory()
+        {
+            if (_histHost == null || _histHead == null || _histWrap == null) return;
+            if (_stage == null || _outer == null) return;
+            int stageTop = _outer.PointToClient(_stage.PointToScreen(Point.Empty)).Y;
+            int hostH = _histHost.Height;
+            if (stageTop <= 0 || stageTop >= hostH || _stage.Height <= 0) return;
+
+            _histHead.Height = stageTop;                        // 标题 / 清空仍落在模式条那条 36px 带上
+            int topInset = _mode == 0 ? 0 : 2;                  // 相对舞台顶
+            int bottomInset = _mode == 0 ? 20 : 4;              // 相对舞台底
+            int listTop = stageTop + topInset;
+            int listBottom = stageTop + _stage.Height - bottomInset;
+            _histWrap.Padding = new Padding(0,
+                Math.Max(0, listTop - stageTop),
+                0,
+                Math.Max(0, hostH - listBottom));
         }
 
         /// <summary>
@@ -203,6 +231,25 @@ namespace Toolbox
                    " disp=" + (_disp != null ? _disp.Height : -1) +
                    " mem=" + (_stdMemRow != null ? _stdMemRow.Height : -1) +
                    " pad=" + (_stdPad != null ? _stdPad.Height : -1);
+        }
+
+        /// <summary>CI 取证：历史栏列表卡的上下边，与左侧「显示区顶边 / 键盘末行底边」的像素差（都应为 0）。</summary>
+        public string DumpHistAlign()
+        {
+            if (_histWrap == null || _histHead == null || _histHost == null || _outer == null || _stage == null)
+                return "HIST not built";
+            if (_histWrap.Controls.Count == 0) return "HIST no box";
+            var box = _histWrap.Controls[0];
+            int bt = _outer.PointToClient(box.PointToScreen(Point.Empty)).Y;
+            int bb = bt + box.Height;
+            int dt = _disp != null ? _outer.PointToClient(_disp.PointToScreen(Point.Empty)).Y : -1;
+            int pb = _stdPad != null
+                ? _outer.PointToClient(_stdPad.PointToScreen(new Point(0, _stdPad.Height))).Y
+                : _outer.PointToClient(_stage.PointToScreen(new Point(0, _stage.Height))).Y - 4;
+            return "HIST box=" + bt + ".." + bb + " left=" + dt + ".." + pb +
+                   " dTop=" + (bt - dt) + " dBot=" + (bb - pb) +
+                   " hostH=" + _histHost.Height + " headH=" + _histHead.Height +
+                   " pad=" + _histWrap.Padding.Top + "/" + _histWrap.Padding.Bottom;
         }
 
         private void SelectMode(int idx)
@@ -1398,19 +1445,22 @@ namespace Toolbox
             // 列表卡顶边要和左列「显示区」顶边、底边要和左列键盘末行底边落在同一像素。
             // 左列：显示区 = 舞台顶 + 2（自身 Margin 上 2），键盘末行 = 舞台底 − 4（每个键 Margin 4）；
             // 右列：头行 46 之后整块再上缩 2、下缩 4 —— 用 wrap 的 Padding 算，不靠子控件 Margin 去凑。
+            // v1.6.4：这里的 2/4 只是初值，真实上下缩由 AlignHistory() 按左侧控件实测像素覆盖。
             var boxWrap = new Panel
             {
                 Dock = DockStyle.Fill, BackColor = Theme.CardBg, Margin = new Padding(0),
                 Padding = new Padding(0, 2, 0, 4)
             };
             boxWrap.Controls.Add(box);
+            _histWrap = boxWrap;
 
-            // 头行高 46 = 模式条行高：内部 Padding 上 2 / 下 8，让「清空」按钮正好落在模式键那条 36px 带上
+            // 头行高 46 = 模式条行高（真实值由 AlignHistory 按左侧模式条实测覆盖）
             var head = new Panel
             {
-                Dock = DockStyle.Top, Height = 46, BackColor = Theme.CardBg,
+                Dock = DockStyle.Top, Height = ModeRowH, BackColor = Theme.CardBg,
                 Padding = new Padding(0, 2, 0, 8), Margin = new Padding(0)
             };
+            _histHead = head;
             // v1.6.3 修（用户：加边框 / 格子高度要一致 / 竖直边框对齐）：
             // 标题做成和「清空」同高（36）的小标签框，左缘与下方列表卡左缘共用 host 的左内缩 → 一条竖线到底。
             // 文字走 LabelChip 自绘（墨迹居中，粗体也不会比右侧「清空」低 1px；

@@ -244,7 +244,9 @@ namespace Toolbox
             diagram = new MassShapeBox { Dock = DockStyle.Fill, Shape = 0, BackColor = Theme.CardBg };
             lblVol = new Label
             {
-                AutoSize = true, Font = new Font("Georgia", 17f, FontStyle.Italic, GraphicsUnit.Point),
+                // v1.6.3 修（用户：统一字体，不要奇奇怪怪的字体）：原来 Georgia 斜体衬线跟全站两套字体都不沾边，
+                // 改成跟右侧大数字同族的 Segoe UI 常规体，只保留字号差。
+                AutoSize = true, Font = new Font("Segoe UI", 15f, FontStyle.Regular, GraphicsUnit.Point),
                 ForeColor = Theme.DeepInk, Text = "V = 1008 cm³"
             };
             // v1.6.3（用户：体积这行字压在立方体虚线上）：

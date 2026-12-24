@@ -110,16 +110,17 @@ namespace Toolbox
                 int innerW = Math.Max(0, card.ClientSize.Width - card.Padding.Horizontal);
                 int innerH = Math.Max(0, card.ClientSize.Height - card.Padding.Vertical);
                 // 细滚动条是覆盖层，常驻会把表格最后一列盖掉 8px（用户截图「右边缺失了」的真因）：
-                // 只有表格确实放不下（窗口被拉矮）时才出现，并从表格宽度里让出一条 20px 的槽位。
-                bool needBar = _table.Height > innerH;
+                // 只有表格确实放不下（行高已压到最小仍超高）时才出现，并从表格宽度里让出一条 20px 的槽位。
+                // v1.6.4：先按满宽排一次拿「是否超高」，超了再让槽位重排，宽度不会平白少一截。
+                bool needBar = _table.FitSize(innerW, innerH);
+                if (needBar) _table.FitSize(innerW - 20, innerH);
                 thinBar.Visible = needBar;
-                _table.FitWidth(innerW - (needBar ? 20 : 0));
                 thinBar.Bounds = new Rectangle(Math.Max(0, card.ClientSize.Width - card.Padding.Right - thinBar.Width),
                                                card.Padding.Top, thinBar.Width,
                                                Math.Max(0, card.ClientSize.Height - card.Padding.Vertical));
                 if (needBar) thinBar.BringToFront();
-                Dbg("fit innerW=" + innerW + " tableW=" + _table.Width + " needBar=" + needBar +
-                    " cardClient=" + card.ClientSize.Width + " scrollClient=" + scroll.ClientSize.Width);
+                Dbg("fit innerW=" + innerW + " innerH=" + innerH + " tableW=" + _table.Width + " tableH=" + _table.Height +
+                    " needBar=" + needBar + " cardClient=" + card.ClientSize.Width + " scrollClient=" + scroll.ClientSize.Width);
             };
             card.Layout += (s, e) => fit();
             card.ClientSizeChanged += (s, e) => fit();
@@ -166,8 +167,13 @@ namespace Toolbox
         private static readonly string[] HeadCn = { "规格", "头部直径", "头部直径", "头部厚度", "内六角对边", "内六角深度", "螺纹长度" };
 
         private const int Gap = 2;            // v1.6.3：960x600 下 19 行不滚动，缝 5→2
-        private const int HeadCellH = 30;     // v1.6.3：表头块 34→30
-        private const int RowCellH = 17;      // v1.6.3：数据块 22→17
+        // v1.6.4：行高/表头高不再写死，改成在最小~最大之间按可用高度实时分配（FitSize），
+        // 窗口拉高时整表跟着长，而不是永远 391px 高、下面留一大片白。
+        private const int HeadCellMinH = 30;  // 表头块最小高（v1.6.3：34→30）
+        private const int RowCellMinH = 17;   // 数据块最小高（v1.6.3：22→17）
+        private const int RowCellMaxH = 30;   // 数据块最大高（再高就太空，宁可留白）
+        private int _headH = HeadCellMinH;
+        private int _rowH = RowCellMinH;
         private static Color TabHoverFill => Theme.HoverFill;   // 与未选中 Tab 的悬停底色同一色值
         private int _dbgPaint;
         private int _hoverRow = -1, _hoverCol = -1;   // 悬停：只加深该格描边
@@ -183,7 +189,7 @@ namespace Toolbox
             Height = TotalH;
         }
 
-        private int TotalH => HeadCellH + Gap + _rows.Length * RowCellH + (_rows.Length - 1) * Gap;
+        private int TotalH => _headH + Gap + _rows.Length * _rowH + (_rows.Length - 1) * Gap;
 
         private int TotalW
         {
@@ -197,7 +203,7 @@ namespace Toolbox
             return x;
         }
 
-        private int RowY(int i) => HeadCellH + Gap + i * (RowCellH + Gap);
+        private int RowY(int i) => _headH + Gap + i * (_rowH + Gap);
 
         /// <summary>设置页切直角 / 圆角后调用：半径在 OnPaint 实时读取，仅需重绘。</summary>
         public void RefreshRadius()
@@ -205,21 +211,35 @@ namespace Toolbox
             Invalidate();
         }
 
-        /// <summary>列宽：不足最小宽时保持最小宽（外层横向滚动）；富余宽度最多再涨 6%，其余留白。</summary>
-        public void FitWidth(int avail)
+        /// <summary>
+        /// v1.6.4（用户：表格写死了，不能随拖动放大缩小）：宽度和高度都按可用区域实时分配。
+        /// 宽度：富余按列权重分，单列最多再涨 60%，其余留白（960 下几乎就是原样，只是不再右边空一块）；
+        /// 高度：行高在 17~30 之间按可用高度算（表头固定 30），窗口拉高整表就跟着长；
+        /// 返回值 true 表示按最小行高也放不下，外层要出细滚动条。
+        /// </summary>
+        public bool FitSize(int availW, int availH)
         {
             int sum = 0; foreach (int x in WMin) sum += x;
             int need = sum + Gap * (WMin.Length - 1);
-            int extra = Math.Max(0, avail - need);
-            // v1.6.3（用户：这些格子宽度都可以调小）：以前富余宽度按权重全部分光，格子永远铺满整页，
-            // 看着还是宽。现在只允许最多涨 6%，多出来的留白，列宽按内容走。
-            int cap = sum * 6 / 100;
-            if (extra > cap) extra = cap;
+            int extra = Math.Max(0, availW - need);
             for (int i = 0; i < WMin.Length; i++)
-                _w[i] = WMin[i] + extra * WMin[i] / sum;
+            {
+                int add = extra * WMin[i] / sum;
+                int capAdd = WMin[i] * 3 / 5;
+                _w[i] = WMin[i] + Math.Min(add, capAdd);
+            }
+
+            _headH = HeadCellMinH;
+            int rows = _rows.Length;
+            int rowH = rows > 0 ? (availH - _headH - Gap * rows) / rows : RowCellMinH;
+            if (rowH < RowCellMinH) rowH = RowCellMinH;
+            if (rowH > RowCellMaxH) rowH = RowCellMaxH;
+            _rowH = rowH;
+
             Width = TotalW;
             Height = TotalH;
             Invalidate();
+            return TotalH > availH;
         }
 
         protected override void OnMouseMove(MouseEventArgs e)
@@ -257,11 +277,11 @@ namespace Toolbox
         private void Hit(int x, int y, out int row, out int col)
         {
             row = -1; col = -1;
-            if (y < HeadCellH + Gap) return;
-            int r = (y - HeadCellH - Gap) / (RowCellH + Gap);
+            if (y < _headH + Gap) return;
+            int r = (y - _headH - Gap) / (_rowH + Gap);
             if (r < 0 || r >= _rows.Length) return;
-            int within = (y - HeadCellH - Gap) % (RowCellH + Gap);
-            if (within >= RowCellH) return;            // 落在行间缝里
+            int within = (y - _headH - Gap) % (_rowH + Gap);
+            if (within >= _rowH) return;            // 落在行间缝里
             for (int c = 0; c < _w.Length; c++)
             {
                 if (x >= ColX(c) && x < ColX(c) + _w[c]) { row = r; col = c; return; }
@@ -290,7 +310,7 @@ namespace Toolbox
                 for (int c = 0; c < _w.Length; c++)
                 {
                     int cw = c == _w.Length - 1 ? _w[c] + stretch : _w[c];
-                    var r = new Rectangle(ColX(c), 0, cw, HeadCellH);
+                    var r = new Rectangle(ColX(c), 0, cw, _headH);
                     Block(g, r, Theme.ColHeadBg, Theme.CardLine, rad);
                     Center(g, HeadCn[c], fcn, bcn, r);
                 }
@@ -312,7 +332,7 @@ namespace Toolbox
                         for (int c = 0; c < cells.Length; c++)
                         {
                             int cw = c == cells.Length - 1 ? _w[c] + stretch : _w[c];
-                            var rr = new Rectangle(ColX(c), RowY(i), cw, RowCellH);
+                            var rr = new Rectangle(ColX(c), RowY(i), cw, _rowH);
                             bool selected = i == _selRow && c == _selCol;
                             bool hover = i == _hoverRow && c == _hoverCol;
 

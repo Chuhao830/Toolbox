@@ -745,6 +745,13 @@ namespace Toolbox
                     DrawToBitmap(bmpH, new Rectangle(0, 0, Width, Height));
                     bmpH.Save(System.IO.Path.Combine(dir, "calc_hist.png"), System.Drawing.Imaging.ImageFormat.Png);
                 }
+                // v1.6.4：历史栏上下边对齐的像素取证（dTop / dBot 都应为 0）
+                try
+                {
+                    System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "calc_hist.txt"),
+                        ct.DumpHistAlign() + Environment.NewLine + "FIT " + ct.DumpFit() + Environment.NewLine);
+                }
+                catch { }
                 ct.DebugToggleHistory(false);
 
                 // 再补两张：单位换算 → 货币（对汇率时间与刷新按钮）；滚到最后一屏（核对 30 项能下拉 + 细条显形）
