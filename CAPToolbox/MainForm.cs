@@ -592,7 +592,7 @@ namespace Toolbox
                         if (ct0 != null) sb.AppendLine("FIT " + ct0.DumpFit());
                         sb.AppendLine("== before shot ==");
                     }
-                    using (var bmp = new Bitmap(Math.Max(1, ClientSize.Width), Math.Max(1, ClientSize.Height)))
+                    using (var bmp = new Bitmap(Math.Max(1, Width), Math.Max(1, Height)))
                     {
                         DrawToBitmap(bmp, new Rectangle(0, 0, bmp.Width, bmp.Height));
                         bmp.Save(System.IO.Path.Combine(dir, "page_" + i + ".png"),
@@ -623,7 +623,7 @@ namespace Toolbox
                             PumpMs(200);
                             try
                             {
-                                using (var bM2 = new Bitmap(Math.Max(1, ClientSize.Width), Math.Max(1, ClientSize.Height)))
+                                using (var bM2 = new Bitmap(Math.Max(1, Width), Math.Max(1, Height)))
                                 {
                                     DrawToBitmap(bM2, new Rectangle(0, 0, bM2.Width, bM2.Height));
                                     bM2.Save(System.IO.Path.Combine(dir, "calc_mode" + mi + ".png"), System.Drawing.Imaging.ImageFormat.Png);
@@ -638,7 +638,7 @@ namespace Toolbox
                         PumpMs(220);
                         try
                         {
-                            using (var bH = new Bitmap(Math.Max(1, ClientSize.Width), Math.Max(1, ClientSize.Height)))
+                            using (var bH = new Bitmap(Math.Max(1, Width), Math.Max(1, Height)))
                             {
                                 DrawToBitmap(bH, new Rectangle(0, 0, bH.Width, bH.Height));
                                 bH.Save(System.IO.Path.Combine(dir, "calc_hist.png"), System.Drawing.Imaging.ImageFormat.Png);
@@ -661,7 +661,7 @@ namespace Toolbox
                         PumpMs(220);
                         try
                         {
-                            using (var bM = new Bitmap(Math.Max(1, ClientSize.Width), Math.Max(1, ClientSize.Height)))
+                            using (var bM = new Bitmap(Math.Max(1, Width), Math.Max(1, Height)))
                             {
                                 DrawToBitmap(bM, new Rectangle(0, 0, bM.Width, bM.Height));
                                 bM.Save(System.IO.Path.Combine(dir, "mass_gram.png"), System.Drawing.Imaging.ImageFormat.Png);
@@ -682,7 +682,7 @@ namespace Toolbox
                         PumpMs(220);
                         try
                         {
-                            using (var bU = new Bitmap(Math.Max(1, ClientSize.Width), Math.Max(1, ClientSize.Height)))
+                            using (var bU = new Bitmap(Math.Max(1, Width), Math.Max(1, Height)))
                             {
                                 DrawToBitmap(bU, new Rectangle(0, 0, bU.Width, bU.Height));
                                 bU.Save(System.IO.Path.Combine(dir, "unit_currency.png"), System.Drawing.Imaging.ImageFormat.Png);
