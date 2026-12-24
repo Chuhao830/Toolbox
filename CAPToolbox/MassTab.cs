@@ -247,11 +247,22 @@ namespace Toolbox
                 AutoSize = true, Font = new Font("Georgia", 17f, FontStyle.Italic, GraphicsUnit.Point),
                 ForeColor = Theme.DeepInk, Text = "V = 1008 cm³"
             };
+            // v1.6.3（用户：体积这行字压在立方体虚线上）：
+            // 原来 lblVol 是浮在图上的覆盖层，图形按整个区域居中画，窗口一矮两样就叠在一起。
+            // 改成图下面固定一条 34px 的文字带（Dock=Bottom 先停靠），图形只能画在带子上面，
+            // 从结构上不可能再压线；文字仍然右对齐并让出右下角复制按钮那一列。
+            var volBand = new Panel { Dock = DockStyle.Bottom, Height = 34, BackColor = Theme.CardBg };
+            volBand.Controls.Add(lblVol);
+            Action placeVol = () =>
+            {
+                lblVol.Left = Math.Max(0, volBand.ClientSize.Width - 70 - lblVol.Width);
+                lblVol.Top = Math.Max(0, (volBand.ClientSize.Height - lblVol.Height) / 2);
+            };
+            volBand.Layout += (s, e) => placeVol();
+            lblVol.TextChanged += (s, e) => placeVol();
             diagramHost.Controls.Add(diagram);
-            diagramHost.Controls.Add(lblVol);
-            diagramHost.Resize += (s, e) =>
-                lblVol.Location = new Point(diagramHost.ClientSize.Width - 70 - lblVol.Width,
-                                            diagramHost.ClientSize.Height - 34 - lblVol.Height);
+            diagramHost.Controls.Add(volBand);   // 后加先停靠：带子占底，图 Fill 拿剩下的
+            placeVol();
 
             right.Controls.Add(diagramHost);
             right.Controls.Add(resultRow);
