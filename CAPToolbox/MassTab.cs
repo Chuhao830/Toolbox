@@ -711,12 +711,28 @@ namespace Toolbox
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
             g.Clear(BackColor);
 
-            using (var fNum = new Font("Segoe UI", 30f, FontStyle.Regular, GraphicsUnit.Point))
-            using (var fUnit = new Font("Segoe UI", 13.5f, FontStyle.Regular, GraphicsUnit.Point))
+            // 数字字号按控件宽度自适应（下限 16pt）：切到「元/克」后金额可能是 7 位数，
+            // 固定 30pt 会被右边缘裁掉尾巴（右侧读数必须永远完整可读）
+            float numPt = 30f;
+            Font fNum = null, fUnit = null;
+            float numW, numH;
+            while (true)
+            {
+                if (fNum != null) { fNum.Dispose(); fUnit.Dispose(); }
+                fNum = new Font("Segoe UI", numPt, FontStyle.Regular, GraphicsUnit.Point);
+                fUnit = new Font("Segoe UI", 13.5f * numPt / 30f, FontStyle.Regular, GraphicsUnit.Point);
+                var m = g.MeasureString(Value, fNum);
+                numW = m.Width; numH = m.Height;
+                float need = numW + 12 + g.MeasureString(Unit, fUnit).Width;
+                if (need <= Width - 8 || numPt <= 16f) break;
+                numPt -= 0.5f;
+            }
+            try
+            {
             using (var bNum = new SolidBrush(Theme.Teal))
             using (var bUnit = new SolidBrush(Theme.Sub))
             {
-                var szNum = g.MeasureString(Value, fNum);
+                var szNum = new SizeF(numW, numH);
                 var szUnit = g.MeasureString(Unit, fUnit);
                 float gap = 12;
                 float totalW = szNum.Width + gap + szUnit.Width;
@@ -724,7 +740,6 @@ namespace Toolbox
                 if (x < 4) x = 4;
 
                 // 数字垂直居中，下划线在数字下方；数字块 + 口径小字整体居中
-                float numH = szNum.Height;
                 float lineH = 2.5f;
                 float subH = string.IsNullOrEmpty(_sub) ? 0f : 14f;
                 float blockH = numH + 6 + lineH + subH;
@@ -753,6 +768,8 @@ namespace Toolbox
                     }
                 }
             }
+            }
+            finally { fNum.Dispose(); fUnit.Dispose(); }
         }
 
         protected override void OnClick(EventArgs e)
