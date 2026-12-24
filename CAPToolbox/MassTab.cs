@@ -67,7 +67,12 @@ namespace Toolbox
             LayoutDimRows(w);
         }
 
-        /// <summary>按左卡实高决定行距：够高就撑开、不够高按 34~48 压缩，保证 9 行全部落在卡内。</summary>
+        /// <summary>
+        /// 行距：按「左卡实高 − 底部 V 带」反算出刚好收口的行距（34~78）。
+        /// v1.6.4（用户：鼠标滑动选择时下面的材质密度那些会跳闪）：上一版把余量用 dimHost.Top += rest 累加，
+        /// 每次重排（下拉展开/鼠标事件都会触发）都再加一遍，行位就一点点往下爬 → 跳闪。
+        /// 现在所有位置每次都从 FormTop 重新算，重排多少次结果都一样。
+        /// </summary>
         private void LayoutRowsV()
         {
             if (_leftCard == null || _rowParts.Count == 0) return;
@@ -76,36 +81,21 @@ namespace Toolbox
                 cardH = cardH > 0 ? Math.Min(cardH, _leftHost.Height) : _leftHost.Height;
             cardH -= 2;
             int dims = Math.Max(1, _dimFrames.Count);
-            int n = _rowParts.Count + dims;
-            int need = FormTop + _rowParts.Count * 48 + 12 + dims * 48 + 6;
-            int step = 48;
-            if (cardH > 120 && need > cardH)
-            {
-                int avail = cardH - FormTop - 12 - 6;
-                step = Math.Max(34, Math.Min(48, avail / n));
-            }
+            int rowH = _dimFrames.Count > 0 && _dimFrames[0].Height > 0 ? _dimFrames[0].Height : 36;
+            int bandH = _volBand != null ? _volBand.Height + 8 : 0;
+            int target = cardH - bandH - 4;                     // 尺寸行墨色底边要落在这条线上
+            int denom = _rowParts.Count + dims - 1;
+            int fixedH = FormTop + 12 + 3 + rowH;
+            int step = denom > 0 ? (target - fixedH) / denom : 48;
+            step = Math.Max(34, Math.Min(78, step));
             _rowStep = step;
             PlaceRows(step);
-
-            // v1.6.4（用户：最底部和新加的三个框水平对齐）：
-            // 矮窗口压完之后，富余高度再把行距均摊撑开，让最后一行底边落到卡内 16px 那条线上；
-            // 剩下的 1~n px 余数塞进「输入行 → 尺寸行」之间那段固定 12px 的空档，行距本身不变形。
-            int botWant = cardH - 16;
-            if (cardH > 200 && botWant > 0)
+            if (dimHost != null)
             {
-                int lb0 = LastRowBottom();
-                int diff = botWant - lb0;
-                if (diff > n)
-                {
-                    int s2 = Math.Min(64, step + diff / n);
-                    if (s2 > step) { step = s2; _rowStep = step; PlaceRows(step); }
-                }
-                int rest = botWant - LastRowBottom();
-                // 余量只塞进「输入行 → 尺寸行」的空档，且必须保证尺寸行容器整体仍在卡内（CI 会用 dimBot 卡这条线）
-                if (rest > 0 && rest <= 40 && dimHost != null && dimHost.Top + dimHost.Height + rest <= cardH - 2)
-                    dimHost.Top += rest;
+                int baseTop = FormTop + _rowParts.Count * step + 12;
+                int rest = target - LastRowBottom();
+                dimHost.Top = (rest != 0 && Math.Abs(rest) <= 40) ? baseTop + rest : baseTop;
             }
-            SyncRightPad();
         }
 
         /// <summary>把行按给定行距摆一遍（左栏 6 行 + 尺寸行容器）。</summary>
@@ -131,21 +121,6 @@ namespace Toolbox
             return dimHost.Top + f.Top + f.Height;
         }
 
-        /// <summary>
-        /// v1.6.4（用户：最底部和新加的三个框水平对齐）：左右两张卡同一行、同顶，所以右卡底内边距
-        /// 直接由「左栏最后一行底边」反算，三个读数框的底边就永远压在同一条水平线上（任何窗口高度都成立）。
-        /// </summary>
-        private void SyncRightPad()
-        {
-            if (_rightCard == null || _syncingPad) return;
-            int lb = LastRowBottom();
-            if (lb <= 0 || _rightCard.Height < 120) return;
-            int pad = Math.Max(8, Math.Min(30, _rightCard.Height - lb - 1));
-            var np = new Padding(_rightCard.Padding.Left, _rightCard.Padding.Top, _rightCard.Padding.Right, pad);
-            if (_rightCard.Padding == np) return;
-            _syncingPad = true;
-            try { _rightCard.Padding = np; } finally { _syncingPad = false; }
-        }
 
         private void LayoutDimRows(int w)
         {
@@ -186,9 +161,9 @@ namespace Toolbox
         private MassShapeBox diagram;
         private Label lblVol;
         private BigNumberBox kgBox, amtBox;
-        private RoundPanel _rightCard;       // 右侧结果卡（底内边距按左栏实测底边动态对齐）
+        private RoundPanel _rightCard;       // 右侧结果卡（底内边距与左卡同为 14）
         private NumFrame _kgFrame, _amtFrame, _volFrame;
-        private bool _syncingPad;
+        private Panel _volBand;              // 左卡底部的「V = …」带（底边与右卡 kg/元 框同线）
 
         private int _shape;
         private bool _sync;
@@ -256,7 +231,9 @@ namespace Toolbox
             var left = _leftCard = new RoundPanel
             {
                 Dock = DockStyle.Fill, AutoScroll = true,
-                BackColor = Theme.CardBg, FillColor = Theme.CardBg, BorderColor = Theme.CardLine, Radius = -1
+                BackColor = Theme.CardBg, FillColor = Theme.CardBg, BorderColor = Theme.CardLine, Radius = -1,
+                // v1.6.4：底内边距 14，与右卡一致（底部「V = …」框与右侧 kg/元 框同一底边）
+                Padding = new Padding(0, 0, 0, 14)
             };
             var leftBar = new ScrollThinBar { Target = left, BackColor = Theme.CardBg };
             leftHost.Controls.Add(left);
@@ -376,7 +353,8 @@ namespace Toolbox
                 BackColor = Theme.CardBg, FillColor = Theme.CardBg, BorderColor = Theme.CardLine, Radius = -1,
                 // 底内缩 22（10→18→22）：结果卡两行口径小字压在卡片底边、紧贴下方提示条，用户箭头指的就是这里；
                 // 960×600 下实测小字末行与提示条只剩 7px 白，再抬 4px 到 11px。
-                Padding = new Padding(20, 12, 20, 22),
+                // v1.6.4：底内边距与左卡统一 14 —— 两卡同高，kg/元 框底边与左卡里的「V = …」框底边自动同线
+                Padding = new Padding(20, 12, 20, 14),
                 Margin = new Padding(7, 0, 0, 0)
             };
 
@@ -428,12 +406,10 @@ namespace Toolbox
                 AutoSize = true, Font = new Font("Segoe UI", 15f, FontStyle.Regular, GraphicsUnit.Point),
                 ForeColor = Theme.DeepInk, Text = "V = 1008 cm³"
             };
-            // v1.6.3（用户：体积这行字压在立方体虚线上）：
-            // 原来 lblVol 是浮在图上的覆盖层，图形按整个区域居中画，窗口一矮两样就叠在一起。
-            // 改成图下面固定一条文字带（Dock=Bottom 先停靠），图形只能画在带子上面，从结构上不可能再压线。
-            // v1.6.4（用户：加三个边界线框起）：体积也套同一个发丝边框，右缘与「元」框右缘一条竖线；
-            // 「复制全部」图标挪到框左边，不再压在新框上。
-            var volBand = new Panel { Dock = DockStyle.Bottom, Height = 44, BackColor = Theme.CardBg };
+            // v1.6.4（用户：把 V 移到左边框内 + 下分界线要对齐）：
+            // 体积读数从右卡搬进左卡片，停在左卡底部；左卡底内边距与右卡同为 14，
+            // 两张卡同一行同高，所以「V 框底边 = kg/元 两框底边」是同一条水平线，不需要任何动态对齐。
+            var volBand = new Panel { Dock = DockStyle.Bottom, Height = 46, BackColor = Theme.CardBg };
             var volFrame = new NumFrame { BackColor = Theme.CardBg };
             _volFrame = volFrame;
             volFrame.Controls.Add(lblVol);
@@ -442,7 +418,7 @@ namespace Toolbox
             Action placeVol = () =>
             {
                 int fw = lblVol.Width + 26, fh = Math.Max(34, lblVol.Height + 14);
-                volFrame.Bounds = new Rectangle(Math.Max(0, volBand.ClientSize.Width - fw),
+                volFrame.Bounds = new Rectangle(Math.Max(0, volBand.ClientSize.Width - 20 - fw),
                                                 Math.Max(0, (volBand.ClientSize.Height - fh) / 2), fw, fh);
                 lblVol.Left = Math.Max(0, (volFrame.ClientSize.Width - lblVol.Width) / 2);
                 lblVol.Top = Math.Max(0, (volFrame.ClientSize.Height - lblVol.Height) / 2);
@@ -452,9 +428,11 @@ namespace Toolbox
             };
             volBand.Layout += (s, e) => placeVol();
             lblVol.TextChanged += (s, e) => placeVol();
-            diagramHost.Controls.Add(diagram);
-            diagramHost.Controls.Add(volBand);   // 后加先停靠：带子占底，图 Fill 拿剩下的
+            _volBand = volBand;
+            left.Controls.Add(volBand);          // 停靠在左卡片底部（先建后加，Dock.Bottom 落在内边距之上）
             placeVol();
+
+            diagramHost.Controls.Add(diagram);   // 右卡：只剩示意图 + 底部结果行
 
             right.Controls.Add(diagramHost);
             right.Controls.Add(resultRow);
@@ -526,19 +504,21 @@ namespace Toolbox
             {
                 if (_rightCard != null && _kgFrame != null && _amtFrame != null && _volFrame != null)
                 {
-                    Func<Control, Rectangle> rc = c => new Rectangle(_rightCard.PointToClient(c.PointToScreen(Point.Empty)), c.Size);
+                    // 三处读数分别住在左右两张卡里，统一换算到本页坐标系再比底边
+                    Func<Control, Rectangle> rc = c => new Rectangle(PointToClient(c.PointToScreen(Point.Empty)), c.Size);
                     var kf = rc(_kgFrame); var af = rc(_amtFrame); var vf = rc(_volFrame);
-                    int leftBot = LastRowBottom();
-                    frameInfo = string.Format(" kgB={0} amtB={1} volB={2} leftB={3} padB={4} kgW={5} amtW={6} volR={7} cardR={8}",
-                        kf.Bottom, af.Bottom, vf.Bottom, leftBot, _rightCard.Padding.Bottom, kf.Width, af.Width,
-                        vf.Right, _rightCard.ClientSize.Width);
+                    int bandTop = _volBand != null ? rc(_volBand).Top : -1;
+                    frameInfo = string.Format(" kgB={0} amtB={1} volB={2} bandTop={3} kgW={4} amtW={5} volR={6} bandL={7}",
+                        kf.Bottom, af.Bottom, vf.Bottom, bandTop, kf.Width, af.Width, vf.Right,
+                        _volBand != null ? _volBand.Top : -1);
                 }
             }
             catch { }
-            return string.Format("MASSL step={0} cardH={1} dimTop={2} dimBot={3} rows={4} tipW={5} tipH={6} over={7}",
+            return string.Format("MASSL step={0} cardH={1} dimTop={2} dimBot={3} rows={4} tipW={5} tipH={6} over={7} vsb={8}",
                 _rowStep, _leftCard != null ? _leftCard.Height : -1,
                 dimHost != null ? dimHost.Top : -1, dimHost != null ? dimHost.Top + dimHost.Height : -1,
-                _rowParts.Count, _tip != null ? _tip.Width : -1, _tip != null ? _tip.Height : -1, over) + hostInfo + frameInfo;
+                _rowParts.Count, _tip != null ? _tip.Width : -1, _tip != null ? _tip.Height : -1, over,
+                _leftCard != null && _leftCard.VerticalScroll.Visible ? 1 : 0) + hostInfo + frameInfo;
         }
 
         private int AddRow(Control parent, int y, string label, GlyphKind icon, out Panel host)

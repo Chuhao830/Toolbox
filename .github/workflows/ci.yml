@@ -1766,16 +1766,23 @@ jobs:
                     if ($step -lt 34) { Write-Host "  [失败] 质量页行距被压到 34 以下"; $ok = $false }
                     if ($cardH -gt 0 -and $dimBot -gt $cardH) { Write-Host "  [失败] 质量页尺寸行超出左卡（高 H 跑出窗口）"; $ok = $false }
                   } else { Write-Host "  [失败] mass_gram.txt 里没有 MASSL 行"; $ok = $false }
-                  # v1.6.4（用户：加三个边界线框起 / 最底部和三框水平对齐）：
-                  # kg 框与元框必须等宽同底，左栏最后一行底边必须和两框底边落在同一条水平线上。
+                  # v1.6.4（用户：V 移到左边框内 / 下分界线要对齐）：
+                  # V 框（左卡底部）与 kg、元 两框（右卡底部）必须落在同一条水平线上，两框等宽，
+                  # 且左卡尺寸行不许压到 V 带上。
                   if ($line) {
-                    $kgB = [int]$kv['kgB']; $amtB = [int]$kv['amtB']; $leftB = [int]$kv['leftB']
-                    $kgW = [int]$kv['kgW']; $amtW = [int]$kv['amtW']
-                    Write-Host ("  质量页三框：kg底={0} 元底={1} 左栏末行底={2} kg宽={3} 元宽={4}" -f $kgB, $amtB, $leftB, $kgW, $amtW)
+                    $kgB = [int]$kv['kgB']; $amtB = [int]$kv['amtB']; $volB = [int]$kv['volB']
+                    $kgW = [int]$kv['kgW']; $amtW = [int]$kv['amtW']; $bandTop = [int]$kv['bandTop']
+                    Write-Host ("  质量页读数框：kg底={0} 元底={1} V底={2} V带顶={3} kg宽={4} 元宽={5}" -f $kgB, $amtB, $volB, $bandTop, $kgW, $amtW)
                     if ([Math]::Abs($kgB - $amtB) -gt 1) { Write-Host "  [失败] kg/元 两个读数框底边不在同一条线"; $ok = $false }
-                    if ([Math]::Abs($leftB - $kgB) -gt 3) { Write-Host "  [失败] 左栏最底部与三个读数框底边没对齐"; $ok = $false }
+                    if ([Math]::Abs($volB - $kgB) -gt 1) { Write-Host "  [失败] V 框底边与 kg/元 框底边不在同一条线"; $ok = $false }
                     if ([Math]::Abs($kgW - $amtW) -gt 1) { Write-Host "  [失败] kg/元 两个读数框宽度不等"; $ok = $false }
                     if ($kgW -le 0) { Write-Host "  [失败] 没有读到读数框宽度（框没建出来）"; $ok = $false }
+                    $bandL = [int]$kv['bandL']; $dimBot2 = [int]$kv['dimBot']
+                    if ($bandL -gt 0 -and $dimBot2 + 4 -gt $bandL) { Write-Host ("  [失败] 左卡尺寸行压到了 V 带（尺寸行底 {0} ≥ V 带顶 {1}）" -f $dimBot2, $bandL); $ok = $false }
+                    # v1.6.4（用户：鼠标滑动选择时下面的材质密度那些会跳闪）：
+                    # 左卡一旦出现纵向滚动条就说明内容溢出，滚动条出现/消失本身就会让整栏抖一下，直接判失败。
+                    $vsb = [int]$kv['vsb']
+                    if ($vsb -ne 0) { Write-Host "  [失败] 左卡出现了纵向滚动条（内容溢出，会跳闪）"; $ok = $false }
                   }
                 } else { Write-Host "  [失败] 缺少 mass_gram.txt"; $ok = $false }
               }
