@@ -263,8 +263,9 @@ namespace Toolbox
             {
                 Dock = DockStyle.Fill,
                 BackColor = Theme.CardBg, FillColor = Theme.CardBg, BorderColor = Theme.CardLine, Radius = -1,
-                // 底内缩 18（原 10）：结果卡两行口径小字压在卡片底边、紧贴下方提示条，用户箭头指的就是这里
-                Padding = new Padding(20, 12, 20, 18),
+                // 底内缩 22（10→18→22）：结果卡两行口径小字压在卡片底边、紧贴下方提示条，用户箭头指的就是这里；
+                // 960×600 下实测小字末行与提示条只剩 7px 白，再抬 4px 到 11px。
+                Padding = new Padding(20, 12, 20, 22),
                 Margin = new Padding(7, 0, 0, 0)
             };
 

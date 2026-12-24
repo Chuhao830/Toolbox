@@ -1754,10 +1754,17 @@ jobs:
               }
               # 质量页：结果读数（含下方口径小字）与底部提示条之间必须留出 ≥8px 白，不许贴边
               if ($i -eq 4) {
+                # v1.6.4：原来只探 0.75W 一个点，卡片里任意浅灰像素都会把「提示条顶」误判到页面中部
+                # （1366 档实测误报 y=522、960 档误报 y=540，等于这条断言此前一直没真正生效）。改成从底往上整行扫描。
                 $tipTop = -1
-                for ($y = [int]($b.Height * 0.6); $y -lt $b.Height; $y++) {
-                  $c = $b.GetPixel([int]($b.Width * 0.75), $y)
-                  if ([Math]::Abs($c.R - 236) -le 3 -and [Math]::Abs($c.G - 238) -le 3 -and [Math]::Abs($c.B - 241) -le 3) { $tipTop = $y; break }
+                $needHit = [int](($b.Width * 0.6) / 5 * 0.7)
+                for ($y = $b.Height - 2; $y -gt [int]($b.Height * 0.55); $y--) {
+                  $hit = 0
+                  for ($x = [int]($b.Width * 0.2); $x -lt [int]($b.Width * 0.8); $x += 5) {
+                    $c = $b.GetPixel($x, $y)
+                    if ([Math]::Abs($c.R - 236) -le 4 -and [Math]::Abs($c.G - 238) -le 4 -and [Math]::Abs($c.B - 241) -le 4) { $hit++ }
+                  }
+                  if ($hit -gt $needHit) { $tipTop = $y } else { if ($tipTop -gt 0) { break } }
                 }
                 if ($tipTop -gt 20) {
                   $probe = $tipTop - 8
