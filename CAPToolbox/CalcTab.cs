@@ -348,7 +348,9 @@ namespace Toolbox
             if (H <= 40 || W <= 40) return;
 
             const int padNeedMin = 168;    // 键盘 6 行 × 28（键面 20 + 上下各 4）
-            const int bottomGap = 8;
+            // v1.6.3：8px 太窄，末行仍然贴着窗口底边走。留 20px，
+            // 600 高时键盘压到 32px/行（键面 24），末行离窗口底正好一条留白。
+            const int bottomGap = 20;
             int memH = H >= 430 ? 40 : 32;
             int dispH = 132;
             int padH = H - memH - dispH - bottomGap;
