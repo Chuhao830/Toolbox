@@ -63,39 +63,18 @@ namespace Toolbox
                     else { c.Left = (int)Math.Round(b[0] * k); c.Width = Math.Max(20, (int)Math.Round(b[1] * k)); }
                 }
             }
-            PlaceBottom();
             LayoutRowsV();
             LayoutDimRows(w);
-        }
-
-        /// <summary>
-        /// v1.6.4（用户：960×600 下底部提示条被窗口底边切掉半行）：
-        /// 提示条/内容区不再靠 Dock 链推，按本页实高直接算 —— 提示条永远是「页面底边往上 12px、高 40」，
-        /// 内容区在上面，页面被宿主给多了高度也不会把提示条顶到窗口外面。
-        /// </summary>
-        private void PlaceBottom()
-        {
-            if (_wrap == null || _tip == null) return;
-            int h = ClientSize.Height, w = ClientSize.Width;
-            if (h < 160 || w < 200) return;
-            const int padB = 12, tipH = 40, gap = 14, padX = 16;
-            int tipY = h - padB - tipH;
-            var tipR = new Rectangle(padX, tipY, Math.Max(60, w - padX * 2), tipH);
-            if (_tip.Dock != DockStyle.None) _tip.Dock = DockStyle.None;
-            if (_tip.Bounds != tipR) _tip.Bounds = tipR;
-            int wrapH = Math.Max(120, tipY - gap);
-            var wrapR = new Rectangle(0, 0, w, wrapH);
-            if (_wrap.Dock != DockStyle.None) _wrap.Dock = DockStyle.None;
-            if (_wrap.Bounds != wrapR) _wrap.Bounds = wrapR;
         }
 
         /// <summary>按左卡实高决定行距：够高就 48（原样），不够高按 34~48 压缩，保证 9 行全部落在卡内。</summary>
         private void LayoutRowsV()
         {
             if (_leftCard == null || _rowParts.Count == 0) return;
-            int cardH = 0;
-            if (_wrap != null && _wrap.Height > 100) cardH = _wrap.Height - 14 - 12 - 2;   // 去掉 wrap 上下内边距
-            else if (_leftCard.Height > 60) cardH = _leftCard.Height - 2;
+            int cardH = _leftCard.Height > 60 ? _leftCard.Height : 0;
+            if (_leftHost != null && _leftHost.Height > 60)
+                cardH = cardH > 0 ? Math.Min(cardH, _leftHost.Height) : _leftHost.Height;
+            cardH -= 2;
             int dims = Math.Max(1, _dimFrames.Count);
             int need = FormTop + _rowParts.Count * 48 + 12 + dims * 48 + 6;
             int step = 48;
@@ -422,6 +401,7 @@ namespace Toolbox
 
             // 统一灰底留白容器：左表单卡 + 右结果卡 + 底部提示条（外边距由 wrap.Padding 统一提供）
             var wrap = _wrap = new Panel { Dock = DockStyle.Fill, BackColor = Theme.PageBg, Padding = new Padding(16, 14, 16, 12) };
+            // 提示条仍靠 Dock 停在 wrap 底部（wrap 是页面 Dock.Fill，页面多给的高度由行距压缩吸收）
             // Dock 顺序：Fill 先加，Left 后加，Bottom 最后加（后加先停靠：tip 占底、left 占左、right 填中）
             wrap.Controls.Add(right);
             wrap.Controls.Add(leftHost);
