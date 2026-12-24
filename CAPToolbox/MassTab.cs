@@ -425,7 +425,8 @@ namespace Toolbox
                 int fw = lblVol.Width + 26, fh = Math.Max(34, lblVol.Height + 14);
                 // v1.6.4：V 框下沿贴住这条带的底边（原来是垂直居中，CI 实测比 kg/元 框底边高 2px），
                 // 带底 = 左卡底 − 14 = 右卡底的 kg/元 框底边，于是三框同一条水平线。
-                volFrame.Bounds = new Rectangle(Math.Max(0, volBand.ClientSize.Width - 20 - fw),
+                // 右缘与上面 6 行输入行的右缘同一条线（行宽是卡内宽 − 48，这里同样让 48）
+                volFrame.Bounds = new Rectangle(Math.Max(0, volBand.ClientSize.Width - 48 - fw),
                                                 Math.Max(0, volBand.ClientSize.Height - fh), fw, fh);
                 lblVol.Left = Math.Max(0, (volFrame.ClientSize.Width - lblVol.Width) / 2);
                 lblVol.Top = Math.Max(0, (volFrame.ClientSize.Height - lblVol.Height) / 2);
