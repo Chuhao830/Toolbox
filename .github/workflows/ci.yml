@@ -1783,6 +1783,9 @@ jobs:
                     # 左卡一旦出现纵向滚动条就说明内容溢出，滚动条出现/消失本身就会让整栏抖一下，直接判失败。
                     $vsb = [int]$kv['vsb']
                     if ($vsb -ne 0) { Write-Host "  [失败] 左卡出现了纵向滚动条（内容溢出，会跳闪）"; $ok = $false }
+                    # V 框右缘必须和上面输入行/尺寸行的右缘同一条线（差过 55px 一次，加断言钉住）
+                    $dimR = [int]$kv['dimR']; $volR = [int]$kv['volR']
+                    if ($dimR -gt 0 -and [Math]::Abs($volR - $dimR) -gt 2) { Write-Host ("  [失败] V 框右缘和输入行右缘没对齐（{0} vs {1}）" -f $volR, $dimR); $ok = $false }
                   }
                 } else { Write-Host "  [失败] 缺少 mass_gram.txt"; $ok = $false }
               }

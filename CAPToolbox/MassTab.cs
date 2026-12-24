@@ -65,6 +65,7 @@ namespace Toolbox
             }
             LayoutRowsV();
             LayoutDimRows(w);
+            if (_placeVol != null) _placeVol();   // 尺寸行宽度定下来后再对一次 V 框右缘
         }
 
         /// <summary>
@@ -169,6 +170,7 @@ namespace Toolbox
         private RoundPanel _rightCard;       // 右侧结果卡（底内边距与左卡同为 14）
         private NumFrame _kgFrame, _amtFrame, _volFrame;
         private Panel _volBand;              // 左卡底部的「V = …」带（底边与右卡 kg/元 框同线）
+        private Action _placeVol;            // 摆 V 框（右缘跟尺寸行容器同一条线）
 
         private int _shape;
         private bool _sync;
@@ -425,8 +427,11 @@ namespace Toolbox
                 int fw = lblVol.Width + 26, fh = Math.Max(34, lblVol.Height + 14);
                 // v1.6.4：V 框下沿贴住这条带的底边（原来是垂直居中，CI 实测比 kg/元 框底边高 2px），
                 // 带底 = 左卡底 − 14 = 右卡底的 kg/元 框底边，于是三框同一条水平线。
-                // 右缘与上面 6 行输入行的右缘同一条线（行宽是卡内宽 − 48，这里同样让 48）
-                volFrame.Bounds = new Rectangle(Math.Max(0, volBand.ClientSize.Width - 48 - fw),
+                // 右缘直接取尺寸行容器的右缘，和上面输入行的右缘同一条线（不靠猜内边距）。
+                int right = (dimHost != null && dimHost.Width > 0)
+                    ? dimHost.Left + dimHost.Width
+                    : Math.Max(0, volBand.ClientSize.Width - 48);
+                volFrame.Bounds = new Rectangle(Math.Max(0, right - fw),
                                                 Math.Max(0, volBand.ClientSize.Height - fh), fw, fh);
                 lblVol.Left = Math.Max(0, (volFrame.ClientSize.Width - lblVol.Width) / 2);
                 lblVol.Top = Math.Max(0, (volFrame.ClientSize.Height - lblVol.Height) / 2);
@@ -437,6 +442,7 @@ namespace Toolbox
             volBand.Layout += (s, e) => placeVol();
             lblVol.TextChanged += (s, e) => placeVol();
             _volBand = volBand;
+            _placeVol = placeVol;
             left.Controls.Add(volBand);          // 停靠在左卡片底部（先建后加，Dock.Bottom 落在内边距之上）
             placeVol();
 
@@ -516,9 +522,10 @@ namespace Toolbox
                     Func<Control, Rectangle> rc = c => new Rectangle(PointToClient(c.PointToScreen(Point.Empty)), c.Size);
                     var kf = rc(_kgFrame); var af = rc(_amtFrame); var vf = rc(_volFrame);
                     int bandTop = _volBand != null ? rc(_volBand).Top : -1;
-                    frameInfo = string.Format(" kgB={0} amtB={1} volB={2} bandTop={3} kgW={4} amtW={5} volR={6} bandL={7}",
+                    frameInfo = string.Format(" kgB={0} amtB={1} volB={2} bandTop={3} kgW={4} amtW={5} volR={6} bandL={7} dimR={8}",
                         kf.Bottom, af.Bottom, vf.Bottom, bandTop, kf.Width, af.Width, vf.Right,
-                        _volBand != null ? _volBand.Top : -1);
+                        _volBand != null ? _volBand.Top : -1,
+                        dimHost != null ? rc(dimHost).Right : -1);
                 }
             }
             catch { }
