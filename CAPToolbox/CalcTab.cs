@@ -163,6 +163,9 @@ namespace Toolbox
             root.Controls.Add(bar, 0, 0);
 
             _stage = new Panel { Dock = DockStyle.Fill, BackColor = Theme.CardBg, Margin = new Padding(0) };
+            // v1.6.4：显示区在各模式里带不同的 Margin，只有在舞台真排完版之后它的左缘才是最终值；
+            // 排完再对一次竖线，日期计算模式就不会再差 4px。
+            _stage.Layout += (s, e) => LayoutBar();
             root.Controls.Add(_stage, 0, 1);
 
             _histHost = BuildHistoryPanel();

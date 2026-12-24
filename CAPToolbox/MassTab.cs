@@ -101,7 +101,9 @@ namespace Toolbox
                     if (s2 > step) { step = s2; _rowStep = step; PlaceRows(step); }
                 }
                 int rest = botWant - LastRowBottom();
-                if (rest > 0 && rest <= 40 && dimHost != null) dimHost.Top += rest;
+                // 余量只塞进「输入行 → 尺寸行」的空档，且必须保证尺寸行容器整体仍在卡内（CI 会用 dimBot 卡这条线）
+                if (rest > 0 && rest <= 40 && dimHost != null && dimHost.Top + dimHost.Height + rest <= cardH - 2)
+                    dimHost.Top += rest;
             }
             SyncRightPad();
         }
@@ -175,7 +177,10 @@ namespace Toolbox
                 _dimFrames[i].Top = top + 3;
                 if (i < _dimUnitFrames.Count) _dimUnitFrames[i].Top = top + 3;
             }
-            dimHost.Height = _dimFrames.Count * step + 6;
+            // v1.6.4：容器高度原来写 dims*step+6，比最后一行实际占用多出整整一个 step 的空白，
+            // 行距撑开后这块空白会把 dimBot 顶出左卡（CI 实测 688 > 卡高 669）。改成按最后一行实底收口。
+            int rowH = _dimFrames[0].Height > 0 ? _dimFrames[0].Height : 36;
+            dimHost.Height = Math.Max(rowH + 6, (_dimFrames.Count - 1) * step + 3 + rowH + 6);
         }
         private Panel dimHost;
         private MassShapeBox diagram;

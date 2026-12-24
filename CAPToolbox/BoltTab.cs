@@ -123,9 +123,10 @@ namespace Toolbox
                                                card.Padding.Top, thinBar.Width,
                                                Math.Max(0, card.ClientSize.Height - card.Padding.Vertical));
                 if (needBar) thinBar.BringToFront();
-                // v1.6.4：左右留白实测（箭头两边应一样宽：左 = Padding.Left，右 = 卡右缘 − 表格右缘）
-                int gapL = _table.Left;
-                int gapR = Math.Max(0, card.ClientSize.Width - (_table.Left + _table.Width));
+                // v1.6.4：左右留白实测（箭头两边应一样宽）。表格是 scroll 的子控件，
+                // 必须把 scroll 的位置算进去，否则 _table.Left 永远是 0（会把左留白读成 0）。
+                int gapL = scroll.Left + _table.Left;
+                int gapR = Math.Max(0, card.ClientSize.Width - (scroll.Left + _table.Left + _table.Width));
                 Dbg("fit innerW=" + innerW + " innerH=" + innerH + " tableW=" + _table.Width + " tableH=" + _table.Height +
                     " gapL=" + gapL + " gapR=" + gapR + " barW=" + thinBar.Width +
                     " needBar=" + needBar + " cardClient=" + card.ClientSize.Width + " scrollClient=" + scroll.ClientSize.Width);
