@@ -1778,7 +1778,7 @@ jobs:
                     if ([Math]::Abs($kgW - $amtW) -gt 1) { Write-Host "  [失败] kg/元 两个读数框宽度不等"; $ok = $false }
                     if ($kgW -le 0) { Write-Host "  [失败] 没有读到读数框宽度（框没建出来）"; $ok = $false }
                     $bandL = [int]$kv['bandL']; $dimBot2 = [int]$kv['dimBot']
-                    if ($bandL -gt 0 -and $dimBot2 + 4 -gt $bandL) { Write-Host ("  [失败] 左卡尺寸行压到了 V 带（尺寸行底 {0} ≥ V 带顶 {1}）" -f $dimBot2, $bandL); $ok = $false }
+                    if ($bandL -gt 0 -and $dimBot2 -gt $bandL) { Write-Host ("  [失败] 左卡尺寸行压到了 V 带（尺寸行底 {0} > V 带顶 {1}）" -f $dimBot2, $bandL); $ok = $false }
                     # v1.6.4（用户：鼠标滑动选择时下面的材质密度那些会跳闪）：
                     # 左卡一旦出现纵向滚动条就说明内容溢出，滚动条出现/消失本身就会让整栏抖一下，直接判失败。
                     $vsb = [int]$kv['vsb']

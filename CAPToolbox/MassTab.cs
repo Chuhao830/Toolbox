@@ -82,8 +82,12 @@ namespace Toolbox
             cardH -= 2;
             int dims = Math.Max(1, _dimFrames.Count);
             int rowH = _dimFrames.Count > 0 && _dimFrames[0].Height > 0 ? _dimFrames[0].Height : 36;
+            // 矮窗口把 V 带收薄一点（46→42），让 9 行仍能压在本带上方而不是骑到带上
+            int bandPlain = cardH < 560 ? 42 : 46;
+            if (_volBand != null && _volBand.Height != bandPlain) _volBand.Height = bandPlain;
             int bandH = _volBand != null ? _volBand.Height + 8 : 0;
-            int target = cardH - bandH - 4;                     // 尺寸行墨色底边要落在这条线上
+            // 尺寸行墨色底边落在这条线上：带顶再往上让 12（容器自身还有 2 的下沿留白 + 想留 6 的白）
+            int target = cardH - bandH - 12;
             int denom = _rowParts.Count + dims - 1;
             int fixedH = FormTop + 12 + 3 + rowH;
             int step = denom > 0 ? (target - fixedH) / denom : 48;
@@ -153,9 +157,10 @@ namespace Toolbox
                 if (i < _dimUnitFrames.Count) _dimUnitFrames[i].Top = top + 3;
             }
             // v1.6.4：容器高度原来写 dims*step+6，比最后一行实际占用多出整整一个 step 的空白，
-            // 行距撑开后这块空白会把 dimBot 顶出左卡（CI 实测 688 > 卡高 669）。改成按最后一行实底收口。
+            // 行距撑开后这块空白会把 dimBot 顶出左卡（CI 实测 688 > 卡高 669）。改成按最后一行实底收口，
+            // 下沿只留 2（原来是 6，会把容器底顶过 V 带顶）。
             int rowH = _dimFrames[0].Height > 0 ? _dimFrames[0].Height : 36;
-            dimHost.Height = Math.Max(rowH + 6, (_dimFrames.Count - 1) * step + 3 + rowH + 6);
+            dimHost.Height = Math.Max(rowH + 2, (_dimFrames.Count - 1) * step + 3 + rowH + 2);
         }
         private Panel dimHost;
         private MassShapeBox diagram;
@@ -418,12 +423,14 @@ namespace Toolbox
             Action placeVol = () =>
             {
                 int fw = lblVol.Width + 26, fh = Math.Max(34, lblVol.Height + 14);
+                // v1.6.4：V 框下沿贴住这条带的底边（原来是垂直居中，CI 实测比 kg/元 框底边高 2px），
+                // 带底 = 左卡底 − 14 = 右卡底的 kg/元 框底边，于是三框同一条水平线。
                 volFrame.Bounds = new Rectangle(Math.Max(0, volBand.ClientSize.Width - 20 - fw),
-                                                Math.Max(0, (volBand.ClientSize.Height - fh) / 2), fw, fh);
+                                                Math.Max(0, volBand.ClientSize.Height - fh), fw, fh);
                 lblVol.Left = Math.Max(0, (volFrame.ClientSize.Width - lblVol.Width) / 2);
                 lblVol.Top = Math.Max(0, (volFrame.ClientSize.Height - lblVol.Height) / 2);
                 extLink.Bounds = new Rectangle(Math.Max(0, volFrame.Left - 10 - extLink.Width),
-                                               Math.Max(0, (volBand.ClientSize.Height - extLink.Height) / 2),
+                                               Math.Max(0, volFrame.Top + (volFrame.Height - extLink.Height) / 2),
                                                extLink.Width, extLink.Height);
             };
             volBand.Layout += (s, e) => placeVol();
