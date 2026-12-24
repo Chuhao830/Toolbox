@@ -31,7 +31,10 @@ namespace Toolbox
         private void BuildUi()
         {
             var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Theme.PageBg };
-            var thinBar = new ScrollThinBar { Target = scroll };   // v1.5.9：右缘悬浮细滚动条（独立覆盖层，不随内容滚动）
+            // v1.5.9：右缘悬浮细滚动条（独立覆盖层，不随内容滚动）
+            // v1.6.3（统一滚动条样式）：底色必须和它盖住的那块页面底同源，
+            // 否则细条淡出后会留下一条比页底深一点的方块 —— 全站三处统一用目标容器的底色。
+            var thinBar = new ScrollThinBar { Target = scroll, BackColor = Theme.PageBg };
 
             // v1.5.27：所有内容放进一个 canvas，滚动只移动 canvas 自身。
             // 原来直接把卡片挂在 AutoScroll 面板下，一旦「滚动状态下又执行 LayoutSettings」，

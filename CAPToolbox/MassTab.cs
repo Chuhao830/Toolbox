@@ -80,12 +80,19 @@ namespace Toolbox
         private void BuildUi()
         {
             // ============ 左：表单卡片（固定 472，可滚动） ============
+            // v1.6.3（用户：进度条改成和其他的一样，不要系统自带的）：
+            // 卡片套一层宿主，卡片在宿主里 Dock=Fill 并保留 AutoScroll，
+            // 宿主上再压一条和螺纹/螺栓/设置页同一套的 ScrollThinBar（6px 细条，滚动/悬停淡入），
+            // 系统那条灰底方块 + 上下箭头的滚动条由 ScrollThinBar 在 HandleCreated/Resize 时隐藏。
+            var leftHost = new Panel { Dock = DockStyle.Left, Width = 472, BackColor = Theme.PageBg, Margin = new Padding(0, 0, 7, 0) };
             var left = new RoundPanel
             {
-                Dock = DockStyle.Left, Width = 472, AutoScroll = true,
-                BackColor = Theme.CardBg, FillColor = Theme.CardBg, BorderColor = Theme.CardLine, Radius = -1,
-                Margin = new Padding(0, 0, 7, 0)
+                Dock = DockStyle.Fill, AutoScroll = true,
+                BackColor = Theme.CardBg, FillColor = Theme.CardBg, BorderColor = Theme.CardLine, Radius = -1
             };
+            var leftBar = new ScrollThinBar { Target = left, BackColor = Theme.CardBg };
+            leftHost.Controls.Add(left);
+            leftHost.Controls.Add(leftBar);
             int y = 18;
 
             var tico = new PictureBox { Left = 26, Top = y, Width = 34, Height = 34, SizeMode = PictureBoxSizeMode.StretchImage, Image = Glyph.Make(GlyphKind.Cube, Theme.Ink, 34, 1.6f) };
@@ -263,8 +270,21 @@ namespace Toolbox
             var wrap = new Panel { Dock = DockStyle.Fill, BackColor = Theme.PageBg, Padding = new Padding(16, 14, 16, 12) };
             // Dock 顺序：Fill 先加，Left 后加，Bottom 最后加（后加先停靠：tip 占底、left 占左、right 填中）
             wrap.Controls.Add(right);
-            wrap.Controls.Add(left);
+            wrap.Controls.Add(leftHost);
             wrap.Controls.Add(_tip);
+
+            // 细滚动条贴卡片右内缘（尾巴留 2px，别压到卡片那圈发丝边），并在每次布局后重新贴边
+            Action placeBar = () =>
+            {
+                // 右缘内缩 2px（不盖卡片那圈发丝边），上下各留 6px（圆角模式下不糊住四个圆角）
+                leftBar.Bounds = new Rectangle(
+                    Math.Max(0, leftHost.ClientSize.Width - leftBar.Width - 2),
+                    6, leftBar.Width, Math.Max(0, leftHost.ClientSize.Height - 12));
+                leftBar.BringToFront();
+            };
+            leftHost.Layout += (s5, e5) => placeBar();
+            leftHost.Resize += (s5, e5) => placeBar();
+            placeBar();
             Controls.Add(wrap);
         }
 
