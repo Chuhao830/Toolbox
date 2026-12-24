@@ -31,9 +31,10 @@ namespace Toolbox
         // 标准模式纵向是「显示区 + 记忆键行 + 键盘」三段，前两段写死 Absolute，不跟窗口收缩，
         // 窗口一矮，减掉的高度全部砸到 6 行键盘上，键盘按自身最小行高把最后一行顶出卡片。
         // 这里把两段的 RowStyle 留成字段，按可用高度实时分配。
-        private RowStyle _stdRowDisp;
-        private RowStyle _stdRowMem;
-        private TableLayoutPanel _stdStack;
+        private TableLayoutPanel _stdStack;      // 兼容保留（历史：三段 TLP）
+        private Panel _stdHost;                  // 标准模式纵向容器（改为绝对定位，像素可控）
+        private Control _stdMemRow;
+        private Control _stdPad;
         private const int ModeRowH = 46;    // root 第一行（标准/科学/… 模式条）高度
         private Panel _histHost;
         private SmoothList _histList;
@@ -185,7 +186,7 @@ namespace Toolbox
             int w = Math.Min(CardW + (_histOpen ? HistWidth : 0), Math.Max(1, _body.ClientSize.Width));
             int h = Math.Max(1, _body.ClientSize.Height);
             _card.Bounds = new Rectangle((_body.ClientSize.Width - w) / 2, 0, w, h);
-            FitStdHeights();
+            LayoutStdStack();
         }
 
         /// <summary>
@@ -196,37 +197,12 @@ namespace Toolbox
         /// <summary>CI 取证：把标准模式三段实际分到的高度写出来。</summary>
         public string DumpFit()
         {
-            if (_stdStack == null || _stdRowDisp == null || _stdRowMem == null) return "calc mode=" + _mode + " (no std stack)";
+            if (_stdHost == null) return "calc mode=" + _mode + " (no std host)";
             return "calc mode=" + _mode +
-                   " stackH=" + _stdStack.ClientSize.Height +
-                   " disp=" + _stdRowDisp.Height +
-                   " mem=" + _stdRowMem.Height +
-                   " pad=" + (_stdStack.ClientSize.Height - _stdRowDisp.Height - _stdRowMem.Height);
-        }
-
-        private void FitStdHeights()
-        {
-            if (_stdRowDisp == null || _stdRowMem == null) return;
-            int stageH = _stdStack != null ? _stdStack.ClientSize.Height
-                                           : (_body != null && _card != null
-                                              ? Math.Max(1, _body.ClientSize.Height) - _card.Padding.Vertical - ModeRowH
-                                              : 0);
-            if (stageH <= 0) return;
-
-            const int padMin = 168;                        // 键盘 6 行 × 28（键面 20 + 上下留白 8）
-            const int bottomGap = 8;                       // 键盘末行到卡片底边的留白
-            int memH = stageH >= 430 ? 40 : 32;
-            int dispH = 132;
-            int padH = stageH - memH - dispH - bottomGap;
-            if (padH < padMin)
-            {
-                dispH = Math.Max(96, stageH - memH - padMin - bottomGap);
-                padH = stageH - memH - dispH - bottomGap;
-            }
-            if (padH < 96) padH = 96;                      // 兜底，低于这个值字会压线
-
-            if ((int)Math.Round(_stdRowDisp.Height) != dispH) _stdRowDisp.Height = dispH;
-            if ((int)Math.Round(_stdRowMem.Height) != memH) _stdRowMem.Height = memH;
+                   " hostH=" + _stdHost.ClientSize.Height +
+                   " disp=" + (_disp != null ? _disp.Height : -1) +
+                   " mem=" + (_stdMemRow != null ? _stdMemRow.Height : -1) +
+                   " pad=" + (_stdPad != null ? _stdPad.Height : -1);
         }
 
         private void SelectMode(int idx)
@@ -278,7 +254,7 @@ namespace Toolbox
             foreach (Control c in _stage.Controls) c.Dispose();
             _stage.Controls.Clear();
             _disp = null;
-            _stdRowDisp = null; _stdRowMem = null; _stdStack = null;   // 每次重建都重新挂行高度引用
+            _stdStack = null; _stdHost = null; _stdMemRow = null; _stdPad = null;   // 每次重建重新挂引用
 
             switch (_mode)
             {
@@ -289,37 +265,29 @@ namespace Toolbox
                 default: BuildUpper(); break;
             }
             RefreshDisplay();
-            FitStdHeights();
+            LayoutStdStack();
         }
 
         // ===================== 标准 =====================
         private void BuildStandard()
         {
-            var stack = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill, BackColor = Theme.CardBg,
-                ColumnCount = 1, RowCount = 3, Margin = new Padding(0), Padding = new Padding(0)
-            };
-            stack.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            _stdStack = stack;
-            // 高度分配直接跟着 stack 自己的实际尺寸走：
-            // 不再依赖「卡片的 Bounds 何时被 PlaceCard 刷成新的」——DrawToBitmap / 首次布局时
-            // 卡片高度可能还是上一拍的旧值，按 _body 算就会把键盘排到窗口外面去。
-            stack.Layout += (s6, e6) => FitStdHeights();
-            stack.SizeChanged += (s6, e6) => FitStdHeights();
-            _stdRowDisp = new RowStyle(SizeType.Absolute, 132f);
-            _stdRowMem = new RowStyle(SizeType.Absolute, 40f);
-            stack.RowStyles.Add(_stdRowDisp);
-            stack.RowStyles.Add(_stdRowMem);
-            stack.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+            // v1.6.3（用户：键盘末行贴窗口底）：
+            // 原来「显示区 132 + 记忆键行 40 + 键盘 100%」三段用 TableLayoutPanel 分行，
+            // 两个 Absolute 行会被 TLP 按内容最小高度撑大（实测 132 被排成 158），
+            // 键盘被整体下推 20 多像素，末行顶到窗口外。
+            // 改成普通 Panel + 手工 SetBounds：三段高度在 LayoutStdStack 里一次算清，
+            // 键盘底边固定留 8px，不依赖任何布局控件的内部规则。
+            var stack = new Panel { Dock = DockStyle.Fill, BackColor = Theme.CardBg };
+            _stdHost = stack;
 
             _disp = NewDisplay(new Padding(4, 2, 4, 8));
-            stack.Controls.Add(_disp, 0, 0);
+            _disp.Dock = DockStyle.None;
+            stack.Controls.Add(_disp);
 
             var memRow = new TableLayoutPanel
             {
-                Dock = DockStyle.Fill, BackColor = Theme.CardBg, ColumnCount = 6, RowCount = 1,
-                Margin = new Padding(0), Padding = new Padding(0)
+                BackColor = Theme.CardBg, ColumnCount = 6, RowCount = 1,
+                Margin = new Padding(0), Padding = new Padding(0), Dock = DockStyle.None
             };
             for (int i = 0; i < 6; i++) memRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / 6f));
             string[] memKeys = { "MC", "MR", "M+", "M−", "MS", "M˅" };
@@ -330,9 +298,11 @@ namespace Toolbox
                 b.Margin = new Padding(4, 2, 4, 4);
                 memRow.Controls.Add(b, i, 0);
             }
-            stack.Controls.Add(memRow, 0, 1);
+            stack.Controls.Add(memRow);
+            _stdMemRow = memRow;
 
             var pad = Grid(4, 6);
+            pad.Dock = DockStyle.None;
             pad.Controls.Add(Key("%", 4, Percent, 13f), 0, 0);
             pad.Controls.Add(Key("CE", 4, ClearEntry, 11.5f), 1, 0);
             pad.Controls.Add(Key("C", 4, ClearAll, 11.5f), 2, 0);
@@ -357,9 +327,41 @@ namespace Toolbox
             pad.Controls.Add(Key("0", 5, () => Digit("0"), 15f), 1, 5);
             pad.Controls.Add(Key(".", 5, Dot, 15f), 2, 5);
             pad.Controls.Add(Key("=", 1, Equals, 16f), 3, 5);
-            stack.Controls.Add(pad, 0, 2);
+            stack.Controls.Add(pad);
+            _stdPad = pad;
 
+            stack.Layout += (s6, e6) => LayoutStdStack();
+            stack.Resize += (s6, e6) => LayoutStdStack();
             _stage.Controls.Add(stack);
+            LayoutStdStack();
+        }
+
+        /// <summary>
+        /// 标准模式三段定位：显示区 / 记忆键行 / 键盘。
+        /// 规则：优先保显示区 132 且键盘 6×28，不够先压显示区（下限 96），再不够压记忆键行；
+        /// 键盘底边永远留 8px —— 这一条就是「末行不再贴窗口底」。
+        /// </summary>
+        private void LayoutStdStack()
+        {
+            if (_stdHost == null || _disp == null || _stdMemRow == null || _stdPad == null) return;
+            int H = _stdHost.ClientSize.Height, W = _stdHost.ClientSize.Width;
+            if (H <= 40 || W <= 40) return;
+
+            const int padNeedMin = 168;    // 键盘 6 行 × 28（键面 20 + 上下各 4）
+            const int bottomGap = 8;
+            int memH = H >= 430 ? 40 : 32;
+            int dispH = 132;
+            int padH = H - memH - dispH - bottomGap;
+            if (padH < padNeedMin)
+            {
+                dispH = Math.Max(96, H - memH - padNeedMin - bottomGap);
+                padH = H - memH - dispH - bottomGap;
+            }
+            if (padH < 96) padH = 96;
+
+            _disp.SetBounds(0, 0, W, dispH);
+            _stdMemRow.SetBounds(0, dispH, W, memH);
+            _stdPad.SetBounds(0, dispH + memH, W, padH);
         }
 
         // ===================== 科学 =====================
