@@ -1700,10 +1700,11 @@ jobs:
         run: |
           $ErrorActionPreference = "Continue"
           # v1.6.3（用户：确保所有布局正常的情况下最小尺寸再小一些）：用要发布的单文件 exe，
-          # 分别在 1024×620 与 960×600 下把 8 个主页面逐页离屏渲染，核对缩小后布局是否完整。
+          # 分别在 1366×820 与 960×600 下把 8 个主页面逐页离屏渲染，核对缩小后布局是否完整。
+          # v1.6.4：新增 1366×820 一档 —— 用户报「表格写死了，不能随拖动放大」，必须有一张大窗口的图能证明表格会长高。
           $exe = (Resolve-Path ".build/single/Toolbox.exe").Path
           $ok = $true
-          foreach ($sz in @(,@(960,600))) {
+          foreach ($sz in @(,@(1366,820),@(960,600))) {
             $w = $sz[0]; $h = $sz[1]
             $dir = ".build/shots_small/$w`x$h"
             Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
@@ -1732,6 +1733,25 @@ jobs:
               Write-Host ("{0}x{1} page_{2}: {3}x{4} 非底色占比 {5}%" -f $w, $h, $i, $b.Width, $b.Height, $ratio)
               if ($b.Width -lt ($w - 40) -or $b.Width -gt ($w + 12) -or $b.Height -lt ($h - 70) -or $b.Height -gt ($h + 12)) { Write-Host "  尺寸异常（窗口没按 $w`x$h 起来）"; $ok = $false }
               if ($ratio -lt 3) { Write-Host "  页面几乎全空，布局可能塌了"; $ok = $false }
+              # v1.6.4（用户：螺栓表写死了，不能随拖动放大缩小）：
+              # 表格最后一条「几乎通栏」的横线必须落到窗口下方 78% 以下；
+              # 写死高度时表底固定在 y≈535，这条断言会直接让构建失败。
+              if ($i -eq 3) {
+                $x0 = 50; $x1 = $b.Width - 60
+                $last = -1
+                for ($y = $b.Height - 2; $y -gt 120; $y--) {
+                  $cnt = 0; $tot = 0
+                  for ($x = $x0; $x -lt $x1; $x += 4) {
+                    $tot++
+                    $c = $b.GetPixel($x, $y)
+                    if ($c.R -lt 240 -and $c.G -lt 240 -and $c.B -lt 240) { $cnt++ }
+                  }
+                  if ($tot -gt 0 -and $cnt -ge [int]($tot * 0.85)) { $last = $y; break }
+                }
+                $need = [int]($b.Height * 0.78)
+                Write-Host ("  螺栓表最后一条通栏横线 y={0}（要求 ≥{1}）" -f $last, $need)
+                if ($last -lt $need) { Write-Host "  [失败] 螺栓表没有随窗口长高（高度仍写死）"; $ok = $false }
+              }
               # 计算器页：主色实底块（"=" 键）底部必须离窗口底边 ≥8px，否则说明键盘被窗口切掉
               if ($i -eq 6) {
                 $maxTeal = -1

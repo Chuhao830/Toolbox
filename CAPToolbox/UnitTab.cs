@@ -282,7 +282,8 @@ namespace Toolbox
                 Padding = new Padding(14, 12, 4, 12)   // v1.6.2：右内边距 14→4，细条贴边（右留白 17→8）
             };
 
-            var chipRow = new Panel { Dock = DockStyle.Top, BackColor = Theme.CardBg, Height = 40 };
+            // 右内距 8：普通 Panel 不认子控件 Margin，刷新汇率格子要靠行自身的 Padding 才不贴卡片边
+            var chipRow = new Panel { Dock = DockStyle.Top, BackColor = Theme.CardBg, Height = 40, Padding = new Padding(0, 0, 8, 0) };
             _chips = new UnitChipBar(Groups) { Dock = DockStyle.Fill, BackColor = Theme.CardBg };
             // v1.6.3 修（用户：刷新汇率改成常规小格子，和左边「货币」「角度」那种一样大）：
             // 原来是 84 宽的圆角按钮 + 210 宽的整句时间，把 13 个分类挤到第二行。
