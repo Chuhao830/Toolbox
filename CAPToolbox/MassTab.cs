@@ -19,6 +19,61 @@ namespace Toolbox
         private TipBar _tip;
         private readonly List<PlainBox> _dimBoxes = new List<PlainBox>();
         private readonly List<ComboBox> _dimUnits = new List<ComboBox>();
+        // v1.6.4：左栏自适应（用户：缩放时左边没有变化）
+        private readonly List<RoundFrame> _dimFrames = new List<RoundFrame>();
+        private readonly List<RoundFrame> _dimUnitFrames = new List<RoundFrame>();
+        private readonly List<Control> _rows = new List<Control>();
+        private readonly Dictionary<Control, int[]> _geo = new Dictionary<Control, int[]>();
+        private Panel _leftHost;
+        private RoundPanel _leftCard;
+
+        /// <summary>记下这一行里各控件在 301 宽基准下的左缘/宽度，供按栏宽等比重排。</summary>
+        private void TrackRow(Control host)
+        {
+            if (host == null) return;
+            foreach (Control c in host.Controls)
+                if (!_geo.ContainsKey(c)) _geo[c] = new[] { c.Left, c.Width };
+            if (!_rows.Contains(host)) _rows.Add(host);
+        }
+
+        /// <summary>左栏宽度 = 窗口宽 45%（夹在 472~620），行内控件按 301 基准等比拉伸。</summary>
+        private void LayoutForm()
+        {
+            if (_leftHost == null) return;
+            int w = Math.Min(620, Math.Max(472, (int)Math.Round(ClientSize.Width * 0.45f)));
+            if (_leftHost.Width != w) _leftHost.Width = w;
+            int hostW = Math.Max(240, w - 171);          // 472 → 301（149 左侧图标/标签列 + 22 右留白）
+            double k = hostW / 301.0;
+            foreach (var host in _rows)
+            {
+                if (host == null || host == dimHost) continue;
+                if (host.Width != hostW) host.Width = hostW;
+                foreach (Control c in host.Controls)
+                {
+                    int[] b; if (!_geo.TryGetValue(c, out b)) continue;
+                    if (c is RoundButton) { c.Width = b[1]; c.Left = Math.Max(0, hostW - b[1] - 0); }
+                    else { c.Left = (int)Math.Round(b[0] * k); c.Width = Math.Max(20, (int)Math.Round(b[1] * k)); }
+                }
+            }
+            LayoutDimRows(w);
+        }
+
+        private void LayoutDimRows(int w)
+        {
+            if (dimHost == null || _dimFrames.Count == 0) return;
+            int dw = Math.Max(240, w - 48);              // 472 → 424
+            double k = dw / 424.0;
+            dimHost.Width = dw;
+            int tbW = Math.Max(60, (int)Math.Round(193 * k));
+            int cbW = Math.Max(50, (int)Math.Round(104 * k));
+            int cbX = 123 + tbW + 4;
+            for (int i = 0; i < _dimFrames.Count; i++)
+            {
+                var f1 = _dimFrames[i];
+                f1.Left = 123; f1.Width = tbW;
+                if (i < _dimUnitFrames.Count) { var f2 = _dimUnitFrames[i]; f2.Left = cbX; f2.Width = cbW; }
+            }
+        }
         private Panel dimHost;
         private MassShapeBox diagram;
         private Label lblVol;
@@ -84,8 +139,10 @@ namespace Toolbox
             // 卡片套一层宿主，卡片在宿主里 Dock=Fill 并保留 AutoScroll，
             // 宿主上再压一条和螺纹/螺栓/设置页同一套的 ScrollThinBar（6px 细条，滚动/悬停淡入），
             // 系统那条灰底方块 + 上下箭头的滚动条由 ScrollThinBar 在 HandleCreated/Resize 时隐藏。
-            var leftHost = new Panel { Dock = DockStyle.Left, Width = 472, BackColor = Theme.PageBg, Margin = new Padding(0, 0, 7, 0) };
-            var left = new RoundPanel
+            // v1.6.4（用户：缩放时左边没有变化）：左栏宽度不再写死 472，
+            // 按窗口宽度自适应（472~620，45%），行内输入框/单位框随栏宽等比拉伸。
+            var leftHost = _leftHost = new Panel { Dock = DockStyle.Left, Width = 472, BackColor = Theme.PageBg, Margin = new Padding(0, 0, 7, 0) };
+            var left = _leftCard = new RoundPanel
             {
                 Dock = DockStyle.Fill, AutoScroll = true,
                 BackColor = Theme.CardBg, FillColor = Theme.CardBg, BorderColor = Theme.CardLine, Radius = -1
@@ -192,6 +249,12 @@ namespace Toolbox
             y += 10;
             dimHost = new Panel { Left = 26, Top = y, Width = 424, Height = 200 };
             left.Controls.Add(dimHost);
+
+            // v1.6.4：把「输入框列」那些行登记下来（都是 301 宽的 host），并挂上窗口缩放重排
+            foreach (Control c in left.Controls)
+                if (c is Panel && c != dimHost && c.Width == 301) TrackRow(c);
+            LayoutForm();
+            Resize += (s9, e9) => LayoutForm();
 
             // v1.5.3：左右改为两张独立白卡片（RoundPanel），卡片间距由 Margin 提供，不再需要竖分隔线
 
@@ -331,7 +394,7 @@ namespace Toolbox
         // ---------------- 动态尺寸行 ----------------
         private void RebuildDimRows()
         {
-            _dimBoxes.Clear(); _dimUnits.Clear();
+            _dimBoxes.Clear(); _dimUnits.Clear(); _dimFrames.Clear(); _dimUnitFrames.Clear();
             dimHost.Controls.Clear();
             string[] names = KeyNames[_shape];
             string[] keys = Keys[_shape];
@@ -355,11 +418,14 @@ namespace Toolbox
                 tb.TextChanged += (s, e) => Recalc();
                 cb.SelectedIndexChanged += (s, e) => Recalc();
                 dimHost.Controls.Add(ico); dimHost.Controls.Add(lab);
-                dimHost.Controls.Add(RoundInputs.WrapField(tb, new Rectangle(123, top + 3, 193, 30)));
-                dimHost.Controls.Add(RoundInputs.WrapField(cb, new Rectangle(320, top + 3, 104, 30)));
+                var f1 = RoundInputs.WrapField(tb, new Rectangle(123, top + 3, 193, 30));
+                var f2 = RoundInputs.WrapField(cb, new Rectangle(320, top + 3, 104, 30));
+                dimHost.Controls.Add(f1); dimHost.Controls.Add(f2);
+                _dimFrames.Add(f1); _dimUnitFrames.Add(f2);
                 _dimBoxes.Add(tb); _dimUnits.Add(cb);
             }
             dimHost.Height = names.Length * 48 + 4;
+            LayoutDimRows(_leftHost != null ? _leftHost.Width : 472);
         }
 
         // ---------------- 尺寸串识别 ----------------

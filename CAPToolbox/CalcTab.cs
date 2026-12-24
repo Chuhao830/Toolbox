@@ -101,7 +101,9 @@ namespace Toolbox
             _card = new RoundPanel
             {
                 FillColor = Theme.CardBg, BorderColor = Theme.CardLine, Radius = -1,
-                Padding = new Padding(14, 12, 4, 12)   // v1.6.2：右内边距 14→4，历史栏细条贴边
+                // v1.6.4（用户：左右留白不一样宽）：右内边距 4→14 与左侧对称，
+                // 按键/显示区与卡片左右边各留 22px（14 卡片内边距 + 8 内容边距），左右等宽。
+                Padding = new Padding(14, 12, 14, 12)
             };
             // 关键：卡片高度交给 Anchor（Top|Bottom）由框架跟随父容器拉伸，
             // 不能只靠手动 PlaceCard —— 窗口收缩时手工 Bounds 会留在旧高度，键盘末行被窗口切掉。
@@ -128,7 +130,9 @@ namespace Toolbox
             var bar = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill, BackColor = Theme.CardBg, ColumnCount = 6, RowCount = 1,
-                Margin = new Padding(0), Padding = new Padding(0)
+                // v1.6.4（用户：模式条与显示区/键盘没对齐）：左右各补 4 —— 模式键自身 Margin 左右 4，
+                // 补上后「标准」左缘 = 显示区左缘、「历史」右缘 = 键盘右缘（同一根竖线）。
+                Margin = new Padding(0), Padding = new Padding(4, 0, 4, 0)
             };
             for (int i = 0; i < 5; i++) bar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 19.2f));
             bar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 78f));
