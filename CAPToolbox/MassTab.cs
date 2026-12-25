@@ -30,6 +30,9 @@ namespace Toolbox
         private readonly List<Label> _dimLabs = new List<Label>();
         private int _rowStep = 48;
         private const int DimPool = 3;       // 尺寸行常驻池：最多 3 行，切形状只换文字/显隐，不销毁重建
+        // v1.6.5：Dock 布局不认 Margin，卡片之间/卡片与提示条之间的间距必须用显式占位条撑出来
+        private const int GapCol = 10;       // 左卡与右卡的水平间距
+        private const int GapRow = 10;       // 卡片下沿与底部提示条上沿的垂直间距
         private const int FormTop = 68;      // 标题块 18 + 50，第一行 y
         private readonly Dictionary<Control, int[]> _geo = new Dictionary<Control, int[]>();
         private Panel _leftHost;
@@ -539,14 +542,23 @@ namespace Toolbox
                 CardStyle = true, Height = 40,
                 Text = "温馨提示：材料密度表资料参照于公开密度表，可自行定义材料密度；体积按几何公式计算，重量 = 体积 × 密度，金额 = 总重量 × 单价，计算结果仅供参考。"
             };
-            _tip.Margin = new Padding(0, 14, 0, 0);
+            // v1.6.5（用户：错位 / 分界线重合了 / 中间没有明显边界）：WinForms 的 Dock 布局**不认 Margin**，
+            // 原来靠 leftHost.Margin=(0,0,7,0)、_tip.Margin=(0,14,0,0) 留的间距全被忽略——
+            // 结果左卡右边线和右卡左边线并排贴在相邻两列（看起来像一条 2px 粗线：错位），
+            // 卡片底边又和提示条贴死（分界线重合）。改用一个不参与正文的占位控件显式撑出间距。
+            _tip.Margin = new Padding(0);
 
             // 统一灰底留白容器：左表单卡 + 右结果卡 + 底部提示条（外边距由 wrap.Padding 统一提供）
             var wrap = _wrap = new Panel { Dock = DockStyle.Fill, BackColor = Theme.PageBg, Padding = new Padding(16, 14, 16, 12) };
+            // 卡片之间 / 卡片与提示条之间的间距用显式占位条（Dock 会忽略 Margin）
+            var colGap = new Panel { Dock = DockStyle.Left, Width = GapCol, BackColor = Theme.PageBg };
+            var rowGap = new Panel { Dock = DockStyle.Bottom, Height = GapRow, BackColor = Theme.PageBg };
             // 提示条仍靠 Dock 停在 wrap 底部（wrap 是页面 Dock.Fill，页面多给的高度由行距压缩吸收）
-            // Dock 顺序：Fill 先加，Left 后加，Bottom 最后加（后加先停靠：tip 占底、left 占左、right 填中）
+            // Dock 顺序（后加的先进布局）：tip 占底 → rowGap 占提示条上方 → leftHost 占左 → colGap 占左卡右侧 → right 填中
             wrap.Controls.Add(right);
+            wrap.Controls.Add(colGap);
             wrap.Controls.Add(leftHost);
+            wrap.Controls.Add(rowGap);
             wrap.Controls.Add(_tip);
 
             // 细滚动条贴卡片右内缘（尾巴留 2px，别压到卡片那圈发丝边），并在每次布局后重新贴边
