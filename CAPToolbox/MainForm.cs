@@ -615,8 +615,8 @@ namespace Toolbox
                         SelectTab(i);
                         PumpMs(1);
                         sw0.Stop();
-                        tb.AppendLine(string.Format("SWT {0} r{1} idx={2} ms={3} cold={4}",
-                            cold ? "cold" : "warm", round, i, sw0.ElapsedMilliseconds, cold ? 1 : 0));
+                        tb.AppendLine(string.Format("SWT {0} r{1} idx={2} ms={3} cold={4} wrap={5}",
+                            cold ? "cold" : "warm", round, i, sw0.ElapsedMilliseconds, cold ? 1 : 0, LastApplyMs));
                     }
                 try { System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "tabswitch.txt"), tb.ToString()); } catch { }
                 for (int i = 0; i < _pages.Length; i++)
@@ -998,10 +998,18 @@ namespace Toolbox
             }
             finally { if (locked) { try { LockWindowUpdate(IntPtr.Zero); } catch { } } }
             // 圆角包裹是幂等的，但整树走一遍要几十毫秒；每页包一次就够了（页面建好之后控件集合不变）
-            if (page != null && _rounded.Add(idx)) { try { RoundInputs.Apply(page); } catch { } }
+            if (page != null && _rounded.Add(idx))
+            {
+                var swA = System.Diagnostics.Stopwatch.StartNew();
+                try { RoundInputs.Apply(page); } catch { }
+                swA.Stop();
+                LastApplyMs = swA.ElapsedMilliseconds;
+            }
         }
 
         private readonly System.Collections.Generic.HashSet<int> _rounded = new System.Collections.Generic.HashSet<int>();
+        /// <summary>取证用：上一次切页里「圆角包裹整树」花了多少毫秒。</summary>
+        public long LastApplyMs;
 
         /// <summary>v1.5.63：按需创建标签页（首帧只建当前页，切明暗只重建当前页）。</summary>
         private UserControl EnsurePage(int idx)
