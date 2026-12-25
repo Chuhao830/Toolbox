@@ -1704,15 +1704,25 @@ jobs:
           # v1.6.4：新增 1366×820 一档 —— 用户报「表格写死了，不能随拖动放大」，必须有一张大窗口的图能证明表格会长高。
           $exe = (Resolve-Path ".build/single/Toolbox.exe").Path
           $ok = $true
-          foreach ($sz in @(,@(1366,820),@(960,600),@(1456,899))) {
-            $w = $sz[0]; $h = $sz[1]
+          # v1.6.5：原来的 `@(,@(1366,820),…)` 第一项多套了一层数组，
+          # 导致第一档 $sz[0] 本身是 @(1366,820)，--shot-w 被传成 "System.Object[]"（只是碰巧默认窗口也是 1366×820 才看着正常）。
+          # 三档都用「数组的数组」写法，绝不加前置逗号。
+          foreach ($sz in @(@(1366,820),@(960,600),@(1456,899))) {
+            $w = [int]$sz[0]; $h = [int]$sz[1]
             $dir = ".build/shots_small/$w`x$h"
             Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
             New-Item -ItemType Directory -Force -Path $dir | Out-Null
             $env:TOOLBOX_SHOT_PAGES = (Resolve-Path $dir).Path
             $env:BOLT_DEBUG = (Join-Path (Resolve-Path $dir).Path "bolt_debug.txt")   # v1.6.4：逐档记录螺栓表左右留白
             $p = Start-Process -FilePath $exe -PassThru -ArgumentList "--shot-w=$w","--shot-h=$h"
-            Start-Sleep -Seconds 12
+            # v1.6.5：固定 12s 在冷启动那一档偶尔还没写完最后一页（缺 page_7.png 直接判失败），
+            # 改成「等到 8 页都落盘或最多 40s」，超时仍缺页才算失败。
+            $deadline = (Get-Date).AddSeconds(40)
+            while ((Get-Date) -lt $deadline) {
+              if (Test-Path (Join-Path $dir "page_7.png")) { break }
+              Start-Sleep -Milliseconds 500
+            }
+            Start-Sleep -Milliseconds 800
             try { if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force } } catch {}
             if (Test-Path (Join-Path $dir "pages_err.txt")) {
               Write-Host "--- pages_err.txt ($w x $h) ---"; Get-Content (Join-Path $dir "pages_err.txt") -Raw; $ok = $false
