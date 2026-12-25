@@ -128,8 +128,10 @@ namespace Toolbox
                 cardH = cardH > 0 ? Math.Min(cardH, _leftHost.Height) : _leftHost.Height;
             cardH -= 2;
             int rowH = _dimFrames.Count > 0 && _dimFrames[0].Height > 0 ? _dimFrames[0].Height : 36;
-            // 矮窗口把 V 带收薄一点（46→42），让 9 行仍能压在本带上方而不是骑到带上
-            int bandPlain = cardH < 560 ? 42 : 46;
+            // 矮窗口把 V 带收薄（46→42→36），让 9 行仍能压在本带上方而不是骑到带上
+            // v1.6.5：卡片与提示条之间加了 10px 间距后，960×600 下卡片矮了 10px，
+            // 原来 42 的带会把尺寸行（行距已压到下限 34）顶住 → 最矮一档再收 6px 到 36。
+            int bandPlain = cardH < 540 ? 36 : (cardH < 620 ? 42 : 46);
             if (_volBand != null && _volBand.Height != bandPlain) _volBand.Height = bandPlain;
             int bandH = _volBand != null ? _volBand.Height + 8 : 0;
             // 尺寸行墨色底边落在这条线上：带顶再往上让 12（容器自身还有 2 的下沿留白 + 想留 6 的白）
@@ -501,6 +503,9 @@ namespace Toolbox
             Action placeVol = () =>
             {
                 int fw = lblVol.Width + 26, fh = Math.Max(34, lblVol.Height + 14);
+                // v1.6.5：矮窗口带被收到 36，框高不能超过带高（否则 V 框底会顶出带外）
+                if (volBand != null && volBand.Height > 0)
+                    fh = Math.Min(fh, Math.Max(28, volBand.Height));
                 // v1.6.4：V 框下沿贴住这条带的底边（原来是垂直居中，CI 实测比 kg/元 框底边高 2px），
                 // 带底 = 左卡底 − 14 = 右卡底的 kg/元 框底边，于是三框同一条水平线。
                 // 右缘直接取尺寸行容器的右缘，和上面输入行的右缘同一条线（不靠猜内边距）。
