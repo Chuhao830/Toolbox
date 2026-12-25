@@ -673,6 +673,20 @@ namespace Toolbox
                         catch { }
                         mtG.DebugResetPriceUnit();
                         PumpMs(120);
+                        // v1.6.4：球体（只有 1 个尺寸行）——切形状时上面几行不能再动，底部留白也要看着正常
+                        mtG.DebugShowShape(3);
+                        PumpMs(220);
+                        try
+                        {
+                            using (var bS = new Bitmap(Math.Max(1, Width), Math.Max(1, Height)))
+                            {
+                                DrawToBitmap(bS, new Rectangle(0, 0, bS.Width, bS.Height));
+                                bS.Save(System.IO.Path.Combine(dir, "mass_sphere.png"), System.Drawing.Imaging.ImageFormat.Png);
+                            }
+                        }
+                        catch { }
+                        mtG.DebugShowShape(0);
+                        PumpMs(150);
                     }
 
                     // v1.6.4 专项取证：单位换算货币页（刷新汇率改成小格子后，13 类仍要一行）

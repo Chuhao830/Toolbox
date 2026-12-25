@@ -797,6 +797,15 @@ namespace Toolbox
             Application.DoEvents();
         }
 
+        /// <summary>CI 取证用：切到指定形状（0 长方体 / 3 球体 …），并排一次版。</summary>
+        public void DebugShowShape(int idx)
+        {
+            if (cbShape == null || idx < 0 || idx >= cbShape.Items.Count) return;
+            cbShape.SelectedIndex = idx;
+            Application.DoEvents();
+            PumpLocal(80);
+        }
+
         /// <summary>CI 自检用：读当前三项输出。</summary>
         private string ReadOut()
         {
