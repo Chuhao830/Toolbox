@@ -45,6 +45,38 @@ namespace Toolbox
             if (!_rows.Contains(host)) _rows.Add(host);
         }
 
+        /// <summary>
+        /// v1.6.4（用户：只有形状下拉框异常——选中任意一项会闪现，未下拉时滚轮滑动也闪现）：
+        /// 形状一改就要重排整页，而 WinForms 里每次给控件赋 Left/Top/Width/Height 都会真的发一次
+        /// SetWindowPos，父面板随即把「控件让出来的那块」刷成白底再等子控件重画——几十次位移叠起来
+        /// 就是肉眼可见的闪现。这些位置本来每次算出来都一模一样，所以只在真的变了才赋值，绝大多数重排变成空操作。
+        /// </summary>
+        private static int _posWrites;   // 取证用：真正发生了位移/改尺寸的控件次数（切形状时应当为 0）
+        private static void SL(Control c, int v) { if (c != null && c.Left != v) { c.Left = v; _posWrites++; } }
+        private static void ST(Control c, int v) { if (c != null && c.Top != v) { c.Top = v; _posWrites++; } }
+        private static void SW(Control c, int v) { if (c != null && c.Width != v) { c.Width = v; _posWrites++; } }
+        private static void SH(Control c, int v) { if (c != null && c.Height != v) { c.Height = v; _posWrites++; } }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool LockWindowUpdate(IntPtr hWndLock);
+
+        /// <summary>
+        /// 冻结本页（含所有子控件）的重绘，做完事再一次性上屏。
+        /// 只关父窗口重绘挡不住子控件——LockWindowUpdate 才是连子窗口一起压住的那个。
+        /// </summary>
+        private void Frozen(Action body)
+        {
+            bool locked = false;
+            if (IsHandleCreated) { try { locked = LockWindowUpdate(Handle); } catch { } }
+            try { body(); }
+            finally
+            {
+                if (locked) { try { LockWindowUpdate(IntPtr.Zero); } catch { } }
+                Invalidate(true);
+                Update();
+            }
+        }
+
         /// <summary>左栏宽度 = 窗口宽 45%（夹在 472~620），行内控件按 301 基准等比拉伸。</summary>
         private void LayoutForm()
         {
@@ -57,12 +89,12 @@ namespace Toolbox
             foreach (var host in _rows)
             {
                 if (host == null || host == dimHost) continue;
-                if (host.Width != hostW) host.Width = hostW;
+                SW(host, hostW);
                 foreach (Control c in host.Controls)
                 {
                     int[] b; if (!_geo.TryGetValue(c, out b)) continue;
-                    if (c is RoundButton) { c.Width = b[1]; c.Left = Math.Max(0, hostW - b[1] - 0); }
-                    else { c.Left = (int)Math.Round(b[0] * k); c.Width = Math.Max(20, (int)Math.Round(b[1] * k)); }
+                    if (c is RoundButton) { SW(c, b[1]); SL(c, Math.Max(0, hostW - b[1] - 0)); }
+                    else { SL(c, (int)Math.Round(b[0] * k)); SW(c, Math.Max(20, (int)Math.Round(b[1] * k))); }
                 }
             }
             LayoutRowsV();
@@ -105,9 +137,9 @@ namespace Toolbox
             PlaceRows(step);
             if (dimHost != null)
             {
-                // v1.6.4：不再用「余量往下塞」的二次修正——那个余量是按当前形状的尺寸行数算的，
+                // v1.6.4（用户：不再用「余量往下塞」的二次修正——那个余量是按当前形状的尺寸行数算的，
                 // 切形状时会把尺寸块整体顶下去（960×600 实测顶下去整整一个行距 34）。行距已经按固定预算排好，直接摆。
-                dimHost.Top = FormTop + _rowParts.Count * step + 12;
+                ST(dimHost, FormTop + _rowParts.Count * step + 12);
             }
         }
 
@@ -118,11 +150,11 @@ namespace Toolbox
             {
                 var t = _rowParts[i];
                 int top = FormTop + i * step;
-                t[0].Top = top + (step >= 46 ? 6 : 5);
-                t[1].Top = top + 3;
-                t[2].Top = top;
+                ST(t[0], top + (step >= 46 ? 6 : 5));
+                ST(t[1], top + 3);
+                ST(t[2], top);
             }
-            if (dimHost != null) dimHost.Top = FormTop + _rowParts.Count * step + 12;
+            ST(dimHost, FormTop + _rowParts.Count * step + 12);
             LayoutDimRowsV();
         }
 
@@ -140,15 +172,15 @@ namespace Toolbox
             if (dimHost == null || _dimFrames.Count == 0) return;
             int dw = Math.Max(240, w - 48);              // 472 → 424
             double k = dw / 424.0;
-            dimHost.Width = dw;
+            SW(dimHost, dw);
             int tbW = Math.Max(60, (int)Math.Round(193 * k));
             int cbW = Math.Max(50, (int)Math.Round(104 * k));
             int cbX = 123 + tbW + 4;
             for (int i = 0; i < _dimFrames.Count; i++)
             {
                 var f1 = _dimFrames[i];
-                f1.Left = 123; f1.Width = tbW;
-                if (i < _dimUnitFrames.Count) { var f2 = _dimUnitFrames[i]; f2.Left = cbX; f2.Width = cbW; }
+                SL(f1, 123); SW(f1, tbW);
+                if (i < _dimUnitFrames.Count) { var f2 = _dimUnitFrames[i]; SL(f2, cbX); SW(f2, cbW); }
             }
             LayoutDimRowsV();
         }
@@ -160,16 +192,16 @@ namespace Toolbox
             for (int i = 0; i < _dimFrames.Count; i++)
             {
                 int top = i * step;
-                if (i < _dimIcos.Count) _dimIcos[i].Top = top + (step >= 46 ? 6 : 5);
-                if (i < _dimLabs.Count) _dimLabs[i].Top = top + 3;
-                _dimFrames[i].Top = top + 3;
-                if (i < _dimUnitFrames.Count) _dimUnitFrames[i].Top = top + 3;
+                if (i < _dimIcos.Count) ST(_dimIcos[i], top + (step >= 46 ? 6 : 5));
+                if (i < _dimLabs.Count) ST(_dimLabs[i], top + 3);
+                ST(_dimFrames[i], top + 3);
+                if (i < _dimUnitFrames.Count) ST(_dimUnitFrames[i], top + 3);
             }
             // v1.6.4：容器高度原来写 dims*step+6，比最后一行实际占用多出整整一个 step 的空白，
             // 行距撑开后这块空白会把 dimBot 顶出左卡（CI 实测 688 > 卡高 669）。改成按最后一行实底收口，
             // 下沿只留 2（原来是 6，会把容器底顶过 V 带顶）。
             int rowH = _dimFrames[0].Height > 0 ? _dimFrames[0].Height : 36;
-            dimHost.Height = Math.Max(rowH + 2, (_dimFrames.Count - 1) * step + 3 + rowH + 2);
+            SH(dimHost, Math.Max(rowH + 2, (_dimFrames.Count - 1) * step + 3 + rowH + 2));
         }
         private Panel dimHost;
         private MassShapeBox diagram;
@@ -273,7 +305,14 @@ namespace Toolbox
             cbShape = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(11f), FlatStyle = FlatStyle.Flat };
             cbShape.Items.AddRange(ShapeNames);
             cbShape.SelectedIndex = 0;
-            cbShape.SelectedIndexChanged += (s, e) => { _shape = cbShape.SelectedIndex; diagram.Shape = _shape; RebuildDimRows(); Recalc(); };
+            // v1.6.4（用户：只有形状下拉框异常——选中任意一项会闪现、未下拉滚轮滑动也闪现）：
+            // 切形状要改尺寸行文字 + 重排整页 + 重画右图，中间任何一帧被单独刷上屏就是肉眼看到的「闪现」。
+            // 整段冻结重绘，算完一次性上屏。
+            cbShape.SelectedIndexChanged += (s, e) =>
+            {
+                if (cbShape.SelectedIndex < 0) return;
+                Frozen(() => { _shape = cbShape.SelectedIndex; diagram.Shape = _shape; RebuildDimRows(); Recalc(); });
+            };
             shapeHost.Controls.Add(RoundInputs.WrapField(cbShape, new Rectangle(0, 3, 301, 30)));
 
             // 材质 + 铅笔
@@ -519,13 +558,14 @@ namespace Toolbox
                 int r0 = _rowParts.Count > 0 ? _rowParts[0][0].Top : -1;
                 int r1 = _rowParts.Count > 1 ? _rowParts[1][0].Top : -1;
                 int r2 = _rowParts.Count > 2 ? _rowParts[2][0].Top : -1;
-                return string.Format("dimTop={0} r0={1} r1={2} r2={3} band={4} vsb={5} sc={6} lay={7} asp={8} px={9}",
+                return string.Format("dimTop={0} r0={1} r1={2} r2={3} band={4} vsb={5} sc={6} lay={7} asp={8} pw={9} px={10}",
                     dimHost != null ? dimHost.Top : -1, r0, r1, r2,
                     _volBand != null ? _volBand.Top : -1,
                     _leftCard != null && _leftCard.VerticalScroll.Visible ? 1 : 0,
                     _leftCard != null ? _leftCard.VerticalScroll.Value : -9,
                     _layoutCalls,
                     _leftCard != null ? _leftCard.AutoScrollPosition.Y : -9,
+                    _posWrites,
                     PixelFingerprint());
             };
             try
@@ -740,18 +780,19 @@ namespace Toolbox
                 {
                     var r = _dimPool[i];
                     bool on = i < names.Length;
-                    r.Ico.Visible = on; r.Lab.Visible = on; r.Frame.Visible = on; r.UnitFrame.Visible = on;
+                    // 显隐只在真变了才动：Visible 赋值会让父容器重刷（白底一闪）
+                    if (r.Ico.Visible != on) { r.Ico.Visible = on; r.Lab.Visible = on; r.Frame.Visible = on; r.UnitFrame.Visible = on; }
                     if (!on) continue;
-                    r.Lab.Text = names[i];
-                    r.Tb.Text = defs[i];
-                    r.Unit.SelectedIndex = 0;
+                    if (r.Lab.Text != names[i]) r.Lab.Text = names[i];
+                    if (r.Tb.Text != defs[i]) r.Tb.Text = defs[i];
+                    if (r.Unit.SelectedIndex != 0) r.Unit.SelectedIndex = 0;
                     _dimIcos.Add(r.Ico); _dimLabs.Add(r.Lab);
                     _dimFrames.Add(r.Frame); _dimUnitFrames.Add(r.UnitFrame);
                     _dimBoxes.Add(r.Tb); _dimUnits.Add(r.Unit);
                 }
             }
             finally { _sync = false; }
-            dimHost.Height = DimPool * (_rowStep > 0 ? _rowStep : 48) + 6;
+            SH(dimHost, DimPool * (_rowStep > 0 ? _rowStep : 48) + 6);
             LayoutForm();
         }
 

@@ -1781,6 +1781,15 @@ jobs:
                       Write-Host ("  切形状时固定行位移 r1跨度={0} 尺寸块顶跨度={1}" -f $spreadR1, $spreadDT)
                       if ($spreadR1 -gt 1) { Write-Host "  [失败] 切形状时固定行（材质/密度…）跟着上下跳"; $ok = $false }
                       if ($spreadDT -gt 1) { Write-Host "  [失败] 切形状时尺寸块整体上下跳"; $ok = $false }
+                      # v1.6.4（用户：只有形状下拉框异常，选中任意一项会闪现）：切形状时不允许任何控件真的被搬动/改尺寸——
+                      # 每搬一次父面板就会把腾出的那块刷成白底，几十次叠起来就是肉眼看到的闪现。
+                      $pws = @()
+                      foreach ($p in $picks) { $pk = @{}; foreach ($tok in ($p -split ' ')) { $q = $tok -split '='; if ($q.Count -eq 2) { $pk[$q[0]] = $q[1] } }; if ($pk.ContainsKey('pw')) { $pws += [int]$pk['pw'] } }
+                      if ($pws.Count -ge 2) {
+                        $dPw = ($pws | Measure-Object -Maximum).Maximum - ($pws | Measure-Object -Minimum).Minimum
+                        Write-Host ("  切形状时控件搬家次数增量={0}" -f $dPw)
+                        if ($dPw -gt 1) { Write-Host "  [失败] 切形状时还在搬控件（会刷白底闪现）"; $ok = $false }
+                      }
                       # 下拉打开 + 鼠标滑动全程，行位与画面指纹都必须一动不动
                       $hov = @($flk | Where-Object { $_ -match '^FLK (base|open|hover\d|closed)' })
                       $hdt = @(); $hpx = @()
