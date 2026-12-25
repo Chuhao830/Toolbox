@@ -102,9 +102,9 @@ namespace Toolbox
             PlaceRows(step);
             if (dimHost != null)
             {
-                int baseTop = FormTop + _rowParts.Count * step + 12;
-                int rest = target - LastRowBottom();
-                dimHost.Top = (rest != 0 && Math.Abs(rest) <= 40) ? baseTop + rest : baseTop;
+                // v1.6.4：不再用「余量往下塞」的二次修正——那个余量是按当前形状的尺寸行数算的，
+                // 切形状时会把尺寸块整体顶下去（960×600 实测顶下去整整一个行距 34）。行距已经按固定预算排好，直接摆。
+                dimHost.Top = FormTop + _rowParts.Count * step + 12;
             }
         }
 
