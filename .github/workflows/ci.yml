@@ -2001,8 +2001,8 @@ jobs:
 
             # ① 两张卡的命中矩形：当前模式之外的卡必须是 0x0，否则右键会复制到另一张卡的数值
             foreach ($m in @("lim","fit")) {
-              $lr = if ($txt -match ($m + "\.mode\.limrect=([^ ]+)")) { $matches[1] } else { "__missing__" }
-              $fr = if ($txt -match ($m + "\.mode\.fitrect=([^ ]+)")) { $matches[1] } else { "__missing__" }
+              $lr = if ($txt -match ($m + "\.mode\.limrect=([^ \r\n]+)")) { $matches[1] } else { "__missing__" }
+              $fr = if ($txt -match ($m + "\.mode\.fitrect=([^ \r\n]+)")) { $matches[1] } else { "__missing__" }
               $other = if ($m -eq "fit") { $lr } else { $fr }
               $own = if ($m -eq "fit") { $fr } else { $lr }
               Write-Host ("{0} 模式命中矩形：本卡={1} 另一张={2}" -f $m, $own, $other)
@@ -2021,13 +2021,23 @@ jobs:
 
             # ③ 配合复制是「公称 + 两个青色值」口径：不带 Φ、不带配合代号（用户早前锁定的格式）
             $fg = if ($txt -match "fit\.got=\[([^\]]*)\]") { $matches[1] } else { "" }
+            $cap = if ($txt -match "fit\.caption=\[([^\]]*)\]") { $matches[1] } else { "" }
             $norm = $fg -replace "[\u2212\u2013\u2014-]","-"
-            Write-Host ("配合复制归一化后=[" + $norm + "]")
+            Write-Host ("配合复制归一化后=[" + $norm + "] 卡上说明=[" + $cap + "]")
             if ($fg -match "Φ") { Write-Host "[失败] 配合复制里带了 Φ（说明走的是极限偏差那条路）"; $script:ok = $false }
             if ($fg -match "/") { Write-Host "[失败] 配合复制里带了配合代号 H8/n7"; $script:ok = $false }
-            if ($norm -ne "100 -0.058+0.031") {
-              Write-Host ("[失败] 配合复制不是屏上那组数值（应为 100 -0.058+0.031，实得 " + $norm + "）")
+            if ($norm -notmatch "^\d+(\.\d+)? [+-]\d\.\d{3}[+-]\d\.\d{3}$") {
+              Write-Host ("[失败] 配合复制不是「公称 + 两个偏差」的形状（实得 " + $norm + "）")
               $script:ok = $false
+            }
+            # 复制出去那两个数必须就是结果卡上写的最大间隙 / 最小间隙（或过盈），一个都不能对不上
+            $nums = [regex]::Matches($norm, "\d\.\d{3}")
+            if ($nums.Count -ne 2) { Write-Host ("[失败] 配合复制里偏差个数不是 2（" + $nums.Count + "）"); $script:ok = $false }
+            foreach ($n in $nums) {
+              if ($cap -notmatch [regex]::Escape($n.Value)) {
+                Write-Host ("[失败] 复制里的 " + $n.Value + " 在结果卡说明里找不到（说明=" + $cap + "）")
+                $script:ok = $false
+              }
             }
           }
           if (-not $script:ok) { throw "结果卡右键复制自检失败" }

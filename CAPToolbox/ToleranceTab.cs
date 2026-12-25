@@ -734,6 +734,7 @@ namespace Toolbox
                 Pump(500);
                 sb.AppendLine("fit.got=[" + ClipNow() + "]");
                 sb.AppendLine("fit.exp=[" + BuildFitText() + "]");
+                sb.AppendLine("fit.caption=[" + _matrix.Caption + "]");
                 _swLim.Select(0);
                 Pump(300);
             }
