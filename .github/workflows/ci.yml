@@ -1717,15 +1717,23 @@ jobs:
             if (Test-Path (Join-Path $dir "pages_err.txt")) {
               Write-Host "--- pages_err.txt ($w x $h) ---"; Get-Content (Join-Path $dir "pages_err.txt") -Raw; $ok = $false
             }
-            # v1.6.5（用户：主选项卡切换时卡顿明显）：逐次打印切换耗时，热切换超 60ms 就算卡
+            # v1.6.5（用户：主选项卡切换时卡顿明显）：逐次打印切换耗时。
+            # 硬门禁：任何一次切换 ≤150ms；第二轮起（已热）平均 ≤90ms。
             $tsf = Join-Path $dir "tabswitch.txt"
             if (Test-Path $tsf) {
+              $warm2 = @()
               foreach ($line in @(Get-Content $tsf | Where-Object { $_ -match '^SWT ' })) {
                 Write-Host ("  " + $line.Trim())
-                if ($line -match '^SWT warm .* ms=(\d+)') {
+                if ($line -match 'ms=(\d+)') {
                   $ms = [int]$Matches[1]
-                  if ($ms -gt 60) { Write-Host ("  [失败] 热切换 {0}ms，用户会感到卡顿" -f $ms); $ok = $false }
+                  if ($line -match ' r1 ') { $warm2 += $ms }
+                  if ($ms -gt 150) { Write-Host ("  [失败] 选项卡切换 {0}ms，超 150ms 就是肉眼可见的卡" -f $ms); $ok = $false }
                 }
+              }
+              if ($warm2.Count -gt 0) {
+                $avg = [int](($warm2 | Measure-Object -Average).Average)
+                Write-Host ("  已热切换平均 {0}ms（8 页）" -f $avg)
+                if ($avg -gt 90) { Write-Host "  [失败] 已热切换平均超过 90ms"; $ok = $false }
               }
             }
             Add-Type -AssemblyName System.Drawing

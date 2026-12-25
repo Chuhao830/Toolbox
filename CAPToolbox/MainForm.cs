@@ -137,7 +137,13 @@ namespace Toolbox
                     if (i >= _pages.Length) { t.Stop(); t.Dispose(); return; }
                     bool locked = false;
                     try { locked = LockWindowUpdate(Handle); } catch { }
-                    try { EnsurePage(i); }
+                    try
+                    {
+                        // 建好之后顺手把布局跑一遍：实测「第一次显示某页」的 130~250ms 里大半是这棵树
+                        // 第一次 Dock 排版，排版在预热阶段做掉，用户点过去就只剩一次上屏。
+                        var pg = EnsurePage(i);
+                        if (pg != null) { pg.CreateControl(); pg.PerformLayout(); }
+                    }
                     finally { if (locked) { try { LockWindowUpdate(IntPtr.Zero); } catch { } } }
                 }
                 catch { t.Stop(); t.Dispose(); }
