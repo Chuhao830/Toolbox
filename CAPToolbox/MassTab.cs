@@ -104,6 +104,7 @@ namespace Toolbox
             }
             LayoutRowsV();
             LayoutDimRows(w);
+            if (_placeBand != null) _placeBand();  // 左卡底部的 V 带：贴内侧、左右各让 1px 给边线
             if (_placeVol != null) _placeVol();   // 尺寸行宽度定下来后再对一次 V 框右缘
             // v1.6.4（用户：有明显跳动覆盖）：万一还是被滚走了，把左卡强制拉回顶端——内容本来就按整卡高度排，不该有滚动偏移。
             if (_leftCard != null && (_leftCard.AutoScrollPosition.X != 0 || _leftCard.AutoScrollPosition.Y != 0))
@@ -220,6 +221,7 @@ namespace Toolbox
         private NumFrame _kgFrame, _amtFrame, _volFrame;
         private Panel _volBand;              // 左卡底部的「V = …」带（底边与右卡 kg/元 框同线）
         private Action _placeVol;            // 摆 V 框（右缘跟尺寸行容器同一条线）
+        private Action _placeBand;           // 摆 V 带（左右各让 1px，不盖左卡边线）
 
         private int _shape;
         private bool _sync;
@@ -481,7 +483,11 @@ namespace Toolbox
             // v1.6.4（用户：把 V 移到左边框内 + 下分界线要对齐）：
             // 体积读数从右卡搬进左卡片，停在左卡底部；左卡底内边距与右卡同为 14，
             // 两张卡同一行同高，所以「V 框底边 = kg/元 两框底边」是同一条水平线，不需要任何动态对齐。
-            var volBand = new Panel { Dock = DockStyle.Bottom, Height = 46, BackColor = Theme.CardBg };
+            // v1.6.5（用户：两处边界线有错位，放大看就能发现）：
+            // 这条带原来是 Dock.Bottom 铺满整宽，白色底把左卡左右两条 1px 边线盖掉了半像素，
+            // 于是那一段边线看起来比上下「缩进去 1px」——只在放大时能看出来。
+            // 改成不靠边：左右各让 1px，边线永远是卡片自己画的。
+            var volBand = new Panel { Height = 46, BackColor = Theme.CardBg };
             var volFrame = new NumFrame { BackColor = Theme.CardBg };
             _volFrame = volFrame;
             volFrame.Controls.Add(lblVol);
@@ -504,10 +510,19 @@ namespace Toolbox
                 lblVol.Top = Math.Max(0, (volFrame.ClientSize.Height - lblVol.Height) / 2);
                 // 复制图标已去掉（单击/右键 V 框本身即复制），这里只留 V 框自己的位置
             };
-            volBand.Layout += (s, e) => placeVol();
+            // 带的位置自己算：贴左卡内侧、左右各留 1px 给边线（不参与 Dock，免得铺满盖掉边线）
+            Action placeBand = () =>
+            {
+                if (_leftCard == null) return;
+                int h = volBand.Height;
+                int bottom = Math.Max(h, _leftCard.ClientSize.Height - 14);
+                volBand.Bounds = new Rectangle(1, bottom - h, Math.Max(0, _leftCard.ClientSize.Width - 2), h);
+            };
+            volBand.Layout += (s, e) => { placeBand(); placeVol(); };
             lblVol.TextChanged += (s, e) => placeVol();
             _volBand = volBand;
             _placeVol = placeVol;
+            _placeBand = placeBand;
             left.Controls.Add(volBand);          // 停靠在左卡片底部（先建后加，Dock.Bottom 落在内边距之上）
             placeVol();
 
