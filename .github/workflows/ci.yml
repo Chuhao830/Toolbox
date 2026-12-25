@@ -1869,6 +1869,12 @@ jobs:
                     # V 框右缘必须和上面输入行/尺寸行的右缘同一条线（差过 55px 一次，加断言钉住）
                     $dimR = [int]$kv['dimR']; $volR = [int]$kv['volR']
                     if ($dimR -gt 0 -and [Math]::Abs($volR - $dimR) -gt 2) { Write-Host ("  [失败] V 框右缘和输入行右缘没对齐（{0} vs {1}）" -f $volR, $dimR); $ok = $false }
+                    # v1.6.3（用户：方案B 满宽描边小卡）：V 卡必须与尺寸行同起同止，不许再只占单位列那一段
+                    $volL = [int]$kv['volL']; $volW = [int]$kv['volW']
+                    $dimL = [int]$kv['dimL']; $dimW = $dimR - $dimL
+                    Write-Host ("  V 卡：左={0} 右={1} 宽={2} ｜ 尺寸行：左={3} 右={4} 宽={5}" -f $volL, $volR, $volW, $dimL, $dimR, $dimW)
+                    if ($dimL -gt 0 -and [Math]::Abs($volL - $dimL) -gt 2) { Write-Host ("  [失败] V 卡左缘没和尺寸行左缘对齐（{0} vs {1}）" -f $volL, $dimL); $ok = $false }
+                    if ($dimW -gt 0 -and [Math]::Abs($volW - $dimW) -gt 2) { Write-Host ("  [失败] V 卡宽度和尺寸行不等（{0} vs {1}）" -f $volW, $dimW); $ok = $false }
                   }
                 } else { Write-Host "  [失败] 缺少 mass_gram.txt"; $ok = $false }
               }

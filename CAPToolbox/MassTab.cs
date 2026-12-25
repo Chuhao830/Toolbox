@@ -221,6 +221,7 @@ namespace Toolbox
         private Panel dimHost;
         private MassShapeBox diagram;
         private Label lblVol;
+        private Label lblVolTag, lblVolUnit;   // v1.6.3：「体 积 V」标签 + 单位（数字青绿，单位灰，与右卡 kg/元 同一套）
         private BigNumberBox kgBox, amtBox;
         private RoundPanel _rightCard;       // 右侧结果卡（底内边距与左卡同为 14）
         private NumFrame _kgFrame, _amtFrame, _volFrame;
@@ -478,45 +479,63 @@ namespace Toolbox
 
             var diagramHost = new Panel { Dock = DockStyle.Fill, BackColor = Theme.CardBg };
             diagram = new MassShapeBox { Dock = DockStyle.Fill, Shape = 0, BackColor = Theme.CardBg };
+            // v1.6.3（用户：方案B，满宽描边小卡 + 数值用右卡一样的青绿）：
+            // 原来 V 只有右侧「单位列」那一段宽（151px）、高 42px 比上面的字段框高出一头、又是硬边孤零零挂在角落，
+            // 看着很突兀。改成和字段行同起同止的一整条描边小卡（左缘 = 尺寸行左缘、右缘 = 单位框右缘），
+            // 卡内左「体积 V」灰标签、右「1008 cm³」——数字用 Theme.Teal（与右侧 kg/元 大数字同色），单位灰。
+            lblVolTag = new Label
+            {
+                AutoSize = true, Text = "体积 V", Font = Theme.F(10.5f),
+                ForeColor = Theme.Sub, BackColor = Theme.CardBg
+            };
             lblVol = new Label
             {
-                // v1.6.3 修（用户：统一字体，不要奇奇怪怪的字体）：原来 Georgia 斜体衬线跟全站两套字体都不沾边，
-                // 改成跟右侧大数字同族的 Segoe UI 常规体，只保留字号差。
-                AutoSize = true, Font = new Font("Segoe UI", 15f, FontStyle.Regular, GraphicsUnit.Point),
-                ForeColor = Theme.DeepInk, Text = "V = 1008 cm³"
+                AutoSize = true, Text = "1008",
+                Font = new Font("Segoe UI", 15f, FontStyle.Regular, GraphicsUnit.Point),
+                ForeColor = Theme.Teal, BackColor = Theme.CardBg
             };
-            // v1.6.4（用户：把 V 移到左边框内 + 下分界线要对齐）：
-            // 体积读数从右卡搬进左卡片，停在左卡底部；左卡底内边距与右卡同为 14，
-            // 两张卡同一行同高，所以「V 框底边 = kg/元 两框底边」是同一条水平线，不需要任何动态对齐。
-            // v1.6.5（用户：两处边界线有错位，放大看就能发现）：
-            // 这条带原来是 Dock.Bottom 铺满整宽，白色底把左卡左右两条 1px 边线盖掉了半像素，
-            // 于是那一段边线看起来比上下「缩进去 1px」——只在放大时能看出来。
-            // 改成不靠边：左右各让 1px，边线永远是卡片自己画的。
+            lblVolUnit = new Label
+            {
+                AutoSize = true, Text = "cm³",
+                Font = new Font("Segoe UI", 10f, FontStyle.Regular, GraphicsUnit.Point),
+                ForeColor = Theme.Sub, BackColor = Theme.CardBg
+            };
             var volBand = new Panel { Height = 46, BackColor = Theme.CardBg };
             var volFrame = new NumFrame { BackColor = Theme.CardBg };
             _volFrame = volFrame;
+            volFrame.Controls.Add(lblVolTag);
             volFrame.Controls.Add(lblVol);
-            volBand.Controls.Add(volFrame);
-            // v1.6.5（用户：去掉不要）：V 读数旁边的复制小图标去掉——全站结果区一律「单击或右键直接复制」，
-            // 不放松复制图标（这条规矩早就定过，这里是漏掉的一处）。
+            volFrame.Controls.Add(lblVolUnit);
+            // v1.6.5（用户：去掉不要）：V 读数旁边的复制小图标去掉——全站结果区一律「单击或右键直接复制」。
             extLink.Visible = false;
+            Action copyVol = () => Theme.CopyText(lblVol.Text + " " + lblVolUnit.Text, this);
+            foreach (var c in new Control[] { volFrame, lblVolTag, lblVol, lblVolUnit })
+            {
+                c.Cursor = Cursors.Hand;
+                c.Click += (s, e) => copyVol();
+                var cc = c;
+                cc.MouseUp += (s, e) => { if (e.Button == MouseButtons.Right) copyVol(); };
+            }
             Action placeVol = () =>
             {
-                int fw = lblVol.Width + 26, fh = Math.Max(34, lblVol.Height + 14);
-                // v1.6.5：矮窗口带被收到 36，框高不能超过带高（否则 V 框底会顶出带外）
-                if (volBand != null && volBand.Height > 0)
-                    fh = Math.Min(fh, Math.Max(28, volBand.Height));
-                // v1.6.4：V 框下沿贴住这条带的底边（原来是垂直居中，CI 实测比 kg/元 框底边高 2px），
-                // 带底 = 左卡底 − 14 = 右卡底的 kg/元 框底边，于是三框同一条水平线。
-                // 右缘直接取尺寸行容器的右缘，和上面输入行的右缘同一条线（不靠猜内边距）。
-                int right = (dimHost != null && dimHost.Width > 0)
-                    ? dimHost.Left + dimHost.Width
-                    : Math.Max(0, volBand.ClientSize.Width - 48);
-                volFrame.Bounds = new Rectangle(Math.Max(0, right - fw),
-                                                Math.Max(0, volBand.ClientSize.Height - fh), fw, fh);
-                lblVol.Left = Math.Max(0, (volFrame.ClientSize.Width - lblVol.Width) / 2);
-                lblVol.Top = Math.Max(0, (volFrame.ClientSize.Height - lblVol.Height) / 2);
-                // 复制图标已去掉（单击/右键 V 框本身即复制），这里只留 V 框自己的位置
+                if (_leftCard == null) return;
+                // 左右缘直接取尺寸行容器（dimHost）的左右缘，和上面输入行严格同一条线，不靠猜内边距
+                int l = (dimHost != null && dimHost.Width > 0) ? dimHost.Left : 26;
+                int r = (dimHost != null && dimHost.Width > 0) ? dimHost.Left + dimHost.Width
+                                                              : Math.Max(120, volBand.ClientSize.Width - 26);
+                // 卡高 = 带高 − 2（上下各留 1px 给带本身的留白），卡底 = 带底 = 左卡底 − 14，
+                // 于是它和右卡 kg/元 两框仍然落在同一条水平线上（CI 有断言钉住）。
+                int fh = Math.Max(28, volBand.Height - 2);
+                volFrame.Bounds = new Rectangle(l, Math.Max(0, volBand.ClientSize.Height - fh),
+                                                Math.Max(120, r - l), fh);
+                int cy = volFrame.ClientSize.Height / 2;
+                lblVolTag.Left = 14;
+                lblVolTag.Top = Math.Max(0, cy - lblVolTag.Height / 2);
+                // 数字垂直居中，单位底边与数字框底边对齐（右卡 kg/元 就是这么摆的）
+                lblVol.Top = Math.Max(0, cy - lblVol.Height / 2);
+                lblVolUnit.Top = Math.Max(0, lblVol.Top + lblVol.Height - lblVolUnit.Height);
+                lblVolUnit.Left = volFrame.ClientSize.Width - 14 - lblVolUnit.Width;
+                lblVol.Left = Math.Max(0, lblVolUnit.Left - 5 - lblVol.Width);
             };
             // 带的位置自己算：贴左卡内侧、左右各留 1px 给边线（不参与 Dock，免得铺满盖掉边线）
             Action placeBand = () =>
@@ -771,10 +790,11 @@ namespace Toolbox
                     Func<Control, Rectangle> rc = c => new Rectangle(PointToClient(c.PointToScreen(Point.Empty)), c.Size);
                     var kf = rc(_kgFrame); var af = rc(_amtFrame); var vf = rc(_volFrame);
                     int bandTop = _volBand != null ? rc(_volBand).Top : -1;
-                    frameInfo = string.Format(" kgB={0} amtB={1} volB={2} bandTop={3} kgW={4} amtW={5} volR={6} bandL={7} dimR={8}",
+                    frameInfo = string.Format(" kgB={0} amtB={1} volB={2} bandTop={3} kgW={4} amtW={5} volR={6} bandL={7} dimR={8} volL={9} volW={10} dimL={11}",
                         kf.Bottom, af.Bottom, vf.Bottom, bandTop, kf.Width, af.Width, vf.Right,
                         _volBand != null ? _volBand.Top : -1,
-                        dimHost != null ? rc(dimHost).Right : -1);
+                        dimHost != null ? rc(dimHost).Right : -1,
+                        vf.Left, vf.Width, dimHost != null ? rc(dimHost).Left : -1);
                 }
             }
             catch { }
@@ -968,7 +988,7 @@ namespace Toolbox
         /// <summary>CI 自检用：读当前三项输出。</summary>
         private string ReadOut()
         {
-            return "V=[" + (lblVol == null ? "" : lblVol.Text) + "] kg=[" + (kgBox == null ? "" : kgBox.Value) +
+            return "V=[" + (lblVol == null ? "" : lblVol.Text + (lblVolUnit == null ? "" : " " + lblVolUnit.Text)) + "] kg=[" + (kgBox == null ? "" : kgBox.Value) +
                    "] amt=[" + (amtBox == null ? "" : amtBox.Value) + "]";
         }
 
@@ -1079,7 +1099,7 @@ namespace Toolbox
             decimal pricePerKg = cbPriceUnit.SelectedIndex == 1 ? price * 1000m : price;
             decimal amount = Math.Round(totalKg * pricePerKg, 2, MidpointRounding.AwayFromZero);
 
-            lblVol.Text = "V = " + volCm3.ToString("0.##", CultureInfo.InvariantCulture) + " cm³";
+            lblVol.Text = volCm3.ToString("0.##", CultureInfo.InvariantCulture);   // 数值走青绿大字号，单位另放
             kgBox.Value = totalKg.ToString("F2", CultureInfo.InvariantCulture);
             amtBox.Value = amount.ToString("F2", CultureInfo.InvariantCulture);
             // v1.6.4（用户：灰色小字去掉不要）：数字下面那行「V × 密度 / 重量 × 单价」的口径小字整行删除，
@@ -1141,7 +1161,7 @@ namespace Toolbox
                 "【质量计算】{0}\r\n尺寸：{1}\r\n体积：{2}\r\n材质：{3}（密度 {4} {5}）\r\n数量：{6} 件；单价：{7} {8}\r\n总质量：{9} kg；总金额：{10} 元",
                 ShapeNames[_shape],
                 string.Join("，", Keys[_shape].Select((k, i) => k + "=" + _dimBoxes[i].Text.Trim() + _dimUnits[i].SelectedItem)),
-                lblVol.Text,
+                "V = " + lblVol.Text + " " + lblVolUnit.Text,
                 cbMat.SelectedItem, txtDensity.Text, cbDenUnit.SelectedItem, txtQty.Text, txtPrice.Text, cbPriceUnit.SelectedItem,
                 kgBox.Value, amtBox.Value);
             Theme.CopyText(s, this);
