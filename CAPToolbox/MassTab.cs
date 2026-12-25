@@ -792,7 +792,9 @@ namespace Toolbox
                 }
             }
             finally { _sync = false; }
-            SH(dimHost, DimPool * (_rowStep > 0 ? _rowStep : 48) + 6);
+            // 容器高度一律交给 LayoutForm → LayoutDimRowsV 按「最后一行实底」收口；
+            // 这里原来先按 3 行预算写一次、再被改成实际值，等于每次切形状都把 dimHost 拖着改两次高度
+            // ——下面那片白底跟着刷两次，就是「闪现」（CI 实测每次切形状搬控件 12 次）。
             LayoutForm();
         }
 
