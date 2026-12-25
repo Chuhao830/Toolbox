@@ -1766,6 +1766,7 @@ jobs:
                     # 下拉滑动取证：把每一步的行位打印出来，并检查切形状时固定行不许动
                     $flk = @(Get-Content $mf | Where-Object { $_ -match '^FLK ' })
                     foreach ($fl in $flk) { Write-Host ("  " + $fl.Trim()) }
+                    foreach ($fs in @(Get-Content $mf | Where-Object { $_ -match '^FLS ' })) { Write-Host ("  " + $fs.Trim()) }
                     $picks = @($flk | Where-Object { $_ -match '^FLK (pick\d|reset)' })
                     if ($picks.Count -ge 2) {
                       $r1s = @(); $dts = @()

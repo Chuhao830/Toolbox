@@ -518,6 +518,7 @@ namespace Toolbox
             try
             {
                 sb.AppendLine("FLK base   " + snap());
+                sb.Append(ScreenProbe());
                 CardDropDown.Toggle(cbShape, cbShape.Parent != null ? cbShape.Parent.Width : cbShape.Width);
                 Application.DoEvents();
                 PumpLocal(140);
@@ -582,6 +583,65 @@ namespace Toolbox
                 }
             }
             catch (Exception ex) { return "err:" + ex.Message; }
+        }
+
+        /// <summary>
+        /// CI 用：真抓屏幕（不是 DrawToBitmap——那会强制整页重绘，把「残留白块」洗掉），
+        /// 在下拉打开/滑动的每一帧里看左卡右上角 / 弹出卡片区域有没有闪出别的东西。
+        /// </summary>
+        private string ScreenProbe()
+        {
+            var sb = new System.Text.StringBuilder();
+            try
+            {
+                var f = FindForm();
+                if (f == null) return "FLS noform" + Environment.NewLine;
+                var org = f.PointToScreen(Point.Empty);
+                Func<Rectangle, string> grab = r =>
+                {
+                    try
+                    {
+                        using (var bmp = new Bitmap(Math.Max(1, r.Width), Math.Max(1, r.Height)))
+                        {
+                            using (var g = Graphics.FromImage(bmp)) g.CopyFromScreen(r.Location, Point.Empty, r.Size);
+                            unchecked
+                            {
+                                uint hsh = 2166136261;
+                                int white = 0, ink = 0;
+                                for (int y = 0; y < bmp.Height; y += 2)
+                                    for (int x = 0; x < bmp.Width; x += 2)
+                                    {
+                                        var c = bmp.GetPixel(x, y);
+                                        hsh = (hsh ^ (uint)(c.R | (c.G << 8) | (c.B << 16))) * 16777619u;
+                                        if (c.R > 235 && c.G > 235 && c.B > 235) white++;
+                                        else if (c.R < 210 || c.G < 210 || c.B < 210) ink++;
+                                    }
+                                return hsh.ToString("x8") + "/w" + white + "/i" + ink;
+                            }
+                        }
+                    }
+                    catch (Exception ex) { return "err:" + ex.Message; }
+                };
+                // 左卡右上角（用户画框的位置）与弹出卡片可能停留的位置
+                var tr = new Rectangle(org.X + 560, org.Y + 70, 90, 90);
+                var pop = new Rectangle(org.X + 20, org.Y + 180, 430, 210);
+                sb.AppendLine("FLS f0 tr=" + grab(tr) + " pop=" + grab(pop));
+                CardDropDown.Toggle(cbShape, cbShape.Parent != null ? cbShape.Parent.Width : cbShape.Width);
+                for (int i = 1; i <= 6; i++)
+                {
+                    Application.DoEvents(); PumpLocal(45);
+                    sb.AppendLine("FLS f" + i + " tr=" + grab(tr) + " pop=" + grab(pop));
+                }
+                var d = CardDropDown.OpenForTest;
+                if (d != null) { for (int i = 0; i < ShapeNames.Length; i++) { d.HoverForTest(i); Application.DoEvents(); PumpLocal(40); } d.Close(); }
+                for (int i = 7; i <= 10; i++)
+                {
+                    Application.DoEvents(); PumpLocal(45);
+                    sb.AppendLine("FLS f" + i + " tr=" + grab(tr) + " pop=" + grab(pop));
+                }
+            }
+            catch (Exception ex) { sb.AppendLine("FLS err " + ex.Message); }
+            return sb.ToString();
         }
 
         /// <summary>CI 用：矮窗口下行距/尺寸行是否全部落在左卡内（dimBot 必须 ≤ cardH）。</summary>
