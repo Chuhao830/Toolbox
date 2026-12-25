@@ -145,16 +145,12 @@ namespace Toolbox
                         if (pg != null)
                         {
                             pg.CreateControl(); pg.PerformLayout();
-                            // 再离屏画一遍：第一次显示一页要 110~270ms，而同一页第二次只要 40~60ms，
-                            // 差的就是这一页上所有文字/圆角/线框在 GDI 里的首次光栅化缓存。
-                            // 预热阶段先把它画掉（画到一张离屏位图上，不显示），用户点过去就只剩一次上屏。
-                            try
-                            {
-                                int bw = Math.Max(1, _content.ClientSize.Width), bh = Math.Max(1, _content.ClientSize.Height);
-                                using (var bmp = new Bitmap(bw, bh))
-                                    pg.DrawToBitmap(bmp, new Rectangle(0, 0, bw, bh));
-                            }
-                            catch { }
+                            // 这一页的第一次显示要 110~270ms、同一页第二次只要 40~60ms，差的是
+                            // 「这棵树里几百个子控件的窗口句柄第一次被创建」。句柄只在控件的可见链通了才建，
+                            // 所以这里借着已经冻结的重绘，把页翻成可见再翻回去——句柄建出来，画面一帧都不上屏。
+                            bool was = pg.Visible;
+                            pg.Visible = true;
+                            pg.Visible = was;
                         }
                     }
                     finally { if (locked) { try { LockWindowUpdate(IntPtr.Zero); } catch { } } }
