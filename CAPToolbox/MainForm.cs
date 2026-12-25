@@ -575,6 +575,21 @@ namespace Toolbox
             try
             {
                 System.IO.Directory.CreateDirectory(dir);
+                // v1.6.5（用户：主选项卡切换时卡顿明显）：先量一遍每次切换到底耗在哪——
+                // 冷切换（该页第一次建）和热切换（已建好、只换可见）分开记，再加一次整轮循环看有无累积。
+                var tb = new System.Text.StringBuilder();
+                for (int round = 0; round < 2; round++)
+                    for (int i = 0; i < _pages.Length; i++)
+                    {
+                        bool cold = _pages[i] == null;
+                        var sw0 = System.Diagnostics.Stopwatch.StartNew();
+                        SelectTab(i);
+                        PumpMs(1);
+                        sw0.Stop();
+                        tb.AppendLine(string.Format("SWT {0} r{1} idx={2} ms={3} cold={4}",
+                            cold ? "cold" : "warm", round, i, sw0.ElapsedMilliseconds, cold ? 1 : 0));
+                    }
+                try { System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "tabswitch.txt"), tb.ToString()); } catch { }
                 for (int i = 0; i < _pages.Length; i++)
                 {
                     SelectTab(i);

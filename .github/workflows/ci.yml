@@ -1717,6 +1717,17 @@ jobs:
             if (Test-Path (Join-Path $dir "pages_err.txt")) {
               Write-Host "--- pages_err.txt ($w x $h) ---"; Get-Content (Join-Path $dir "pages_err.txt") -Raw; $ok = $false
             }
+            # v1.6.5（用户：主选项卡切换时卡顿明显）：逐次打印切换耗时，热切换超 60ms 就算卡
+            $tsf = Join-Path $dir "tabswitch.txt"
+            if (Test-Path $tsf) {
+              foreach ($line in @(Get-Content $tsf | Where-Object { $_ -match '^SWT ' })) {
+                Write-Host ("  " + $line.Trim())
+                if ($line -match '^SWT warm .* ms=(\d+)') {
+                  $ms = [int]$Matches[1]
+                  if ($ms -gt 60) { Write-Host ("  [失败] 热切换 {0}ms，用户会感到卡顿" -f $ms); $ok = $false }
+                }
+              }
+            }
             Add-Type -AssemblyName System.Drawing
             for ($i = 0; $i -lt 8; $i++) {
               $f = Join-Path $dir ("page_" + $i + ".png")
