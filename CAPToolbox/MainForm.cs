@@ -137,27 +137,40 @@ namespace Toolbox
                     if (i >= _pages.Length) { t.Stop(); t.Dispose(); return; }
                     bool locked = false;
                     try { locked = LockWindowUpdate(Handle); } catch { }
-                    try
-                    {
-                        // 建好之后顺手把布局跑一遍：实测「第一次显示某页」的 130~250ms 里大半是这棵树
-                        // 第一次 Dock 排版，排版在预热阶段做掉，用户点过去就只剩一次上屏。
-                        var pg = EnsurePage(i);
-                        if (pg != null)
-                        {
-                            pg.CreateControl(); pg.PerformLayout();
-                            // 这一页的第一次显示要 110~270ms、同一页第二次只要 40~60ms，差的是
-                            // 「这棵树里几百个子控件的窗口句柄第一次被创建」。句柄只在控件的可见链通了才建，
-                            // 所以这里借着已经冻结的重绘，把页翻成可见再翻回去——句柄建出来，画面一帧都不上屏。
-                            bool was = pg.Visible;
-                            pg.Visible = true;
-                            pg.Visible = was;
-                        }
-                    }
+                    try { PrewarmOne(i); }
                     finally { if (locked) { try { LockWindowUpdate(IntPtr.Zero); } catch { } } }
                 }
                 catch { t.Stop(); t.Dispose(); }
             };
             t.Start();
+        }
+
+        /// <summary>
+        /// 把第 i 页建好、排好版、并把子控件句柄逼出来（句柄只在可见链通了才建，
+        /// 所以借「已经冻结重绘」的时机把页翻成可见再翻回去，画面一帧都不上屏）。
+        /// </summary>
+        private void PrewarmOne(int i)
+        {
+            if (i < 0 || i >= _pages.Length) return;
+            var pg = EnsurePage(i);
+            if (pg == null) return;
+            pg.CreateControl();
+            pg.PerformLayout();
+            bool was = pg.Visible;
+            pg.Visible = true;
+            pg.Visible = was;
+        }
+
+        /// <summary>CI 用：一次性把还没建的页全预热掉并返回总耗时（ms）。真实运行时是上面那个定时器一页一页来。</summary>
+        public long PrewarmAll()
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            bool locked = false;
+            try { locked = LockWindowUpdate(Handle); } catch { }
+            try { for (int i = 0; i < _pages.Length; i++) if (_pages[i] == null) PrewarmOne(i); }
+            finally { if (locked) { try { LockWindowUpdate(IntPtr.Zero); } catch { } } }
+            sw.Stop();
+            return sw.ElapsedMilliseconds;
         }
 
         /// <summary>
@@ -622,6 +635,8 @@ namespace Toolbox
                 // v1.6.5（用户：主选项卡切换时卡顿明显）：先量一遍每次切换到底耗在哪——
                 // 冷切换（该页第一次建）和热切换（已建好、只换可见）分开记，再加一次整轮循环看有无累积。
                 var tb = new System.Text.StringBuilder();
+                // 先把预热跑完（真实运行时这段时间花在启动后 1.5 秒里），再量切换，两者别互相干扰
+                tb.AppendLine("PREWARM ms=" + PrewarmAll());
                 for (int round = 0; round < 2; round++)
                     for (int i = 0; i < _pages.Length; i++)
                     {

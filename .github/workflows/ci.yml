@@ -1722,6 +1722,7 @@ jobs:
             $tsf = Join-Path $dir "tabswitch.txt"
             if (Test-Path $tsf) {
               $warm2 = @()
+              foreach ($pl in @(Get-Content $tsf | Where-Object { $_ -match '^PREWARM ' })) { Write-Host ("  " + $pl.Trim()) }
               foreach ($line in @(Get-Content $tsf | Where-Object { $_ -match '^SWT ' })) {
                 Write-Host ("  " + $line.Trim())
                 if ($line -match 'ms=(\d+)') {
