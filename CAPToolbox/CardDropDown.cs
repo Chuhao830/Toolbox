@@ -46,6 +46,7 @@ namespace Toolbox
         private bool _barHover, _dragBar;
         private int _dragY0, _dragTop0;
         private readonly Timer _timer;
+        private Rectangle _scrRect;          // 弹出时的屏幕矩形（关闭后要按这块把主窗重画一遍）
 
         public static void Toggle(ComboBox cb, int width)
         {            if (cb == null || cb.Items.Count == 0) return;
@@ -124,7 +125,16 @@ namespace Toolbox
             // 先摆好位置和大小再显示，避免「先出现在错误位置再跳过去」把第一行顶到外壳底下
             ClientSize = new Size(_w, h);
             Location = new Point(px, y);
+            // v1.6.4（用户：明显跳动覆盖）：给弹层挂上主窗作为 Owner——两者由系统成对合成，
+            // 关闭时也不会在中间闪出一帧「主窗已经重画/弹层还没消失」或反过来的白块。
+            try
+            {
+                var owner = _cb.FindForm();
+                if (owner != null && owner != this) Owner = owner;
+            }
+            catch { }
             Show();
+            _scrRect = new Rectangle(Location, Size);
             // v1.5.38（用户：下拉框右边界缺失）：窗口显示后可能被系统按 DPI/字体再缩放一档，
             // 那会让「实际宽度」和 Region 对不上、右边被裁。这里在显示后把尺寸与位置再钉一次，
             // 并按最终 ClientSize 重建 Region，四条边就都完整落在窗口内了。
@@ -194,6 +204,20 @@ namespace Toolbox
         {
             if (_open == this) _open = null;
             try { _timer.Stop(); _timer.Dispose(); } catch { }
+            // v1.6.4（用户：明显跳动覆盖）：弹层收走后，把它原来盖住的那块在主窗上显式重画一次，
+            // 否则某些 DPI/合成状态下会留下一个白块，直到鼠标划过才被刷掉。
+            try
+            {
+                var f = _cb != null ? _cb.FindForm() : null;
+                if (f != null && !f.IsDisposed && _scrRect.Width > 0)
+                {
+                    var r = f.RectangleToClient(_scrRect);
+                    r.Inflate(6, 6);
+                    f.Invalidate(r, true);
+                    f.Update();
+                }
+            }
+            catch { }
             base.OnFormClosed(e);
         }
 

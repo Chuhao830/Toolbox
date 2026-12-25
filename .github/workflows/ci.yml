@@ -1795,6 +1795,12 @@ jobs:
                       Write-Host ("  下拉滑动全程：尺寸块顶跨度={0} 画面指纹种类={1}" -f $spreadH, $uniqPx)
                       if ($spreadH -gt 0) { Write-Host "  [失败] 下拉滑动时行位在动"; $ok = $false }
                       if ($uniqPx -gt 1) { Write-Host "  [失败] 下拉滑动时下方区域画面在变（跳闪）"; $ok = $false }
+                      # 下拉滑动全程左卡也不许有滚动偏移
+                      foreach ($h in $hov) {
+                        $hk = @{}
+                        foreach ($tok in ($h -split ' ')) { $q = $tok -split '='; if ($q.Count -eq 2) { $hk[$q[0]] = $q[1] } }
+                        if ($hk.ContainsKey('asp') -and [int]$hk['asp'] -ne 0) { Write-Host "  [失败] 下拉滑动时左卡被滚走了"; $ok = $false }
+                      }
                     }
                     if ($step -lt 34) { Write-Host "  [失败] 质量页行距被压到 34 以下"; $ok = $false }
                     if ($cardH -gt 0 -and $dimBot -gt $cardH) { Write-Host "  [失败] 质量页尺寸行超出左卡（高 H 跑出窗口）"; $ok = $false }
@@ -1812,6 +1818,9 @@ jobs:
                     if ($kgW -le 0) { Write-Host "  [失败] 没有读到读数框宽度（框没建出来）"; $ok = $false }
                     $bandL = [int]$kv['bandL']; $dimBot2 = [int]$kv['dimBot']
                     if ($bandL -gt 0 -and $dimBot2 -gt $bandL) { Write-Host ("  [失败] 左卡尺寸行压到了 V 带（尺寸行底 {0} > V 带顶 {1}）" -f $dimBot2, $bandL); $ok = $false }
+                    # v1.6.4（用户：明显跳动覆盖）：左卡不许有任何滚动偏移（偏移会让整栏白底一起位移）
+                    $asp = [int]$kv['asp']
+                    if ($asp -ne 0) { Write-Host ("  [失败] 质量页左卡被滚走了（AutoScrollPosition.Y={0}）" -f $asp); $ok = $false }
                     # v1.6.4（用户：鼠标滑动选择时下面的材质密度那些会跳闪）：
                     # 左卡一旦出现纵向滚动条就说明内容溢出，滚动条出现/消失本身就会让整栏抖一下，直接判失败。
                     $vsb = [int]$kv['vsb']

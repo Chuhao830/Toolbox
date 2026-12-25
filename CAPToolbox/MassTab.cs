@@ -68,6 +68,9 @@ namespace Toolbox
             LayoutRowsV();
             LayoutDimRows(w);
             if (_placeVol != null) _placeVol();   // 尺寸行宽度定下来后再对一次 V 框右缘
+            // v1.6.4（用户：有明显跳动覆盖）：万一还是被滚走了，把左卡强制拉回顶端——内容本来就按整卡高度排，不该有滚动偏移。
+            if (_leftCard != null && (_leftCard.AutoScrollPosition.X != 0 || _leftCard.AutoScrollPosition.Y != 0))
+                _leftCard.AutoScrollPosition = new Point(0, 0);
         }
 
         /// <summary>
@@ -249,6 +252,14 @@ namespace Toolbox
                 Padding = new Padding(0, 0, 0, 14)
             };
             var leftBar = new ScrollThinBar { Target = left, BackColor = Theme.CardBg };
+            // v1.6.4（用户：质量页有明显跳动覆盖）：AutoScroll 容器里子控件一拿到焦点，WinForms 会把内容自动滚到
+            // 「露出该控件」的位置，整栏所有子控件跟着位移——表现出来就是一块白底跳来跳去、盖住别的东西。
+            // 这一页的内容本来就是按整卡高度排的，不需要任何滚动偏移：只要被滚走就立刻拉回顶端。
+            left.Scroll += (s, e) =>
+            {
+                if (left.AutoScrollPosition.X != 0 || left.AutoScrollPosition.Y != 0)
+                    left.AutoScrollPosition = new Point(0, 0);
+            };
             leftHost.Controls.Add(left);
             leftHost.Controls.Add(leftBar);
             int y = 18;
@@ -508,12 +519,14 @@ namespace Toolbox
                 int r0 = _rowParts.Count > 0 ? _rowParts[0][0].Top : -1;
                 int r1 = _rowParts.Count > 1 ? _rowParts[1][0].Top : -1;
                 int r2 = _rowParts.Count > 2 ? _rowParts[2][0].Top : -1;
-                return string.Format("dimTop={0} r0={1} r1={2} r2={3} band={4} vsb={5} sc={6} lay={7} px={8}",
+                return string.Format("dimTop={0} r0={1} r1={2} r2={3} band={4} vsb={5} sc={6} lay={7} asp={8} px={9}",
                     dimHost != null ? dimHost.Top : -1, r0, r1, r2,
                     _volBand != null ? _volBand.Top : -1,
                     _leftCard != null && _leftCard.VerticalScroll.Visible ? 1 : 0,
                     _leftCard != null ? _leftCard.VerticalScroll.Value : -9,
-                    _layoutCalls, PixelFingerprint());
+                    _layoutCalls,
+                    _leftCard != null ? _leftCard.AutoScrollPosition.Y : -9,
+                    PixelFingerprint());
             };
             try
             {
