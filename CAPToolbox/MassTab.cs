@@ -206,7 +206,11 @@ namespace Toolbox
             // 行距撑开后这块空白会把 dimBot 顶出左卡（CI 实测 688 > 卡高 669）。改成按最后一行实底收口，
             // 下沿只留 2（原来是 6，会把容器底顶过 V 带顶）。
             int rowH = _dimFrames[0].Height > 0 ? _dimFrames[0].Height : 36;
-            SH(dimHost, Math.Max(rowH + 2, (_dimFrames.Count - 1) * step + 3 + rowH + 2));
+            // v1.6.4（用户：只有形状下拉框异常——选中任意一项会闪现）：
+            // 容器高度原来按「当前形状有几行」收口，切形状时这个白面板就一会儿高一会儿矮，
+            // 它下面那一整条白底跟着刷两遍——正是左卡下半截那块「跳动覆盖」。
+            // 现在高度恒按满池（DimPool 行）算，与形状无关，切形状时一次都不改。
+            SH(dimHost, Math.Max(rowH + 2, (DimPool - 1) * step + 3 + rowH + 2));
         }
         private Panel dimHost;
         private MassShapeBox diagram;
