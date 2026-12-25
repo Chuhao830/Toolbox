@@ -506,6 +506,7 @@ namespace Toolbox
             volFrame.Controls.Add(lblVolTag);
             volFrame.Controls.Add(lblVol);
             volFrame.Controls.Add(lblVolUnit);
+            volBand.Controls.Add(volFrame);
             // v1.6.5（用户：去掉不要）：V 读数旁边的复制小图标去掉——全站结果区一律「单击或右键直接复制」。
             extLink.Visible = false;
             Action copyVol = () => Theme.CopyText(lblVol.Text + " " + lblVolUnit.Text, this);
@@ -519,10 +520,19 @@ namespace Toolbox
             Action placeVol = () =>
             {
                 if (_leftCard == null) return;
-                // 左右缘直接取尺寸行容器（dimHost）的左右缘，和上面输入行严格同一条线，不靠猜内边距
-                int l = (dimHost != null && dimHost.Width > 0) ? dimHost.Left : 26;
-                int r = (dimHost != null && dimHost.Width > 0) ? dimHost.Left + dimHost.Width
-                                                              : Math.Max(120, volBand.ClientSize.Width - 26);
+                // 左右缘取尺寸行容器（dimHost）的左右缘，但必须换算到 volBand 自己的坐标系里再摆——
+                // dimHost 是 left 的子控件（Left=26），volBand 也是 left 的子控件且 Left=1，
+                // 直接拿 dimHost.Left 会整体偏 15~16px（CI 实测 26 vs 42）。
+                int l = 0, r = Math.Max(120, volBand.ClientSize.Width - 26);
+                if (dimHost != null && dimHost.Width > 0)
+                {
+                    try
+                    {
+                        var pt = volBand.PointToClient(dimHost.PointToScreen(Point.Empty));
+                        l = pt.X; r = pt.X + dimHost.Width;
+                    }
+                    catch { }
+                }
                 // 卡高 = 带高 − 2（上下各留 1px 给带本身的留白），卡底 = 带底 = 左卡底 − 14，
                 // 于是它和右卡 kg/元 两框仍然落在同一条水平线上（CI 有断言钉住）。
                 int fh = Math.Max(28, volBand.Height - 2);
