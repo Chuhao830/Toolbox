@@ -116,6 +116,33 @@ namespace Toolbox
             Controls.Add(_tabStrip);
 
             SelectTab(_startTab);
+            StartPrewarm();
+        }
+
+        /// <summary>
+        /// v1.6.5（用户：主选项卡切换时卡顿明显）：CI 实测该页第一次被建出来要 130~400ms，
+        /// 已建好的热切换只要 30~70ms——用户感觉到的卡就是「第一次点过去」那一下。
+        /// 这里在窗口起来之后，每隔 200ms 悄悄把还没建过的页建好（不可见、不抢焦点），
+        /// 用户真正点过去时基本都是热的。建设过程中整窗冻结重绘，避免白闪。
+        /// </summary>
+        private void StartPrewarm()
+        {
+            var t = new System.Windows.Forms.Timer { Interval = 200 };
+            int i = 0;
+            t.Tick += (s, e) =>
+            {
+                try
+                {
+                    while (i < _pages.Length && (_pages[i] != null || i == (_tabStrip != null ? _tabStrip.SelectedIndex : 0))) i++;
+                    if (i >= _pages.Length) { t.Stop(); t.Dispose(); return; }
+                    bool locked = false;
+                    try { locked = LockWindowUpdate(Handle); } catch { }
+                    try { EnsurePage(i); }
+                    finally { if (locked) { try { LockWindowUpdate(IntPtr.Zero); } catch { } } }
+                }
+                catch { t.Stop(); t.Dispose(); }
+            };
+            t.Start();
         }
 
         /// <summary>
@@ -148,7 +175,9 @@ namespace Toolbox
             foreach (var c in olds) { try { c.Dispose(); } catch { } }
             _startTab = idx;
             BuildUi();
+            _rounded.Clear();       // 页面已全部重建，圆角包裹记录一并作废
             if (idx > 0) SelectTab(idx);
+            StartPrewarm();         // 重建后其余页仍需按需建，重新排队预热
             try { Theme.ApplyRadius(this); } catch { }
             ResumeLayout(false);
             try { if (redrawOff) SendMessage(Handle, WM_SETREDRAW, (IntPtr)1, IntPtr.Zero); } catch { }
@@ -945,17 +974,34 @@ namespace Toolbox
         private void SelectTab(int idx)
         {
             if (idx < 0 || _pages == null || idx >= _pages.Length) return;
-            for (int i = 0; i < _pages.Length; i++)
-                if (_pages[i] != null) _pages[i].Visible = i == idx;
-            var page = EnsurePage(idx);
-            if (page != null)
+            // v1.6.5（用户：主选项卡切换时卡顿明显）：整段冻结重绘，只在最后上屏一次。
+            bool locked = false;
+            try { locked = LockWindowUpdate(Handle); } catch { }
+            UserControl page = null;
+            try
             {
-                page.Visible = true;
-                page.BringToFront();
+                // 只改真正需要变化的那两页——原来每次都把 8 页的 Visible 全赋一遍，白白触发一轮重绘
+                for (int i = 0; i < _pages.Length; i++)
+                {
+                    var pg = _pages[i];
+                    if (pg == null) continue;
+                    bool want = i == idx;
+                    if (pg.Visible != want) pg.Visible = want;
+                }
+                page = EnsurePage(idx);
+                if (page != null)
+                {
+                    if (!page.Visible) page.Visible = true;
+                    page.BringToFront();
+                }
+                _tabStrip.Select(idx);
             }
-            _tabStrip.Select(idx);
-            try { RoundInputs.Apply(page); } catch { }   // 幂等兜底：动态/懒建输入控件切到该页时补圆角包裹
+            finally { if (locked) { try { LockWindowUpdate(IntPtr.Zero); } catch { } } }
+            // 圆角包裹是幂等的，但整树走一遍要几十毫秒；每页包一次就够了（页面建好之后控件集合不变）
+            if (page != null && _rounded.Add(idx)) { try { RoundInputs.Apply(page); } catch { } }
         }
+
+        private readonly System.Collections.Generic.HashSet<int> _rounded = new System.Collections.Generic.HashSet<int>();
 
         /// <summary>v1.5.63：按需创建标签页（首帧只建当前页，切明暗只重建当前页）。</summary>
         private UserControl EnsurePage(int idx)
