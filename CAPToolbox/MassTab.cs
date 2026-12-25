@@ -486,7 +486,9 @@ namespace Toolbox
             _volFrame = volFrame;
             volFrame.Controls.Add(lblVol);
             volBand.Controls.Add(volFrame);
-            volBand.Controls.Add(extLink);
+            // v1.6.5（用户：去掉不要）：V 读数旁边的复制小图标去掉——全站结果区一律「单击或右键直接复制」，
+            // 不放松复制图标（这条规矩早就定过，这里是漏掉的一处）。
+            extLink.Visible = false;
             Action placeVol = () =>
             {
                 int fw = lblVol.Width + 26, fh = Math.Max(34, lblVol.Height + 14);
@@ -500,9 +502,7 @@ namespace Toolbox
                                                 Math.Max(0, volBand.ClientSize.Height - fh), fw, fh);
                 lblVol.Left = Math.Max(0, (volFrame.ClientSize.Width - lblVol.Width) / 2);
                 lblVol.Top = Math.Max(0, (volFrame.ClientSize.Height - lblVol.Height) / 2);
-                extLink.Bounds = new Rectangle(Math.Max(0, volFrame.Left - 10 - extLink.Width),
-                                               Math.Max(0, volFrame.Top + (volFrame.Height - extLink.Height) / 2),
-                                               extLink.Width, extLink.Height);
+                // 复制图标已去掉（单击/右键 V 框本身即复制），这里只留 V 框自己的位置
             };
             volBand.Layout += (s, e) => placeVol();
             lblVol.TextChanged += (s, e) => placeVol();
