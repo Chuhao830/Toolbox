@@ -29,6 +29,7 @@ namespace Toolbox
         private readonly List<PictureBox> _dimIcos = new List<PictureBox>();
         private readonly List<Label> _dimLabs = new List<Label>();
         private int _rowStep = 48;
+        private const int DimPool = 3;       // 尺寸行常驻池：最多 3 行，切形状只换文字/显隐，不销毁重建
         private const int FormTop = 68;      // 标题块 18 + 50，第一行 y
         private readonly Dictionary<Control, int[]> _geo = new Dictionary<Control, int[]>();
         private Panel _leftHost;
@@ -82,7 +83,6 @@ namespace Toolbox
             if (_leftHost != null && _leftHost.Height > 60)
                 cardH = cardH > 0 ? Math.Min(cardH, _leftHost.Height) : _leftHost.Height;
             cardH -= 2;
-            int dims = Math.Max(1, _dimFrames.Count);
             int rowH = _dimFrames.Count > 0 && _dimFrames[0].Height > 0 ? _dimFrames[0].Height : 36;
             // 矮窗口把 V 带收薄一点（46→42），让 9 行仍能压在本带上方而不是骑到带上
             int bandPlain = cardH < 560 ? 42 : 46;
@@ -90,7 +90,11 @@ namespace Toolbox
             int bandH = _volBand != null ? _volBand.Height + 8 : 0;
             // 尺寸行墨色底边落在这条线上：带顶再往上让 12（容器自身还有 2 的下沿留白 + 想留 6 的白）
             int target = cardH - bandH - 12;
-            int denom = _rowParts.Count + dims - 1;
+            // v1.6.4（用户：形状下拉滑动选择时下面材质/密度那些会跳闪）：
+            // 行距原来按「当前形状有几个尺寸行」均摊，切形状时 6 个固定行会整体被推下去再拉回来（实测 135→152→135）。
+            // 现在一律按固定预算（最多 3 个尺寸行）算行距，形状只影响尺寸块里有几行，6 个固定行和尺寸块顶一律不动。
+            int budget = Math.Max(_rowParts.Count > 0 ? 1 : 0, DimPool);
+            int denom = _rowParts.Count + budget - 1;
             int fixedH = FormTop + 12 + 3 + rowH;
             int step = denom > 0 ? (target - fixedH) / denom : 48;
             step = Math.Max(34, Math.Min(78, step));
@@ -648,13 +652,49 @@ namespace Toolbox
         // ---------------- 动态尺寸行 ----------------
         private void RebuildDimRows()
         {
+            // v1.6.4（用户：形状下拉滑动选择时下面材质/密度那些会跳闪）：
+            // 原来每次切形状都 dimHost.Controls.Clear() 重建全部尺寸行——6 个固定行被顺带重排、控件销毁重建本身也闪一下。
+            // 现在尺寸行做成常驻 3 行池：切形状只改标签/默认值/显隐，控件一个都不动。
+            EnsureDimPool();
             _dimBoxes.Clear(); _dimUnits.Clear(); _dimFrames.Clear(); _dimUnitFrames.Clear();
             _dimIcos.Clear(); _dimLabs.Clear();
-            dimHost.Controls.Clear();
             string[] names = KeyNames[_shape];
-            string[] keys = Keys[_shape];
             string[] defs = Defaults[_shape];
-            for (int i = 0; i < names.Length; i++)
+            _sync = true;
+            try
+            {
+                for (int i = 0; i < DimPool; i++)
+                {
+                    var r = _dimPool[i];
+                    bool on = i < names.Length;
+                    r.Ico.Visible = on; r.Lab.Visible = on; r.Frame.Visible = on; r.UnitFrame.Visible = on;
+                    if (!on) continue;
+                    r.Lab.Text = names[i];
+                    r.Tb.Text = defs[i];
+                    r.Unit.SelectedIndex = 0;
+                    _dimIcos.Add(r.Ico); _dimLabs.Add(r.Lab);
+                    _dimFrames.Add(r.Frame); _dimUnitFrames.Add(r.UnitFrame);
+                    _dimBoxes.Add(r.Tb); _dimUnits.Add(r.Unit);
+                }
+            }
+            finally { _sync = false; }
+            dimHost.Height = DimPool * (_rowStep > 0 ? _rowStep : 48) + 6;
+            LayoutForm();
+        }
+
+        private class DimRow
+        {
+            public PictureBox Ico; public Label Lab; public PlainBox Tb; public ComboBox Unit;
+            public RoundFrame Frame, UnitFrame;
+        }
+        private readonly List<DimRow> _dimPool = new List<DimRow>();
+
+        private void EnsureDimPool()
+        {
+            if (_dimPool.Count == DimPool) return;
+            dimHost.Controls.Clear();
+            _dimPool.Clear();
+            for (int i = 0; i < DimPool; i++)
             {
                 int top = i * 48;
                 var ico = new PictureBox
@@ -665,23 +705,19 @@ namespace Toolbox
                 };
                 // dimHost 位于 left 卡片 x26：ico 0→绝对26、lab 34→60、tb 123→149，与 AddRow 固定行同列。
                 // 输入框宽 193（右缘绝对 342），单位下拉 320→绝对346、宽104→右缘450，与密度/单价行完全同网格。
-                var lab = new Label { Left = 34, Top = top + 3, Width = 78, Height = 30, Text = names[i], Font = Theme.F(12f), ForeColor = Theme.Ink, TextAlign = ContentAlignment.MiddleLeft };
-                var tb = new PlainBox { Left = 123, Top = top + 3, Width = 193, Height = 30, Text = defs[i], Font = Theme.F(11f), BorderStyle = BorderStyle.FixedSingle };
+                var lab = new Label { Left = 34, Top = top + 3, Width = 78, Height = 30, Font = Theme.F(12f), ForeColor = Theme.Ink, TextAlign = ContentAlignment.MiddleLeft };
+                var tb = new PlainBox { Left = 123, Top = top + 3, Width = 193, Height = 30, Font = Theme.F(11f), BorderStyle = BorderStyle.FixedSingle };
                 var cb = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Font = Theme.F(10.5f), FlatStyle = FlatStyle.Flat };
                 cb.Items.AddRange(UnitNames);
                 cb.SelectedIndex = 0;
-                tb.TextChanged += (s, e) => Recalc();
-                cb.SelectedIndexChanged += (s, e) => Recalc();
+                tb.TextChanged += (s, e) => { if (!_sync) Recalc(); };
+                cb.SelectedIndexChanged += (s, e) => { if (!_sync) Recalc(); };
                 dimHost.Controls.Add(ico); dimHost.Controls.Add(lab);
-                _dimIcos.Add(ico); _dimLabs.Add(lab);
                 var f1 = RoundInputs.WrapField(tb, new Rectangle(123, top + 3, 193, 30));
                 var f2 = RoundInputs.WrapField(cb, new Rectangle(320, top + 3, 104, 30));
                 dimHost.Controls.Add(f1); dimHost.Controls.Add(f2);
-                _dimFrames.Add(f1); _dimUnitFrames.Add(f2);
-                _dimBoxes.Add(tb); _dimUnits.Add(cb);
+                _dimPool.Add(new DimRow { Ico = ico, Lab = lab, Tb = tb, Unit = cb, Frame = f1, UnitFrame = f2 });
             }
-            dimHost.Height = names.Length * (_rowStep > 0 ? _rowStep : 48) + 6;
-            LayoutForm();
         }
 
         // ---------------- 尺寸串识别 ----------------

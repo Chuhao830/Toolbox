@@ -1763,8 +1763,38 @@ jobs:
                     foreach ($tok in ($line -split ' ')) { $p2 = $tok -split '='; if ($p2.Count -eq 2) { $kv[$p2[0]] = $p2[1] } }
                     $step = [int]$kv['step']; $cardH = [int]$kv['cardH']; $dimBot = [int]$kv['dimBot']
                     Write-Host ("  质量页行距 step={0} cardH={1} 尺寸行底={2}" -f $step, $cardH, $dimBot)
-                    # 下拉滑动取证：把每一步的行位打印出来（诊断用，先不设门禁）
-                    foreach ($fl in (Get-Content $mf | Where-Object { $_ -match '^FLK ' })) { Write-Host ("  " + $fl.Trim()) }
+                    # 下拉滑动取证：把每一步的行位打印出来，并检查切形状时固定行不许动
+                    $flk = @(Get-Content $mf | Where-Object { $_ -match '^FLK ' })
+                    foreach ($fl in $flk) { Write-Host ("  " + $fl.Trim()) }
+                    $picks = @($flk | Where-Object { $_ -match '^FLK (pick\d|reset)' })
+                    if ($picks.Count -ge 2) {
+                      $r1s = @(); $dts = @()
+                      foreach ($p in $picks) {
+                        $pk = @{}
+                        foreach ($tok in ($p -split ' ')) { $q = $tok -split '='; if ($q.Count -eq 2) { $pk[$q[0]] = $q[1] } }
+                        if ($pk.ContainsKey('r1')) { $r1s += [int]$pk['r1'] }
+                        if ($pk.ContainsKey('dimTop')) { $dts += [int]$pk['dimTop'] }
+                      }
+                      $spreadR1 = ($r1s | Measure-Object -Maximum).Maximum - ($r1s | Measure-Object -Minimum).Minimum
+                      $spreadDT = ($dts | Measure-Object -Maximum).Maximum - ($dts | Measure-Object -Minimum).Minimum
+                      Write-Host ("  切形状时固定行位移 r1跨度={0} 尺寸块顶跨度={1}" -f $spreadR1, $spreadDT)
+                      if ($spreadR1 -gt 1) { Write-Host "  [失败] 切形状时固定行（材质/密度…）跟着上下跳"; $ok = $false }
+                      if ($spreadDT -gt 1) { Write-Host "  [失败] 切形状时尺寸块整体上下跳"; $ok = $false }
+                      # 下拉打开 + 鼠标滑动全程，行位与画面指纹都必须一动不动
+                      $hov = @($flk | Where-Object { $_ -match '^FLK (base|open|hover\d|closed)' })
+                      $hdt = @(); $hpx = @()
+                      foreach ($h in $hov) {
+                        $hk = @{}
+                        foreach ($tok in ($h -split ' ')) { $q = $tok -split '='; if ($q.Count -eq 2) { $hk[$q[0]] = $q[1] } }
+                        if ($hk.ContainsKey('dimTop')) { $hdt += [int]$hk['dimTop'] }
+                        if ($hk.ContainsKey('px')) { $hpx += $hk['px'] }
+                      }
+                      $spreadH = ($hdt | Measure-Object -Maximum).Maximum - ($hdt | Measure-Object -Minimum).Minimum
+                      $uniqPx = ($hpx | Sort-Object -Unique).Count
+                      Write-Host ("  下拉滑动全程：尺寸块顶跨度={0} 画面指纹种类={1}" -f $spreadH, $uniqPx)
+                      if ($spreadH -gt 0) { Write-Host "  [失败] 下拉滑动时行位在动"; $ok = $false }
+                      if ($uniqPx -gt 1) { Write-Host "  [失败] 下拉滑动时下方区域画面在变（跳闪）"; $ok = $false }
+                    }
                     if ($step -lt 34) { Write-Host "  [失败] 质量页行距被压到 34 以下"; $ok = $false }
                     if ($cardH -gt 0 -and $dimBot -gt $cardH) { Write-Host "  [失败] 质量页尺寸行超出左卡（高 H 跑出窗口）"; $ok = $false }
                   } else { Write-Host "  [失败] mass_gram.txt 里没有 MASSL 行"; $ok = $false }
