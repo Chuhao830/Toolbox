@@ -657,6 +657,7 @@ namespace Toolbox
                     var mtG = page as MassTab;
                     if (mtG != null)
                     {
+                        string dropInfo = mtG.DebugDropProbe();   // v1.6.4 取证：形状下拉滑动时行是否跳闪
                         string gramInfo = mtG.DebugPriceGram();
                         PumpMs(220);
                         try
@@ -667,7 +668,7 @@ namespace Toolbox
                                 bM.Save(System.IO.Path.Combine(dir, "mass_gram.png"), System.Drawing.Imaging.ImageFormat.Png);
                             }
                             System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "mass_gram.txt"),
-                                gramInfo + Environment.NewLine + mtG.DumpMassFit() + Environment.NewLine);
+                                dropInfo + gramInfo + Environment.NewLine + mtG.DumpMassFit() + Environment.NewLine);
                         }
                         catch { }
                         mtG.DebugResetPriceUnit();

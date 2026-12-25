@@ -22,6 +22,21 @@ namespace Toolbox
 
         private static CardDropDown _open;
 
+        /// <summary>CI 取证用：当前弹着的卡片（没有则 null）。</summary>
+        internal static CardDropDown OpenForTest { get { return _open; } }
+
+        /// <summary>CI 取证用：模拟鼠标滑到第 idx 项上（只改高亮并重绘，不动选中项）。</summary>
+        internal void HoverForTest(int idx)
+        {
+            if (_cb == null) return;
+            if (idx < 0 || idx >= _cb.Items.Count) return;
+            if (idx < _top) _top = idx;
+            if (idx > _top + _rows - 1) _top = idx - _rows + 1;
+            _top = Math.Max(0, Math.Min(MaxTop, _top));
+            _hover = idx;
+            Invalidate();
+        }
+
         private readonly ComboBox _cb;
         private readonly int _w, _rows;
         private int _hover = -1, _top, _shownAt;
@@ -33,8 +48,7 @@ namespace Toolbox
         private readonly Timer _timer;
 
         public static void Toggle(ComboBox cb, int width)
-        {
-            if (cb == null || cb.Items.Count == 0) return;
+        {            if (cb == null || cb.Items.Count == 0) return;
             if (_open != null)
             {
                 var old = _open;

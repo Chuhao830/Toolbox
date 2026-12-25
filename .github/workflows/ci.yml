@@ -1763,6 +1763,8 @@ jobs:
                     foreach ($tok in ($line -split ' ')) { $p2 = $tok -split '='; if ($p2.Count -eq 2) { $kv[$p2[0]] = $p2[1] } }
                     $step = [int]$kv['step']; $cardH = [int]$kv['cardH']; $dimBot = [int]$kv['dimBot']
                     Write-Host ("  质量页行距 step={0} cardH={1} 尺寸行底={2}" -f $step, $cardH, $dimBot)
+                    # 下拉滑动取证：把每一步的行位打印出来（诊断用，先不设门禁）
+                    foreach ($fl in (Get-Content $mf | Where-Object { $_ -match '^FLK ' })) { Write-Host ("  " + $fl.Trim()) }
                     if ($step -lt 34) { Write-Host "  [失败] 质量页行距被压到 34 以下"; $ok = $false }
                     if ($cardH -gt 0 -and $dimBot -gt $cardH) { Write-Host "  [失败] 质量页尺寸行超出左卡（高 H 跑出窗口）"; $ok = $false }
                   } else { Write-Host "  [失败] mass_gram.txt 里没有 MASSL 行"; $ok = $false }

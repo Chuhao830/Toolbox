@@ -47,6 +47,7 @@ namespace Toolbox
         /// <summary>左栏宽度 = 窗口宽 45%（夹在 472~620），行内控件按 301 基准等比拉伸。</summary>
         private void LayoutForm()
         {
+            _layoutCalls++;
             if (_leftHost == null) return;
             int w = Math.Min(620, Math.Max(472, (int)Math.Round(ClientSize.Width * 0.45f)));
             if (_leftHost.Width != w) _leftHost.Width = w;
@@ -174,6 +175,7 @@ namespace Toolbox
 
         private int _shape;
         private bool _sync;
+        private int _layoutCalls;   // 取证用：LayoutForm 被调用的次数（下拉时若暴涨说明在反复重排）
 
         private static readonly string[] ShapeNames = { "长方体", "圆柱体", "圆柱管", "球体", "圆锥体", "圆环" };
         // 每种形状的尺寸键 / 标签 / 默认值
@@ -490,6 +492,94 @@ namespace Toolbox
         private static void SetCue(Control tb, string cue) => PlainBox.SetCue(tb, cue);
 
         // 左表单行：图标(26) + 标签(60,宽78) + 控件宿主(149,宽301)；返回下一 y
+        /// <summary>
+        /// CI 用：复现「在形状下拉里滑动选择」这条路径，逐步记录行位/滚动位置/重排次数。
+        /// 只要某一步的 r0/r1/r2 或 dimTop 变了、或 vsb 冒出来，就是用户看到的「跳闪」。
+        /// </summary>
+        public string DebugDropProbe()
+        {
+            var sb = new System.Text.StringBuilder();
+            Func<string> snap = () =>
+            {
+                int r0 = _rowParts.Count > 0 ? _rowParts[0][0].Top : -1;
+                int r1 = _rowParts.Count > 1 ? _rowParts[1][0].Top : -1;
+                int r2 = _rowParts.Count > 2 ? _rowParts[2][0].Top : -1;
+                return string.Format("dimTop={0} r0={1} r1={2} r2={3} band={4} vsb={5} sc={6} lay={7} px={8}",
+                    dimHost != null ? dimHost.Top : -1, r0, r1, r2,
+                    _volBand != null ? _volBand.Top : -1,
+                    _leftCard != null && _leftCard.VerticalScroll.Visible ? 1 : 0,
+                    _leftCard != null ? _leftCard.VerticalScroll.Value : -9,
+                    _layoutCalls, PixelFingerprint());
+            };
+            try
+            {
+                sb.AppendLine("FLK base   " + snap());
+                CardDropDown.Toggle(cbShape, cbShape.Parent != null ? cbShape.Parent.Width : cbShape.Width);
+                Application.DoEvents();
+                PumpLocal(140);
+                sb.AppendLine("FLK open   " + snap());
+                var d = CardDropDown.OpenForTest;
+                if (d != null)
+                {
+                    for (int i = 0; i < ShapeNames.Length; i++)
+                    {
+                        d.HoverForTest(i);
+                        PumpLocal(60);
+                        sb.AppendLine("FLK hover" + i + " " + snap());
+                    }
+                    d.Close();
+                }
+                PumpLocal(120);
+                sb.AppendLine("FLK closed " + snap());
+                for (int i = 0; i < ShapeNames.Length; i++)
+                {
+                    cbShape.SelectedIndex = i;
+                    Application.DoEvents();
+                    PumpLocal(60);
+                    sb.AppendLine("FLK pick" + i + "  " + snap());
+                }
+                cbShape.SelectedIndex = 0;
+                Application.DoEvents();
+                PumpLocal(120);
+                sb.AppendLine("FLK reset  " + snap());
+            }
+            catch (Exception ex) { sb.AppendLine("FLK err " + ex.Message); }
+            return sb.ToString();
+        }
+
+        private static void PumpLocal(int ms)
+        {
+            var end = Environment.TickCount + ms;
+            while (Environment.TickCount < end) { Application.DoEvents(); System.Threading.Thread.Sleep(10); }
+        }
+
+        /// <summary>CI 用：把「形状下面那几行」这块区域渲染一遍取指纹——指纹变了就说明底下真的在变。</summary>
+        private string PixelFingerprint()
+        {
+            try
+            {
+                int y0 = _rowParts.Count > 1 ? Math.Max(0, _rowParts[1][0].Top - 4) : 0;
+                int y1 = _rowParts.Count > 3 ? Math.Min(Height, _rowParts[3][0].Top + 40) : Height;
+                int x0 = 0, x1 = Math.Min(Width, _leftHost != null ? _leftHost.Right : Width);
+                using (var full = new Bitmap(Math.Max(1, Width), Math.Max(1, Height)))
+                {
+                    DrawToBitmap(full, new Rectangle(0, 0, full.Width, full.Height));
+                    unchecked
+                    {
+                        uint hsh = 2166136261;
+                        for (int y = y0; y < y1; y += 3)
+                            for (int x = x0; x < x1; x += 3)
+                            {
+                                var c = full.GetPixel(x, y);
+                                hsh = (hsh ^ (uint)(c.R | (c.G << 8) | (c.B << 16))) * 16777619u;
+                            }
+                        return hsh.ToString("x8");
+                    }
+                }
+            }
+            catch (Exception ex) { return "err:" + ex.Message; }
+        }
+
         /// <summary>CI 用：矮窗口下行距/尺寸行是否全部落在左卡内（dimBot 必须 ≤ cardH）。</summary>
         public string DumpMassFit()
         {
