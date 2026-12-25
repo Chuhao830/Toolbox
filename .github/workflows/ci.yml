@@ -1704,7 +1704,7 @@ jobs:
           # v1.6.4：新增 1366×820 一档 —— 用户报「表格写死了，不能随拖动放大」，必须有一张大窗口的图能证明表格会长高。
           $exe = (Resolve-Path ".build/single/Toolbox.exe").Path
           $ok = $true
-          foreach ($sz in @(,@(1366,820),@(960,600))) {
+          foreach ($sz in @(,@(1366,820),@(960,600),@(1456,899))) {
             $w = $sz[0]; $h = $sz[1]
             $dir = ".build/shots_small/$w`x$h"
             Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
