@@ -142,7 +142,20 @@ namespace Toolbox
                         // 建好之后顺手把布局跑一遍：实测「第一次显示某页」的 130~250ms 里大半是这棵树
                         // 第一次 Dock 排版，排版在预热阶段做掉，用户点过去就只剩一次上屏。
                         var pg = EnsurePage(i);
-                        if (pg != null) { pg.CreateControl(); pg.PerformLayout(); }
+                        if (pg != null)
+                        {
+                            pg.CreateControl(); pg.PerformLayout();
+                            // 再离屏画一遍：第一次显示一页要 110~270ms，而同一页第二次只要 40~60ms，
+                            // 差的就是这一页上所有文字/圆角/线框在 GDI 里的首次光栅化缓存。
+                            // 预热阶段先把它画掉（画到一张离屏位图上，不显示），用户点过去就只剩一次上屏。
+                            try
+                            {
+                                int bw = Math.Max(1, _content.ClientSize.Width), bh = Math.Max(1, _content.ClientSize.Height);
+                                using (var bmp = new Bitmap(bw, bh))
+                                    pg.DrawToBitmap(bmp, new Rectangle(0, 0, bw, bh));
+                            }
+                            catch { }
+                        }
                     }
                     finally { if (locked) { try { LockWindowUpdate(IntPtr.Zero); } catch { } } }
                 }
