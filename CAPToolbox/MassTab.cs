@@ -52,10 +52,15 @@ namespace Toolbox
         /// 就是肉眼可见的闪现。这些位置本来每次算出来都一模一样，所以只在真的变了才赋值，绝大多数重排变成空操作。
         /// </summary>
         private static int _posWrites;   // 取证用：真正发生了位移/改尺寸的控件次数（切形状时应当为 0）
-        private static void SL(Control c, int v) { if (c != null && c.Left != v) { c.Left = v; _posWrites++; } }
-        private static void ST(Control c, int v) { if (c != null && c.Top != v) { c.Top = v; _posWrites++; } }
-        private static void SW(Control c, int v) { if (c != null && c.Width != v) { c.Width = v; _posWrites++; } }
-        private static void SH(Control c, int v) { if (c != null && c.Height != v) { c.Height = v; _posWrites++; } }
+        private static readonly List<string> _posLog = new List<string>();
+        private static void LogMove(Control c, string prop, int v)
+        {
+            if (_posLog.Count < 24) _posLog.Add((string.IsNullOrEmpty(c.Name) ? c.GetType().Name : c.Name) + "." + prop + "=" + v);
+        }
+        private static void SL(Control c, int v) { if (c != null && c.Left != v) { c.Left = v; _posWrites++; LogMove(c, "L", v); } }
+        private static void ST(Control c, int v) { if (c != null && c.Top != v) { c.Top = v; _posWrites++; LogMove(c, "T", v); } }
+        private static void SW(Control c, int v) { if (c != null && c.Width != v) { c.Width = v; _posWrites++; LogMove(c, "W", v); } }
+        private static void SH(Control c, int v) { if (c != null && c.Height != v) { c.Height = v; _posWrites++; LogMove(c, "H", v); } }
 
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         private static extern bool LockWindowUpdate(IntPtr hWndLock);
@@ -398,7 +403,7 @@ namespace Toolbox
 
             // 动态尺寸行
             y += 10;
-            dimHost = new Panel { Left = 26, Top = y, Width = 424, Height = 200 };
+            dimHost = new Panel { Name = "dimHost", Left = 26, Top = y, Width = 424, Height = 200 };
             left.Controls.Add(dimHost);
 
             // v1.6.4：把「输入框列」那些行登记下来（都是 301 宽的 host），并挂上窗口缩放重排
@@ -591,15 +596,16 @@ namespace Toolbox
                 sb.AppendLine("FLK closed " + snap());
                 for (int i = 0; i < ShapeNames.Length; i++)
                 {
+                    _posLog.Clear();
                     cbShape.SelectedIndex = i;
                     Application.DoEvents();
                     PumpLocal(60);
-                    sb.AppendLine("FLK pick" + i + "  " + snap());
+                    sb.AppendLine("FLK pick" + i + "  " + snap() + " mv=" + string.Join(",", _posLog.ToArray()));
                 }
                 cbShape.SelectedIndex = 0;
                 Application.DoEvents();
                 PumpLocal(120);
-                sb.AppendLine("FLK reset  " + snap());
+                sb.AppendLine("FLK reset  " + snap() + " mv=" + string.Join(",", _posLog.ToArray()));
             }
             catch (Exception ex) { sb.AppendLine("FLK err " + ex.Message); }
             return sb.ToString();
@@ -758,6 +764,7 @@ namespace Toolbox
             };
             host = new Panel { Left = 149, Top = y, Width = 301, Height = 36 };
             parent.Controls.Add(ico); parent.Controls.Add(l); parent.Controls.Add(host);
+            host.Name = "row" + _rowParts.Count; ico.Name = "ico" + _rowParts.Count;
             _rowParts.Add(new Control[] { ico, l, host });
             return y + 48;
         }
