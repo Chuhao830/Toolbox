@@ -1983,23 +1983,52 @@ jobs:
           # v1.6.3：这里必须用「要发给用户的那个单文件 exe」，不是开发目录里的 exe ——
           # 保证被测二进制与交付二进制是同一个文件。
           $exe = (Resolve-Path ".build/single/Toolbox.exe").Path
-          $out = Join-Path (Get-Location) ".build/shots/rclick_test.txt"
-          Remove-Item $out -ErrorAction SilentlyContinue
-          $env:TOOLBOX_RCLICK_TEST = $out
-          $p = Start-Process -FilePath $exe -PassThru -ArgumentList "--shot-w=1366","--shot-h=1000"
-          Start-Sleep -Seconds 14
-          try { if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force } } catch {}
-          if (-not (Test-Path $out)) { throw "rclick_test.txt 未生成（自检没跑起来）" }
-          $txt = Get-Content $out -Raw
-          Write-Host "---- rclick_test.txt ----"
-          Write-Host $txt
           $script:ok = $true
-          foreach ($pair in @(@("limit.got","limit.exp"), @("fit.got","fit.exp"))) {
-            $g = if ($txt -match ($pair[0] -replace '\.','\.') + "=\[([^\]]*)\]") { $matches[1] } else { "__missing__" }
-            $e = if ($txt -match ($pair[1] -replace '\.','\.') + "=\[([^\]]*)\]") { $matches[1] } else { "__missing__" }
-            $same = ($g -eq $e) -and ($g -notmatch "^__" -or $g -ne "__missing__")
-            Write-Host ("{0}: got=[{1}] exp=[{2}] => {3}" -f $pair[0], $g, $e, $same)
-            if (-not $same) { $script:ok = $false }
+          # v1.6.3（用户：配合公差里复制出来的数值是错的）：两档窗口各跑一遍 ——
+          # 用户那台是 946 宽的窗口，隐藏视图的幽灵矩形和配合结果卡叠在一起时才会抢走右键，
+          # 只跑 1366 一档正好漏检，所以小窗必须单独跑一遍。
+          foreach ($sz in @(@(1366,1000,"rclick_test.txt"), @(960,700,"rclick_small.txt"))) {
+            $out = Join-Path (Get-Location) (".build/shots/" + $sz[2])
+            Remove-Item $out -ErrorAction SilentlyContinue
+            $env:TOOLBOX_RCLICK_TEST = $out
+            $p = Start-Process -FilePath $exe -PassThru -ArgumentList ("--shot-w=" + $sz[0]),("--shot-h=" + $sz[1])
+            Start-Sleep -Seconds 14
+            try { if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force } } catch {}
+            if (-not (Test-Path $out)) { throw ($sz[2] + " 未生成（自检没跑起来）") }
+            $txt = Get-Content $out -Raw
+            Write-Host ("---- " + $sz[2] + " ----")
+            Write-Host $txt
+
+            # ① 两张卡的命中矩形：当前模式之外的卡必须是 0x0，否则右键会复制到另一张卡的数值
+            foreach ($m in @("lim","fit")) {
+              $lr = if ($txt -match ($m + "\.mode\.limrect=([^ ]+)")) { $matches[1] } else { "__missing__" }
+              $fr = if ($txt -match ($m + "\.mode\.fitrect=([^ ]+)")) { $matches[1] } else { "__missing__" }
+              $other = if ($m -eq "fit") { $lr } else { $fr }
+              $own = if ($m -eq "fit") { $fr } else { $lr }
+              Write-Host ("{0} 模式命中矩形：本卡={1} 另一张={2}" -f $m, $own, $other)
+              if ($other -ne "0x0") { Write-Host ("[失败] " + $m + " 模式下另一张卡矩形不为 0x0（" + $other + "），右键会被它抢走"); $script:ok = $false }
+              if ($own -eq "0x0" -or $own -eq "__missing__") { Write-Host ("[失败] " + $m + " 模式下本卡矩形为空（" + $own + "）"); $script:ok = $false }
+            }
+
+            # ② 复制内容必须等于该卡当前显示的数值
+            foreach ($pair in @(@("limit.got","limit.exp"), @("fit.got","fit.exp"))) {
+              $g = if ($txt -match ($pair[0] -replace '\.','\.') + "=\[([^\]]*)\]") { $matches[1] } else { "__missing__" }
+              $e = if ($txt -match ($pair[1] -replace '\.','\.') + "=\[([^\]]*)\]") { $matches[1] } else { "__missing__" }
+              $same = ($g -eq $e) -and ($g -ne "__missing__")
+              Write-Host ("{0}: got=[{1}] exp=[{2}] => {3}" -f $pair[0], $g, $e, $same)
+              if (-not $same) { $script:ok = $false }
+            }
+
+            # ③ 配合复制是「公称 + 两个青色值」口径：不带 Φ、不带配合代号（用户早前锁定的格式）
+            $fg = if ($txt -match "fit\.got=\[([^\]]*)\]") { $matches[1] } else { "" }
+            $norm = $fg -replace "[\u2212\u2013\u2014-]","-"
+            Write-Host ("配合复制归一化后=[" + $norm + "]")
+            if ($fg -match "Φ") { Write-Host "[失败] 配合复制里带了 Φ（说明走的是极限偏差那条路）"; $script:ok = $false }
+            if ($fg -match "/") { Write-Host "[失败] 配合复制里带了配合代号 H8/n7"; $script:ok = $false }
+            if ($norm -ne "100 -0.058+0.031") {
+              Write-Host ("[失败] 配合复制不是屏上那组数值（应为 100 -0.058+0.031，实得 " + $norm + "）")
+              $script:ok = $false
+            }
           }
           if (-not $script:ok) { throw "结果卡右键复制自检失败" }
 

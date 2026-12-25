@@ -23,6 +23,8 @@ namespace Toolbox
         private NominalField _nominalFieldLim;
         private BandMapBox _map;
         private Panel _float;
+        // v1.6.3：极限结果卡「屏上那份」数值（复制时直接用它，保证复制=所见）
+        private double _limNom; private int _limUp, _limLo; private bool _limPainted;
         private RoundButton _copyBtn;
         private Label _lblNom, _lblLetter, _lblUp, _lblDn;
         private TipBar _tipLim;
@@ -530,6 +532,7 @@ namespace Toolbox
 
             _lblNom.Text = FmtNom(_nominal);
             _lblLetter.Text = b.Code;
+            _limNom = _nominal; _limUp = b.Upper; _limLo = b.Lower; _limPainted = b.Available;
             if (!b.Available)
             {
                 _lblUp.Text = "—";
@@ -584,6 +587,10 @@ namespace Toolbox
 
         internal string BuildLimitText()
         {
+            // v1.6.3：复制文本一律取「屏幕上正在显示的那份」数值，不再重新算一遍 ——
+            // 重算一旦用的字段和画上去的不是同一次状态，就会复制出错值（用户：复制的数值是错误的）。
+            if (_limPainted)
+                return Tol.CopyLimitText(_limNom, _limUp, _limLo);
             var b = Tol.CalcBand(_hole, _letter, _grade, _nominal);
             return b.Available
                 ? Tol.CopyLimitText(_nominal, b.Upper, b.Lower)
@@ -599,18 +606,39 @@ namespace Toolbox
         }
 
         // ===== v1.5.91：页面级右键兜底（不依赖具体哪个控件收到消息）=====
-        /// <summary>极限结果卡的屏幕矩形。</summary>
+        /// <summary>
+        /// 极限结果卡的屏幕矩形。
+        /// v1.6.3 修（用户：配合公差里复制出来的数值是错的）：隐藏视图里的控件虽然看不见，
+        /// RectangleToScreen 仍会算出一份「上次布局」的屏幕矩形，而且和配合结果卡正好叠在同一角落，
+        /// 于是配合模式下右键先被这张幽灵卡片命中，复制出去的是极限偏差那份陈旧数值（还带 Φ）。
+        /// 这里按视图可见性收口：不在当前模式就返回空矩形，右键只可能命中屏上真正那张卡。
+        /// </summary>
         internal Rectangle LimitCardScreenRect()
         {
             if (_float == null || _float.Parent == null) return Rectangle.Empty;
+            if (_lim == null || !_lim.Visible || !_float.Visible) return Rectangle.Empty;
             return _float.RectangleToScreen(_float.ClientRectangle);
         }
 
-        /// <summary>配合结果卡（右下角自绘面板）的屏幕矩形。</summary>
+        /// <summary>配合结果卡（右下角自绘面板）的屏幕矩形。同样只在配合模式下有效。</summary>
         internal Rectangle FitCardScreenRect()
         {
             if (_matrix == null) return Rectangle.Empty;
+            if (_fit == null || !_fit.Visible || !IsMatrixOnScreen()) return Rectangle.Empty;
             return _matrix.ResultCardScreenRect();
+        }
+
+        /// <summary>配合矩阵当前是否真的在屏上（切到极限视图后它被 _fit 一起隐藏）。</summary>
+        private bool IsMatrixOnScreen()
+        {
+            var c = _matrix as Control;
+            while (c != null)
+            {
+                if (!c.Visible) return false;
+                if (c == this) break;
+                c = c.Parent;
+            }
+            return true;
         }
 
         /// <summary>
@@ -670,6 +698,9 @@ namespace Toolbox
             mouse_event(0x0010, 0, 0, 0, IntPtr.Zero);   // RIGHTUP
         }
 
+        private static string RectBrief(Rectangle r)
+            => r.IsEmpty ? "0x0" : (r.Width + "x" + r.Height);
+
         private static string ClipNow()
         {
             try { return Clipboard.ContainsText() ? Clipboard.GetText() : ""; } catch { return "(读剪贴板失败)"; }
@@ -682,6 +713,8 @@ namespace Toolbox
             {
                 var form = FindForm();
                 if (form != null) { try { form.Activate(); form.Focus(); } catch { } Pump(300); }
+                // ②' 极限模式下两张卡的命中矩形（配合那张必须是空的，否则会抢走右键）
+                sb.AppendLine("lim.mode.limrect=" + RectBrief(LimitCardScreenRect()) + " lim.mode.fitrect=" + RectBrief(FitCardScreenRect()));
                 // ① 极限偏差结果卡
                 try { Clipboard.SetText("--清空占位--"); } catch { }
                 var c1 = _float.PointToScreen(new Point(_float.Width / 3, _float.Height / 2));
@@ -693,6 +726,9 @@ namespace Toolbox
                 // ② 配合结果卡（切到配合视图，点卡中心，再切回极限）
                 _swLim.Select(1);
                 Pump(700);
+                // v1.6.3：配合模式下列出两张卡的命中矩形 —— 极限那张必须是 0x0，
+                // 否则隐藏视图里的幽灵矩形会和配合结果卡叠在同一角落，右键复制到极限偏差的陈旧数值。
+                sb.AppendLine("fit.mode.limrect=" + RectBrief(LimitCardScreenRect()) + " fit.mode.fitrect=" + RectBrief(FitCardScreenRect()));
                 var c2 = _matrix.PointToScreen(_matrix.ResultCardCenter());
                 RightClickAt(c2);
                 Pump(500);
@@ -776,6 +812,9 @@ namespace Toolbox
         /// </summary>
         internal string BuildFitText()
         {
+            // v1.6.3：优先直接取绘到卡上的两个数值（Nominal/Clear1/Clear2），复制=所见
+            if (_matrix != null && !string.IsNullOrEmpty(_matrix.Caption))
+                return Tol.CopyFitText(_matrix.Nominal, _matrix.Clear1, _matrix.Clear2);
             double nom = _nominalField.Value;
             var row0 = FitRows[_fitRow];
             int hg = int.Parse(row0.H.Substring(1), CultureInfo.InvariantCulture);
