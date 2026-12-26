@@ -404,20 +404,29 @@ namespace Toolbox
                    " chipL=" + f.Left + " chipR=" + l.Right + " disp=" + d.Left + ".." + d.Right;
         }
 
-        /// <summary>v1.6.3：CI 性能探针——切一遍四个模式各自耗时。</summary>
+        /// <summary>v1.6.3：CI 性能探针——切模式耗时，每个模式跑 3 轮取中位数（首轮含首次构建）。</summary>
         internal string MeasureModes()
         {
-            var sb = new System.Text.StringBuilder("modes ");
-            int[] order = { 1, 2, 3, 0 };
-            foreach (int idx in order)
+            var acc = new Dictionary<int, List<double>>();
+            foreach (int k in new[] { 1, 2, 3, 0 }) acc[k] = new List<double>();
+            for (int rep = 0; rep < 3; rep++)
             {
-                var t = System.Diagnostics.Stopwatch.StartNew();
-                SelectMode(idx);
-                Application.DoEvents();
-                t.Stop();
-                sb.Append("m" + idx + "=" + t.ElapsedMilliseconds + "ms ");
+                foreach (int idx in new[] { 1, 2, 3, 0 })
+                {
+                    var t = System.Diagnostics.Stopwatch.StartNew();
+                    SelectMode(idx);
+                    Application.DoEvents();
+                    t.Stop();
+                    acc[idx].Add(t.Elapsed.TotalMilliseconds);
+                }
             }
-            return sb.ToString().Trim();
+            var sb = new System.Text.StringBuilder("modes");
+            foreach (int idx in new[] { 0, 1, 2, 3 })
+            {
+                var v = new List<double>(acc[idx]); v.Sort();
+                sb.Append(" m" + idx + "=" + v[v.Count / 2].ToString("0") + "ms");
+            }
+            return sb.ToString();
         }
 
         private void SelectMode(int idx)

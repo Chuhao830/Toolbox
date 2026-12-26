@@ -706,44 +706,51 @@ namespace Toolbox
             try { return Clipboard.ContainsText() ? Clipboard.GetText() : ""; } catch { return "(读剪贴板失败)"; }
         }
 
-        /// <summary>v1.6.3：CI 性能探针——极限偏差矩阵整帧重绘平均耗时（含全部格子底色/描边/文字测量）。</summary>
+        /// <summary>
+        /// v1.6.3：CI 性能探针——整帧重绘耗时。同一进程里跑「缓存布局」与「每次重算」两组各 N 帧，
+        /// 取中位数对比；CI 机器本身噪声很大（同一份代码不同 run 能差 40%），只有同进程 A/B 才可信。
+        /// </summary>
         internal string MeasurePaint(int times)
         {
             if (_map == null) return "paint no-map";
             var box = _map;
-            if (!box.Visible) { _map.Visible = true; }
+            if (!box.Visible) box.Visible = true;
             Application.DoEvents();
-            long paint = 0;
-            int n = Math.Max(1, times);
-            for (int i = 0; i < n; i++)
-            {
-                var t = System.Diagnostics.Stopwatch.StartNew();
-                box.Invalidate();
-                box.Update();
-                Application.DoEvents();
-                t.Stop();
-                paint += t.ElapsedMilliseconds;
-            }
-            // 悬停本质就是整帧重绘：再测一遍带 hover 的帧（换 8 个格子，模拟鼠标扫过）
-            long hover = 0;
-            try
-            {
-                var codes = new List<string>();
-                foreach (var c in box.HoverSamples()) codes.Add(c);
-                for (int i = 0; i < codes.Count; i++)
-                {
-                    var t = System.Diagnostics.Stopwatch.StartNew();
-                    box.SetHoverCode(codes[i]);
-                    box.Invalidate();
-                    box.Update();
-                    Application.DoEvents();
-                    t.Stop();
-                    hover += t.ElapsedMilliseconds;
-                }
-                box.SetHoverCode("");
-            }
-            catch { }
-            return "paint avg=" + (paint / n) + "ms  hover avg=" + (hover / Math.Max(1, 8)) + "ms  (times=" + n + ")";
+            int n = Math.Max(6, times);
+            var a = new List<double>();
+            for (int i = 0; i < n; i++) a.Add(Frame(box));
+            box.DisableLayoutCache = true;
+            var b = new List<double>();
+            for (int i = 0; i < n; i++) b.Add(Frame(box));
+            box.DisableLayoutCache = false;
+            Frame(box);
+            return "paint cached med=" + Median(a).ToString("0.0") + "ms min=" + Min(a).ToString("0.0")
+                 + " | nocache med=" + Median(b).ToString("0.0") + "ms min=" + Min(b).ToString("0.0")
+                 + " | 省 " + (Median(b) - Median(a)).ToString("0.0") + "ms/帧 (n=" + n + ")";
+        }
+
+        private static double Frame(BandMapBox box)
+        {
+            var t = System.Diagnostics.Stopwatch.StartNew();
+            box.Invalidate();
+            box.Update();
+            Application.DoEvents();
+            t.Stop();
+            return t.Elapsed.TotalMilliseconds;
+        }
+
+        private static double Median(List<double> v)
+        {
+            if (v.Count == 0) return 0;
+            var c = new List<double>(v); c.Sort();
+            return c[c.Count / 2];
+        }
+
+        private static double Min(List<double> v)
+        {
+            double m = double.MaxValue;
+            foreach (var x in v) if (x < m) m = x;
+            return v.Count == 0 ? 0 : m;
         }
 
         internal string RClickSelfTest()
@@ -1205,10 +1212,13 @@ namespace Toolbox
 
         private MapLayout _lay;
 
+        /// <summary>v1.6.3：CI 性能探针用——置 true 时每次重算布局（与缓存版同进程 A/B 对比，抵消机器噪声）。</summary>
+        internal bool DisableLayoutCache;
+
         private MapLayout EnsureLayout()
         {
             string key = Width + "/" + Height + "/" + (Hole ? 1 : 0) + "/" + (ShowAllColumns ? 1 : 0) + "/" + ReserveBottom;
-            if (_lay != null && _lay.Key == key) return _lay;
+            if (_lay != null && _lay.Key == key && !DisableLayoutCache) return _lay;
 
             var lay = new MapLayout { Key = key };
             var cols = new List<(string L, int G0, int G1, int Gap)>(ActiveCols());
