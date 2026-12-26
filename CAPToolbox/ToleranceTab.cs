@@ -706,6 +706,46 @@ namespace Toolbox
             try { return Clipboard.ContainsText() ? Clipboard.GetText() : ""; } catch { return "(读剪贴板失败)"; }
         }
 
+        /// <summary>v1.6.3：CI 性能探针——极限偏差矩阵整帧重绘平均耗时（含全部格子底色/描边/文字测量）。</summary>
+        internal string MeasurePaint(int times)
+        {
+            if (_map == null) return "paint no-map";
+            var box = _map;
+            if (!box.Visible) { _map.Visible = true; }
+            Application.DoEvents();
+            long paint = 0;
+            int n = Math.Max(1, times);
+            for (int i = 0; i < n; i++)
+            {
+                var t = System.Diagnostics.Stopwatch.StartNew();
+                box.Invalidate();
+                box.Update();
+                Application.DoEvents();
+                t.Stop();
+                paint += t.ElapsedMilliseconds;
+            }
+            // 悬停本质就是整帧重绘：再测一遍带 hover 的帧（换 8 个格子，模拟鼠标扫过）
+            long hover = 0;
+            try
+            {
+                var codes = new List<string>();
+                foreach (var c in box.HoverSamples()) codes.Add(c);
+                for (int i = 0; i < codes.Count; i++)
+                {
+                    var t = System.Diagnostics.Stopwatch.StartNew();
+                    box.SetHoverCode(codes[i]);
+                    box.Invalidate();
+                    box.Update();
+                    Application.DoEvents();
+                    t.Stop();
+                    hover += t.ElapsedMilliseconds;
+                }
+                box.SetHoverCode("");
+            }
+            catch { }
+            return "paint avg=" + (paint / n) + "ms  hover avg=" + (hover / Math.Max(1, 8)) + "ms  (times=" + n + ")";
+        }
+
         internal string RClickSelfTest()
         {
             var sb = new System.Text.StringBuilder();
@@ -1315,6 +1355,24 @@ namespace Toolbox
 
             // 矩阵绘制完成后，按当前真实尺寸校正浮动结果卡位置（_float 是本子控件，层级在矩阵之上）
             OverlayLayout?.Invoke();
+        }
+
+        /// <summary>v1.6.3：CI 性能探针用——取几个格子代号（模拟鼠标扫过）。</summary>
+        internal List<string> HoverSamples()
+        {
+            var r = new List<string>();
+            for (int i = 0; i < _hitCode.Count && r.Count < 8; i += Math.Max(1, _hitCode.Count / 8)) r.Add(_hitCode[i]);
+            return r;
+        }
+
+        /// <summary>v1.6.3：CI 性能探针用——直接设悬停格（与 OnMouseMove 里那段等价）。</summary>
+        internal void SetHoverCode(string code)
+        {
+            if (code == _hoverCode) return;
+            _hoverCode = code ?? "";
+            _hoverRect = Rectangle.Empty;
+            for (int i = 0; i < _hitCode.Count; i++)
+                if (_hitCode[i] == _hoverCode) { _hoverRect = Rectangle.Round(_hit[i]); break; }
         }
 
         protected override void OnMouseMove(MouseEventArgs e)

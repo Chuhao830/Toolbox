@@ -581,6 +581,18 @@ namespace Toolbox
             if (!string.IsNullOrEmpty(_shotCalc)) SaveCalcShots(_shotCalc);
             RunFieldSelfTest();
             RunRClickSelfTest();
+            // v1.6.3：CI 性能探针（只有设了 TOOLBOX_PERF 才跑，普通运行零影响）
+            try
+            {
+                string perf = Environment.GetEnvironmentVariable("TOOLBOX_PERF");
+                if (!string.IsNullOrEmpty(perf))
+                {
+                    var pt = new System.Windows.Forms.Timer { Interval = 600 };
+                    pt.Tick += (s2, e2) => { pt.Stop(); pt.Dispose(); RunPerf(perf); };
+                    pt.Start();
+                }
+            }
+            catch { }
             var tol0 = _pages != null && _pages.Length > 0 ? _pages[0] as ToleranceTab : null;
             if (_shotShowAll && tol0 != null) tol0.ShowAllForShot();
             if (_shotTip)
@@ -1042,6 +1054,64 @@ namespace Toolbox
         public long LastApplyMs;
 
         /// <summary>v1.5.63：按需创建标签页（首帧只建当前页，切明暗只重建当前页）。</summary>
+        /// <summary>
+        /// v1.6.3：CI 性能探针（TOOLBOX_PERF=输出路径）。测四件事：
+        /// 启动到首帧、每页冷建、公差矩阵单帧重绘、质量页单次联动、计算器切模式。
+        /// 只在 CI 里跑，跑完直接退出，不参与发布行为。
+        /// </summary>
+        private void RunPerf(string path)
+        {
+            var sb = new System.Text.StringBuilder();
+            var swAll = System.Diagnostics.Stopwatch.StartNew();
+            sb.AppendLine("BOOT ms=" + Program.Boot.ElapsedMilliseconds + " (进程启动 → 首帧+自检)");
+            // ① 每页冷建（先把已建的页都拆掉，逐页计时）
+            for (int i = 0; i < _pages.Length; i++)
+            {
+                if (_pages[i] != null) { try { _content.Controls.Remove(_pages[i]); _pages[i].Dispose(); } catch { } _pages[i] = null; }
+            }
+            var cold = new List<string>();
+            long coldSum = 0;
+            for (int i = 0; i < _pages.Length; i++)
+            {
+                var t = System.Diagnostics.Stopwatch.StartNew();
+                var pg = EnsurePage(i);
+                try { if (pg != null) { pg.CreateControl(); pg.PerformLayout(); } } catch { }
+                t.Stop(); coldSum += t.ElapsedMilliseconds;
+                cold.Add(i + ":" + t.ElapsedMilliseconds);
+            }
+            sb.AppendLine("COLD pages=[" + string.Join(" ", cold) + "] sum=" + coldSum + " ms");
+            // ② 公差矩阵单帧重绘（极限偏差视图）
+            try
+            {
+                SelectTab(0);
+                Application.DoEvents();
+                var tol = _pages[0] as ToleranceTab;
+                if (tol != null) sb.AppendLine("TOL " + tol.MeasurePaint(8));
+            }
+            catch (Exception ex) { sb.AppendLine("TOL EX " + ex.Message); }
+            // ③ 质量页单次联动（改密度 → 三个读数重算 + 重排）
+            try
+            {
+                SelectTab(4);
+                Application.DoEvents();
+                var mass = _pages[4] as MassTab;
+                if (mass != null) sb.AppendLine("MASS " + mass.MeasureRecalc(12));
+            }
+            catch (Exception ex) { sb.AppendLine("MASS EX " + ex.Message); }
+            // ④ 计算器切模式
+            try
+            {
+                SelectTab(6);
+                Application.DoEvents();
+                var calc = _pages[6] as CalcTab;
+                if (calc != null) sb.AppendLine("CALC " + calc.MeasureModes());
+            }
+            catch (Exception ex) { sb.AppendLine("CALC EX " + ex.Message); }
+            sb.AppendLine("PERF total=" + swAll.ElapsedMilliseconds + " ms");
+            try { System.IO.File.WriteAllText(path, sb.ToString()); } catch { }
+            Application.Exit();
+        }
+
         private UserControl EnsurePage(int idx)
         {
             if (idx < 0 || _pages == null || idx >= _pages.Length || _pageFactory == null) return null;

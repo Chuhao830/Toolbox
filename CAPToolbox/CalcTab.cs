@@ -404,6 +404,22 @@ namespace Toolbox
                    " chipL=" + f.Left + " chipR=" + l.Right + " disp=" + d.Left + ".." + d.Right;
         }
 
+        /// <summary>v1.6.3：CI 性能探针——切一遍四个模式各自耗时。</summary>
+        internal string MeasureModes()
+        {
+            var sb = new System.Text.StringBuilder("modes ");
+            int[] order = { 1, 2, 3, 0 };
+            foreach (int idx in order)
+            {
+                var t = System.Diagnostics.Stopwatch.StartNew();
+                SelectMode(idx);
+                Application.DoEvents();
+                t.Stop();
+                sb.Append("m" + idx + "=" + t.ElapsedMilliseconds + "ms ");
+            }
+            return sb.ToString().Trim();
+        }
+
         private void SelectMode(int idx)
         {            if (idx == _mode) return;
             _mode = idx;

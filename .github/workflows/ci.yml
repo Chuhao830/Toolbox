@@ -2081,6 +2081,24 @@ jobs:
           if (-not $script:ok) { throw "计算器右键复制自检失败（大写页五个落点/清空态未全过）" }
           Write-Host "结果卡右键复制自检通过"
 
+      - name: 性能探针（启动/冷建/矩阵重绘/联动/切模式，三档窗口实测）
+        run: |
+          $ErrorActionPreference = "Continue"
+          $exe = (Resolve-Path ".build/single/Toolbox.exe").Path
+          foreach ($sz in @(@(1366,820), @(960,600), @(1456,899))) {
+            $out = Join-Path (Get-Location) (".build/shots/perf_" + $sz[0] + "x" + $sz[1] + ".txt")
+            Remove-Item $out -ErrorAction SilentlyContinue
+            $env:TOOLBOX_PERF = $out
+            $p = Start-Process -FilePath $exe -PassThru -ArgumentList ("--shot-w=" + $sz[0]),("--shot-h=" + $sz[1])
+            try { $p | Wait-Process -Timeout 120 -ErrorAction SilentlyContinue } catch {}
+            try { if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force } } catch {}
+            if (-not (Test-Path $out)) { throw ("perf_" + $sz[0] + " 未生成（探针没跑起来）") }
+            Write-Host ("==== perf " + $sz[0] + "x" + $sz[1] + " ====")
+            Write-Host (Get-Content $out -Raw)
+          }
+          Remove-Item Env:TOOLBOX_PERF -ErrorAction SilentlyContinue
+          Copy-Item ".build/shots/perf_1366x820.txt" -Destination ".build/shots/perf.txt" -Force
+
       - name: 大写页两个格子框像素断言（在单文件 exe 的截图上量，看不见框就让构建失败）
         run: |
           $ErrorActionPreference = "Continue"
@@ -2167,7 +2185,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: small-window-shots
-          path: .build/shots_small/**
+          path: |
+            .build/shots_small/**
+            .build/shots/perf*.txt
           if-no-files-found: ignore
 
       - name: 上传被测单文件 exe（发布资产就用这一份，与上面测过的完全一致）

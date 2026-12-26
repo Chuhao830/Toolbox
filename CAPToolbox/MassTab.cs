@@ -995,6 +995,25 @@ namespace Toolbox
             PumpLocal(80);
         }
 
+        /// <summary>v1.6.3：CI 性能探针——改一次密度（联动重算 + 重排）平均耗时。</summary>
+        internal string MeasureRecalc(int times)
+        {
+            if (txtDensity == null) return "recalc no-field";
+            string old = txtDensity.Text;
+            long sum = 0;
+            int n = Math.Max(1, times);
+            for (int i = 0; i < n; i++)
+            {
+                var t = System.Diagnostics.Stopwatch.StartNew();
+                txtDensity.Text = (7.85 + (i % 3) * 0.01).ToString("0.00", CultureInfo.InvariantCulture);
+                Application.DoEvents();
+                t.Stop();
+                sum += t.ElapsedMilliseconds;
+            }
+            txtDensity.Text = old;
+            return "recalc avg=" + (sum / n) + "ms (times=" + n + ")";
+        }
+
         /// <summary>CI 自检用：读当前三项输出。</summary>
         private string ReadOut()
         {

@@ -10,6 +10,9 @@ namespace Toolbox
 {
     internal static class Program
     {
+        /// <summary>v1.6.3：进程启动时刻（CI 性能探针用；正常运行零开销）。</summary>
+        internal static readonly System.Diagnostics.Stopwatch Boot = System.Diagnostics.Stopwatch.StartNew();
+
         [STAThread]
         static void Main(string[] args)
         {
