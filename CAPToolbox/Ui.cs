@@ -385,11 +385,9 @@ namespace Toolbox
         {
             string key = size.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + "|" + (int)style;
             Font f;
-            if (_fonts.TryGetValue(key, out f))
-            {
-                // 别人若把它 Dispose 了（历史上真有 using(var f = Theme.F(...))），这里重造一份，别整页报错
-                try { var h = f.Height; return f; } catch { }
-            }
+            // 直接返回缓存实例：源码里已没有任何 using(...) 会 Dispose 它（Font.Height 探活会
+            // 每帧多下来回一次 GDI，实测把矩阵重绘从 10ms 拖到 15ms，别再往里加）。
+            if (_fonts.TryGetValue(key, out f) && f != null) return f;
             f = new Font("Microsoft YaHei UI", size, style, GraphicsUnit.Point);
             _fonts[key] = f;
             return f;
