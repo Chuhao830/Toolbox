@@ -1184,6 +1184,108 @@ namespace Toolbox
             return list;
         }
 
+        /// <summary>v1.6.3：矩阵布局缓存（尺寸/列集合不变就复用，悬停重绘不再重算）。</summary>
+        private sealed class MapLayout
+        {
+            public string Key;
+            public float Sx = 1f, Sy = 1f, Ox, Oy, Scale = 1f, CellPx = 15f;
+            public int UsePx = 15;
+            public readonly List<(string Code, RectangleF Rect)> Cells = new List<(string, RectangleF)>();
+            public readonly List<RectangleF> Hit = new List<RectangleF>();
+            private readonly Dictionary<string, float> _th = new Dictionary<string, float>(StringComparer.Ordinal);
+            public float TextH(string code, Font f, Graphics g)
+            {
+                float v;
+                if (_th.TryGetValue(code, out v)) return v;
+                v = g.MeasureString(code, f).Height;
+                _th[code] = v;
+                return v;
+            }
+        }
+
+        private MapLayout _lay;
+
+        private MapLayout EnsureLayout()
+        {
+            string key = Width + "/" + Height + "/" + (Hole ? 1 : 0) + "/" + (ShowAllColumns ? 1 : 0) + "/" + ReserveBottom;
+            if (_lay != null && _lay.Key == key) return _lay;
+
+            var lay = new MapLayout { Key = key };
+            var cols = new List<(string L, int G0, int G1, int Gap)>(ActiveCols());
+
+            float availW = Math.Max(120, Width - 16);
+            float availH = Math.Max(120, Height - 10 - ReserveBottom);
+
+            int minG = int.MaxValue, maxG = 0, xa = int.MaxValue, xb = 0, xx = 0;
+            foreach (var c in cols)
+            {
+                xx += c.Gap;
+                xa = Math.Min(xa, xx);
+                xb = Math.Max(xb, xx + (int)CW);
+                minG = Math.Min(minG, c.G0);
+                maxG = Math.Max(maxG, c.G1);
+                xx += (int)(CW + GX);
+            }
+            if (minG == int.MaxValue) { minG = 1; maxG = 14; }
+            if (xa == int.MaxValue) { xa = 0; xb = (int)CW; }
+
+            float usedW = Math.Max(1, xb - xa);
+            float usedH = Math.Max(1, (maxG - minG) * (CH + GY) + CH);
+
+            float sx = availW / usedW;
+            float sy = availH / usedH;
+            if (sx > 2.4f) sx = 2.4f; else if (sx < 0.55f) sx = 0.55f;
+            if (sy > 2.4f) sy = 2.4f; else if (sy < 0.55f) sy = 0.55f;
+            lay.Sx = sx; lay.Sy = sy;
+            lay.Scale = Math.Min(sx, sy);
+            lay.Ox = 8f - xa * sx;
+            lay.Oy = 2f - (minG - 1) * (CH + GY) * sy;
+
+            // v1.5.57：网格一律不动，只在 15px 塞不下最宽代号时整块降到装得下的最大字号
+            int px15 = (int)Math.Round(15f * sy);
+            int availPx = (int)Math.Round(CW * sx) - 6;
+            int usePx = px15;
+            for (; usePx > 10; usePx--)
+            {
+                bool fit = true;
+                using (var tf = new Font("Segoe UI", usePx, FontStyle.Bold, GraphicsUnit.Pixel))
+                {
+                    foreach (var c0 in cols)
+                    {
+                        for (int gr0 = c0.G0; gr0 <= c0.G1 && fit; gr0++)
+                        {
+                            string cd = (Hole ? c0.L.ToUpperInvariant() : c0.L) + gr0.ToString(CultureInfo.InvariantCulture);
+                            var m = TextRenderer.MeasureText(cd, tf, Size.Empty,
+                                TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
+                            if (m.Width > availPx) fit = false;
+                        }
+                        if (!fit) break;
+                    }
+                }
+                if (fit) break;
+            }
+            if (usePx < 10) usePx = 10;
+            lay.UsePx = usePx;
+            lay.CellPx = usePx / sy;
+
+            int x = 0;
+            foreach (var c in cols)
+            {
+                x += c.Gap;
+                for (int gr = c.G0; gr <= c.G1; gr++)
+                {
+                    int top = (gr - 1) * (int)(CH + GY);
+                    string letter = Hole ? c.L.ToUpperInvariant() : c.L;
+                    var rect = SnapToDevice(new RectangleF(x, top, CW, CH), sx, sy, lay.Ox, lay.Oy);
+                    lay.Cells.Add((letter + gr.ToString(CultureInfo.InvariantCulture), rect));
+                    lay.Hit.Add(new RectangleF(lay.Ox + rect.X * sx, lay.Oy + rect.Y * sy, rect.Width * sx, rect.Height * sy));
+                }
+                x += (int)(CW + GX);
+            }
+            _lay = lay;
+            return lay;
+        }
+
         private void RecalcSize()
         {
             int x = 0, maxG = 14;
@@ -1217,64 +1319,16 @@ namespace Toolbox
             // v1.5.32 fix3（用户：所有小格加高一点、尽量铺满）：
             // 先量出这批代号真正占的外接框（首列左边到末列右边、首个有格子的行到末行），
             // 再把这个外接框拉满可用区域——这样矩阵顶部那两行空白不再白占地，格子能实打实变高。
-            float availW = Math.Max(120, Width - 16);
-            float availH = Math.Max(120, Height - 10 - ReserveBottom);
+            // v1.6.3（性能）：几何、字号拟合、命中矩形全部来自缓存布局 —— 这几样只跟控件尺寸/列集合有关，
+            // 跟悬停/选中无关。原来是每帧重算：最多 5 个候选字号 × 全矩阵每格一次 TextRenderer.MeasureText，
+            // 鼠标扫过时一帧要跑两三百次 GDI 排版。现在布局不变就直接复用。
+            var lay = EnsureLayout();
+            float scale = lay.Scale;                 // 仅用于描边粗细换算
+            g.TranslateTransform(lay.Ox, lay.Oy);
+            g.ScaleTransform(lay.Sx, lay.Sy);
+            var txt = new TextLayer(g, lay.Sx, lay.Sy, lay.Ox, lay.Oy);   // v1.5.56：文字统一走 GDI 清晰化
+            float cellPx = lay.CellPx;
 
-            int minG = int.MaxValue, maxG = 0, xa = int.MaxValue, xb = 0, xx = 0;
-            foreach (var c in ActiveCols())
-            {
-                xx += c.Gap;
-                xa = Math.Min(xa, xx);
-                xb = Math.Max(xb, xx + (int)CW);
-                minG = Math.Min(minG, c.G0);
-                maxG = Math.Max(maxG, c.G1);
-                xx += (int)(CW + GX);
-            }
-            if (minG == int.MaxValue) { minG = 1; maxG = 14; }
-            if (xa == int.MaxValue) { xa = 0; xb = (int)CW; }
-
-            float usedW = Math.Max(1, xb - xa);
-            float usedH = Math.Max(1, (maxG - minG) * (CH + GY) + CH);
-
-            float sx = availW / usedW;
-            float sy = availH / usedH;
-            if (sx > 2.4f) sx = 2.4f; else if (sx < 0.55f) sx = 0.55f;
-            if (sy > 2.4f) sy = 2.4f; else if (sy < 0.55f) sy = 0.55f;
-            float scale = Math.Min(sx, sy);          // 仅用于描边粗细换算
-            float ox = 8f - xa * sx;
-            float oy = 2f - (minG - 1) * (CH + GY) * sy;
-
-            g.TranslateTransform(ox, oy);
-            g.ScaleTransform(sx, sy);
-            var txt = new TextLayer(g, sx, sy, ox, oy);   // v1.5.56：文字统一走 GDI 清晰化
-
-            // v1.5.57（用户：格子网格一点不动、全矩阵一个字号，实在放不下可适当缩小）：
-            // 网格/列宽/行高/间距一律不动，只在「15px 塞不下最宽代号」时把整块矩阵统一降到能装下的最大字号，
-            // 保证全矩阵一个字号、同一个格子左右各留 3px、文字既不越界也不裁字。
-            int px15 = (int)Math.Round(15f * sy);
-            int availPx = (int)Math.Round(CW * sx) - 6;
-            int usePx = px15;
-            for (; usePx > 10; usePx--)
-            {
-                bool fit = true;
-                using (var tf = new Font("Segoe UI", usePx, FontStyle.Bold, GraphicsUnit.Pixel))
-                {
-                    foreach (var c0 in ActiveCols())
-                    {
-                        for (int gr0 = c0.G0; gr0 <= c0.G1 && fit; gr0++)
-                        {
-                            string cd = (Hole ? c0.L.ToUpperInvariant() : c0.L) + gr0.ToString(CultureInfo.InvariantCulture);
-                            var m = TextRenderer.MeasureText(cd, tf, Size.Empty,
-                                TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
-                            if (m.Width > availPx) fit = false;
-                        }
-                        if (!fit) break;
-                    }
-                }
-                if (fit) break;
-            }
-            if (usePx < 10) usePx = 10;
-            float cellPx = usePx / sy;
 
             using (var f = new Font("Segoe UI", cellPx, FontStyle.Bold, GraphicsUnit.Pixel))   // v1.5.53：格子代号加粗
             using (var sfCell = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
@@ -1293,63 +1347,50 @@ namespace Toolbox
             {
                 // 格子圆角跟随全局设置：直角模式=0，圆角模式取较小半径（不写死 R 角）
                 float cellR = Theme.RadiusSmall;   // 极限页错落矩阵格子：跟随全局（圆角态 3 / 直角态 0）
-                int x = 0;
-                foreach (var c in ActiveCols())
+                // v1.6.3（性能）：格子几何/代号/命中共用一份缓存，绘制只做填色描边 + 缓存字高
+                string selCode = (Hole ? Letter.ToUpperInvariant() : Letter) + Grade.ToString(CultureInfo.InvariantCulture);
+                for (int ci = 0; ci < lay.Cells.Count; ci++)
                 {
-                    x += c.Gap;
-                    for (int gr = c.G0; gr <= c.G1; gr++)
+                    string code = lay.Cells[ci].Code;
+                    var rect = lay.Cells[ci].Rect;
+
+                    bool pref = Hole ? Tol.PrefHole.Contains(code) : ToleranceTab.PrefAxis.Contains(code);
+                    bool common = Hole ? Tol.CommonHole.Contains(code) : ToleranceTab.CommonAxis.Contains(code);
+                    Brush bg = pref ? bGreen : common ? bBlue : bWhite;
+                    Brush fg = pref ? bGreenTxt : common ? bBlueTxt : bInk;
+
+                    var path = RoundRect(rect, cellR);
+                    g.FillPath(bg, path);
+                    g.DrawPath(pref ? penGreenF : common ? penBlueF : penPlain, path);
+                    // v1.6.3：悬停反馈——格内再叠一圈主题青细框；非预选白格额外铺极浅青底
+                    if (_hoverCode.Length > 0 && code == _hoverCode)
                     {
-                        int top = (gr - 1) * (int)(CH + GY);
-                        string letter = Hole ? c.L.ToUpperInvariant() : c.L;
-                        string code = letter + gr.ToString(CultureInfo.InvariantCulture);
-                        // v1.6.3 修：格子坐标先落到整像素（底色、边框、悬停环共用这一组坐标），
-                        // 悬停环再按固定整数内缩，四缝必然等宽，且边缘是整像素边界、不发虚。
-                        var rect = SnapToDevice(new RectangleF(x, top, CW, CH), sx, sy, ox, oy);
-
-                        bool pref = Hole ? Tol.PrefHole.Contains(code) : ToleranceTab.PrefAxis.Contains(code);
-                        bool common = Hole ? Tol.CommonHole.Contains(code) : ToleranceTab.CommonAxis.Contains(code);
-                        Brush bg = pref ? bGreen : common ? bBlue : bWhite;
-                        Brush fg = pref ? bGreenTxt : common ? bBlueTxt : bInk;
-
-                        var path = RoundRect(rect, cellR);
-                        g.FillPath(bg, path);
-                        g.DrawPath(pref ? penGreenF : common ? penBlueF : penPlain, path);
-                        // v1.6.3：悬停反馈——格内再叠一圈主题青细框；非预选白格额外铺极浅青底，
-                        // 一屏白格里也能一眼看出「这格可点」；当前选中格已有 2.5px 深青外框，不再叠框。
-                        if (_hoverCode.Length > 0 && code == _hoverCode)
+                        if (!pref && !common)
+                            using (var bh = new SolidBrush(Theme.TealLl)) g.FillPath(bh, path);
+                        else
+                            using (var bh = new SolidBrush(Color.FromArgb(44, 255, 255, 255))) g.FillPath(bh, path);
+                        if (code != selCode)
                         {
-                            if (!pref && !common)
-                                using (var bh = new SolidBrush(Theme.TealLl)) g.FillPath(bh, path);
-                            else
-                                // 蓝/绿实底上青框几乎看不出来（绿底 vs 青同色系），再叠一层淡淡的提亮
-                                using (var bh = new SolidBrush(Color.FromArgb(44, 255, 255, 255))) g.FillPath(bh, path);
-                            if (code != Letter + Grade.ToString(CultureInfo.InvariantCulture))
-                            {
-                                bool solid = pref || common;
-                                DrawEqualFrame(g, solid ? Theme.TealDark : Theme.Teal,
-                                               new RectangleF(ox + rect.X * sx, oy + rect.Y * sy,
-                                                              rect.Width * sx, rect.Height * sy),
-                                               cellR * Math.Min(sx, sy), 2f);
-                            }
+                            bool solid = pref || common;
+                            DrawEqualFrame(g, solid ? Theme.TealDark : Theme.Teal, lay.Hit[ci],
+                                           cellR * Math.Min(lay.Sx, lay.Sy), 2f);
                         }
-                        // v1.5.36（用户：格子里字居中放大，还有空间）：按实测字高精确垂直居中
-                        var szCode = g.MeasureString(code, f);
-                        float cy2 = rect.Y + (rect.Height - szCode.Height) / 2f;
-                        txt.Add(code, f, fg.Col(), new RectangleF(rect.X, cy2, rect.Width, szCode.Height));
-
-                        if (code == Letter + Grade.ToString(CultureInfo.InvariantCulture))
-                        {
-                            var sel = new RectangleF(rect.X + 1.2f, rect.Y + 1.2f, rect.Width - 2.4f, rect.Height - 2.4f);
-                            g.DrawPath(penSel, RoundRect(sel, cellR));
-                        }
-
-                        _hit.Add(new RectangleF(ox + rect.X * sx, oy + rect.Y * sy, rect.Width * sx, rect.Height * sy));
-                        _hitCode.Add(code);
                     }
-                    x += (int)(CW + GX);
-                }
-            }
+                    // v1.5.36：按实测字高精确垂直居中（字高按代号缓存，同一布局下只量一次）
+                    float th = lay.TextH(code, f, g);
+                    float cy2 = rect.Y + (rect.Height - th) / 2f;
+                    txt.Add(code, f, fg.Col(), new RectangleF(rect.X, cy2, rect.Width, th));
 
+                    if (code == selCode)
+                    {
+                        var sel = new RectangleF(rect.X + 1.2f, rect.Y + 1.2f, rect.Width - 2.4f, rect.Height - 2.4f);
+                        g.DrawPath(penSel, RoundRect(sel, cellR));
+                    }
+
+                    _hit.Add(lay.Hit[ci]);
+                    _hitCode.Add(code);
+                }
+            }   // using(画笔/画刷)
             // v1.5.56：几何画完后退回屏幕坐标，用 GDI ClearType 在整数像素上重画文字
             txt.Flush();
 
