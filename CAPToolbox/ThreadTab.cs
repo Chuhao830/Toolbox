@@ -532,7 +532,7 @@ namespace Toolbox
             Color fg = sel ? Color.White : Theme.DeepInk;
             var icon = sel ? _boltWhite : _boltGray;
             g.DrawImage(icon, bounds.X + 14, bounds.Y + (bounds.Height - 22) / 2, 22, 22);
-            using (var f = Theme.F(11.5f, sel ? FontStyle.Bold : FontStyle.Regular))
+            var f = Theme.F(11.5f, sel ? FontStyle.Bold : FontStyle.Regular);   // 共享字体，不 Dispose
             using (var b = new SolidBrush(fg))
             {
                 TextInk.DrawCentered(g, sp.Designation, f,

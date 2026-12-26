@@ -1054,6 +1054,29 @@ namespace Toolbox
         public long LastApplyMs;
 
         /// <summary>v1.5.63：按需创建标签页（首帧只建当前页，切明暗只重建当前页）。</summary>
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern int GetGuiResources(IntPtr hProcess, int flags);
+
+        /// <summary>v1.6.3：CI 内存取证——专用工作集 / 工作集 / GC 堆 / GDI 与 USER 句柄。</summary>
+        private static string MemTag()
+        {
+            try
+            {
+                using (var pr = System.Diagnostics.Process.GetCurrentProcess())
+                {
+                    pr.Refresh();
+                    long mb = 1024 * 1024;
+                    long priv = pr.PrivateMemorySize64 / mb;
+                    long ws = pr.WorkingSet64 / mb;
+                    long gc = GC.GetTotalMemory(false) / mb;
+                    int gdi = 0, usr = 0;
+                    try { gdi = GetGuiResources(pr.Handle, 0); usr = GetGuiResources(pr.Handle, 1); } catch { }
+                    return "priv=" + priv + "MB ws=" + ws + "MB gc=" + gc + "MB gdi=" + gdi + " usr=" + usr;
+                }
+            }
+            catch { return "mem ?"; }
+        }
+
         /// <summary>
         /// v1.6.3：CI 性能探针（TOOLBOX_PERF=输出路径）。测四件事：
         /// 启动到首帧、每页冷建、公差矩阵单帧重绘、质量页单次联动、计算器切模式。
@@ -1064,6 +1087,7 @@ namespace Toolbox
             var sb = new System.Text.StringBuilder();
             var swAll = System.Diagnostics.Stopwatch.StartNew();
             sb.AppendLine("BOOT ms=" + Program.Boot.ElapsedMilliseconds + " (进程启动 → 首帧+自检)");
+            sb.AppendLine("MEM 起始 " + MemTag());
             // ① 每页冷建（先把已建的页都拆掉，逐页计时）
             for (int i = 0; i < _pages.Length; i++)
             {
@@ -1078,6 +1102,7 @@ namespace Toolbox
                 try { if (pg != null) { pg.CreateControl(); pg.PerformLayout(); } } catch { }
                 t.Stop(); coldSum += t.ElapsedMilliseconds;
                 cold.Add(i + ":" + t.ElapsedMilliseconds);
+                sb.AppendLine("  MEM page" + i + " " + MemTag());
             }
             sb.AppendLine("COLD pages=[" + string.Join(" ", cold) + "] sum=" + coldSum + " ms");
             // ② 公差矩阵单帧重绘（极限偏差视图）
@@ -1320,7 +1345,7 @@ namespace Toolbox
                     (int)(bg.G + (ink.G - bg.G) * ta),
                     (int)(bg.B + (ink.B - bg.B) * ta));
                 g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
-                using (var f = Theme.F(9.6f))
+                var f = Theme.F(9.6f);   // 共享字体，不 Dispose
                 using (var sf = new StringFormat
                 {
                     Alignment = StringAlignment.Near,

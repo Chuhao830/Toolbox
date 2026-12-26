@@ -309,7 +309,7 @@ namespace Toolbox
         }
         private void DrawHint(Graphics g, string t)
         {
-            using (var f = Theme.F(10f))
+            var f = Theme.F(10f);   // 共享字体，不 Dispose
             using (var b = new SolidBrush(Theme.Sub))
             {
                 var tx2 = new TextLayer(g, 1f, 1f, 0f, 0f);

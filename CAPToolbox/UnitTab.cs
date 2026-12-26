@@ -601,7 +601,7 @@ namespace Toolbox
         private int Arrange(int width, Graphics g)
         {
             int x = 0, y = 5, rows = 1;
-            using (var f = Theme.F(10f, FontStyle.Bold))
+            var f = Theme.F(10f, FontStyle.Bold);   // 共享字体，不 Dispose
             {
                 for (int i = 0; i < _names.Length; i++)
                 {
@@ -639,7 +639,7 @@ namespace Toolbox
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
             g.Clear(BackColor);
             Arrange(Width, g);
-            using (var f = Theme.F(10f, FontStyle.Bold))
+            var f = Theme.F(10f, FontStyle.Bold);   // 共享字体，不 Dispose
             using (var fn = Theme.F(10f))
             {
                 for (int i = 0; i < _names.Length; i++)
@@ -999,7 +999,7 @@ namespace Toolbox
 
         private void AutoWidth()
         {
-            using (var f = Theme.F(10f, FontStyle.Bold))
+            var f = Theme.F(10f, FontStyle.Bold);   // 共享字体，不 Dispose
                 Width = TextRenderer.MeasureText(_text, f, Size.Empty, TextFormatFlags.NoPadding).Width
                         + PadX + SidePad * 2;
         }
@@ -1021,7 +1021,7 @@ namespace Toolbox
                 using (var pen = new Pen(Enabled && _hover ? Theme.CardLineStrong : Theme.CardLine, 1f))
                     g.DrawPath(pen, path);
             }
-            using (var f = Theme.F(10f, FontStyle.Bold))
+            var f = Theme.F(10f, FontStyle.Bold);   // 共享字体，不 Dispose
                 TextInk.DrawCentered(g, _text, f,
                     new Rectangle(SidePad, top, Width - SidePad * 2, ChipH),
                     Enabled ? Theme.Ink : Theme.Ink3);

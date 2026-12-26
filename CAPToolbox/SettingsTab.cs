@@ -381,7 +381,7 @@ namespace Toolbox
                 using (var bp = Glyph.RoundedRect(badge, Theme.RadiusSmall))
                 using (var br = new SolidBrush(sel ? Color.White : Theme.Teal))   // 选中时卡片已是主题色实底，徽标反白
                     g.FillPath(br, bp);
-                using (var f = Theme.F(7.8f, FontStyle.Bold))
+                var f = Theme.F(7.8f, FontStyle.Bold);   // 共享字体，不 Dispose
                 using (var fb = new SolidBrush(sel ? Theme.TealDark : Color.White))
                 {
                     TextInk.DrawCentered(g, "默认", f,
@@ -587,7 +587,7 @@ namespace Toolbox
             {
                 bool on = i == sel;
                 int x0 = (int)Math.Round(i * (bw + SegGap));
-                using (var f = Theme.F(9.6f, on ? FontStyle.Bold : FontStyle.Regular))
+                var f = Theme.F(9.6f, on ? FontStyle.Bold : FontStyle.Regular);   // 共享字体，不 Dispose
                     TextInk.DrawCentered(g, Labels[i], f, new Rectangle(x0, 0, (int)Math.Round(bw), Height),
                                          on ? Color.White : Theme.Sub);
             }

@@ -376,8 +376,20 @@ namespace Toolbox
             catch { }
         }
 
+        // v1.6.3（性能/内存）：字号只有三十来种，字体句柄却每处 new 一次 —— 矩阵一帧重绘就要新建
+        // 十几个 GDI 字体，既慢又攒句柄。这里按「字号+字重」缓存，全站共享同一实例（Font 不可变，安全）。
+        private static readonly System.Collections.Generic.Dictionary<string, Font> _fonts =
+            new System.Collections.Generic.Dictionary<string, Font>(StringComparer.Ordinal);
+
         public static Font F(float size = 9f, FontStyle style = FontStyle.Regular)
-            => new Font("Microsoft YaHei UI", size, style, GraphicsUnit.Point);
+        {
+            string key = size.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + "|" + (int)style;
+            Font f;
+            if (_fonts.TryGetValue(key, out f)) return f;
+            f = new Font("Microsoft YaHei UI", size, style, GraphicsUnit.Point);
+            _fonts[key] = f;
+            return f;
+        }
 
         public static void StyleLabel(Label l, float size = 9f, Color? c = null, FontStyle st = FontStyle.Regular)
         {
@@ -676,7 +688,7 @@ namespace Toolbox
                 ico.Dispose();
                 if (!string.IsNullOrEmpty(Text))
                 {
-                    using (var f = Theme.F(8.8f))
+                    var f = Theme.F(8.8f);   // 共享字体，不 Dispose
                     using (var b = new SolidBrush(Theme.Ink2))
                     {
                         var t = new TextLayer(g, 1f, 1f, 0f, 0f);
@@ -695,7 +707,7 @@ namespace Toolbox
             icoOld.Dispose();
             if (!string.IsNullOrEmpty(Text))
             {
-                using (var f = Theme.F(8.8f))
+                var f = Theme.F(8.8f);   // 共享字体，不 Dispose
                 using (var b = new SolidBrush(Theme.Sub))
                 {
                     var t = new TextLayer(g, 1f, 1f, 0f, 0f);

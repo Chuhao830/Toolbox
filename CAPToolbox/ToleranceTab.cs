@@ -1057,7 +1057,7 @@ namespace Toolbox
                 var g = e.Graphics;
                 g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
                 g.Clear(BackColor);
-                using (var f = Theme.F(12.75f, Active ? FontStyle.Bold : FontStyle.Regular))
+                var f = Theme.F(12.75f, Active ? FontStyle.Bold : FontStyle.Regular);   // 共享字体，不 Dispose
                 using (var b = new SolidBrush(Active ? Theme.Ink : Theme.Weak))
                 {
                     var sf = new StringFormat
@@ -1092,7 +1092,7 @@ namespace Toolbox
             g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
             g.Clear(BackColor);
-            using (var f = Theme.F(9.75f))
+            var f = Theme.F(9.75f);   // 共享字体，不 Dispose
             using (var b = new SolidBrush(Theme.Sub))
             using (var bb = new SolidBrush(Theme.ChipBlue))
             using (var bg = new SolidBrush(Theme.ChipGreen))
@@ -1980,7 +1980,7 @@ namespace Toolbox
                         g.DrawPath(p, path);
                 }
             }
-            using (var f = Theme.F(10.9f))
+            var f = Theme.F(10.9f);   // 共享字体，不 Dispose
             using (var b = new SolidBrush(Theme.Ink))
             {
                 var t = new TextLayer(g, 1f, 1f, 0f, 0f);
@@ -2073,20 +2073,20 @@ namespace Toolbox
         {
             string val = string.IsNullOrEmpty(_edit.Text) ? "100" : _edit.Text;
             int ink;
-            using (var f = Theme.F(12f, FontStyle.Bold))
+            var f = Theme.F(12f, FontStyle.Bold);   // 共享字体，不 Dispose
                 ink = TextRenderer.MeasureText(val, f, Size.Empty, NoPad).Width;
             return Math.Max(BoxMinW, ink + BoxInset + 1 + 12);
         }
 
         private static int LabelWidth()
         {
-            using (var f = Theme.F(10.5f))
+            var f = Theme.F(10.5f);   // 共享字体，不 Dispose
                 return TextRenderer.MeasureText("公称尺寸", f, Size.Empty, NoPad).Width;
         }
 
         private static int MmWidth()
         {
-            using (var f = Theme.F(10f))
+            var f = Theme.F(10f);   // 共享字体，不 Dispose
                 return TextRenderer.MeasureText("mm", f, Size.Empty, NoPad).Width;
         }
 
