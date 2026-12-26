@@ -1510,7 +1510,7 @@ namespace Toolbox
 
             // ===== 文字：选中＝白字粗体（压在深青实底上），未选中＝深灰常规（v1.5.13 去掉数字与圆点后水平居中） =====
             Color tc = Active ? Color.White : TabInactiveText;
-            using (var tf = Theme.F(10.5f, Active ? FontStyle.Bold : FontStyle.Regular))
+            var tf = Theme.F(10.5f, Active ? FontStyle.Bold : FontStyle.Regular);   // 共享字体，不 Dispose
             using (var tb = new SolidBrush(tc))
             {
                 // v1.5.39（用户：多处文字上下不居中）：墨迹居中

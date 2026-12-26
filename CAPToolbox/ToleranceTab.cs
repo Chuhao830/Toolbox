@@ -2132,7 +2132,7 @@ namespace Toolbox
                 g.DrawImage(icon, 0, (rowH - 16) / 2f, 16, 16);
 
             // 标签
-            using (var fLab = Theme.F(10.5f))
+            var fLab = Theme.F(10.5f);   // 共享字体，不 Dispose
             {
                 int lw = LabelWidth();
                 TextRenderer.DrawText(g, "公称尺寸", fLab, new Rectangle(LeadW, 0, lw + 6, rowH), Theme.Ink,
@@ -2141,7 +2141,7 @@ namespace Toolbox
             }
 
             // 单位 mm（框右缘 + 固定缝）
-            using (var fUnit = Theme.F(10f))
+            var fUnit = Theme.F(10f);   // 共享字体，不 Dispose
             {
                 int mx = _shell.Right + UnitGap;
                 TextRenderer.DrawText(g, "mm", fUnit,

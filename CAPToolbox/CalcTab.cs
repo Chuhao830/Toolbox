@@ -1717,7 +1717,7 @@ namespace Toolbox
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
             var rExpr = new Rectangle(bounds.X + 8, bounds.Y + 4, Math.Max(8, bounds.Width - 16), 18);
             var rVal = new Rectangle(bounds.X + 8, bounds.Y + 21, Math.Max(8, bounds.Width - 16), 20);
-            using (var f1 = Theme.F(9f))
+            var f1 = Theme.F(9f);   // 共享字体，不 Dispose
             using (var b1 = new SolidBrush(Theme.Ink3))
                 g.DrawString(it.Expr, f1, b1, rExpr);
             using (var f2 = new Font("Segoe UI", 11.5f, FontStyle.Bold, GraphicsUnit.Point))
@@ -2029,7 +2029,7 @@ namespace Toolbox
             }
 
             const int padX = 16;
-            using (var fExpr = Theme.F(10.5f))
+            var fExpr = Theme.F(10.5f);   // 共享字体，不 Dispose
             using (var bExpr = new SolidBrush(Theme.Ink3))
             {
                 var r = new RectangleF(padX, 10f, Width - padX * 2, 20f);

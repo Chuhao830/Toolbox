@@ -16,6 +16,7 @@ namespace Toolbox
         [STAThread]
         static void Main(string[] args)
         {
+            Boot.Restart();   // 静态字段首次被触碰才初始化，这里显式起表，BOOT 才是真的「进程起来到现在」
             // 诊断模式判定提前到日志初始化之前（单文件正常运行时零写入，仅诊断模式写 %TEMP%）
             bool diag =
                 (args != null && Array.Exists(args, a => a != null && a.IndexOf("--diag", StringComparison.OrdinalIgnoreCase) >= 0)) ||

@@ -1352,7 +1352,7 @@ namespace Toolbox
 
                 if (subH > 0f)
                 {
-                    using (var fSub = Theme.F(8.5f))
+                    var fSub = Theme.F(8.5f);   // 共享字体，不 Dispose
                     {
                         // v1.6.4（用户：这行里的字母 g 被遮挡）：原来画在固定 14px 高的矩形里。
                         // 100% 缩放下 8.5pt 的行高正好 11px 没事；但用户机器是放大显示（字体行高约 14px），

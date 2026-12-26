@@ -392,7 +392,7 @@ namespace Toolbox
 
             // v1.5.84（用户：描述行框起的去掉不要）：只留标题，标题垂直居中
             string[] names = { "直角界面", "圆角界面" };
-            using (var tf = Theme.F(10.6f, FontStyle.Bold))
+            var tf = Theme.F(10.6f, FontStyle.Bold);   // 共享字体，不 Dispose
                 TextInk.DrawCentered(g, names[idx], tf, new Rectangle(12, nameTop, opt.Width - 24, 18),
                                      sel ? Color.White : Theme.Ink, TextInk.Align.Left);
         }

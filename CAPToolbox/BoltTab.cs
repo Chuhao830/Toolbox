@@ -318,7 +318,7 @@ namespace Toolbox
                             (Parent == null ? "" : Parent.Bounds.ToString()));
 
             // ---- 表头块：每列一块，块内只有中文单行（v1.5.53：去掉英文代号副行，文字一律不换行） ----
-            using (var fcn = Theme.F(10.2f, FontStyle.Bold))
+            var fcn = Theme.F(10.2f, FontStyle.Bold);   // 共享字体，不 Dispose
             using (var bcn = new SolidBrush(Theme.Ink))
             {
                 for (int c = 0; c < _w.Length; c++)
@@ -331,12 +331,12 @@ namespace Toolbox
             }
 
             // ---- 数据块：一格一块；悬停整行一起上浅青底 ----
-            using (var fb = Theme.F(10.2f, FontStyle.Bold))
-            using (var fr = Theme.F(10.2f))
+            var fb = Theme.F(10.2f, FontStyle.Bold);   // 共享字体，不 Dispose
+            var fr = Theme.F(10.2f);   // 共享字体，不 Dispose
             using (var bb = new SolidBrush(Theme.Ink))
             using (var br = new SolidBrush(Theme.Ink2))
             {
-                using (var fsel = Theme.F(10.2f, FontStyle.Bold))
+                var fsel = Theme.F(10.2f, FontStyle.Bold);   // 共享字体，不 Dispose
                 using (var bsel = new SolidBrush(Theme.CardBg))
                 {
                     for (int i = 0; i < _rows.Length; i++)

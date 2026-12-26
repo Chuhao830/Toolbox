@@ -640,7 +640,7 @@ namespace Toolbox
             g.Clear(BackColor);
             Arrange(Width, g);
             var f = Theme.F(10f, FontStyle.Bold);   // 共享字体，不 Dispose
-            using (var fn = Theme.F(10f))
+            var fn = Theme.F(10f);   // 共享字体，不 Dispose
             {
                 for (int i = 0; i < _names.Length; i++)
                 {
@@ -811,10 +811,10 @@ namespace Toolbox
             int rad = Theme.RadiusControl;
             string[] heads = { "单位", "符号", "换算值" };
 
-            using (var fh = Theme.F(9.9f, FontStyle.Bold))
+            var fh = Theme.F(9.9f, FontStyle.Bold);
+            var fb = Theme.F(10.2f, FontStyle.Bold);
+            var fr = Theme.F(10.2f);
             using (var bh = new SolidBrush(Theme.Ink2))
-            using (var fb = Theme.F(10.2f, FontStyle.Bold))
-            using (var fr = Theme.F(10.2f))
             using (var bb = new SolidBrush(Theme.Ink))
             using (var br = new SolidBrush(Theme.Ink2))
             using (var bsel = new SolidBrush(Theme.CardBg))
