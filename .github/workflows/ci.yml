@@ -2280,7 +2280,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: toolbox-single
-          path: .build/single/Toolbox.exe
+          path: |
+            .build/single/Toolbox.exe
+            CAPToolbox48/bin/Release/net48/Toolbox.exe
           if-no-files-found: ignore
 
       - name: 组装发布附件（仅 v* 标签，全 ASCII 文件名以兼容 Windows runner）
