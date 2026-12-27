@@ -552,8 +552,10 @@ namespace Toolbox
                 lblVolTag.SetBounds(bx + 34, top, 78, 30);
                 volFrame.SetBounds(bx + tbX, top, tbW, 30);
                 volUnitFrame.SetBounds(bx + unX, top, unW, 30);
-                lblVol.SetBounds(10, 0, Math.Max(40, tbW - 20), 30);
-                lblVolUnit.SetBounds(12, 0, Math.Max(20, unW - 20), 30);
+                // 文字块必须比框内缩一圈：Label 的底色是实色，顶到框边会把 1px 发丝边的上下边整段盖掉
+                //（CI 1366 档实测只剩左右两条竖线，看着像残缺的引号）。
+                lblVol.SetBounds(12, 3, Math.Max(40, tbW - 26), 24);
+                lblVolUnit.SetBounds(14, 3, Math.Max(20, unW - 28), 24);
             };
             // 带的位置自己算：贴左卡内侧、左右各留 1px 给边线（不参与 Dock，免得铺满盖掉边线）
             Action placeBand = () =>
