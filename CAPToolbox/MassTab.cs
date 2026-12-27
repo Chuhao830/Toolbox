@@ -225,6 +225,8 @@ namespace Toolbox
         private BigNumberBox kgBox, amtBox;
         private RoundPanel _rightCard;       // 右侧结果卡（底内边距与左卡同为 14）
         private NumFrame _kgFrame, _amtFrame, _volFrame;
+        private NumFrame volFrame, volUnitFrame;   // V 行：数值框 / 单位框（与尺寸行同一套网格）
+        private PictureBox volIco;                 // V 行左侧立方体图标
         private Panel _volBand;              // 左卡底部的「V = …」带（底边与右卡 kg/元 框同线）
         private Action _placeVol;            // 摆 V 框（右缘跟尺寸行容器同一条线）
         private Action _placeBand;           // 摆 V 带（左右各让 1px，不盖左卡边线）
@@ -479,38 +481,46 @@ namespace Toolbox
 
             var diagramHost = new Panel { Dock = DockStyle.Fill, BackColor = Theme.CardBg };
             diagram = new MassShapeBox { Dock = DockStyle.Fill, Shape = 0, BackColor = Theme.CardBg };
-            // v1.6.3（用户：方案B，满宽描边小卡 + 数值用右卡一样的青绿）：
-            // 原来 V 只有右侧「单位列」那一段宽（151px）、高 42px 比上面的字段框高出一头、又是硬边孤零零挂在角落，
-            // 看着很突兀。改成和字段行同起同止的一整条描边小卡（左缘 = 尺寸行左缘、右缘 = 单位框右缘），
-            // 卡内左「体积 V」灰标签、右「1008 cm³」——数字用 Theme.Teal（与右侧 kg/元 大数字同色），单位灰。
+            // v1.6.5（用户：改成和上面的高 H 一样，体积 V 文字单独分开，格子和上排对齐）：
+            // 原来 V 是一条横跨整条的满宽描边卡，和上下那些「图标｜标签｜输入框｜单位」的行不是一个语言。
+            // 现在完全照尺寸行拆成四段：立方体图标｜「体积 V」标签（框外左侧，和「高 H」同字号同位置）
+            // ｜白框装数值（宽 193、左缘与长/宽/高输入框同一列）｜单位框（宽 104、与 mm 同一列）。
             lblVolTag = new Label
             {
-                AutoSize = true, Text = "体积 V", Font = Theme.F(10.5f),
-                ForeColor = Theme.Sub, BackColor = Theme.CardBg
+                AutoSize = false, Text = "体积 V", Font = Theme.F(12f),
+                ForeColor = Theme.Ink, BackColor = Theme.CardBg,
+                TextAlign = ContentAlignment.MiddleLeft
             };
             lblVol = new Label
             {
-                AutoSize = true, Text = "1008",
-                Font = new Font("Segoe UI", 15f, FontStyle.Regular, GraphicsUnit.Point),
-                ForeColor = Theme.Teal, BackColor = Theme.CardBg
+                AutoSize = false, Text = "1008",
+                Font = new Font("Segoe UI", 12.75f, FontStyle.Regular, GraphicsUnit.Point),
+                ForeColor = Theme.Teal, BackColor = Theme.CardBg,
+                TextAlign = ContentAlignment.MiddleLeft
             };
             lblVolUnit = new Label
             {
-                AutoSize = true, Text = "cm³",
-                Font = new Font("Segoe UI", 10f, FontStyle.Regular, GraphicsUnit.Point),
-                ForeColor = Theme.Sub, BackColor = Theme.CardBg
+                AutoSize = false, Text = "cm³", Font = Theme.F(10.5f),
+                ForeColor = Theme.Sub, BackColor = Theme.CardBg,
+                TextAlign = ContentAlignment.MiddleLeft
             };
+            volIco = new PictureBox
+            {
+                SizeMode = PictureBoxSizeMode.StretchImage,
+                Image = Glyph.Make(GlyphKind.Cube, FicoColor, 23, 1.6f),
+                BackColor = Theme.CardBg
+            };
+            // 两个框沿用尺寸行同一套 NumFrame（1px 发丝边 + 跟随主题的圆角）
             var volBand = new Panel { Height = 46, BackColor = Theme.CardBg };
-            var volFrame = new NumFrame { BackColor = Theme.CardBg };
+            volFrame = new NumFrame { BackColor = Theme.CardBg };
+            volUnitFrame = new NumFrame { BackColor = Theme.CardBg };
             _volFrame = volFrame;
-            volFrame.Controls.Add(lblVolTag);
             volFrame.Controls.Add(lblVol);
-            volFrame.Controls.Add(lblVolUnit);
-            volBand.Controls.Add(volFrame);
+            volUnitFrame.Controls.Add(lblVolUnit);
             // v1.6.5（用户：去掉不要）：V 读数旁边的复制小图标去掉——全站结果区一律「单击或右键直接复制」。
             extLink.Visible = false;
             Action copyVol = () => Theme.CopyText(lblVol.Text + " " + lblVolUnit.Text, this);
-            foreach (var c in new Control[] { volFrame, lblVolTag, lblVol, lblVolUnit })
+            foreach (var c in new Control[] { volFrame, volUnitFrame, volIco, lblVolTag, lblVol, lblVolUnit })
             {
                 c.Cursor = Cursors.Hand;
                 c.Click += (s, e) => copyVol();
@@ -519,33 +529,23 @@ namespace Toolbox
             }
             Action placeVol = () =>
             {
-                if (_leftCard == null) return;
-                // 左右缘取尺寸行容器（dimHost）的左右缘，但必须换算到 volBand 自己的坐标系里再摆——
-                // dimHost 是 left 的子控件（Left=26），volBand 也是 left 的子控件且 Left=1，
-                // 直接拿 dimHost.Left 会整体偏 15~16px（CI 实测 26 vs 42）。
-                int l = 0, r = Math.Max(120, volBand.ClientSize.Width - 26);
-                if (dimHost != null && dimHost.Width > 0)
-                {
-                    try
-                    {
-                        var pt = volBand.PointToClient(dimHost.PointToScreen(Point.Empty));
-                        l = pt.X; r = pt.X + dimHost.Width;
-                    }
-                    catch { }
-                }
-                // 卡高 = 带高 − 2（上下各留 1px 给带本身的留白），卡底 = 带底 = 左卡底 − 14，
-                // 于是它和右卡 kg/元 两框仍然落在同一条水平线上（CI 有断言钉住）。
-                int fh = Math.Max(28, volBand.Height - 2);
-                volFrame.Bounds = new Rectangle(l, Math.Max(0, volBand.ClientSize.Height - fh),
-                                                Math.Max(120, r - l), fh);
-                int cy = volFrame.ClientSize.Height / 2;
-                lblVolTag.Left = 14;
-                lblVolTag.Top = Math.Max(0, cy - lblVolTag.Height / 2);
-                // 数字垂直居中，单位底边与数字框底边对齐（右卡 kg/元 就是这么摆的）
-                lblVol.Top = Math.Max(0, cy - lblVol.Height / 2);
-                lblVolUnit.Top = Math.Max(0, lblVol.Top + lblVol.Height - lblVolUnit.Height);
-                lblVolUnit.Left = volFrame.ClientSize.Width - 14 - lblVolUnit.Width;
-                lblVol.Left = Math.Max(0, lblVolUnit.Left - 5 - lblVol.Width);
+                if (_leftCard == null || dimHost == null) return;
+                // 与尺寸行同一个坐标系（dimHost 和这四个控件都直接挂在 left 上）：
+                // 图标 0 / 标签 34 / 数值框 123 宽 193 / 单位框 320 宽 104 —— 与 _dimPool 里那套完全同值，
+                // 于是 V 行的两格与上排输入框、mm 框左右缘严丝合缝。
+                int bx = dimHost.Left;
+                // 垂直方向跟着尺寸行的行距走：V 行顶 = 最后一行顶 + 一个 step，于是它和上面三行一样"等距"。
+                // 矮窗口下行距会压到 35，这时 step-30 只有 5，收口到最小 2，免得 V 框底顶出左卡。
+                int step = _rowStep > 0 ? _rowStep : 48;
+                int rowH = _dimFrames.Count > 0 && _dimFrames[0].Height > 0 ? _dimFrames[0].Height : 30;
+                int by = dimHost.Top + (DimPool - 1) * step + 3 + rowH + Math.Max(2, step - rowH);
+                if (by <= 0) return;
+                volIco.SetBounds(bx, by + 3, 23, 30);
+                lblVolTag.SetBounds(bx + 34, by + 3, 78, 30);
+                volFrame.SetBounds(bx + 123, by + 3, 193, 30);
+                volUnitFrame.SetBounds(bx + 320, by + 3, 104, 30);
+                lblVol.SetBounds(10, 0, 193 - 20, 30);
+                lblVolUnit.SetBounds(12, 0, 104 - 20, 30);
             };
             // 带的位置自己算：贴左卡内侧、左右各留 1px 给边线（不参与 Dock，免得铺满盖掉边线）
             Action placeBand = () =>
@@ -560,7 +560,15 @@ namespace Toolbox
             _volBand = volBand;
             _placeVol = placeVol;
             _placeBand = placeBand;
-            left.Controls.Add(volBand);          // 停靠在左卡片底部（先建后加，Dock.Bottom 落在内边距之上）
+            // v1.6.5：V 行四个控件直接挂在 left 上（绝对定位），坐标由 placeVol 按尺寸行网格算；
+            // volBand 保留但不再显示——它仍然参与布局预算（bandPlain 决定左卡底部预留多高）。
+            volBand.Visible = false;
+            volBand.BackColor = Theme.CardBg;
+            left.Controls.Add(volBand);
+            left.Controls.Add(volIco);
+            left.Controls.Add(lblVolTag);
+            left.Controls.Add(volFrame);
+            left.Controls.Add(volUnitFrame);
             placeVol();
 
             diagramHost.Controls.Add(diagram);   // 右卡：只剩示意图 + 底部结果行
@@ -799,12 +807,21 @@ namespace Toolbox
                     // 三处读数分别住在左右两张卡里，统一换算到本页坐标系再比底边
                     Func<Control, Rectangle> rc = c => new Rectangle(PointToClient(c.PointToScreen(Point.Empty)), c.Size);
                     var kf = rc(_kgFrame); var af = rc(_amtFrame); var vf = rc(_volFrame);
-                    int bandTop = _volBand != null ? rc(_volBand).Top : -1;
-                    frameInfo = string.Format(" kgB={0} amtB={1} volB={2} bandTop={3} kgW={4} amtW={5} volR={6} bandL={7} dimR={8} volL={9} volW={10} dimL={11}",
-                        kf.Bottom, af.Bottom, vf.Bottom, bandTop, kf.Width, af.Width, vf.Right,
-                        _volBand != null ? _volBand.Top : -1,
-                        dimHost != null ? rc(dimHost).Right : -1,
-                        vf.Left, vf.Width, dimHost != null ? rc(dimHost).Left : -1);
+                    // v1.6.5：V 行改成和尺寸行同构的四段（图标｜标签｜数值框｜单位框），
+                    // 断言对象也从「V 卡 vs dimHost 容器」换成「V 数值框 vs 尺寸行输入框壳、V 单位框 vs mm 框」。
+                    int dimFL = -1, dimFW = -1, unitL = -1, unitUW = -1, dRowBot = -1;
+                    if (_dimFrames.Count > 0 && _dimUnitFrames.Count > 0)
+                    {
+                        var f1 = rc(_dimFrames[_dimFrames.Count - 1]); var f2 = rc(_dimUnitFrames[_dimUnitFrames.Count - 1]);
+                        dimFL = f1.Left; dimFW = f1.Width; unitL = f2.Left; unitUW = f2.Width; dRowBot = f1.Bottom;
+                    }
+                    int cardBot = _volFrame != null && _volFrame.Parent != null ? rc(_volFrame.Parent).Bottom : -1;
+                    int vUnitB = volUnitFrame != null ? rc(volUnitFrame).Bottom : -1;
+                    int vUnitL = volUnitFrame != null ? rc(volUnitFrame).Left : -1;
+                    int vUnitW = volUnitFrame != null ? rc(volUnitFrame).Width : -1;
+                    frameInfo = string.Format(" kgB={0} amtB={1} volB={2} VU={3} kgW={4} amtW={5} volL={6} volW={7} dimFL={8} dimFW={9} unitL={10} unitUW={11} vUnL={12} vUnW={13} rowBot={14} cardBot={15}",
+                        kf.Bottom, af.Bottom, vf.Bottom, vUnitB, kf.Width, af.Width,
+                        vf.Left, vf.Width, dimFL, dimFW, unitL, unitUW, vUnitL, vUnitW, dRowBot, cardBot);
                 }
             }
             catch { }
