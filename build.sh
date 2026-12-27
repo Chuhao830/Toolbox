@@ -51,6 +51,9 @@ cp "$ROOT/packaging/诊断-打不开请双击我.bat" "$STAGE/"
 cp "$ROOT/packaging/打不开请先看我.txt" "$STAGE/"
 cp "$ROOT/README.md" "$STAGE/README.md"
 cp "$ROOT/.build/single/Toolbox.exe" "$ROOT/${NAME}.exe"
+# 必须先用 rm 删掉旧包：zip -r 是"更新"语义，源里已删掉的文件会残留在旧条目里，
+# 体积怎么优化都不会变小（本轮就踩到过：目录从 147MB 减到 97MB，zip 还停在 65MB）。
+rm -f "$ROOT/${NAME}_免解压便携版.zip"
 ( cd "$ROOT/.build" && zip -qr "$ROOT/${NAME}_免解压便携版.zip" "$NAME" )
 
 echo "==> [4/4] 打包源码 zip（排除 bin/obj/.build 与二进制）..."
@@ -74,6 +77,7 @@ if [ -d "$ROOT/tests" ]; then
 fi
 [ -d "$ROOT/.github" ] && cp -a "$ROOT/.github" "$SRC/"
 cp "$ROOT/README.md" "$ROOT/build.ps1" "$ROOT/build.sh" "$ROOT/.gitignore" "$SRC/"
+rm -f "$ROOT/${NAME}_源码.zip"
 ( cd "$ROOT/.build/src" && zip -qr "$ROOT/${NAME}_源码.zip" "${NAME}_源码" )
 
 echo ""

@@ -299,3 +299,11 @@ spec.gap=2/2 box=40 rows=14 hair=OK gap=OK
 - 单击／右键这一行仍然直接复制「1008 cm³」。
 - CI 断言同步改写：不再比「V 卡 vs 容器」，改为比「V 数值框 vs 尺寸行输入框壳」「V 单位框 vs `mm` 框」的左缘与宽度（±2px）、两框底边齐平、上方不与尺寸行重叠、下方不出左卡底边。三档实测：1366 → 165/255、单位 424/137；960 → 165/193、362/104；1456 → 165/260、429/140，全部一致。
 - **图标修正**：V 行左侧立方体原来被摆成 23×30，`StretchImage` 下被拉高变形；改回正方形 23×23 并与三点五行的铅笔图标同一中线。
+
+### 第二十二轮：体积瘦身 63.4MB → 43.8MB（v1.6.3 同版替换）
+
+- **根因**：自包含发布会把整个 WindowsDesktop 框架都塞进 exe，其中 **WPF 一整套**（PresentationFramework / PresentationCore / WindowsBase / PresentationFramework.Aero* 等变体 / ReachFramework / System.Printing）以及 WinForms 设计器、符号读取器、WPF 渲染 DLL（wpfgfx_cor3、D3DCompiler_47_cor3）合计约 50MB，本程序一行都没用到。
+- **做法**：在 csproj 加发布后置目标 `TrimUnusedDesktopPayload`，按文件名从发布清单里剔掉这些程序集（按 `Presentation` 前缀匹配，Aero2/AeroLite/SystemCore 等变体一并清掉）。单文件 66.5MB → **45.9MB**，便携版 zip 65.1MB → **43.3MB**。
+- **验证**：Windows runner 三档窗口（1366×820 / 960×600 / 1456×899）九页离屏截图、公差矩阵、质量页、计算器四模式、单位换算、右键复制自检、性能探针全部通过，151 项回归全绿 —— 说明剔掉的全是死重量。
+- 顺手修了打包脚本的一个坑：`zip -r` 是"更新"语义，源目录里删掉的文件会残留在旧包里，所以此前目录缩了 50MB 而 zip 一点没变；现在打包前先 `rm -f` 旧包。
+- **另附 `Toolbox_v1.6.3_lite.exe`（643KB）**：框架依赖版，体积只有几百 KB，但要求电脑已装 **.NET 8 Desktop Runtime**（微软官网免费下载，一次安装）；没装的机器会提示去装。不想装运行时的继续用上面那个 45.9MB 的自包含版，双击即用。
