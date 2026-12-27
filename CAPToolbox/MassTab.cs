@@ -548,7 +548,8 @@ namespace Toolbox
                 int tbX = _dimFrames.Count > 0 ? _dimFrames[0].Left : 123;
                 int unX = _dimUnitFrames.Count > 0 ? _dimUnitFrames[0].Left : 320;
                 int unW = _dimUnitFrames.Count > 0 && _dimUnitFrames[0].Width > 0 ? _dimUnitFrames[0].Width : 104;
-                volIco.SetBounds(bx, top, 23, 30);
+                // 图标必须是正方形：StretchImage 下给 23×30 会把立方体拉长成变形（用户：图标缩放不合理 变形了）
+                volIco.SetBounds(bx, top + 3, 23, 23);
                 lblVolTag.SetBounds(bx + 34, top, 78, 30);
                 volFrame.SetBounds(bx + tbX, top, tbW, 30);
                 volUnitFrame.SetBounds(bx + unX, top, unW, 30);
