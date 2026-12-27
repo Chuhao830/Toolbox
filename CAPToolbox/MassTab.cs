@@ -1421,14 +1421,18 @@ namespace Toolbox
         {
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
+            // v1.6.5（用户：V 行要和上面的字段框一样）：原来 1px 边框压在像素边界上，被抗锯齿摊成半透明，
+            // 同一张卡里就跟尺寸行的 RoundFrame（PixelOffsetMode.Half + 0.5 起点，实色 1px）不是一条线。
+            // 这里改成和它同一套取整方式，三处读数框与输入框的发丝边粗细密度完全一致。
+            g.PixelOffsetMode = PixelOffsetMode.Half;
             g.Clear(BackColor);
             int rad = Math.Max(0, Theme.RadiusControl);
-            var rect = new Rectangle(0, 0, Math.Max(1, Width - 1), Math.Max(1, Height - 1));
+            var rect = new RectangleF(0.5f, 0.5f, Math.Max(1, Width - 1), Math.Max(1, Height - 1));
             using (var pen = new Pen(Theme.CardLineStrong, 1f))
             {
                 if (rad < 2)
                 {
-                    g.DrawRectangle(pen, rect);
+                    g.DrawRectangle(pen, rect.X, rect.Y, rect.Width, rect.Height);
                 }
                 else
                 {
