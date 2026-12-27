@@ -2316,6 +2316,9 @@ jobs:
           Copy-Item "README.md","build.ps1","build.sh",".gitignore" $src -Force
           Compress-Archive -Path "$src/*" -DestinationPath ".build/Toolbox_v$ver`_src.zip" -Force
 
+          # 4) .NET Framework 4.8 小体积单文件（与上面 net48 冒烟测的是同一份产物）
+          Copy-Item "CAPToolbox48/bin/Release/net48/Toolbox.exe" ".build/Toolbox_v$ver`_net48.exe" -Force
+
           Get-ChildItem ".build/Toolbox_v$ver*" | ForEach-Object { Write-Host ("{0}  {1:N1} MB" -f $_.Name, ($_.Length/1MB)) }
 
       - name: 发布到 GitHub Release（仅 v* 标签）
