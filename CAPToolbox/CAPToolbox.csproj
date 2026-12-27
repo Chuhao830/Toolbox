@@ -46,18 +46,13 @@
   <Target Name="TrimUnusedDesktopPayload" AfterTargets="ComputeResolvedFilesToPublishList">
     <ItemGroup>
       <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
-        Condition="'%(Filename)' == 'PresentationFramework' or '%(Filename)' == 'PresentationCore'
-                or '%(Filename)' == 'WindowsBase' or '%(Filename)' == 'PresentationUI'
-                or '%(Filename)' == 'ReachFramework' or '%(Filename)' == 'System.Printing'
-                or '%(Filename)' == 'System.Windows.Controls.Ribbon'
-                or '%(Filename)' == 'System.Windows.Input.Manipulations'
+        Condition="$([System.String]::Copy('%(Filename)').StartsWith('Presentation'))
+                or '%(Filename)' == 'WindowsBase' or '%(Filename)' == 'ReachFramework'
+                or '%(Filename)' == 'System.Printing' or '%(Filename)' == 'wpfgfx_cor3'
+                or '%(Filename)' == 'D3DCompiler_47_cor3' or '%(Filename)' == 'PenImc_cor3'
                 or '%(Filename)' == 'System.Windows.Forms.Design'
                 or '%(Filename)' == 'Microsoft.DiaSymReader.Native.amd64'
-                or '%(Filename)' == 'DirectWriteForwarder'
-                or '%(Filename)' == 'wpfgfx_cor3'
-                or '%(Filename)' == 'D3DCompiler_47_cor3'
                 or '%(Filename)' == 'System.Private.DataContractSerialization'
-                or '%(Filename)' == 'PenImc_cor3'
                 or '%(Filename)' == 'WindowsFormsIntegration'" />
     </ItemGroup>
   </Target>
