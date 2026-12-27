@@ -538,14 +538,22 @@ namespace Toolbox
                 // 矮窗口下行距会压到 35，这时 step-30 只有 5，收口到最小 2，免得 V 框底顶出左卡。
                 int step = _rowStep > 0 ? _rowStep : 48;
                 int rowH = _dimFrames.Count > 0 && _dimFrames[0].Height > 0 ? _dimFrames[0].Height : 30;
-                int by = dimHost.Top + (DimPool - 1) * step + 3 + rowH + Math.Max(2, step - rowH);
-                if (by <= 0) return;
-                volIco.SetBounds(bx, by + 3, 23, 30);
-                lblVolTag.SetBounds(bx + 34, by + 3, 78, 30);
-                volFrame.SetBounds(bx + 123, by + 3, 193, 30);
-                volUnitFrame.SetBounds(bx + 320, by + 3, 104, 30);
-                lblVol.SetBounds(10, 0, 193 - 20, 30);
-                lblVolUnit.SetBounds(12, 0, 104 - 20, 30);
+                int top = dimHost.Top + (DimPool - 1) * step + 3 + rowH + Math.Max(0, step - rowH);
+                if (top <= 0) return;
+                // 夹紧：矮窗口（960×600）下行距压到 34 时这一行会顶出左卡底边，整体上移贴到卡内底（距底 4px）。
+                int maxTop = (left != null ? left.ClientSize.Height : _leftCard.ClientSize.Height) - 8 - 30;
+                if (maxTop > 0 && top > maxTop) top = maxTop;
+                // 两格宽度必须取尺寸行实框（LayoutDimRows 会按窗口宽把 193/104 按比例缩放，写死就错列）
+                int tbW = _dimFrames.Count > 0 && _dimFrames[0].Width > 0 ? _dimFrames[0].Width : 193;
+                int tbX = _dimFrames.Count > 0 ? _dimFrames[0].Left : 123;
+                int unX = _dimUnitFrames.Count > 0 ? _dimUnitFrames[0].Left : 320;
+                int unW = _dimUnitFrames.Count > 0 && _dimUnitFrames[0].Width > 0 ? _dimUnitFrames[0].Width : 104;
+                volIco.SetBounds(bx, top, 23, 30);
+                lblVolTag.SetBounds(bx + 34, top, 78, 30);
+                volFrame.SetBounds(bx + tbX, top, tbW, 30);
+                volUnitFrame.SetBounds(bx + unX, top, unW, 30);
+                lblVol.SetBounds(10, 0, Math.Max(40, tbW - 20), 30);
+                lblVolUnit.SetBounds(12, 0, Math.Max(20, unW - 20), 30);
             };
             // 带的位置自己算：贴左卡内侧、左右各留 1px 给边线（不参与 Dock，免得铺满盖掉边线）
             Action placeBand = () =>
