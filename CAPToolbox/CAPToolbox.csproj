@@ -39,4 +39,26 @@
     <EmbeddedResource Include="Assets\app.ico" />
   </ItemGroup>
 
+
+  <!-- v1.6.5（用户：单个 exe 太大了）：自包含发布会把整个 WindowsDesktop 框架都塞进来，
+       其中 WPF 那一整套（PresentationFramework/PresentationCore/WindowsBase 等约 26MB）
+       以及 WinForms 设计器、符号读取器，本程序一行都没用到。发布清单里直接剔掉。 -->
+  <Target Name="TrimUnusedDesktopPayload" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+        Condition="'%(Filename)' == 'PresentationFramework' or '%(Filename)' == 'PresentationCore'
+                or '%(Filename)' == 'WindowsBase' or '%(Filename)' == 'PresentationUI'
+                or '%(Filename)' == 'ReachFramework' or '%(Filename)' == 'System.Printing'
+                or '%(Filename)' == 'System.Windows.Controls.Ribbon'
+                or '%(Filename)' == 'System.Windows.Input.Manipulations'
+                or '%(Filename)' == 'System.Windows.Forms.Design'
+                or '%(Filename)' == 'Microsoft.DiaSymReader.Native.amd64'
+                or '%(Filename)' == 'DirectWriteForwarder'
+                or '%(Filename)' == 'wpfgfx_cor3'
+                or '%(Filename)' == 'D3DCompiler_47_cor3'
+                or '%(Filename)' == 'System.Private.DataContractSerialization'
+                or '%(Filename)' == 'PenImc_cor3'
+                or '%(Filename)' == 'WindowsFormsIntegration'" />
+    </ItemGroup>
+  </Target>
 </Project>
