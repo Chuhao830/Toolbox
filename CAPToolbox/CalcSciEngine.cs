@@ -289,7 +289,7 @@ namespace Toolbox
                 case "recip":
                     if (v == 0) return false;
                     r = 1.0 / v; break;
-                case "cubeRoot": r = Math.Cbrt(v); break;
+                case "cubeRoot": r = AppEnv.Cbrt(v); break;
                 default: return false;
             }
             return !double.IsNaN(r) && !double.IsInfinity(r);

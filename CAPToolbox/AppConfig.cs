@@ -31,7 +31,7 @@ namespace Toolbox
             {
                 try
                 {
-                    string p = Environment.ProcessPath;
+                    string p = AppEnv.ExePath;
                     if (!string.IsNullOrEmpty(p)) return Path.GetDirectoryName(p);
                 }
                 catch { }
@@ -50,7 +50,7 @@ namespace Toolbox
             {
                 try
                 {
-                    string exeDir = Path.GetDirectoryName(Environment.ProcessPath);
+                    string exeDir = Path.GetDirectoryName(AppEnv.ExePath);
                     if (string.IsNullOrEmpty(exeDir)) return false;
                     return !File.Exists(Path.Combine(exeDir, "Toolbox.dll"));
                 }

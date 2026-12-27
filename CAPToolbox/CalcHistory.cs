@@ -48,7 +48,7 @@ namespace Toolbox
         private static string StoreDir()
         {
             string dir = null;
-            try { dir = Path.GetDirectoryName(Environment.ProcessPath); } catch { }
+            try { dir = Path.GetDirectoryName(AppEnv.ExePath); } catch { }
             if (string.IsNullOrEmpty(dir)) dir = AppContext.BaseDirectory;
             bool single = !File.Exists(Path.Combine(dir, "Toolbox.dll"));
             if (!single) return Path.Combine(dir, "data");

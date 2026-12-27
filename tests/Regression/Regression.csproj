@@ -15,6 +15,8 @@
 
   <ItemGroup>
     <!-- 仅链接纯数据/算法引擎（公差/螺纹/材料/三种计算器内核）（不依赖 WinForms），保证 CI 与本地均可运行 -->
+    <Compile Include="..\..\CAPToolbox\AppEnv.cs" />
+    <Compile Include="..\..\CAPToolbox\MathF48.cs" />
     <Compile Include="..\..\CAPToolbox\ToleranceEngine.cs" />
     <Compile Include="..\..\CAPToolbox\ThreadData.cs" />
     <Compile Include="..\..\CAPToolbox\MaterialData.cs" />

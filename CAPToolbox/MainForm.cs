@@ -1231,7 +1231,7 @@ namespace Toolbox
         internal void ShowTip(string text)
         {
             _tipText = text ?? "";
-            _tipStartMs = Environment.TickCount64;
+            _tipStartMs = AppEnv.TickMs;
             _tipTimer.Stop();
             _tipTimer.Start();
             Invalidate();
@@ -1240,7 +1240,7 @@ namespace Toolbox
         private float TipAlpha()
         {
             if (string.IsNullOrEmpty(_tipText)) return 0f;
-            long e = Environment.TickCount64 - _tipStartMs;
+            long e = AppEnv.TickMs - _tipStartMs;
             if (e <= TipHoldMs) return 1f;
             if (e >= TipHoldMs + TipFadeMs) return 0f;
             return 1f - (e - TipHoldMs) / (float)TipFadeMs;

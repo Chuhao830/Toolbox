@@ -20,8 +20,8 @@ namespace Toolbox
             // 诊断模式判定提前到日志初始化之前（单文件正常运行时零写入，仅诊断模式写 %TEMP%）
             bool diag =
                 (args != null && Array.Exists(args, a => a != null && a.IndexOf("--diag", StringComparison.OrdinalIgnoreCase) >= 0)) ||
-                (Safe(() => Environment.ProcessPath) ?? "").IndexOf("诊断", StringComparison.Ordinal) >= 0 ||
-                (Safe(() => Environment.ProcessPath) ?? "").ToLowerInvariant().Contains("diag");
+                (Safe(() => AppEnv.ExePath) ?? "").IndexOf("诊断", StringComparison.Ordinal) >= 0 ||
+                (Safe(() => AppEnv.ExePath) ?? "").ToLowerInvariant().Contains("diag");
 
             DiagLog.Init(diag);
             try
@@ -39,7 +39,7 @@ namespace Toolbox
             }
             catch (Exception ex) { DiagLog.Write("配置/主题初始化失败(继续默认): " + ex.Message); }
             DiagLog.Write("================ 工具箱 启动 ================");
-            DiagLog.Write("进程路径 ProcessPath : " + Safe(() => Environment.ProcessPath));
+            DiagLog.Write("进程路径 ProcessPath : " + Safe(() => AppEnv.ExePath));
             DiagLog.Write("程序目录 BaseDirectory: " + AppContext.BaseDirectory);
             DiagLog.Write("当前目录 CurrentDir  : " + Safe(() => Environment.CurrentDirectory));
             DiagLog.Write("操作系统 OSVersion   : " + Environment.OSVersion);
@@ -64,7 +64,11 @@ namespace Toolbox
 
             try
             {
+#if NET48
+                // .NET Framework 4.8 没有 SetHighDpiMode，高 DPI 由 app.manifest 的 dpiAwareness 生效
+#else
                 Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
+#endif
                 Application.EnableVisualStyles();
                 Application.AddMessageFilter(new ComboWheelFilter());   // v1.5.34：下拉框支持鼠标滚轮切换
                 Application.SetCompatibleTextRenderingDefault(false);
@@ -335,7 +339,7 @@ namespace Toolbox
             // 便携文件夹版：优先 exe 同目录，不可写则 BaseDirectory，再退 %TEMP%
             _fileEnabled = true;
             string exeDir = null;
-            try { exeDir = System.IO.Path.GetDirectoryName(Environment.ProcessPath); } catch { }
+            try { exeDir = System.IO.Path.GetDirectoryName(AppEnv.ExePath); } catch { }
             string[] candidates =
             {
                 exeDir != null ? System.IO.Path.Combine(exeDir, "Toolbox_日志.txt") : null,

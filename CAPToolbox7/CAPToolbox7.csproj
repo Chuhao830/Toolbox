@@ -1,0 +1,67 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Win7 兼容版（用户：Win7 可以用吗）。
+    .NET 8 最低只支持到 Windows 10 1607，Win7 上直接起不来；
+    .NET 6 是最后一个支持 Windows 7 SP1 / 8.1 的运行时，所以这一版用 net6.0-windows 编译。
+    源码与主工程完全同一份（这里只是把 ..\CAPToolbox 下的 .cs 链进来），不复制、不分支，
+    以后改功能只改 CAPToolbox，这一版跟着一起变。
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net6.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <AssemblyName>Toolbox</AssemblyName>
+    <RootNamespace>Toolbox</RootNamespace>
+    <Version>1.6.3</Version>
+    <AssemblyVersion>1.6.3</AssemblyVersion>
+    <FileVersion>1.6.3</FileVersion>
+    <Product>工具箱</Product>
+    <Company>CAP Toolbox Enhanced</Company>
+    <LangVersion>latest</LangVersion>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <SatelliteResourceLanguages>zh-Hans;en-US</SatelliteResourceLanguages>
+    <ApplicationManifest>..\CAPToolbox\app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\CAPToolbox\Assets\app.ico</ApplicationIcon>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <EnableDefaultItems>false</EnableDefaultItems>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)'=='Release'">
+    <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained>true</SelfContained>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+    <PublishTrimmed>false</PublishTrimmed>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\CAPToolbox\**\*.cs"
+             Exclude="..\CAPToolbox\bin\**;..\CAPToolbox\obj\**" />
+    <EmbeddedResource Include="..\CAPToolbox\Assets\app.ico" LogicalName="Toolbox.Assets.app.ico" />
+  </ItemGroup>
+
+  <!-- 与主工程同一套体积瘦身：Win7 版同样不需要 WPF / 设计器 / 符号读取器 -->
+  <Target Name="TrimUnusedDesktopPayload" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+        Condition="$([System.String]::Copy('%(Filename)').StartsWith('Presentation'))
+                or '%(Filename)' == 'WindowsBase' or '%(Filename)' == 'ReachFramework'
+                or '%(Filename)' == 'System.Printing' or '%(Filename)' == 'wpfgfx_cor3'
+                or '%(Filename)' == 'D3DCompiler_47_cor3' or '%(Filename)' == 'PenImc_cor3'
+                or '%(Filename)' == 'System.Windows.Forms.Design'
+                or '%(Filename)' == 'Microsoft.DiaSymReader.Native.amd64'
+                or '%(Filename)' == 'System.Private.DataContractSerialization'
+                or '%(Filename)' == 'WindowsFormsIntegration'" />
+    </ItemGroup>
+  </Target>
+
+</Project>

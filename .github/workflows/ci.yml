@@ -2177,6 +2177,85 @@ jobs:
           if ($kind -ne 1) { throw "Theme.HoverFill 定义被改动或缺失" }
           Write-Host "悬停色单源检查通过：HoverFill = TealLight（主色派生），控件无不一致用法"
 
+      # v1.6.8 小体积线（.NET Framework 4.8）：真机编译 + 真机启动 + 两张实拍 + 像素断言。
+      # 这条线和 net8 线同一份源码，改功能只改 CAPToolbox，这里只是换运行时编译。
+      - name: net48 slim build smoke (single exe, real launch, real pixels)
+        if: always()
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Continue"
+          New-Item -ItemType Directory -Force -Path .build/shots48 | Out-Null
+          dotnet build CAPToolbox48/CAPToolbox48.csproj -c Release -v q --nologo
+          if ($LASTEXITCODE -ne 0) { Write-Host "  [FAIL] net48 build failed"; exit 1 }
+          $exe48 = (Resolve-Path "CAPToolbox48/bin/Release/net48/Toolbox.exe").Path
+          $sz = (Get-Item $exe48).Length
+          Write-Host ("net48 exe = {0:N0} bytes ({1:N0} KB)" -f $sz, ($sz / 1KB))
+          if ($sz -gt 3145728) { Write-Host "  [FAIL] net48 exe over 3MB: Costura merge broke, it is not a single file"; exit 1 }
+          $dlls = @(Get-ChildItem "CAPToolbox48/bin/Release/net48" -Filter *.dll -ErrorAction SilentlyContinue)
+          if ($dlls.Count -gt 0) { Write-Host ("  [FAIL] {0} dll still sitting beside the exe (not single-file)" -f $dlls.Count); exit 1 }
+
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+          if (-not ("N48.Win" -as [type])) {
+            Add-Type -Namespace N48 -Name Win -MemberDefinition '[DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r); [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags); [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }'
+          }
+
+          $p48 = Start-Process -FilePath $exe48 -PassThru -ArgumentList "--shot-w=1366","--shot-h=820","--shot-tip"
+          Start-Sleep -Seconds 14
+          if ($p48.HasExited) { Write-Host ("  [FAIL] net48 exe died on launch, exit code " + $p48.ExitCode); exit 1 }
+          $p48.Refresh()
+          $hwnd = $p48.MainWindowHandle
+          if ($hwnd -eq [IntPtr]::Zero) { Write-Host "  [FAIL] net48 exe is running but has no main window"; exit 1 }
+          $rc = New-Object N48.Win+RECT
+          [void][N48.Win]::GetWindowRect($hwnd, [ref]$rc)
+          $cw = $rc.Right - $rc.Left; $ch = $rc.Bottom - $rc.Top
+          Write-Host ("net48 main window = {0}x{1}" -f $cw, $ch)
+          if ($cw -lt 900 -or $ch -lt 500) { Write-Host "  [FAIL] net48 window came up tiny (layout would be broken)"; exit 1 }
+
+          function Shot48($name) {
+            $bmp = New-Object System.Drawing.Bitmap $cw, $ch
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $hdc = $g.GetHdc()
+            try { [void][N48.Win]::PrintWindow($hwnd, $hdc, 2) } finally { $g.ReleaseHdc($hdc) }
+            $bmp.Save((Join-Path (Get-Location) (".build/shots48/" + $name + ".png")))
+            $g.Dispose(); $bmp.Dispose()
+            Write-Host ("shot48 " + $name + " " + $cw + "x" + $ch)
+          }
+          Shot48 "net48_00_launch"
+
+          $tabMass = -join ([char]0x8D28,[char]0x91CF,[char]0x8BA1,[char]0x7B97)
+          try {
+            $root = [System.Windows.Automation.AutomationElement]::RootElement
+            $pidCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $p48.Id)
+            $win = $root.FindFirst([System.Windows.Automation.TreeScope]::Children, $pidCond)
+            $btnCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
+            $btns = $win.FindAll([System.Windows.Automation.TreeScope]::Descendants, $btnCond)
+            foreach ($b in $btns) {
+              if ($b.Current.Name -eq $tabMass) {
+                $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                Write-Host "clicked mass tab"
+                break
+              }
+            }
+            Start-Sleep -Seconds 3
+          } catch { Write-Host ("tab click failed (non-blocking): " + $_) }
+          Shot48 "net48_01_mass"
+
+          $m = Join-Path (Get-Location) ".build/shots48/net48_01_mass.png"
+          if (-not (Test-Path $m)) { Write-Host "  [FAIL] mass page shot missing"; exit 1 }
+          $bmp2 = [System.Drawing.Bitmap]::FromFile($m)
+          $found = $false
+          for ($y = 0; $y -lt [Math]::Min(160, $bmp2.Height) -and -not $found; $y += 2) {
+            for ($x = 0; $x -lt $bmp2.Width; $x += 2) {
+              $c = $bmp2.GetPixel($x, $y)
+              if ($c.G -gt 130 -and $c.R -lt 90 -and $c.B -gt 80 -and $c.B -lt 145) { $found = $true; break }
+            }
+          }
+          $bmp2.Dispose()
+          if (-not $found) { Write-Host "  [FAIL] mass page looks blank: no teal tab accent, the window painted nothing"; exit 1 }
+          Write-Host "net48 smoke OK: single file, real window, real pixels"
+          try { $p48.Kill() } catch {}
+
       - name: 上传启动截图
         if: always()
         uses: actions/upload-artifact@v4
@@ -2193,6 +2272,7 @@ jobs:
           path: |
             .build/shots_small/**
             .build/shots/perf*.txt
+            .build/shots48/**
           if-no-files-found: ignore
 
       - name: 上传被测单文件 exe（发布资产就用这一份，与上面测过的完全一致）

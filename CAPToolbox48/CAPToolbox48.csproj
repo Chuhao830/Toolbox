@@ -1,0 +1,60 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    .NET Framework 4.8 版（用户要求：TFM 切 net48 试编，旧版一律保留，新号 v1.6.8）。
+    4.8 的运行时是 Windows 自带的（Win10 1903+ / Win11 内置，Win7 可装 4.8），
+    所以产物里只有程序自己的代码 —— 这是能做成个位数 MB 的那条路。
+    源码仍与 ..\CAPToolbox 同一份，不复制不分支。
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <AssemblyName>Toolbox</AssemblyName>
+    <RootNamespace>Toolbox</RootNamespace>
+    <Version>1.6.8</Version>
+    <AssemblyVersion>1.6.8</AssemblyVersion>
+    <FileVersion>1.6.8</FileVersion>
+    <Product>工具箱</Product>
+    <Company>CAP Toolbox Enhanced</Company>
+    <LangVersion>latest</LangVersion>
+    <ApplicationManifest>..\CAPToolbox\app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\CAPToolbox\Assets\app.ico</ApplicationIcon>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+    <GenerateBindingRedirectsOutputType>true</GenerateBindingRedirectsOutputType>
+    <Deterministic>true</Deterministic>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+  </PropertyGroup>
+
+  <!-- Linux 上交叉编译 .NET Framework：用官方的引用程序集包，不依赖本机装 Windows SDK -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <!-- 4.8 没有内置 System.Text.Json；用官方包保持序列化行为与 .NET 8 版逐字节一致 -->
+    <PackageReference Include="System.Text.Json" Version="8.0.5" />
+    <!-- 4.8 没有单文件发布，用它把 System.Text.Json 等几个依赖 dll 编进 exe 资源，产物仍是一个 exe -->
+    <PackageReference Include="Costura.Fody" Version="5.7.0" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Data" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Xml" />
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.Runtime.Serialization" />
+    <Reference Include="System.Web.Extensions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\CAPToolbox\**\*.cs"
+             Exclude="..\CAPToolbox\bin\**;..\CAPToolbox\obj\**" />
+    <EmbeddedResource Include="..\CAPToolbox\Assets\app.ico" LogicalName="Toolbox.Assets.app.ico" />
+  </ItemGroup>
+
+</Project>

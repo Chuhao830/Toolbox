@@ -11,7 +11,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJ="$ROOT/CAPToolbox"
-VER=1.6.3
+VER=1.6.8
 NAME="工具箱_v${VER}"
 # 构建标记：只写进 exe 的「详细信息 → 产品版本」，界面与版本号都不动，用来分辨同一版的不同构建
 BUILDTAG="${VER}+build.$(date +%y%m%d-%H%M)"
@@ -56,7 +56,12 @@ cp "$ROOT/.build/single/Toolbox.exe" "$ROOT/${NAME}.exe"
 rm -f "$ROOT/${NAME}_免解压便携版.zip"
 ( cd "$ROOT/.build" && zip -qr "$ROOT/${NAME}_免解压便携版.zip" "$NAME" )
 
-echo "==> [4/4] 打包源码 zip（排除 bin/obj/.build 与二进制）..."
+echo "==> [4/5] .NET Framework 4.8 小体积版（单 exe 约 900KB，Win7 SP1 及以上可用）..."
+dotnet build "$ROOT/CAPToolbox48/CAPToolbox48.csproj" -c Release -v q
+cp "$ROOT/CAPToolbox48/bin/Release/net48/Toolbox.exe" "$ROOT/${NAME}_net48.exe"
+ls -l "$ROOT/${NAME}_net48.exe"
+
+echo "==> [5/5] 打包源码 zip（排除 bin/obj/.build 与二进制）..."
 SRC="$ROOT/.build/src/${NAME}_源码"
 mkdir -p "$SRC"
 if command -v rsync >/dev/null 2>&1; then
