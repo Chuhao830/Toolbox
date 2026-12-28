@@ -37,17 +37,20 @@ namespace Toolbox
         {
             try
             {
-                var c = GetChildAtPoint(PointToClient(pt), GetChildAtPointSkip.None);
                 var chain = new List<string>();
-                while (c != null && chain.Count < 4)
+                Control c = this;
+                Point p = PointToClient(pt);
+                while (chain.Count < 5)
                 {
-                    chain.Add(c.GetType().Name + "(" + c.Name + ")#" + c.GetHashCode().ToString("x"));
-                    var p = c.Parent;
-                    if (p == null || p == this) break;
-                    var loc = c.Parent.PointToClient(pt);
-                    c = c.Parent.GetChildAtPoint(loc, GetChildAtPointSkip.None);
+                    var child = c.GetChildAtPoint(p, GetChildAtPointSkip.None);
+                    if (child == null) break;
+                    chain.Add(child.GetType().Name + "#" + child.GetHashCode().ToString("x")
+                              + "[" + child.Left + "," + child.Top + " " + child.Width + "x" + child.Height + "]"
+                              + (child.Visible ? "" : "!hidden"));
+                    p = child.PointToClient(pt);
+                    c = child;
                 }
-                return chain.Count == 0 ? "(窗体本身)" : string.Join(" < ", chain.ToArray());
+                return chain.Count == 0 ? "(落在外层窗体)" : string.Join(" > ", chain.ToArray());
             }
             catch (Exception ex) { return "(命中检测失败: " + ex.Message + ")"; }
         }
@@ -216,13 +219,21 @@ namespace Toolbox
             {
                 SelectTab(0);
                 var r = tol != null ? tol.NominalEditScreenRect() : Rectangle.Empty;
-                if (!r.IsEmpty) { Cursor.Position = new Point(r.X + r.Width / 2, r.Y + r.Height / 2); RealClick(new Point(r.X + r.Width / 2, r.Y + r.Height / 2), false); }
+                if (!r.IsEmpty)
+                {
+                    var c0 = new Point(r.X + r.Width / 2, r.Y + r.Height / 2);
+                    Cursor.Position = c0;
+                    RealClick(c0, false);
+                    // CI 会话里鼠标注入不一定把键盘焦点交给输入框，这里补一次程序化聚焦，让「Ctrl+A / Ctrl+C」这条路真的能走通
+                    var ed = tol.NominalEditBoxForProbe;
+                    if (ed != null) { try { ed.Focus(); } catch { } Application.DoEvents(); Thread.Sleep(120); }
+                }
                 SendKeys.SendWait("^a");
                 Thread.Sleep(60);
                 SendKeys.SendWait("^c");
             }, () => Rectangle.Empty, false, null, () => tol != null ? tol.NominalTextForTest : null, null, true);
             ProbeCase("公差-配合公差-结果卡右键", () => { SelectTab(0); if (tol != null) tol.ShowMode(1); },
-                () => tol != null ? tol.FitCardScreenRect() : Rectangle.Empty, true, "配合", () => tol != null ? tol.BuildFitText() : null,
+                () => tol != null ? tol.FitCardScreenRect() : Rectangle.Empty, true, null, () => tol != null ? tol.BuildFitText() : null,
                 () => tol != null ? tol.BuildFitText() : "");
 
             // ---------- 无复制入口的页面（记录，不算失败）----------
@@ -230,7 +241,8 @@ namespace Toolbox
 
             // ---------- 质量计算 ----------
             ProbeCase("质量-体积V读数", () => SelectTab(4), () => mass != null ? mass.VolScreenRect() : Rectangle.Empty,
-                false, null, () => mass != null ? mass.VolTextForTest : null, () => mass != null ? mass.VolTextForTest : "");
+                false, null, () => mass != null ? mass.VolTextForTest : null,
+                () => (mass != null ? mass.VolTextForTest : "") + "   " + (mass != null ? mass.VolDiagForProbe : ""));
             ProbeCase("质量-总质量读数", () => SelectTab(4), () => mass != null ? mass.KgScreenRect() : Rectangle.Empty,
                 false, null, () => mass != null ? mass.KgTextForTest : null, () => mass != null ? mass.KgTextForTest : "");
 

@@ -1213,6 +1213,19 @@ namespace Toolbox
         }
 
         // ===== v1.6.8 CI：复制入口实测用 =====
+        internal string VolDiagForProbe
+        {
+            get
+            {
+                if (lblVol == null) return "lblVol=null";
+                var r = lblVol.RectangleToScreen(lblVol.ClientRectangle);
+                return "lblVol[" + lblVol.Left + "," + lblVol.Top + " " + lblVol.Width + "x" + lblVol.Height + "]"
+                     + " screen=" + r.X + "," + r.Y + " " + r.Width + "x" + r.Height
+                     + " visible=" + lblVol.Visible + " enabled=" + lblVol.Enabled
+                     + " parent=" + (lblVol.Parent == null ? "null" : lblVol.Parent.GetType().Name)
+                     + " text=[" + lblVol.Text + "]";
+            }
+        }
         internal string VolTextForTest
         {
             get { return lblVol == null ? "" : (lblVol.Text + " " + (lblVolUnit == null ? "" : lblVolUnit.Text)).Trim(); }

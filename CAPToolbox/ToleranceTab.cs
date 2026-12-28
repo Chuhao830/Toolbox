@@ -894,6 +894,14 @@ namespace Toolbox
 
         // ===================== 工具 =====================
         // ===== v1.6.8 CI：复制入口实测用（真实点击坐标）=====
+        internal Control NominalEditBoxForProbe
+        {
+            get
+            {
+                var f = (_nominalFieldLim != null && _nominalFieldLim.Visible) ? _nominalFieldLim : _nominalField;
+                return f != null ? f.EditBox : null;
+            }
+        }
         internal string NominalTextForTest
         {
             get
