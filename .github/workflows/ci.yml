@@ -2223,25 +2223,38 @@ jobs:
           }
           Shot48 "net48_00_launch"
 
-          $tabMass = -join ([char]0x8D28,[char]0x91CF,[char]0x8BA1,[char]0x7B97)
+          # 全部 8 个主页逐页截图（ASCII-only：中文 tab 名用码点拼，避免 GBK 读错）
+          function U([int[]]$codes) { -join ($codes | ForEach-Object { [char]$_ }) }
+          $tabs = @(
+            @{ n = (U 0x516C,0x5DEE,0x67E5,0x8BE2); f = "n48_01_tolerance" },
+            @{ n = (U 0x87BA,0x7EB9,0x67E5,0x8BE2); f = "n48_02_thread" },
+            @{ n = (U 0x94A2,0x4E1D,0x87BA,0x5957); f = "n48_03_insert" },
+            @{ n = (U 0x87BA,0x6813,0x67E5,0x8BE2); f = "n48_04_bolt" },
+            @{ n = (U 0x8D28,0x91CF,0x8BA1,0x7B97); f = "n48_05_mass" },
+            @{ n = (U 0x5355,0x4F4D,0x6362,0x7B97); f = "n48_06_unit" },
+            @{ n = (U 0x8BA1,0x7B97,0x5668); f = "n48_07_calc" },
+            @{ n = (U 0x8BBE,0x7F6E); f = "n48_08_set" }
+          )
           try {
             $root = [System.Windows.Automation.AutomationElement]::RootElement
             $pidCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $p48.Id)
-            $win = $root.FindFirst([System.Windows.Automation.TreeScope]::Children, $pidCond)
-            $btnCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
-            $btns = $win.FindAll([System.Windows.Automation.TreeScope]::Descendants, $btnCond)
-            foreach ($b in $btns) {
-              if ($b.Current.Name -eq $tabMass) {
-                $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-                Write-Host "clicked mass tab"
-                break
-              }
+            $mainWin = $root.FindFirst([System.Windows.Automation.TreeScope]::Children, $pidCond)
+            $all = $mainWin.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
+            foreach ($b in $all) { Write-Host ("N48BTN '{0}' [{1}]" -f $b.Current.Name, $b.Current.ControlType.ProgrammaticName) }
+            foreach ($t in $tabs) {
+              $nameCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $t.n)
+              $el = $mainWin.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $nameCond)
+              if ($el -eq $null) { Write-Host ("  [WARN] tab not found: " + $t.f); continue }
+              try {
+                $el.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+                Start-Sleep -Milliseconds 1600
+                Shot48 $t.f
+                Write-Host ("clicked -> " + $t.f)
+              } catch { Write-Host ("  [WARN] invoke failed " + $t.f + ": " + $_) }
             }
-            Start-Sleep -Seconds 3
-          } catch { Write-Host ("tab click failed (non-blocking): " + $_) }
-          Shot48 "net48_01_mass"
+          } catch { Write-Host ("tab loop failed (non-blocking): " + $_) }
 
-          $m = Join-Path (Get-Location) ".build/shots48/net48_01_mass.png"
+          $m = Join-Path (Get-Location) ".build/shots48/n48_05_mass.png"
           if (-not (Test-Path $m)) { Write-Host "  [FAIL] mass page shot missing"; exit 1 }
           $bmp2 = [System.Drawing.Bitmap]::FromFile($m)
           $found = $false
