@@ -1295,6 +1295,10 @@ namespace Toolbox
                 if (fit) break;
             }
             if (usePx < 8) usePx = 8;
+            // v1.6.8：上面的判据严格按格宽收，窄窗 28 列会把字压到 6~7px 看不清。
+            // 这里给「屏幕上屏字号」兜一个 9px 下限——9px 下「ZA10」约 18px 宽，仍窄于 28px 格，不会压格。
+            int minUse = (int)Math.Ceiling(9f / Math.Min(sx, sy));
+            if (usePx < minUse) usePx = minUse;
             lay.UsePx = usePx;
             // v1.6.8：字号上屏系数取 min(Sx,Sy)，与拟合判据口径一致；窄窗 28 列时字随格等比缩小，不再压邻格
             lay.CellPx = usePx * Math.Min(sx, sy) / sy;
