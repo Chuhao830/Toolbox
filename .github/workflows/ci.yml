@@ -2204,6 +2204,7 @@ jobs:
           $shots = @(
             @{ t = "0"; sub = "";  f = "n48_01_tolerance" },
             @{ t = "0"; sub = "";  f = "n48_01b_tolerance_showall"; all = "1" },
+            @{ t = "0"; sub = "";  f = "n48_01c_tolerance_fit"; fit = "1" },
             @{ t = "1"; sub = "";  f = "n48_02_thread" },
             @{ t = "2"; sub = "";  f = "n48_03_insert" },
             @{ t = "3"; sub = "";  f = "n48_04_bolt" },
@@ -2222,6 +2223,7 @@ jobs:
               $env:TOOLBOX_SHOT_SUB = $shots[$i].sub
               $shotArgs = @("--shot-w=$($sz.w)","--shot-h=$($sz.h)","--shot-tip")
               if ($shots[$i].ContainsKey("all")) { $shotArgs += "--shot-showall" }   # v1.6.8：全开代号页也要双尺寸核
+              if ($shots[$i].ContainsKey("fit")) { $shotArgs += "--shot-fit" }        # v1.6.8：配合公差视图，核对切换器同位置
               $pp = Start-Process -FilePath $exe48 -PassThru -ArgumentList $shotArgs
               Start-Sleep -Seconds 10
               if ($pp.HasExited) { Write-Host ("  [FAIL] " + $shots[$i].f + " died on launch, exit " + $pp.ExitCode); exit 1 }

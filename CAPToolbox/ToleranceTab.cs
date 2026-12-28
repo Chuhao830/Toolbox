@@ -131,7 +131,7 @@ namespace Toolbox
             // 选项卡：两行参数（查询类型/基本偏差/公差等级/公称尺寸 + 显示全部代号），右侧视图切换与图例
             var optCard = new RoundPanel
             {
-                Dock = DockStyle.Top, Height = 80, BackColor = Theme.CardBg, FillColor = Theme.CardBg,
+                Dock = DockStyle.Top, Height = 92, BackColor = Theme.CardBg, FillColor = Theme.CardBg,
                 BorderColor = Theme.CardLine, Radius = -1, Padding = new Padding(14, 8, 14, 8)
             };
             var topBar = new Panel { Dock = DockStyle.Fill, BackColor = Theme.CardBg };
@@ -160,32 +160,28 @@ namespace Toolbox
             _lim.Controls.Add(wrap);
         }
 
-        // 顶部条右侧：切换器在第一行最右、图例在第二行最右（随宽度右对齐）
+        // 切换器 / 图例统一摆位：极限偏差页与配合公差页共用同一套坐标，
+        // 保证「极限偏差 ↔ 配合公差」切换时切换器原地不动（用户：切换位置变了不行）。
+        //   宽窗（≥1000）：切换器第一行最右；图例第二行最右。
+        //   窄窗（<1000）：切换器第二行、紧跟「显示全部代号」；图例第二行右端，放不下就与切换器右对齐。
+        private void PlaceTopItems(Panel host, ModeSwitch sw, LegendBox legend)
+        {
+            int w = host.ClientSize.Width;
+            if (sw != null)
+                sw.Location = w < 1000 ? new Point(214, 44) : new Point(w - sw.Width - 10, 3);
+            if (legend == null) return;
+            if (w < 1000)
+            {
+                int lx = Math.Max(sw != null ? sw.Right + 12 : 214, w - legend.Width - 10);
+                legend.Location = new Point(Math.Min(lx, Math.Max(0, w - legend.Width - 10)), 44);
+            }
+            else legend.Location = new Point(w - legend.Width - 10, 44);
+        }
+
         private void LayoutTopBar(Panel topBar)
         {
-            // v1.5.15：右端不再贴死容器边缘。-2 时右对齐内容恰好压在控件边界上，
-            // GDI 会把最后一个字的右笔画裁掉（用户截图“右边显示不全 被遮挡了”），改为留 10px 右缝。
-            // v1.6.8（用户截图：960 宽下「配合公差」被公称尺寸输入框压成「吃合公差」）：
-            // 第一行排到「公称尺寸 □ mm」已经用到约 700px，右侧切换器从 654 起就压在输入框上了。
-            // 窄窗口（可用宽 <1000）把切换器下沉到第二行、紧跟「显示全部代号」，图例仍靠右；
-            // 宽窗口保持原样（第一行右、第二行右），1366 下观感不变。
-            int barW = topBar.ClientSize.Width;
-            var legend = topBar.Controls.OfType<LegendBox>().FirstOrDefault();
-            if (barW < 1000)
-            {
-                int swX = (_chkAll != null ? _chkAll.Right : 200) + 14;
-                if (_swLim != null) _swLim.Location = new Point(swX, 35);
-                if (legend != null)
-                {
-                    int lx = Math.Max(swX + (_swLim != null ? _swLim.Width : 0) + 12, barW - legend.Width - 10);
-                    legend.Location = new Point(Math.Min(lx, Math.Max(0, barW - legend.Width - 10)), 38);
-                }
-                return;
-            }
-            if (_swLim != null)
-                _swLim.Location = new Point(barW - _swLim.Width - 10, 3);
-            if (legend != null)
-                legend.Location = new Point(barW - legend.Width - 10, 38);
+            // v1.5.15：右端留 10px 右缝，避免 GDI 裁掉最后一字右笔画
+            PlaceTopItems(topBar, _swLim, topBar.Controls.OfType<LegendBox>().FirstOrDefault());
         }
 
         private void BuildParams(Panel bar)
@@ -239,6 +235,12 @@ namespace Toolbox
         }
 
         private RoundCheckBox _chkAll;
+
+        // CI 钩子：--shot-fit 时直接切到「配合公差」视图（核对两页切换器是否同位置）
+        public void ShowFitForShot()
+        {
+            ShowMode(1);
+        }
 
         // CI 钩子：--shot-showall 时直接置为全开状态（避免依赖鼠标点击）
         public void ShowAllForShot()
@@ -426,19 +428,20 @@ namespace Toolbox
             mainCard.Controls.Add(_matrix);
 
             // 选项卡：左侧「基孔/基轴 + 公称尺寸」，右侧「极限偏差/配合公差」视图切换
+            // v1.6.8：与极限偏差页统一成同一张卡（高 92 + 内边距 14/8 + 内层 topBar），
+            // 切换器尺寸同为 236×30，摆位走同一个 PlaceTopItems —— 切换视图时位置不再跳。
             var optCard = new RoundPanel
             {
-                Dock = DockStyle.Top, Height = 54, BackColor = Theme.CardBg, FillColor = Theme.CardBg,
-                BorderColor = Theme.CardLine, Radius = -1
+                Dock = DockStyle.Top, Height = 92, BackColor = Theme.CardBg, FillColor = Theme.CardBg,
+                BorderColor = Theme.CardLine, Radius = -1, Padding = new Padding(14, 8, 14, 8)
             };
-            _swFit = new ModeSwitch { Size = new Size(250, 30), Location = new Point(0, 12) };
+            var fitBar = new Panel { Dock = DockStyle.Fill, BackColor = Theme.CardBg };
+            _swFit = new ModeSwitch { Size = new Size(236, 30), Location = new Point(0, 3) };
             _swFit.Changed += m => ShowMode(m);
-            optCard.Controls.Add(_swFit);
-            BuildFitOptions(optCard);
-            optCard.Resize += (s, e) =>
-            {
-                _swFit.Location = new Point(optCard.ClientSize.Width - _swFit.Width - 20, 12);
-            };
+            fitBar.Controls.Add(_swFit);
+            BuildFitOptions(fitBar);
+            fitBar.Resize += (s, e) => PlaceTopItems(fitBar, _swFit, null);
+            optCard.Controls.Add(fitBar);
 
             // v1.5.5：Dock 控件 Margin 无效，用显式间隔条制造 14px 灰缝（同极限偏差视图）
             // v1.5.6：卡间灰缝加宽到 18 并略加深（232 vs 页面底 243），让筛选卡与主卡分层清晰可辨

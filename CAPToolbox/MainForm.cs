@@ -22,11 +22,13 @@ namespace Toolbox
         private readonly bool _shotTip;
         private readonly string _shotProfiles;
         private readonly bool _shotShowAll;
+        private readonly bool _shotFit;
         private readonly string _shotCalc;     // v1.6.0：--shot-calc=<dir> 把计算器四种模式各截一张 PNG 后退出
         private int _startTab;                 // v1.5.63：重建时先建这一页，其余按需创建
 
-        public MainForm(int shotWidth = 0, int shotHeight = 0, bool shotTip = false, string shotProfiles = null, bool shotShowAll = false, string shotCalc = null)
+        public MainForm(int shotWidth = 0, int shotHeight = 0, bool shotTip = false, string shotProfiles = null, bool shotShowAll = false, string shotCalc = null, bool shotFit = false)
         {
+            _shotFit = shotFit;
             _shotCalc = shotCalc;
             _shotTip = shotTip;
             _shotProfiles = shotProfiles;
@@ -620,6 +622,8 @@ namespace Toolbox
             catch { }
             var tol0 = _pages != null && _pages.Length > 0 ? _pages[0] as ToleranceTab : null;
             if (_shotShowAll && tol0 != null) tol0.ShowAllForShot();
+            // v1.6.8 CI 钩子：--shot-fit 让公差页直接进「配合公差」视图，核对切换器两页位置是否一致
+            if (_shotFit && tol0 != null) tol0.ShowFitForShot();
             if (_shotTip)
             {
                 // CI 专用：把提示条打成常驻，任何一张截图都能核对它在标题右侧的位置

@@ -93,7 +93,8 @@ namespace Toolbox
             int shotW = 0, shotH = 0;
             bool shotTip = false;   // CI 钩子：--shot-tip 让“已复制”提示常驻，便于截图核对位置
             string shotProfiles = null;   // CI 钩子：--shot-profiles=<dir> 把各牙型示意图离屏渲染成 PNG（核对标注用）
-            bool shotShowAll = false;     // CI 钩子：--shot-showall 公差页启动即勾选“显示全部代号”（核对 28 列观感）
+            bool shotShowAll = false;
+            bool shotFit = false;   // v1.6.8 CI 钩子：--shot-fit 直接进配合公差视图     // CI 钩子：--shot-showall 公差页启动即勾选“显示全部代号”（核对 28 列观感）
             string shotShapes = null;     // CI 钩子：--shot-shapes=<dir> 把质量页 6 个示意图离屏渲染成 PNG 后退出
             string shotCalc = null;       // CI 钩子：--shot-calc=<dir> 计算器四种模式各截一张（v1.6.0）
             if (args != null)
@@ -113,6 +114,8 @@ namespace Toolbox
                         shotProfiles = a.Substring("--shot-profiles=".Length).Trim('"');
                     else if (a.Equals("--shot-showall", StringComparison.OrdinalIgnoreCase))
                         shotShowAll = true;
+                    else if (a.Equals("--shot-fit", StringComparison.OrdinalIgnoreCase))
+                        shotFit = true;
                     else if (a.StartsWith("--shot-shapes=", StringComparison.OrdinalIgnoreCase))
                         shotShapes = a.Substring("--shot-shapes=".Length).Trim('"');
                     else if (a.StartsWith("--shot-calc=", StringComparison.OrdinalIgnoreCase))
@@ -131,7 +134,7 @@ namespace Toolbox
             try
             {
                 DiagLog.Write("正在创建主窗口 MainForm ...");
-                using (var form = new MainForm(shotW, shotH, shotTip, shotProfiles, shotShowAll, shotCalc))
+                using (var form = new MainForm(shotW, shotH, shotTip, shotProfiles, shotShowAll, shotCalc, shotFit))
                 {
                     DiagLog.Write("MainForm 创建成功，进入消息循环。");
                     Application.Run(form);
