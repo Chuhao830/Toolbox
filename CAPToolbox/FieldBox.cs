@@ -168,12 +168,28 @@ namespace Toolbox
             _layText = t;
             _layFont = Font;
             var adv = new int[t.Length + 1];
+#if NET48
+            // v1.6.8（用户截图：数字中间裂开一条缝，"7 .85" / "1 68" / "6 0"）：
+            // .NET Framework 的 TextRenderer.MeasureText 量「整串」时比它自己逐字画出来的宽 1~3px，
+            // 而本控件是逐字落笔、坐标取整串累计宽——每字后面就多出一小块空白，越靠前越明显。
+            // .NET 8 那套 MeasureText 已经和 DrawText 对齐，所以只有 net48 版露馅。
+            // 这里改成「逐字量、再累加」，与逐字绘制严格同源；数字没有 kerning，丢掉整串 kerning 无副作用。
+            int acc = 0;
+            for (int i = 1; i <= t.Length; i++)
+            {
+                int cw = TextRenderer.MeasureText(t.Substring(i - 1, 1), Font,
+                    new Size(int.MaxValue, int.MaxValue), TF).Width;
+                acc += Math.Max(1, cw);
+                adv[i] = acc;
+            }
+#else
             for (int i = 1; i <= t.Length; i++)
             {
                 int w = TextRenderer.MeasureText(t.Substring(0, i), Font, new Size(int.MaxValue, int.MaxValue),
                     TF).Width;
                 adv[i] = Math.Max(adv[i - 1], w);
             }
+#endif
             _adv = adv;
         }
 
