@@ -579,6 +579,21 @@ namespace Toolbox
                 string st = Environment.GetEnvironmentVariable("TOOLBOX_SHOT_TAB");
                 if (!string.IsNullOrEmpty(st) && int.TryParse(st, out int stIdx) && stIdx >= 0)
                     SelectTab(stIdx);
+                // v1.6.8：同一钩子族里的子模式。TOOLBOX_SHOT_SUB=<n>：
+                // 计算器页 → 切第 n 个模式（0 标准 / 1 科学 / 2 程序员 / 3 日期 / 4 大写）；
+                // 单位换算页 → 切第 n 个类别（0 长度 … 11 货币 …）；
+                // 钢丝螺套页 → n=1 把结果表滚到底（看全部 66 条）。
+                string sub = Environment.GetEnvironmentVariable("TOOLBOX_SHOT_SUB");
+                if (!string.IsNullOrEmpty(sub) && int.TryParse(sub, out int subIdx))
+                {
+                    int curIdx = _tabStrip != null ? _tabStrip.SelectedIndex : 0;
+                    var cur = _pages != null && curIdx >= 0 && curIdx < _pages.Length ? _pages[curIdx] : null;
+                    var calc = cur as CalcTab;
+                    if (calc != null) calc.DebugSetMode(subIdx);
+                    var unit = cur as UnitTab;
+                    if (unit != null && subIdx >= 0 && subIdx < UnitTab.DebugGroupCount)
+                        unit.DebugSelectGroup(UnitTab.DebugGroupName(subIdx));
+                }
             }
             catch { }
             try

@@ -168,28 +168,12 @@ namespace Toolbox
             _layText = t;
             _layFont = Font;
             var adv = new int[t.Length + 1];
-#if NET48
-            // v1.6.8（用户截图：数字中间裂开一条缝，"7 .85" / "1 68" / "6 0"）：
-            // .NET Framework 的 TextRenderer.MeasureText 量「整串」时比它自己逐字画出来的宽 1~3px，
-            // 而本控件是逐字落笔、坐标取整串累计宽——每字后面就多出一小块空白，越靠前越明显。
-            // .NET 8 那套 MeasureText 已经和 DrawText 对齐，所以只有 net48 版露馅。
-            // 这里改成「逐字量、再累加」，与逐字绘制严格同源；数字没有 kerning，丢掉整串 kerning 无副作用。
-            int acc = 0;
-            for (int i = 1; i <= t.Length; i++)
-            {
-                int cw = TextRenderer.MeasureText(t.Substring(i - 1, 1), Font,
-                    new Size(int.MaxValue, int.MaxValue), TF).Width;
-                acc += Math.Max(1, cw);
-                adv[i] = acc;
-            }
-#else
             for (int i = 1; i <= t.Length; i++)
             {
                 int w = TextRenderer.MeasureText(t.Substring(0, i), Font, new Size(int.MaxValue, int.MaxValue),
                     TF).Width;
                 adv[i] = Math.Max(adv[i - 1], w);
             }
-#endif
             _adv = adv;
         }
 
@@ -256,17 +240,14 @@ namespace Toolbox
                 }
             }
 
-            // 文字：逐字按 adv 落笔（和光标、选中底同一份排版）
+            // 文字：整串一次落笔。
+            // v1.6.8（用户截图：数字中间全是裂缝，"7 . 8 5" "1 6 8" "6 0"）：
+            // 原来的「逐字落笔 + 整串累计宽定位」在 .NET Framework 上必然裂——
+            // 4.8 的 TextRenderer.MeasureText 与 DrawText 对同一字串的宽度口径差 1~3px，
+            // 而 .NET 8 那套已经对齐，所以只有 net48 版露馅（v1.6.3 的 net8 版一直正常）。
+            // 交给 GDI 自己整串推进就不会有缝；adv 只用于光标与选中底（偏 1~2px 肉眼无感）。
             Color col = Enabled ? _ink : Theme.Weak;
-            TextRenderer.DrawText(g, "", Font, Rectangle.Empty, col, TF);   // 建立 GDI 缓存，避免首帧慢
-            for (int i = 0; i < _text.Length; i++)
-            {
-                int x = LeftPad + _adv[i] - _scroll;
-                if (x >= w) break;
-                int cw = Math.Max(4, _adv[i + 1] - _adv[i] + 2);
-                if (x + cw <= 0) continue;
-                TextRenderer.DrawText(g, _text[i].ToString(), Font, new Rectangle(x, ty, cw + 6, h), col, TF);
-            }
+            TextRenderer.DrawText(g, _text, Font, new Rectangle(LeftPad - _scroll, ty, w + 64, h), col, TF);
 
             DrawCaret(g, ty, ik, w);
         }

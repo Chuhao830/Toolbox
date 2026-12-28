@@ -2200,9 +2200,22 @@ jobs:
           }
 
           # 每页单独起一次进程，用进程内钩子 TOOLBOX_SHOT_TAB 切页（net48 的 tab 在 UIA 里没有 InvokePattern）
-          $names = @("n48_01_tolerance","n48_02_thread","n48_03_insert","n48_04_bolt","n48_05_mass","n48_06_unit","n48_07_calc","n48_08_set")
-          for ($i = 0; $i -lt $names.Count; $i++) {
-            $env:TOOLBOX_SHOT_TAB = "$i"
+          # 主页 8 张 + 子模式 2 张（计算器程序员型、单位换算货币类），子模式用 TOOLBOX_SHOT_SUB
+          $shots = @(
+            @{ t = "0"; sub = "";  f = "n48_01_tolerance" },
+            @{ t = "1"; sub = "";  f = "n48_02_thread" },
+            @{ t = "2"; sub = "";  f = "n48_03_insert" },
+            @{ t = "3"; sub = "";  f = "n48_04_bolt" },
+            @{ t = "4"; sub = "";  f = "n48_05_mass" },
+            @{ t = "5"; sub = "";  f = "n48_06_unit" },
+            @{ t = "5"; sub = "12"; f = "n48_06b_unit_currency" },
+            @{ t = "6"; sub = "";  f = "n48_07_calc" },
+            @{ t = "6"; sub = "2"; f = "n48_07b_calc_programmer" },
+            @{ t = "7"; sub = "";  f = "n48_08_set" }
+          )
+          for ($i = 0; $i -lt $shots.Count; $i++) {
+            $env:TOOLBOX_SHOT_TAB = $shots[$i].t
+            $env:TOOLBOX_SHOT_SUB = $shots[$i].sub
             $pp = Start-Process -FilePath $exe48 -PassThru -ArgumentList "--shot-w=1366","--shot-h=820","--shot-tip"
             Start-Sleep -Seconds 11
             if ($pp.HasExited) { Write-Host ("  [FAIL] tab " + $i + " died on launch, exit " + $pp.ExitCode); exit 1 }
@@ -2219,12 +2232,13 @@ jobs:
             $g = [System.Drawing.Graphics]::FromImage($bmp)
             $hdc = $g.GetHdc()
             try { [void][N48.Win]::PrintWindow($hwnd, $hdc, 2) } finally { $g.ReleaseHdc($hdc) }
-            $bmp.Save((Join-Path (Get-Location) (".build/shots48/" + $names[$i] + ".png")))
+            $bmp.Save((Join-Path (Get-Location) (".build/shots48/" + $shots[$i].f + ".png")))
             $g.Dispose(); $bmp.Dispose()
             try { $pp.Kill() } catch {}
             Start-Sleep -Milliseconds 700
           }
           Remove-Item Env:\TOOLBOX_SHOT_TAB -ErrorAction SilentlyContinue
+          Remove-Item Env:\TOOLBOX_SHOT_SUB -ErrorAction SilentlyContinue
           Write-Host ("shot48 count = " + (Get-ChildItem .build/shots48 -Filter *.png).Count)
 
           # 质量页必须有内容（青绿主色出现），否则说明窗口没画出来

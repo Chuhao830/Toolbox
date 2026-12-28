@@ -210,6 +210,12 @@ namespace Toolbox
             if (_grid != null) _grid.DebugScrollToEnd();
         }
 
+        /// <summary>CI 取证用：类别数量（脚本按序号切，不必传中文）。</summary>
+        public static int DebugGroupCount { get { return Groups.Length; } }
+
+        /// <summary>CI 取证用：第 i 个类别名。</summary>
+        public static string DebugGroupName(int i) { return i >= 0 && i < Groups.Length ? Groups[i].Name : null; }
+
         /// <summary>CI 取证用：按类别名切过去（例如「货币」），便于截图核对汇率行。</summary>
         public void DebugSelectGroup(string name)
         {
