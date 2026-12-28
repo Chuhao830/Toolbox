@@ -131,7 +131,7 @@ namespace Toolbox
             // 选项卡：两行参数（查询类型/基本偏差/公差等级/公称尺寸 + 显示全部代号），右侧视图切换与图例
             var optCard = new RoundPanel
             {
-                Dock = DockStyle.Top, Height = 92, BackColor = Theme.CardBg, FillColor = Theme.CardBg,
+                Dock = DockStyle.Top, Height = 80, BackColor = Theme.CardBg, FillColor = Theme.CardBg,
                 BorderColor = Theme.CardLine, Radius = -1, Padding = new Padding(14, 8, 14, 8)
             };
             var topBar = new Panel { Dock = DockStyle.Fill, BackColor = Theme.CardBg };
@@ -160,28 +160,17 @@ namespace Toolbox
             _lim.Controls.Add(wrap);
         }
 
-        // 切换器 / 图例统一摆位：极限偏差页与配合公差页共用同一套坐标，
-        // 保证「极限偏差 ↔ 配合公差」切换时切换器原地不动（用户：切换位置变了不行）。
-        //   宽窗（≥1000）：切换器第一行最右；图例第二行最右。
-        //   窄窗（<1000）：切换器第二行、紧跟「显示全部代号」；图例第二行右端，放不下就与切换器右对齐。
-        private void PlaceTopItems(Panel host, ModeSwitch sw, LegendBox legend)
-        {
-            int w = host.ClientSize.Width;
-            if (sw != null)
-                sw.Location = w < 1000 ? new Point(214, 44) : new Point(w - sw.Width - 10, 3);
-            if (legend == null) return;
-            if (w < 1000)
-            {
-                int lx = Math.Max(sw != null ? sw.Right + 12 : 214, w - legend.Width - 10);
-                legend.Location = new Point(Math.Min(lx, Math.Max(0, w - legend.Width - 10)), 44);
-            }
-            else legend.Location = new Point(w - legend.Width - 10, 44);
-        }
-
+        // 顶部条右侧：切换器在第一行最右、图例在第二行最右（随宽度右对齐）
+        // v1.6.8：按用户要求「1.6.3 的排列不要变」，这里还原成 1.6.3 的原摆位。
         private void LayoutTopBar(Panel topBar)
         {
-            // v1.5.15：右端留 10px 右缝，避免 GDI 裁掉最后一字右笔画
-            PlaceTopItems(topBar, _swLim, topBar.Controls.OfType<LegendBox>().FirstOrDefault());
+            // v1.5.15：右端不再贴死容器边缘。-2 时右对齐内容恰好压在控件边界上，
+            // GDI 会把最后一个字的右笔画裁掉（用户截图“右边显示不全 被遮挡了”），改为留 10px 右缝。
+            if (_swLim != null)
+                _swLim.Location = new Point(topBar.ClientSize.Width - _swLim.Width - 10, 3);
+            var legend = topBar.Controls.OfType<LegendBox>().FirstOrDefault();
+            if (legend != null)
+                legend.Location = new Point(topBar.ClientSize.Width - legend.Width - 10, 38);
         }
 
         private void BuildParams(Panel bar)
@@ -428,20 +417,19 @@ namespace Toolbox
             mainCard.Controls.Add(_matrix);
 
             // 选项卡：左侧「基孔/基轴 + 公称尺寸」，右侧「极限偏差/配合公差」视图切换
-            // v1.6.8：与极限偏差页统一成同一张卡（高 92 + 内边距 14/8 + 内层 topBar），
-            // 切换器尺寸同为 236×30，摆位走同一个 PlaceTopItems —— 切换视图时位置不再跳。
             var optCard = new RoundPanel
             {
-                Dock = DockStyle.Top, Height = 92, BackColor = Theme.CardBg, FillColor = Theme.CardBg,
-                BorderColor = Theme.CardLine, Radius = -1, Padding = new Padding(14, 8, 14, 8)
+                Dock = DockStyle.Top, Height = 54, BackColor = Theme.CardBg, FillColor = Theme.CardBg,
+                BorderColor = Theme.CardLine, Radius = -1
             };
-            var fitBar = new Panel { Dock = DockStyle.Fill, BackColor = Theme.CardBg };
-            _swFit = new ModeSwitch { Size = new Size(236, 30), Location = new Point(0, 3) };
+            _swFit = new ModeSwitch { Size = new Size(250, 30), Location = new Point(0, 12) };
             _swFit.Changed += m => ShowMode(m);
-            fitBar.Controls.Add(_swFit);
-            BuildFitOptions(fitBar);
-            fitBar.Resize += (s, e) => PlaceTopItems(fitBar, _swFit, null);
-            optCard.Controls.Add(fitBar);
+            optCard.Controls.Add(_swFit);
+            BuildFitOptions(optCard);
+            optCard.Resize += (s, e) =>
+            {
+                _swFit.Location = new Point(optCard.ClientSize.Width - _swFit.Width - 20, 12);
+            };
 
             // v1.5.5：Dock 控件 Margin 无效，用显式间隔条制造 14px 灰缝（同极限偏差视图）
             // v1.5.6：卡间灰缝加宽到 18 并略加深（232 vs 页面底 243），让筛选卡与主卡分层清晰可辨
@@ -1263,7 +1251,7 @@ namespace Toolbox
 
             float sx = availW / usedW;
             float sy = availH / usedH;
-            if (sx > 2.4f) sx = 2.4f; else if (sx < 0.45f) sx = 0.45f;   // v1.6.8：全部代号 28 列时允许再缩一点，避免格挤格
+            if (sx > 2.4f) sx = 2.4f; else if (sx < 0.55f) sx = 0.55f;
             if (sy > 2.4f) sy = 2.4f; else if (sy < 0.55f) sy = 0.55f;
             lay.Sx = sx; lay.Sy = sy;
             lay.Scale = Math.Min(sx, sy);
@@ -1274,7 +1262,7 @@ namespace Toolbox
             int px15 = (int)Math.Round(15f * sy);
             int availPx = (int)Math.Round(CW * sx) - 6;
             int usePx = px15;
-            for (; usePx > 8; usePx--)   // v1.6.8：下限 10→8，窄窗全开代号时 ZA10/ZC12 不再压到邻格
+            for (; usePx > 10; usePx--)
             {
                 bool fit = true;
                 using (var tf = new Font("Segoe UI", usePx, FontStyle.Bold, GraphicsUnit.Pixel))
@@ -1286,25 +1274,16 @@ namespace Toolbox
                             string cd = (Hole ? c0.L.ToUpperInvariant() : c0.L) + gr0.ToString(CultureInfo.InvariantCulture);
                             var m = TextRenderer.MeasureText(cd, tf, Size.Empty,
                                 TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
-                            // v1.6.8（用户截图：全部代号里 ZA10/ZC12 压到邻格）：
-                            // TextLayer 落笔时字号的屏幕上屏系数是 min(Sx,Sy)（见下面 CellPx），
-                            // 所以判据要按同一个系数把字宽折算到屏幕，再跟格宽比；
-                            // 原来只拿字号原宽（未折算）比屏幕格宽，窄窗下判定通过、画出来溢出。
-                            if (m.Width * Math.Min(sx, sy) > availPx) fit = false;
+                            if (m.Width > availPx) fit = false;
                         }
                         if (!fit) break;
                     }
                 }
                 if (fit) break;
             }
-            if (usePx < 8) usePx = 8;
-            // v1.6.8：上面的判据严格按格宽收，窄窗 28 列会把字压到 6~7px 看不清。
-            // 这里给「屏幕上屏字号」兜一个 9px 下限——9px 下「ZA10」约 18px 宽，仍窄于 28px 格，不会压格。
-            int minUse = (int)Math.Ceiling(9f / Math.Min(sx, sy));
-            if (usePx < minUse) usePx = minUse;
+            if (usePx < 10) usePx = 10;
             lay.UsePx = usePx;
-            // v1.6.8：字号上屏系数取 min(Sx,Sy)，与拟合判据口径一致；窄窗 28 列时字随格等比缩小，不再压邻格
-            lay.CellPx = usePx * Math.Min(sx, sy) / sy;
+            lay.CellPx = usePx / sy;
 
             int x = 0;
             foreach (var c in cols)
