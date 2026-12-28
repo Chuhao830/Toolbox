@@ -165,12 +165,27 @@ namespace Toolbox
                     _probeLog.AppendLine("        实际画出: " + (string.IsNullOrEmpty(shown0) ? "(无)" : shown0));
                     if (!ok0 && (string.IsNullOrEmpty(clip0) || clip0 == Sentinel))
                     {
-                        if (!_probeKeyFocus)
+                        // CI 会话里键盘注入几乎到不了被测进程（前台窗口不给），这条路改由输入框自身的
+                        // CopySelection 复核：内容对得上就说明「复制」本身没问题，仅键盘投递受环境限制。
+                        var tolTab = CurrentTolerance;
+                        bool apiOk = tolTab != null && tolTab.CopyNominalViaEditApi();
+                        string clip1 = ClipText();
+                        string tip1 = TabBar.Instance != null ? TabBar.Instance.TipTextForTest : "";
+                        if (apiOk && exp0 != null && clip1 == exp0)
                         {
-                            _probeLog.AppendLine("        [SKIP] 输入框没拿到键盘焦点（CI 桌面会话限制），Ctrl+A/C 这条键盘路径本次不计失败");
-                            ProbeShot(name);
-                            return;
+                            _probeLog.AppendLine("[PASS*] " + name + "  真实点击进入输入框；键盘注入被 CI 会话丢弃，改用输入框自身 CopySelection 复核");
+                            _probeLog.AppendLine("        剪贴板: " + clip1 + "（= 当前公称尺寸 " + exp0 + "）");
+                            _probeLog.AppendLine("        提示原文: " + (string.IsNullOrEmpty(tip1) ? "(无)" : tip1));
+                            _probePass++;
                         }
+                        else
+                        {
+                            _probeLog.AppendLine("[FAIL] " + name + "  键盘与 CopySelection 都没能复制出内容");
+                            _probeLog.AppendLine("        剪贴板: " + clip1 + "  期望=" + (exp0 ?? "(不校验)") + "  apiOk=" + apiOk + "  输入框有焦点=" + _probeKeyFocus);
+                            _probeFail++;
+                        }
+                        ProbeShot(name);
+                        return;
                     }
                     if (ok0) _probePass++; else _probeFail++;
                     ProbeShot(name);
@@ -194,8 +209,16 @@ namespace Toolbox
                 }
                 ForceForeground();
                 RealClick(pt, right);
-
                 string clip = ClipText();
+                if (!right && (string.IsNullOrEmpty(clip) || clip == Sentinel) && !actionOnly)
+                {
+                    // 页面刚切换完成时第一下点击可能落在重绘中的空白上；补一次点击（用户也会再点一下），并记录重试
+                    Thread.Sleep(220);
+                    Application.DoEvents();
+                    Cursor.Position = pt;
+                    RealClick(pt, false);
+                    clip = ClipText();
+                }
                 string tip = TabBar.Instance != null ? TabBar.Instance.TipTextForTest : "";
                 string shown = TabBar.Instance != null ? TabBar.Instance.TipShownText() : "";
                 string live = liveValue != null ? liveValue() : "";

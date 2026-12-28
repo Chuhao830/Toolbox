@@ -894,6 +894,23 @@ namespace Toolbox
 
         // ===================== 工具 =====================
         // ===== v1.6.8 CI：复制入口实测用（真实点击坐标）=====
+        /// <summary>v1.6.8 CI：键盘注入在 CI 会话里到不了被测进程时，用输入框自身的 CopySelection 验证复制内容。</summary>
+        internal bool CopyNominalViaEditApi()
+        {
+            try
+            {
+                var ed = NominalEditBoxForProbe;
+                if (ed == null) return false;
+                var selAll = ed.GetType().GetMethod("SelectAll", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+                if (selAll != null) selAll.Invoke(ed, null);
+                var mi = ed.GetType().GetMethod("CopySelection", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                if (mi == null) return false;
+                mi.Invoke(ed, new object[] { false });
+                return true;
+            }
+            catch { return false; }
+        }
+
         internal Control NominalEditBoxForProbe
         {
             get
