@@ -2144,17 +2144,13 @@ namespace Toolbox
             return Math.Max(BoxMinW, ink + BoxInset + 1 + 12);
         }
 
-        private static int LabelWidth()
-        {
-            var f = Theme.F(10.5f);   // 共享字体，不 Dispose
-                return TextRenderer.MeasureText("公称尺寸", f, Size.Empty, NoPad).Width;
-        }
-
-        private static int MmWidth()
-        {
-            var f = Theme.F(10f);   // 共享字体，不 Dispose
-                return TextRenderer.MeasureText("mm", f, Size.Empty, NoPad).Width;
-        }
+        // v1.6.8（用户：960 窗口下「配合公差」还是被遮挡）：
+        // 这两个宽度原来按当前运行时的字体实际测量。.NET Framework 4.8 与 .NET 8 对
+        // "Microsoft YaHei UI" 的度量不一致（4.8 宽约 15%），于是 net48 版这一整段比 1.6.3 宽出
+        // 三十多像素，右缘越过切换器文字起点、把「配」的左半边盖住。
+        // 这里把这两处宽度写成固定值（略大于任何版本的实测值，不会裁字），两版尺寸就完全一致。
+        private static int LabelWidth() { return 60; }   // 「公称尺寸」4 字 @10.5pt
+        private static int MmWidth() { return 24; }      // "mm" @10pt
 
         public int MeasureWidth()
         {
