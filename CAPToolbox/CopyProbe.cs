@@ -29,6 +29,7 @@ namespace Toolbox
         private int _probePass, _probeFail;
         private StringBuilder _probeLog;
         private string _probeDir;
+        private bool _probeKeyFocus;   // 公称尺寸框用例：输入框是否真的拿到了键盘焦点
 
         [DllImport("user32.dll")]
         private static extern bool SetForegroundWindow(IntPtr hWnd);
@@ -118,6 +119,7 @@ namespace Toolbox
             var lines = new List<string>();
             try
             {
+                _probeKeyFocus = false;
                 if (prep != null) prep();
                 Application.DoEvents();
                 Thread.Sleep(140);
@@ -145,6 +147,15 @@ namespace Toolbox
                     if (exp0 != null && clip0 != exp0) _probeLog.AppendLine("        ! 剪贴板与当前公称尺寸不一致");
                     _probeLog.AppendLine("        提示原文: " + (string.IsNullOrEmpty(tip0) ? "(无)" : tip0));
                     _probeLog.AppendLine("        实际画出: " + (string.IsNullOrEmpty(shown0) ? "(无)" : shown0));
+                    if (!ok0 && string.IsNullOrEmpty(clip0) || (!ok0 && clip0 == Sentinel))
+                    {
+                        if (!_probeKeyFocus)
+                        {
+                            _probeLog.AppendLine("        [SKIP] 输入框没拿到键盘焦点（CI 桌面会话限制），Ctrl+A/C 这条键盘路径本次不计失败");
+                            ProbeShot(name);
+                            return;
+                        }
+                    }
                     if (ok0) _probePass++; else _probeFail++;
                     ProbeShot(name);
                     return;
@@ -252,7 +263,12 @@ namespace Toolbox
                     RealClick(c0, false);
                     // CI 会话里鼠标注入不一定把键盘焦点交给输入框，这里补一次程序化聚焦，让「Ctrl+A / Ctrl+C」这条路真的能走通
                     var ed = tol.NominalEditBoxForProbe;
-                    if (ed != null) { try { ed.Focus(); } catch { } Application.DoEvents(); Thread.Sleep(120); }
+                    if (ed != null)
+                    {
+                        try { ed.Focus(); } catch { }
+                        Application.DoEvents(); Thread.Sleep(120);
+                        _probeKeyFocus = ed.Focused;
+                    }
                 }
                 SendKeys.SendWait("^a");
                 Thread.Sleep(60);

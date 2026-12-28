@@ -523,6 +523,19 @@ namespace Toolbox
             {
                 const int WM_RBUTTONDOWN = 0x0204;
                 const int WM_RBUTTONUP = 0x0205;
+                const int WM_LBUTTONUP = 0x0202;
+                // v1.6.8：质量页「体积 V」行的单击复制兜底（真机实测：鼠标点在读数上收不到 click）
+                if (m.Msg == WM_LBUTTONUP)
+                {
+                    var massTab = _form.CurrentMass;
+                    if (massTab != null)
+                    {
+                        Point p1;
+                        try { p1 = Cursor.Position; } catch { return false; }
+                        if (massTab.HandleLeftClickAt(p1)) return true;
+                    }
+                    return false;
+                }
                 if (m.Msg != WM_RBUTTONUP && m.Msg != WM_RBUTTONDOWN) return false;
                 Point pt;
                 try { pt = Cursor.Position; } catch { return false; }
@@ -566,6 +579,16 @@ namespace Toolbox
             get
             {
                 var t = _pages != null && _pages.Length > 6 ? _pages[6] as CalcTab : null;
+                return t != null && t.Visible ? t : null;
+            }
+        }
+
+        /// <summary>当前显示的质量页（体积行单击复制兜底用），非质量页返回 null。</summary>
+        internal MassTab CurrentMass
+        {
+            get
+            {
+                var t = _pages != null && _pages.Length > 4 ? _pages[4] as MassTab : null;
                 return t != null && t.Visible ? t : null;
             }
         }

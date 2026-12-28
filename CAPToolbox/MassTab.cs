@@ -519,7 +519,7 @@ namespace Toolbox
             volUnitFrame.Controls.Add(lblVolUnit);
             // v1.6.5（用户：去掉不要）：V 读数旁边的复制小图标去掉——全站结果区一律「单击或右键直接复制」。
             extLink.Visible = false;
-            Action copyVol = () => Theme.CopyText(lblVol.Text + " " + lblVolUnit.Text, this);
+            Action copyVol = () => CopyVol();
             foreach (var c in new Control[] { volFrame, volUnitFrame, volIco, lblVolTag, lblVol, lblVolUnit })
             {
                 c.Cursor = Cursors.Hand;
@@ -1228,6 +1228,37 @@ namespace Toolbox
                 return !string.IsNullOrEmpty(t) && t != "__PROBE_EMPTY__";
             }
             catch { return false; }
+        }
+
+        // ===== v1.6.8：体积 V 行的「单击即复制」兜底 =====
+        // 真机实测（--copy-probe）发现：鼠标点在 V 行读数上，点击事件收不到（消息被上层容器吃掉），
+        // 程序内 OnClick 能复制、真实鼠标不能 —— 用户点了就是没反应。
+        // 这里给出与公差页 / 计算器同一套做法：主窗体消息过滤器在左键抬起时按屏幕矩形判定，
+        // 命中 V 行就直接复制，不再依赖哪个控件先拿到这条消息。
+        private void CopyVol()
+        {
+            if (lblVol == null) return;
+            Theme.CopyText(lblVol.Text + " " + (lblVolUnit == null ? "" : lblVolUnit.Text), this);
+        }
+
+        /// <summary>V 行（图标 / 标签 / 数值框 / 单位框）的屏幕命中判定。</summary>
+        internal bool HitVolArea(Point screenPt)
+        {
+            var items = new Control[] { volFrame, volUnitFrame, volIco, lblVolTag, lblVol, lblVolUnit };
+            foreach (var c in items)
+            {
+                if (c == null || !c.Visible) continue;
+                if (c.RectangleToScreen(c.ClientRectangle).Contains(screenPt)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>命中 V 行就复制并返回 true（主窗体消息过滤器调用）。</summary>
+        internal bool HandleLeftClickAt(Point screenPt)
+        {
+            if (!HitVolArea(screenPt)) return false;
+            CopyVol();
+            return true;
         }
 
         internal string VolDiagForProbe
