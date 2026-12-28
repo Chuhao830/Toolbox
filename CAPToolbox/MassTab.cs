@@ -1212,6 +1212,24 @@ namespace Toolbox
             btnCustomMat.Invalidate();
         }
 
+        // ===== v1.6.8 CI：复制入口实测用 =====
+        internal string VolTextForTest
+        {
+            get { return lblVol == null ? "" : (lblVol.Text + " " + (lblVolUnit == null ? "" : lblVolUnit.Text)).Trim(); }
+        }
+        internal string KgTextForTest
+        {
+            get { return kgBox == null ? "" : kgBox.Value; }
+        }
+        internal Rectangle VolScreenRect()
+        {
+            return lblVol == null || !lblVol.Visible ? Rectangle.Empty : lblVol.RectangleToScreen(lblVol.ClientRectangle);
+        }
+        internal Rectangle KgScreenRect()
+        {
+            return kgBox == null || !kgBox.Visible ? Rectangle.Empty : kgBox.RectangleToScreen(kgBox.ClientRectangle);
+        }
+
         private void CopyAll()
         {
             string s = string.Format(CultureInfo.InvariantCulture,

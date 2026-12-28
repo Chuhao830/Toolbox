@@ -2265,12 +2265,53 @@ jobs:
           if (-not $found) { Write-Host "  [FAIL] mass page looks blank: no teal tab accent, the window painted nothing"; exit 1 }
           Write-Host "net48 smoke OK: single file, 8 tabs captured, real pixels"
 
+      - name: 复制入口全量实测（net48 真机：真实点击 → 剪贴板 + 提示是否完整显示）
+        if: always()
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Continue"
+          $exe48 = (Resolve-Path "CAPToolbox48/bin/Release/net48/Toolbox.exe").Path
+          $outDir = Join-Path (Get-Location) ".build/copyprobe"
+          if (Test-Path $outDir) { Remove-Item $outDir -Recurse -Force -ErrorAction SilentlyContinue }
+          New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+
+          $failed = $true
+          foreach ($sz in @(@(1366,820,"1366"), @(960,600,"960"))) {
+            $sub = Join-Path $outDir ("shots_" + $sz[2])
+            New-Item -ItemType Directory -Force -Path $sub | Out-Null
+            $p = Start-Process -FilePath $exe48 -PassThru -ArgumentList ("--shot-w=" + $sz[0]),("--shot-h=" + $sz[1]),("--copy-probe=" + $sub)
+            $done = $p.WaitForExit(240000)
+            $code = if ($done) { $p.ExitCode } else { -1 }
+            Write-Host ("---- copy probe " + $sz[2] + " x" + $sz[0] + " exit=" + $code + " ----")
+            $rep = Join-Path $sub "copy-probe.txt"
+            if (Test-Path $rep) { Get-Content $rep -Encoding UTF8 | ForEach-Object { Write-Host $_ } }
+            else {
+              Write-Host "  [FAIL] no copy-probe.txt produced"
+              $err = Join-Path $sub "copy-probe-error.txt"
+              if (Test-Path $err) { Get-Content $err -Encoding UTF8 | Write-Host }
+            }
+            if (-not $done) { Write-Host "  [FAIL] copy probe did not exit in 4 minutes"; try { Stop-Process -Id $p.Id -Force } catch {} }
+            if ($done -and $code -eq 0) { $failed = $false } else { $failed = $true }
+            Start-Sleep -Milliseconds 800
+          }
+          Write-Host ("copy probe shots = " + (Get-ChildItem $outDir -Recurse -Filter *.png).Count)
+          if ($failed) { throw "复制入口实测未通过（见 .build/copyprobe 报告与截图）" }
+          Write-Host "COPY PROBE OK: 全部复制入口在真机上点过，剪贴板与提示均正确"
+
       - name: 上传启动截图
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: startup-screenshot
           path: .build/shots/*
+          if-no-files-found: ignore
+
+      - name: 上传复制入口实测报告与截图
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: copy-probe-report
+          path: .build/copyprobe/**
           if-no-files-found: ignore
 
       - name: 上传小窗口布局截图

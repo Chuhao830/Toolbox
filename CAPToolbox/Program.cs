@@ -97,6 +97,7 @@ namespace Toolbox
             bool shotFit = false;   // v1.6.8 CI 钩子：--shot-fit 直接进配合公差视图     // CI 钩子：--shot-showall 公差页启动即勾选“显示全部代号”（核对 28 列观感）
             string shotShapes = null;     // CI 钩子：--shot-shapes=<dir> 把质量页 6 个示意图离屏渲染成 PNG 后退出
             string shotCalc = null;       // CI 钩子：--shot-calc=<dir> 计算器四种模式各截一张（v1.6.0）
+            string copyProbe = null;      // v1.6.8 CI 钩子：--copy-probe=<dir> 真实点击跑遍全部复制入口并出报告
             if (args != null)
             {
                 foreach (var a in args)
@@ -120,6 +121,8 @@ namespace Toolbox
                         shotShapes = a.Substring("--shot-shapes=".Length).Trim('"');
                     else if (a.StartsWith("--shot-calc=", StringComparison.OrdinalIgnoreCase))
                         shotCalc = a.Substring("--shot-calc=".Length).Trim('"');
+                    else if (a.StartsWith("--copy-probe=", StringComparison.OrdinalIgnoreCase))
+                        copyProbe = a.Substring("--copy-probe=".Length).Trim('"');
                 }
             }
 
@@ -134,12 +137,19 @@ namespace Toolbox
             try
             {
                 DiagLog.Write("正在创建主窗口 MainForm ...");
-                using (var form = new MainForm(shotW, shotH, shotTip, shotProfiles, shotShowAll, shotCalc, shotFit))
+                using (var form = new MainForm(shotW, shotH, shotTip, shotProfiles, shotShowAll, shotCalc, shotFit, copyProbe))
                 {
                     DiagLog.Write("MainForm 创建成功，进入消息循环。");
                     Application.Run(form);
                 }
                 DiagLog.Write("程序正常退出。");
+                // v1.6.8：复制入口实测模式要把失败条数作为进程退出码交给 CI
+                if (!string.IsNullOrEmpty(copyProbe))
+                {
+                    int code = Environment.ExitCode;
+                    DiagLog.Write("copy-probe 退出码 = " + code);
+                    Environment.Exit(code);
+                }
             }
             catch (Exception ex)
             {

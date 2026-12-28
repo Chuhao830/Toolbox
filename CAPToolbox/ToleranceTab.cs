@@ -93,7 +93,7 @@ namespace Toolbox
         }
 
         // ===================== 视图切换 =====================
-        private void ShowMode(int mode)
+        internal void ShowMode(int mode)
         {
             _lim.Visible = mode == 0;
             _fit.Visible = mode == 1;
@@ -893,6 +893,29 @@ namespace Toolbox
         }
 
         // ===================== 工具 =====================
+        // ===== v1.6.8 CI：复制入口实测用（真实点击坐标）=====
+        internal string NominalTextForTest
+        {
+            get
+            {
+                var f = (_nominalFieldLim != null && _nominalFieldLim.Visible) ? _nominalFieldLim : _nominalField;
+                return f != null && f.EditBox != null ? f.EditBox.Text.Trim() : "";
+            }
+        }
+        internal Rectangle CopyBtnScreenRect()
+        {
+            return _copyBtn == null || !_copyBtn.Visible || _copyBtn.Parent == null
+                ? Rectangle.Empty : _copyBtn.RectangleToScreen(_copyBtn.ClientRectangle);
+        }
+        internal Rectangle NominalEditScreenRect()
+        {
+            var f = (_nominalFieldLim != null && _nominalFieldLim.Visible) ? _nominalFieldLim : _nominalField;
+            if (f == null || !f.Visible) return Rectangle.Empty;
+            var e = f.EditBox;
+            return e == null ? Rectangle.Empty : e.RectangleToScreen(e.ClientRectangle);
+        }
+        internal bool InFitMode { get { return _fit != null && _fit.Visible; } }
+
         internal static double ParseNominal(PlainBox tb, double fallback)
         {
             if (tb != null && double.TryParse(tb.Text.Trim(), NumberStyles.Any, CultureInfo.InvariantCulture, out double v) && v > 0)

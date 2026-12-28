@@ -1313,6 +1313,18 @@ namespace Toolbox
         }
 
         /// <summary>大写结果复制：单击 / 右键都直接进剪贴板，不出图标、不再点第二次。</summary>
+        /// <summary>v1.6.8 CI：当前显示区（主显示屏）的屏幕矩形。</summary>
+        /// <summary>v1.6.8 CI：切换计算器模式（0 标准 / 1 科学 / 2 程序员 / 3 日期 / 4 大写）。</summary>
+        internal void ShowModeForProbe(int mode)
+        {
+            try { DebugSetMode(mode); } catch { }
+        }
+
+        internal Rectangle DispScreenRect()
+        {
+            return _disp == null || !_disp.Visible ? Rectangle.Empty : _disp.RectangleToScreen(_disp.ClientRectangle);
+        }
+
         private void CopyUpper()
         {
             if (_upMoney == null || string.IsNullOrEmpty(_upMoney.Text)) return;

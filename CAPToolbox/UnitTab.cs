@@ -187,6 +187,11 @@ namespace Toolbox
         private int _iA, _iB;              // 左栏（源）/ 右栏（目标）单位索引
         private bool _sync;                // 防止双栏互相触发
         private UnitGridBox _grid;
+        internal Rectangle CellScreenRect(int row)
+        {
+            return _grid == null || !_grid.Visible ? Rectangle.Empty : _grid.CellScreenRect(row);
+        }
+
         private UnitChipBar _chips;
         private UnitMiniChip _btnRate;
         private Label _lblRate;
@@ -957,6 +962,14 @@ namespace Toolbox
             Clamp();
             ShowBar();
             Invalidate();
+        }
+
+        /// <summary>v1.6.8 CI：第 idx 行的屏幕矩形（真实点击复制单元格用）。</summary>
+        public Rectangle CellScreenRect(int idx)
+        {
+            int i = idx - _top;
+            if (i < 0 || i >= ViewRows) return Rectangle.Empty;
+            return RectangleToScreen(new Rectangle(10, RowY(idx), Math.Max(40, Width - 20), RowH));
         }
 
         private int HitRow(int y)

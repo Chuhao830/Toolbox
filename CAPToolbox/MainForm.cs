@@ -6,7 +6,7 @@ using System.Windows.Forms;
 
 namespace Toolbox
 {
-    public class MainForm : Form
+    public partial class MainForm : Form
     {
         private TabBar _tabStrip;
         private UserControl[] _pages;
@@ -23,12 +23,14 @@ namespace Toolbox
         private readonly string _shotProfiles;
         private readonly bool _shotShowAll;
         private readonly bool _shotFit;
+        private readonly string _copyProbeDir;   // v1.6.8 CI：非空则显示后跑“全部复制入口”实测并退出
         private readonly string _shotCalc;     // v1.6.0：--shot-calc=<dir> 把计算器四种模式各截一张 PNG 后退出
         private int _startTab;                 // v1.5.63：重建时先建这一页，其余按需创建
 
-        public MainForm(int shotWidth = 0, int shotHeight = 0, bool shotTip = false, string shotProfiles = null, bool shotShowAll = false, string shotCalc = null, bool shotFit = false)
+        public MainForm(int shotWidth = 0, int shotHeight = 0, bool shotTip = false, string shotProfiles = null, bool shotShowAll = false, string shotCalc = null, bool shotFit = false, string copyProbeDir = null)
         {
             _shotFit = shotFit;
+            _copyProbeDir = copyProbeDir;
 #if NET48
             // v1.6.8（用户对比 1.6.3 与 1.6.8 同页截图：1.6.8 的「配合公差」左半边被公称尺寸输入框盖住）：
             // 根因不是摆位——1.6.3 是 .NET 8 版，走 PerMonitorV2 会连界面一起等比缩放；
@@ -646,6 +648,22 @@ namespace Toolbox
                 };
                 tt.Start();
             }
+            // v1.6.8：复制入口实测（真实鼠标点击跑遍全部复制入口，报告落盘后退出）
+            if (!string.IsNullOrEmpty(_copyProbeDir))
+            {
+                var dir = _copyProbeDir;
+                if (_shotWidth > 0 && _shotHeight > 0) { Width = _shotWidth; Height = _shotHeight; }
+                Activate(); BringToFront();
+                BeginInvoke((Action)(() =>
+                {
+                    int fails = 1;
+                    try { fails = RunCopyProbe(dir); }
+                    catch (Exception ex) { try { System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "copy-probe-error.txt"), ex.ToString()); } catch { } fails = 1; }
+                    Environment.ExitCode = fails == 0 ? 0 : 1;
+                    Close();
+                }));
+                return;
+            }
             if (_shotWidth <= 0) return;
             // 窗口首次显示后再强制一次，覆盖显示过程中可能的最大化/尺寸重置（仅 CI 截图模式，普通用户不进入）
             try
@@ -1252,6 +1270,8 @@ namespace Toolbox
         // 全局「已复制：…」提示改画在标签条最右侧——即「设置」按钮之后的空白区，单行、超长省略、3.5s 后淡出。
         internal static TabBar Instance;
         private string _tipText;
+        private string[] _tipCands;
+        private const float TipFontPt = 9.6f;
         private long _tipStartMs = long.MinValue;
         private readonly int TipHoldMs = 3500;
         private readonly int TipFadeMs = 500;
@@ -1269,10 +1289,57 @@ namespace Toolbox
         internal void ShowTip(string text)
         {
             _tipText = text ?? "";
+            _tipCands = BuildTipCands(_tipText);
             _tipStartMs = AppEnv.TickMs;
             _tipTimer.Stop();
             _tipTimer.Start();
             Invalidate();
+        }
+
+        /// <summary>
+        /// v1.6.8（用户：点了公称尺寸后提示只写「已复制: 10」，以为复制错了）：
+        /// 提示原来用 EllipsisCharacter 硬裁到可用宽度里，852 之类窄窗会把「已复制：100」切成半截数字，
+        /// 看上去像复制了「10」。现在改成「分级候选 + 完整落笔」：从全文开始，依次退到分句、短语、
+        /// 「已复制：代号」、「已复制」，只画那个真能整句放下的，绝不再出现半截数字。
+        /// </summary>
+        private static string[] BuildTipCands(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return new string[0];
+            var list = new List<string>();
+            string flat = text.Replace("\r", " ").Replace("\n", " ").Trim();
+            list.Add(flat);
+            foreach (char sep in new[] { '；', '。', '！', '？', '，', ',' })
+            {
+                int cut = flat.IndexOf(sep);
+                if (cut > 3) list.Add(flat.Substring(0, cut));
+            }
+            // 「已复制：Φ100 H6：上偏差 +0.022」这类，再退到第一个冒号后的主体前缀
+            string prefix = "已复制：";
+            string body = flat.StartsWith(prefix) ? flat.Substring(prefix.Length) : flat;
+            int c2 = body.IndexOfAny(new[] { '：', '，', '；', ' ', '；' });
+            if (c2 > 0 && c2 < body.Length) list.Add(prefix + body.Substring(0, c2));
+            if (body.Length > 12) list.Add(prefix + body.Substring(0, 12) + "…");
+            list.Add(prefix.TrimEnd('：'));
+            return list.ToArray();
+        }
+
+        /// <summary>CI 取证：按当前宽度真正会画出来的那句提示（不裁字）。</summary>
+        internal string TipShownText()
+        {
+            var cands = _tipCands ?? new string[0];
+            var tr = TipRect();
+            if (tr.Width <= 8) return "";
+            using (var g = CreateGraphics())
+            {
+                foreach (var c in cands)
+                {
+                    if (string.IsNullOrEmpty(c)) continue;
+                    var sz = TextRenderer.MeasureText(g, c, Theme.F(TipFontPt), new Size(int.MaxValue, int.MaxValue),
+                        TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+                    if (sz.Width <= tr.Width - 4) return c;
+                }
+            }
+            return "";
         }
 
         private float TipAlpha()
@@ -1293,7 +1360,7 @@ namespace Toolbox
         {
             if (_btns == null || _btns.Length == 0) return Rectangle.Empty;
             int x = _btns[_btns.Length - 1].Right + 16;
-            return new Rectangle(x, 0, Math.Max(0, Width - x - 18), Height);
+            return new Rectangle(x, 0, Math.Max(0, Width - x - 10), Height);
         }
 
         /// <summary>CI 取证：第 i 个主 Tab 的屏幕矩形。</summary>
@@ -1382,17 +1449,15 @@ namespace Toolbox
                     (int)(bg.R + (ink.R - bg.R) * ta),
                     (int)(bg.G + (ink.G - bg.G) * ta),
                     (int)(bg.B + (ink.B - bg.B) * ta));
-                g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
-                var f = Theme.F(9.6f);   // 共享字体，不 Dispose
-                using (var sf = new StringFormat
+                var f = Theme.F(TipFontPt);   // 共享字体，不 Dispose
+                string show = TipShownText();
+                if (!string.IsNullOrEmpty(show))
                 {
-                    Alignment = StringAlignment.Near,
-                    LineAlignment = StringAlignment.Center,
-                    Trimming = StringTrimming.EllipsisCharacter,
-                    FormatFlags = StringFormatFlags.NoWrap
-                })
-                using (var b = new SolidBrush(blended))
-                    g.DrawString(_tipText, f, b, tr, sf);
+                    var flags = TextFormatFlags.NoPadding | TextFormatFlags.SingleLine
+                              | TextFormatFlags.NoPrefix | TextFormatFlags.VerticalCenter
+                              | TextFormatFlags.Left;
+                    TextRenderer.DrawText(g, show, f, new Rectangle(tr.X, tr.Y, tr.Width - 2, tr.Height), blended, flags);
+                }
             }
         }
     }
