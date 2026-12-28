@@ -178,7 +178,7 @@ namespace Toolbox
         private static readonly int[] WMin = { 80, 124, 118, 112, 124, 118, 132 };   // v1.6.3：列宽按内容收紧
         private int[] _w = (int[])WMin.Clone();
 
-        private static readonly string[] HeadCn = { "规格", "头部直径", "头部直径", "头部厚度", "内六角对边", "内六角深度", "螺纹长度" };
+        private static readonly string[] HeadCn = { "规格", "头部直径", "头部直径·滚花", "头部厚度", "内六角对边", "内六角深度", "螺纹长度" };
 
         private const int Gap = 2;            // v1.6.3：960x600 下 19 行不滚动，缝 5→2
         // v1.6.4：行高/表头高不再写死，改成在最小~最大之间按可用高度实时分配（FitSize），

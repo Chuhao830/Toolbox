@@ -1586,6 +1586,14 @@ namespace Toolbox
             }
             _cw = cw;
             float tw = TW;
+            // v1.6.8（用户截图：960 宽窗口下矩阵最右一列 X5 直接看不见）：
+            // 上面那套「先按高度定 scale、再按宽度填列」在窄而矮的窗口里会算出刚好压线，
+            // 右缘差一列就整列落到可视区外。这里加最后一道兜底：宽度放不下就只按宽度缩。
+            if (tw * scale > Width - 12)
+            {
+                scale = (Width - 12) / tw;
+                if (scale < 0.35f) scale = 0.35f;
+            }
             float ox = (tw * scale >= Width - 16) ? 6f : (Width - tw * scale) / 2f;
             if (ox < 6) ox = 6;
             float oy = 8f;   // 顶部对齐，留白集中到底部（贴近 u10 原版）

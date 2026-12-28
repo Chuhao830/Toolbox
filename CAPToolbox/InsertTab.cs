@@ -78,7 +78,13 @@ namespace Toolbox
             head.Controls.Add(title);
             head.Controls.Add(sub);
             head.Controls.Add(headRight);
-            head.Layout += (s, e) => { sub.Left = 38 + title.Width + 18; };
+            // v1.6.8（用户截图：960 宽窗口下副标题盖住了「牙套类型」下拉框，只剩半截 ▼）：
+            // 副标题是纯装饰，放不下就整段让位，右侧筛选优先。
+            head.Layout += (s, e) =>
+            {
+                sub.Left = 38 + title.Width + 18;
+                sub.Visible = sub.Left + sub.Width + 12 <= headRight.Left;
+            };
 
             // ---- 表格卡 ----
             var card = new RoundPanel

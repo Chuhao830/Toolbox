@@ -811,6 +811,19 @@ namespace Toolbox
             pad.SetColumnSpan(pplus, 2);
 
             stack.Controls.Add(pad, 0, 3);
+            // v1.6.8（用户截图：960x600 下程序员键盘最后一行「0 / +」被窗口切掉）：
+            // 原来显示区写死 118，窗口一矮就把键盘挤出可视区。这里按可用高度压缩显示区
+            // （最低 88），把高度让给键盘，保证 7 行键至少各 30px。
+            stack.Layout += (s, e) =>
+            {
+                int H = stack.ClientSize.Height;
+                if (H <= 0) return;
+                const int baseH = 36, wordH = 34, padMin = 7 * 30, bottomGap = 8;
+                int disp = H - baseH - wordH - padMin - bottomGap;
+                if (disp > 118) disp = 118;
+                if (disp < 88) disp = 88;
+                if ((int)stack.RowStyles[1].Height != disp) stack.RowStyles[1].Height = disp;
+            };
             _stage.Controls.Add(stack);
             ApplyBaseKeyState();
         }

@@ -381,7 +381,7 @@ namespace Toolbox
             _dimCells[2, 3].Text = DrillCell(s.Drill5, s.Pct5);
             _dimCells[3, 3].Text = DrillCell(s.Drill6, s.Pct6);
 
-            _dimCells[0, 4].Text = "";
+            _dimCells[0, 4].Text = "公差等级";   // v1.6.8：原来这里是空格子，整行左边空一块（用户箭头指的正是它）
             _dimCells[1, 4].Text = "4H";
             _dimCells[2, 4].Text = "5H";
             _dimCells[3, 4].Text = "6H";
