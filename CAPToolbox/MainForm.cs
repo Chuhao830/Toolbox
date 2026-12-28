@@ -571,6 +571,16 @@ namespace Toolbox
         {
             base.OnShown(e);
             Application.AddMessageFilter(new ToleranceRightClickFilter(this));   // v1.5.91：结果卡右键兜底
+            // v1.6.8：CI 钩子 TOOLBOX_SHOT_TAB=<0..7> 启动即切到指定页再截图。
+            // net48 下自绘选项卡在 UIA 里只暴露为 Pane、没有 InvokePattern，脚本点不动，
+            // 所以改成进程内切页，跑完即退回首页，普通运行零影响。
+            try
+            {
+                string st = Environment.GetEnvironmentVariable("TOOLBOX_SHOT_TAB");
+                if (!string.IsNullOrEmpty(st) && int.TryParse(st, out int stIdx) && stIdx >= 0)
+                    SelectTab(stIdx);
+            }
+            catch { }
             try
             {
                 string sp = Environment.GetEnvironmentVariable("TOOLBOX_SHOT_PAGES");

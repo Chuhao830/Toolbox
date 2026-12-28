@@ -2179,7 +2179,7 @@ jobs:
 
       # v1.6.8 小体积线（.NET Framework 4.8）：真机编译 + 真机启动 + 两张实拍 + 像素断言。
       # 这条线和 net8 线同一份源码，改功能只改 CAPToolbox，这里只是换运行时编译。
-      - name: net48 slim build smoke (single exe, real launch, real pixels)
+      - name: net48 slim build smoke + 8-tab real screenshots (single exe)
         if: always()
         shell: powershell
         run: |
@@ -2195,65 +2195,39 @@ jobs:
           if ($dlls.Count -gt 0) { Write-Host ("  [FAIL] {0} dll still sitting beside the exe (not single-file)" -f $dlls.Count); exit 1 }
 
           Add-Type -AssemblyName System.Windows.Forms,System.Drawing
-          Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
           if (-not ("N48.Win" -as [type])) {
-            Add-Type -Namespace N48 -Name Win -MemberDefinition '[DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r); [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags); [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }'
+            Add-Type -Namespace N48 -Name Win -MemberDefinition '[DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r); [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags); [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr h); [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }'
           }
 
-          $p48 = Start-Process -FilePath $exe48 -PassThru -ArgumentList "--shot-w=1366","--shot-h=820","--shot-tip"
-          Start-Sleep -Seconds 14
-          if ($p48.HasExited) { Write-Host ("  [FAIL] net48 exe died on launch, exit code " + $p48.ExitCode); exit 1 }
-          $p48.Refresh()
-          $hwnd = $p48.MainWindowHandle
-          if ($hwnd -eq [IntPtr]::Zero) { Write-Host "  [FAIL] net48 exe is running but has no main window"; exit 1 }
-          $rc = New-Object N48.Win+RECT
-          [void][N48.Win]::GetWindowRect($hwnd, [ref]$rc)
-          $cw = $rc.Right - $rc.Left; $ch = $rc.Bottom - $rc.Top
-          Write-Host ("net48 main window = {0}x{1}" -f $cw, $ch)
-          if ($cw -lt 900 -or $ch -lt 500) { Write-Host "  [FAIL] net48 window came up tiny (layout would be broken)"; exit 1 }
-
-          function Shot48($name) {
+          # 每页单独起一次进程，用进程内钩子 TOOLBOX_SHOT_TAB 切页（net48 的 tab 在 UIA 里没有 InvokePattern）
+          $names = @("n48_01_tolerance","n48_02_thread","n48_03_insert","n48_04_bolt","n48_05_mass","n48_06_unit","n48_07_calc","n48_08_set")
+          for ($i = 0; $i -lt $names.Count; $i++) {
+            $env:TOOLBOX_SHOT_TAB = "$i"
+            $pp = Start-Process -FilePath $exe48 -PassThru -ArgumentList "--shot-w=1366","--shot-h=820","--shot-tip"
+            Start-Sleep -Seconds 11
+            if ($pp.HasExited) { Write-Host ("  [FAIL] tab " + $i + " died on launch, exit " + $pp.ExitCode); exit 1 }
+            $pp.Refresh()
+            $hwnd = $pp.MainWindowHandle
+            if ($hwnd -eq [IntPtr]::Zero) { Write-Host ("  [FAIL] tab " + $i + " has no main window"); exit 1 }
+            $rc = New-Object N48.Win+RECT
+            [void][N48.Win]::GetWindowRect($hwnd, [ref]$rc)
+            $cw = $rc.Right - $rc.Left; $ch = $rc.Bottom - $rc.Top
+            $dpi = [N48.Win]::GetDpiForWindow($hwnd)
+            Write-Host ("tab {0} window {1}x{2} dpi={3}" -f $i, $cw, $ch, $dpi)
+            if ($cw -lt 900 -or $ch -lt 500) { Write-Host ("  [FAIL] tab " + $i + " window too small"); exit 1 }
             $bmp = New-Object System.Drawing.Bitmap $cw, $ch
             $g = [System.Drawing.Graphics]::FromImage($bmp)
             $hdc = $g.GetHdc()
             try { [void][N48.Win]::PrintWindow($hwnd, $hdc, 2) } finally { $g.ReleaseHdc($hdc) }
-            $bmp.Save((Join-Path (Get-Location) (".build/shots48/" + $name + ".png")))
+            $bmp.Save((Join-Path (Get-Location) (".build/shots48/" + $names[$i] + ".png")))
             $g.Dispose(); $bmp.Dispose()
-            Write-Host ("shot48 " + $name + " " + $cw + "x" + $ch)
+            try { $pp.Kill() } catch {}
+            Start-Sleep -Milliseconds 700
           }
-          Shot48 "net48_00_launch"
+          Remove-Item Env:\TOOLBOX_SHOT_TAB -ErrorAction SilentlyContinue
+          Write-Host ("shot48 count = " + (Get-ChildItem .build/shots48 -Filter *.png).Count)
 
-          # 全部 8 个主页逐页截图（ASCII-only：中文 tab 名用码点拼，避免 GBK 读错）
-          function U([int[]]$codes) { -join ($codes | ForEach-Object { [char]$_ }) }
-          $tabs = @(
-            @{ n = (U 0x516C,0x5DEE,0x67E5,0x8BE2); f = "n48_01_tolerance" },
-            @{ n = (U 0x87BA,0x7EB9,0x67E5,0x8BE2); f = "n48_02_thread" },
-            @{ n = (U 0x94A2,0x4E1D,0x87BA,0x5957); f = "n48_03_insert" },
-            @{ n = (U 0x87BA,0x6813,0x67E5,0x8BE2); f = "n48_04_bolt" },
-            @{ n = (U 0x8D28,0x91CF,0x8BA1,0x7B97); f = "n48_05_mass" },
-            @{ n = (U 0x5355,0x4F4D,0x6362,0x7B97); f = "n48_06_unit" },
-            @{ n = (U 0x8BA1,0x7B97,0x5668); f = "n48_07_calc" },
-            @{ n = (U 0x8BBE,0x7F6E); f = "n48_08_set" }
-          )
-          try {
-            $root = [System.Windows.Automation.AutomationElement]::RootElement
-            $pidCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $p48.Id)
-            $mainWin = $root.FindFirst([System.Windows.Automation.TreeScope]::Children, $pidCond)
-            $all = $mainWin.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
-            foreach ($b in $all) { Write-Host ("N48BTN '{0}' [{1}]" -f $b.Current.Name, $b.Current.ControlType.ProgrammaticName) }
-            foreach ($t in $tabs) {
-              $nameCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $t.n)
-              $el = $mainWin.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $nameCond)
-              if ($el -eq $null) { Write-Host ("  [WARN] tab not found: " + $t.f); continue }
-              try {
-                $el.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-                Start-Sleep -Milliseconds 1600
-                Shot48 $t.f
-                Write-Host ("clicked -> " + $t.f)
-              } catch { Write-Host ("  [WARN] invoke failed " + $t.f + ": " + $_) }
-            }
-          } catch { Write-Host ("tab loop failed (non-blocking): " + $_) }
-
+          # 质量页必须有内容（青绿主色出现），否则说明窗口没画出来
           $m = Join-Path (Get-Location) ".build/shots48/n48_05_mass.png"
           if (-not (Test-Path $m)) { Write-Host "  [FAIL] mass page shot missing"; exit 1 }
           $bmp2 = [System.Drawing.Bitmap]::FromFile($m)
@@ -2266,8 +2240,7 @@ jobs:
           }
           $bmp2.Dispose()
           if (-not $found) { Write-Host "  [FAIL] mass page looks blank: no teal tab accent, the window painted nothing"; exit 1 }
-          Write-Host "net48 smoke OK: single file, real window, real pixels"
-          try { $p48.Kill() } catch {}
+          Write-Host "net48 smoke OK: single file, 8 tabs captured, real pixels"
 
       - name: 上传启动截图
         if: always()

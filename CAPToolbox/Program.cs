@@ -65,7 +65,12 @@ namespace Toolbox
             try
             {
 #if NET48
-                // .NET Framework 4.8 没有 SetHighDpiMode，高 DPI 由 app.manifest 的 dpiAwareness 生效
+                // v1.6.8 修：.NET Framework 4.8 没有 SetHighDpiMode，且它默认不走 PerMonitorV2——
+                // 一旦 manifest 声明 PerMonitorV2（系统不帮它缩窗口），WinForms 却按 96 逻辑尺寸排版，
+                // 结果 g.DpiY=120 而控件矩形仍按 96 算：字被放大 25% 塞进没放大的框里，
+                // 表现为数字被截断/中间开缝（用户截图里的 "7 .85"、体积只显示 "0"）。
+                // 改为 system-aware：系统给出 DPI，WinForms 按同一 DPI 缩放控件，字与框同比例。
+                AppEnv.SetSystemDpiAware();
 #else
                 Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
 #endif

@@ -73,6 +73,21 @@ namespace Toolbox
             for (int i = 0; i < 2; i++) guess = (2 * guess + a / (guess * guess)) / 3.0;
             return guess;
         }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool SetProcessDPIAware();
+
+        /// <summary>
+        /// v1.6.8：.NET Framework 4.8 下显式声明 system DPI aware。
+        /// 4.8 的 WinForms 不认 PerMonitorV2（没有 SetHighDpiMode），如果 manifest 声明了 PerMonitorV2，
+        /// 系统就不会替它缩放窗口，而它自己仍按 96 逻辑像素排版——两者不一致时，
+        /// 自绘文字（TextLayer 按 g.DpiY 取字号）会比框大 25%，被裁成「7 .85」「0」这种样子。
+        /// 这里统一走 system aware：系统给出 DPI，WinForms 按同一个 DPI 缩放控件，字与框同比例。
+        /// </summary>
+        public static void SetSystemDpiAware()
+        {
+            try { SetProcessDPIAware(); } catch { }
+        }
 #endif
 
     }
