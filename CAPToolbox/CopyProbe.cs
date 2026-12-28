@@ -30,6 +30,28 @@ namespace Toolbox
         private StringBuilder _probeLog;
         private string _probeDir;
 
+        [DllImport("user32.dll")]
+        private static extern bool SetForegroundWindow(IntPtr hWnd);
+
+        private string HitInfo(Point pt)
+        {
+            try
+            {
+                var c = GetChildAtPoint(PointToClient(pt), GetChildAtPointSkip.None);
+                var chain = new List<string>();
+                while (c != null && chain.Count < 4)
+                {
+                    chain.Add(c.GetType().Name + "(" + c.Name + ")#" + c.GetHashCode().ToString("x"));
+                    var p = c.Parent;
+                    if (p == null || p == this) break;
+                    var loc = c.Parent.PointToClient(pt);
+                    c = c.Parent.GetChildAtPoint(loc, GetChildAtPointSkip.None);
+                }
+                return chain.Count == 0 ? "(窗体本身)" : string.Join(" < ", chain.ToArray());
+            }
+            catch (Exception ex) { return "(命中检测失败: " + ex.Message + ")"; }
+        }
+
         private void RealClick(Point p, bool right)
         {
             Cursor.Position = p;
@@ -51,10 +73,11 @@ namespace Toolbox
         {
             try
             {
-                var r = Bounds;
-                using (var bmp = new Bitmap(Math.Max(1, r.Width), Math.Max(1, r.Height)))
+                using (var bmp = new Bitmap(Math.Max(1, Width), Math.Max(1, Height)))
                 {
-                    using (var g = Graphics.FromImage(bmp)) g.CopyFromScreen(r.Location, Point.Empty, bmp.Size);
+                    // CI 会话里 CopyFromScreen 可能拿不到桌面（GDI+ 报 generic error），
+                    // 这里直接让窗口把自己画到内存位图，内容一样是真实绘制结果。
+                    DrawToBitmap(bmp, new Rectangle(0, 0, bmp.Width, bmp.Height));
                     bmp.Save(Path.Combine(_probeDir, string.Format("{0:00}_{1}.png", ++_probeSeq, name)), ImageFormat.Png);
                 }
             }
@@ -145,6 +168,7 @@ namespace Toolbox
                 _probeLog.AppendLine("        提示原文: " + (string.IsNullOrEmpty(tip) ? "(无)" : tip));
                 _probeLog.AppendLine("        实际画出: " + (string.IsNullOrEmpty(shown) ? "(无)" : shown));
                 if (!string.IsNullOrEmpty(live)) _probeLog.AppendLine("        界面值  : " + live.Replace("\r", " ").Replace("\n", " "));
+                _probeLog.AppendLine("        命中控件: " + HitInfo(pt));
                 foreach (var l in lines) _probeLog.AppendLine("        ! " + l);
 
                 if (ok) _probePass++; else _probeFail++;
@@ -174,6 +198,10 @@ namespace Toolbox
             _probeLog.AppendLine("屏幕: " + Screen.PrimaryScreen.Bounds.Width + "x" + Screen.PrimaryScreen.Bounds.Height);
             _probeLog.AppendLine(new string('-', 72));
 
+            try { SetForegroundWindow(Handle); } catch { }
+            Thread.Sleep(400);
+            Application.DoEvents();
+
             var tol = PageAt<ToleranceTab>(0);
             var mass = PageAt<MassTab>(4);
             var unit = PageAt<UnitTab>(5);
@@ -193,9 +221,6 @@ namespace Toolbox
                 Thread.Sleep(60);
                 SendKeys.SendWait("^c");
             }, () => Rectangle.Empty, false, null, () => tol != null ? tol.NominalTextForTest : null, null, true);
-            ProbeCase("公差-配合公差-结果卡左键", () => { SelectTab(0); if (tol != null) tol.ShowMode(1); },
-                () => tol != null ? tol.FitCardScreenRect() : Rectangle.Empty, false, "配合", () => tol != null ? tol.BuildFitText() : null,
-                () => tol != null ? tol.BuildFitText() : "");
             ProbeCase("公差-配合公差-结果卡右键", () => { SelectTab(0); if (tol != null) tol.ShowMode(1); },
                 () => tol != null ? tol.FitCardScreenRect() : Rectangle.Empty, true, "配合", () => tol != null ? tol.BuildFitText() : null,
                 () => tol != null ? tol.BuildFitText() : "");

@@ -660,7 +660,7 @@ namespace Toolbox
                     try { fails = RunCopyProbe(dir); }
                     catch (Exception ex) { try { System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "copy-probe-error.txt"), ex.ToString()); } catch { } fails = 1; }
                     Environment.ExitCode = fails == 0 ? 0 : 1;
-                    Close();
+                    Application.Exit();   // 托盘模式下 Close() 只是隐藏，必须 Exit 才真的结束进程
                 }));
                 return;
             }

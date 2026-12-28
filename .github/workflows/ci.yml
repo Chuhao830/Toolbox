@@ -2225,11 +2225,17 @@ jobs:
               if ($shots[$i].ContainsKey("all")) { $shotArgs += "--shot-showall" }   # v1.6.8：全开代号页也要双尺寸核
               if ($shots[$i].ContainsKey("fit")) { $shotArgs += "--shot-fit" }        # v1.6.8：配合公差视图，核对切换器同位置
               $pp = Start-Process -FilePath $exe48 -PassThru -ArgumentList $shotArgs
-              Start-Sleep -Seconds 10
-              if ($pp.HasExited) { Write-Host ("  [FAIL] " + $shots[$i].f + " died on launch, exit " + $pp.ExitCode); exit 1 }
-              $pp.Refresh()
-              $hwnd = $pp.MainWindowHandle
-              if ($hwnd -eq [IntPtr]::Zero) { Write-Host ("  [FAIL] " + $shots[$i].f + " has no main window"); exit 1 }
+              # 轮询主窗口：冷启动 + Defender 首次扫描可能超过 10 秒，死等 10 秒会假失败
+              $hwnd = [IntPtr]::Zero
+              for ($k = 0; $k -lt 30; $k++) {
+                Start-Sleep -Seconds 1
+                if ($pp.HasExited) { Write-Host ("  [FAIL] " + $shots[$i].f + " died on launch, exit " + $pp.ExitCode); exit 1 }
+                $pp.Refresh()
+                $hwnd = $pp.MainWindowHandle
+                if ($hwnd -ne [IntPtr]::Zero) { break }
+              }
+              if ($hwnd -eq [IntPtr]::Zero) { Write-Host ("  [FAIL] " + $shots[$i].f + " has no main window after 30s"); exit 1 }
+              Start-Sleep -Milliseconds 700
               $rc = New-Object N48.Win+RECT
               [void][N48.Win]::GetWindowRect($hwnd, [ref]$rc)
               $cw = $rc.Right - $rc.Left; $ch = $rc.Bottom - $rc.Top
