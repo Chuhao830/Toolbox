@@ -2213,36 +2213,40 @@ jobs:
             @{ t = "6"; sub = "2"; f = "n48_07b_calc_programmer" },
             @{ t = "7"; sub = "";  f = "n48_08_set" }
           )
-          for ($i = 0; $i -lt $shots.Count; $i++) {
-            $env:TOOLBOX_SHOT_TAB = $shots[$i].t
-            $env:TOOLBOX_SHOT_SUB = $shots[$i].sub
-            $pp = Start-Process -FilePath $exe48 -PassThru -ArgumentList "--shot-w=1366","--shot-h=820","--shot-tip"
-            Start-Sleep -Seconds 11
-            if ($pp.HasExited) { Write-Host ("  [FAIL] tab " + $i + " died on launch, exit " + $pp.ExitCode); exit 1 }
-            $pp.Refresh()
-            $hwnd = $pp.MainWindowHandle
-            if ($hwnd -eq [IntPtr]::Zero) { Write-Host ("  [FAIL] tab " + $i + " has no main window"); exit 1 }
-            $rc = New-Object N48.Win+RECT
-            [void][N48.Win]::GetWindowRect($hwnd, [ref]$rc)
-            $cw = $rc.Right - $rc.Left; $ch = $rc.Bottom - $rc.Top
-            $dpi = [N48.Win]::GetDpiForWindow($hwnd)
-            Write-Host ("tab {0} window {1}x{2} dpi={3}" -f $i, $cw, $ch, $dpi)
-            if ($cw -lt 900 -or $ch -lt 500) { Write-Host ("  [FAIL] tab " + $i + " window too small"); exit 1 }
-            $bmp = New-Object System.Drawing.Bitmap $cw, $ch
-            $g = [System.Drawing.Graphics]::FromImage($bmp)
-            $hdc = $g.GetHdc()
-            try { [void][N48.Win]::PrintWindow($hwnd, $hdc, 2) } finally { $g.ReleaseHdc($hdc) }
-            $bmp.Save((Join-Path (Get-Location) (".build/shots48/" + $shots[$i].f + ".png")))
-            $g.Dispose(); $bmp.Dispose()
-            try { $pp.Kill() } catch {}
-            Start-Sleep -Milliseconds 700
+          # 两种尺寸都截：1366x820 是常规，960x600 是用户实际用的最小窗口（他的截图就是 946x593 客户区）
+          $sizes = @(@{ w = 1366; h = 820; t = "1366" }, @{ w = 960; h = 600; t = "960" })
+          foreach ($sz in $sizes) {
+            for ($i = 0; $i -lt $shots.Count; $i++) {
+              $env:TOOLBOX_SHOT_TAB = $shots[$i].t
+              $env:TOOLBOX_SHOT_SUB = $shots[$i].sub
+              $pp = Start-Process -FilePath $exe48 -PassThru -ArgumentList "--shot-w=$($sz.w)","--shot-h=$($sz.h)","--shot-tip"
+              Start-Sleep -Seconds 10
+              if ($pp.HasExited) { Write-Host ("  [FAIL] " + $shots[$i].f + " died on launch, exit " + $pp.ExitCode); exit 1 }
+              $pp.Refresh()
+              $hwnd = $pp.MainWindowHandle
+              if ($hwnd -eq [IntPtr]::Zero) { Write-Host ("  [FAIL] " + $shots[$i].f + " has no main window"); exit 1 }
+              $rc = New-Object N48.Win+RECT
+              [void][N48.Win]::GetWindowRect($hwnd, [ref]$rc)
+              $cw = $rc.Right - $rc.Left; $ch = $rc.Bottom - $rc.Top
+              $dpi = [N48.Win]::GetDpiForWindow($hwnd)
+              Write-Host ("{0} {1} window {2}x{3} dpi={4}" -f $shots[$i].f, $sz.t, $cw, $ch, $dpi)
+              if ($cw -lt 900 -or $ch -lt 500) { Write-Host ("  [FAIL] " + $shots[$i].f + " window too small"); exit 1 }
+              $bmp = New-Object System.Drawing.Bitmap $cw, $ch
+              $g = [System.Drawing.Graphics]::FromImage($bmp)
+              $hdc = $g.GetHdc()
+              try { [void][N48.Win]::PrintWindow($hwnd, $hdc, 2) } finally { $g.ReleaseHdc($hdc) }
+              $bmp.Save((Join-Path (Get-Location) (".build/shots48/" + $shots[$i].f + "_" + $sz.t + ".png")))
+              $g.Dispose(); $bmp.Dispose()
+              try { $pp.Kill() } catch {}
+              Start-Sleep -Milliseconds 600
+            }
           }
           Remove-Item Env:\TOOLBOX_SHOT_TAB -ErrorAction SilentlyContinue
           Remove-Item Env:\TOOLBOX_SHOT_SUB -ErrorAction SilentlyContinue
           Write-Host ("shot48 count = " + (Get-ChildItem .build/shots48 -Filter *.png).Count)
 
           # 质量页必须有内容（青绿主色出现），否则说明窗口没画出来
-          $m = Join-Path (Get-Location) ".build/shots48/n48_05_mass.png"
+          $m = Join-Path (Get-Location) ".build/shots48/n48_05_mass_960.png"
           if (-not (Test-Path $m)) { Write-Host "  [FAIL] mass page shot missing"; exit 1 }
           $bmp2 = [System.Drawing.Bitmap]::FromFile($m)
           $found = $false
