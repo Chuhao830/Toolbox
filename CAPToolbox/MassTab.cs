@@ -1213,17 +1213,42 @@ namespace Toolbox
         }
 
         // ===== v1.6.8 CI：复制入口实测用 =====
+        /// <summary>v1.6.8 CI：程序内触发 lblVol 的 OnClick，区分「事件没绑」与「鼠标没点到」。</summary>
+        internal bool VolClickSelfTest()
+        {
+            if (lblVol == null) return false;
+            try
+            {
+                var mi = typeof(System.Windows.Forms.Control).GetMethod("OnClick",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                if (mi == null) return false;
+                mi.Invoke(lblVol, new object[] { EventArgs.Empty });
+                string t = "";
+                try { t = Clipboard.ContainsText() ? Clipboard.GetText() : ""; } catch { }
+                return !string.IsNullOrEmpty(t) && t != "__PROBE_EMPTY__";
+            }
+            catch { return false; }
+        }
+
         internal string VolDiagForProbe
         {
             get
             {
                 if (lblVol == null) return "lblVol=null";
                 var r = lblVol.RectangleToScreen(lblVol.ClientRectangle);
-                return "lblVol[" + lblVol.Left + "," + lblVol.Top + " " + lblVol.Width + "x" + lblVol.Height + "]"
-                     + " screen=" + r.X + "," + r.Y + " " + r.Width + "x" + r.Height
+                var f = volFrame != null ? volFrame.RectangleToScreen(volFrame.ClientRectangle) : Rectangle.Empty;
+                var chain = new List<string>();
+                System.Windows.Forms.Control c = lblVol;
+                while (c != null)
+                {
+                    chain.Add(c.GetType().Name + "[" + c.Left + "," + c.Top + " " + c.Width + "x" + c.Height + "]");
+                    c = c.Parent;
+                    if (chain.Count > 6) break;
+                }
+                return "lblVol screen=" + r.X + "," + r.Y + " " + r.Width + "x" + r.Height
                      + " visible=" + lblVol.Visible + " enabled=" + lblVol.Enabled
-                     + " parent=" + (lblVol.Parent == null ? "null" : lblVol.Parent.GetType().Name)
-                     + " text=[" + lblVol.Text + "]";
+                     + " | volFrame screen=" + f.X + "," + f.Y + " " + f.Width + "x" + f.Height
+                     + " | 层级=" + string.Join(" < ", chain.ToArray());
             }
         }
         internal string VolTextForTest

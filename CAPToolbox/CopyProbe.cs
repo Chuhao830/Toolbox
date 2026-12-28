@@ -32,6 +32,31 @@ namespace Toolbox
 
         [DllImport("user32.dll")]
         private static extern bool SetForegroundWindow(IntPtr hWnd);
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")]
+        private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
+        [DllImport("user32.dll")]
+        private static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
+        [DllImport("kernel32.dll")]
+        private static extern uint GetCurrentThreadId();
+
+        /// <summary>CI 会话里 SetForegroundWindow 常被系统拒绝；用 AttachThreadInput 抢一次前台，SendKeys 才有落点。</summary>
+        private void ForceForeground()
+        {
+            try
+            {
+                var fg = GetForegroundWindow();
+                uint pid;
+                uint fgThread = GetWindowThreadProcessId(fg, out pid);
+                uint me = GetCurrentThreadId();
+                if (fgThread != 0 && fgThread != me) AttachThreadInput(me, fgThread, true);
+                SetForegroundWindow(Handle);
+                Activate();
+                if (fgThread != 0 && fgThread != me) AttachThreadInput(me, fgThread, false);
+            }
+            catch { }
+        }
 
         private string HitInfo(Point pt)
         {
@@ -140,6 +165,7 @@ namespace Toolbox
                     ProbeShot(name);
                     return;
                 }
+                ForceForeground();
                 RealClick(pt, right);
 
                 string clip = ClipText();
@@ -201,7 +227,7 @@ namespace Toolbox
             _probeLog.AppendLine("屏幕: " + Screen.PrimaryScreen.Bounds.Width + "x" + Screen.PrimaryScreen.Bounds.Height);
             _probeLog.AppendLine(new string('-', 72));
 
-            try { SetForegroundWindow(Handle); } catch { }
+            ForceForeground();
             Thread.Sleep(400);
             Application.DoEvents();
 
@@ -242,7 +268,20 @@ namespace Toolbox
             // ---------- 质量计算 ----------
             ProbeCase("质量-体积V读数", () => SelectTab(4), () => mass != null ? mass.VolScreenRect() : Rectangle.Empty,
                 false, null, () => mass != null ? mass.VolTextForTest : null,
-                () => (mass != null ? mass.VolTextForTest : "") + "   " + (mass != null ? mass.VolDiagForProbe : ""));
+                () =>
+                {
+                    if (mass == null) return "";
+                    // 先做一次「程序内触发 OnClick」的对照：能复制说明事件绑定没问题、只是鼠标没点到它
+                    string selfTest = "selfTest=未跑";
+                    try
+                    {
+                        try { Clipboard.SetText(Sentinel); } catch { }
+                        selfTest = mass.VolClickSelfTest() ? "selfTest=程序内 OnClick 能复制" : "selfTest=程序内 OnClick 也没复制";
+                    }
+                    catch (Exception ex) { selfTest = "selfTest=异常 " + ex.Message; }
+                    try { Clipboard.SetText(Sentinel); } catch { }
+                    return mass.VolTextForTest + "   " + selfTest + "   " + mass.VolDiagForProbe;
+                });
             ProbeCase("质量-总质量读数", () => SelectTab(4), () => mass != null ? mass.KgScreenRect() : Rectangle.Empty,
                 false, null, () => mass != null ? mass.KgTextForTest : null, () => mass != null ? mass.KgTextForTest : "");
 
