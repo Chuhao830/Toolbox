@@ -2330,7 +2330,6 @@ jobs:
           name: 工具箱 ${{ github.ref_name }}
           body_path: docs/ReleaseNotes_${{ github.ref_name }}.md
           files: |
-            .build/Toolbox_v*.exe
-            .build/Toolbox_v*_portable.zip
+            .build/Toolbox_v*_net48.exe
             .build/Toolbox_v*_src.zip
           generate_release_notes: false
