@@ -1256,9 +1256,18 @@ namespace Toolbox
         /// <summary>命中 V 行就复制并返回 true（主窗体消息过滤器调用）。</summary>
         internal bool HandleLeftClickAt(Point screenPt)
         {
-            if (!HitVolArea(screenPt)) return false;
-            CopyVol();
-            return true;
+            if (HitVolArea(screenPt)) { CopyVol(); return true; }
+            if (kgBox != null && kgBox.Visible && kgBox.RectangleToScreen(kgBox.ClientRectangle).Contains(screenPt))
+            {
+                Theme.CopyText(kgBox.Value, this);
+                return true;
+            }
+            if (amtBox != null && amtBox.Visible && amtBox.RectangleToScreen(amtBox.ClientRectangle).Contains(screenPt))
+            {
+                Theme.CopyText(amtBox.Value, this);
+                return true;
+            }
+            return false;
         }
 
         internal string VolDiagForProbe

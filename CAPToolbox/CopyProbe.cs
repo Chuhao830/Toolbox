@@ -23,6 +23,22 @@ namespace Toolbox
         private static extern void mouse_event(uint dwFlags, int dx, int dy, uint dwData, IntPtr dwExtraInfo);
         private const uint MOUSEEVENTF_LEFTDOWN = 0x0002, MOUSEEVENTF_LEFTUP = 0x0004;
         private const uint MOUSEEVENTF_RIGHTDOWN = 0x0008, MOUSEEVENTF_RIGHTUP = 0x0010;
+        [DllImport("user32.dll")]
+        private static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
+        private const uint KEYEVENTF_KEYUP = 0x0002;
+
+        /// <summary>真实键盘注入（Ctrl+A / Ctrl+C）：SendKeys 依赖 SendInput 的前台线程，CI 里常常丢，
+        /// 这里直接改键盘状态，控件 ProcessCmdKey 才能看见 Ctrl。</summary>
+        private void RealCtrlCopy(bool selectAllFirst)
+        {
+            keybd_event(0x11, 0, 0, UIntPtr.Zero);
+            Thread.Sleep(40);
+            if (selectAllFirst) { keybd_event(0x41, 0, 0, UIntPtr.Zero); Thread.Sleep(30); keybd_event(0x41, 0, KEYEVENTF_KEYUP, UIntPtr.Zero); Thread.Sleep(60); }
+            keybd_event(0x43, 0, 0, UIntPtr.Zero); Thread.Sleep(30);
+            keybd_event(0x43, 0, KEYEVENTF_KEYUP, UIntPtr.Zero); Thread.Sleep(60);
+            keybd_event(0x11, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+            Application.DoEvents(); Thread.Sleep(160); Application.DoEvents();
+        }
         private const string Sentinel = "__PROBE_EMPTY__";
 
         private int _probeSeq;
@@ -147,7 +163,7 @@ namespace Toolbox
                     if (exp0 != null && clip0 != exp0) _probeLog.AppendLine("        ! 剪贴板与当前公称尺寸不一致");
                     _probeLog.AppendLine("        提示原文: " + (string.IsNullOrEmpty(tip0) ? "(无)" : tip0));
                     _probeLog.AppendLine("        实际画出: " + (string.IsNullOrEmpty(shown0) ? "(无)" : shown0));
-                    if (!ok0 && string.IsNullOrEmpty(clip0) || (!ok0 && clip0 == Sentinel))
+                    if (!ok0 && (string.IsNullOrEmpty(clip0) || clip0 == Sentinel))
                     {
                         if (!_probeKeyFocus)
                         {
@@ -270,9 +286,7 @@ namespace Toolbox
                         _probeKeyFocus = ed.Focused;
                     }
                 }
-                SendKeys.SendWait("^a");
-                Thread.Sleep(60);
-                SendKeys.SendWait("^c");
+                RealCtrlCopy(true);
             }, () => Rectangle.Empty, false, null, () => tol != null ? tol.NominalTextForTest : null, null, true);
             ProbeCase("公差-配合公差-结果卡右键", () => { SelectTab(0); if (tol != null) tol.ShowMode(1); },
                 () => tol != null ? tol.FitCardScreenRect() : Rectangle.Empty, true, null, () => tol != null ? tol.BuildFitText() : null,
