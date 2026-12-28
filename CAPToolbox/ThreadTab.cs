@@ -20,7 +20,6 @@ namespace Toolbox
         private TableLayoutPanel dimTlp;
         private Label[,] _dimCells;   // v1.5.2：尺寸表固定单元格缓存，切换规格只改 Text，避免 Clear/重建整块闪烁
         private Label lblNote, lblListFoot;
-        private ToolTip _tipList;
         private TapBlock tapStd, tapMin, tapMax;
         private Panel tpRange, tpExtra;
         private Label lblTapInfo, lblTapFoot;
@@ -121,20 +120,7 @@ namespace Toolbox
 
             var listFoot = new Panel { Dock = DockStyle.Bottom, Height = 34, BackColor = Theme.ColHeadBg };
             lblListFoot = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(2, 0, 0, 0), Font = Theme.F(9f), ForeColor = Theme.Weak, Text = "" };
-            // v1.6.8（用户：点这个图标没有任何反应）：它原来是纯装饰的 PictureBox，没绑任何事件。
-            // 与质量计算页同一枚「外链」图标语义对齐——点一下复制当前类别的全部规格代号。
-            var ext = new PictureBox
-            {
-                Dock = DockStyle.Right, Width = 30, Height = 34,
-                SizeMode = PictureBoxSizeMode.CenterImage,
-                Image = Glyph.Make(GlyphKind.External, Theme.Sub, 22, 1.7f),
-                Cursor = Cursors.Hand
-            };
-            ext.Click += (s, e) => CopyAllSpecs();
-            _tipList = new ToolTip();
-            _tipList.SetToolTip(ext, "复制当前类别的全部规格代号");
             listFoot.Controls.Add(lblListFoot);
-            listFoot.Controls.Add(ext);
 
             specList = new SmoothList
             {
@@ -612,24 +598,6 @@ namespace Toolbox
             _lastCat = idx;
             _all = ThreadData.Build(_cats[idx]);
             ApplyFilter();
-        }
-
-        /// <summary>v1.6.8：列表底部外链图标——复制当前筛选结果的全部规格代号（与质量页「复制全部」同语义）。</summary>
-        private void CopyAllSpecs()
-        {
-            string cat = cbCat == null ? "" : (cbCat.SelectedItem as string ?? "");
-            if (_view == null || _view.Count == 0)
-            {
-                _tip.Text = "温馨提示：当前筛选没有规格可复制。";
-                _tip.Invalidate();
-                return;
-            }
-            string body = string.Join("\r\n", _view.Select(x => x.Designation).ToArray());
-            bool ok = Theme.CopyTextQuiet(body);
-            _tip.Text = ok
-                ? "温馨提示：已复制 " + cat + " 的全部 " + _view.Count + " 条规格代号，可直接粘贴到表格或图纸说明。"
-                : "温馨提示：剪贴板被其它程序占用，复制失败，请稍后重试。";
-            _tip.Invalidate();
         }
 
         private void ApplyFilter()
