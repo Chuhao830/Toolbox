@@ -56,7 +56,9 @@ namespace Toolbox
             };
             var sub = new Label
             {
-                Text = "内螺纹 · 适用钻头 · 1D–3D 圈数", Left = 300, Top = 13, AutoSize = true,
+                // v1.6.8（用户：这几个字去掉不要）：副标题只留「内螺纹 · 适用钻头」，
+                // 尾部「1D–3D 圈数」去掉——它在窄窗口里会顶到「牙套类型」下拉框上。
+                Text = "内螺纹 · 适用钻头", Left = 300, Top = 13, AutoSize = true,
                 Font = Theme.F(10f), ForeColor = Theme.Sub
             };
 
@@ -83,7 +85,9 @@ namespace Toolbox
             head.Layout += (s, e) =>
             {
                 sub.Left = 38 + title.Width + 18;
-                sub.Visible = sub.Left + sub.Width + 12 <= headRight.Left;
+                // AutoSize 的 Label 在首次 Layout 时 Width 还是 0，用 PreferredWidth 判定才可靠
+                int subW = sub.PreferredWidth > 0 ? sub.PreferredWidth : sub.Width;
+                sub.Visible = sub.Left + subW + 12 <= headRight.Left;
             };
 
             // ---- 表格卡 ----
