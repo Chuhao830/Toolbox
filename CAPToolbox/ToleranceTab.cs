@@ -1283,7 +1283,10 @@ namespace Toolbox
                             string cd = (Hole ? c0.L.ToUpperInvariant() : c0.L) + gr0.ToString(CultureInfo.InvariantCulture);
                             var m = TextRenderer.MeasureText(cd, tf, Size.Empty,
                                 TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
-                            if (m.Width > availPx) fit = false;
+                            // v1.6.8（用户截图：全部代号里 ZA10/ZC12 压到邻格）：
+                            // 这里量的是「usePx 字号下的宽度」，但实际绘制还会再乘 Sx，
+                            // 原来只跟屏幕宽 availPx 比，少乘了一个 Sx —— 判定通过、画出来溢出。
+                            if (m.Width * sx > availPx) fit = false;
                         }
                         if (!fit) break;
                     }
