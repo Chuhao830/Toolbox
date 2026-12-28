@@ -82,13 +82,17 @@ namespace Toolbox
             head.Controls.Add(headRight);
             // v1.6.8（用户截图：960 宽窗口下副标题盖住了「牙套类型」下拉框，只剩半截 ▼）：
             // 副标题是纯装饰，放不下就整段让位，右侧筛选优先。
-            head.Layout += (s, e) =>
+            // v1.6.8：原来挂在 Layout 上，但 AutoSize 的 Label 首次量不到宽度、Layout 又只跑一次，
+            // 结果窄窗隐藏后到大窗口也不再显形。改挂 Resize 并直接用 MeasureText 量，随窗口尺寸稳定复算。
+            System.Action placeSub = () =>
             {
                 sub.Left = 38 + title.Width + 18;
-                // AutoSize 的 Label 在首次 Layout 时 Width 还是 0，用 PreferredWidth 判定才可靠
-                int subW = sub.PreferredWidth > 0 ? sub.PreferredWidth : sub.Width;
+                int subW = TextRenderer.MeasureText(sub.Text, sub.Font, Size.Empty,
+                    TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine).Width;
                 sub.Visible = sub.Left + subW + 12 <= headRight.Left;
             };
+            head.Resize += (s, e) => placeSub();
+            placeSub();
 
             // ---- 表格卡 ----
             var card = new RoundPanel
