@@ -2293,8 +2293,7 @@ jobs:
           $OutputEncoding = [System.Text.Encoding]::UTF8
           $ver = $env:GITHUB_REF_NAME.TrimStart('v')
 
-          # 1) 单文件
-          Copy-Item ".build/single/Toolbox.exe" ".build/Toolbox_v$ver.exe" -Force
+          # 1) （原 .NET 8 自包含单文件不再对外发布：本版只发 net48 小体积版，见第 4 步）
 
           # 2) 文件夹便携版（ASCII 目录/zip 名；包内额外放中文名 exe 副本，失败不阻断）
           $port = ".build/Toolbox_v$ver`_portable"
@@ -2316,8 +2315,9 @@ jobs:
           Copy-Item "README.md","build.ps1","build.sh",".gitignore" $src -Force
           Compress-Archive -Path "$src/*" -DestinationPath ".build/Toolbox_v$ver`_src.zip" -Force
 
-          # 4) .NET Framework 4.8 小体积单文件（与上面 net48 冒烟测的是同一份产物）
-          Copy-Item "CAPToolbox48/bin/Release/net48/Toolbox.exe" ".build/Toolbox_v$ver`_net48.exe" -Force
+          # 4) 本版唯一 exe：.NET Framework 4.8 小体积单文件（与上面 net48 冒烟测的是同一份产物）
+          # 文件名不带 net48 后缀（用户要求），对外就叫 Toolbox_v<ver>.exe
+          Copy-Item "CAPToolbox48/bin/Release/net48/Toolbox.exe" ".build/Toolbox_v$ver.exe" -Force
 
           Get-ChildItem ".build/Toolbox_v$ver*" | ForEach-Object { Write-Host ("{0}  {1:N1} MB" -f $_.Name, ($_.Length/1MB)) }
 
@@ -2330,6 +2330,6 @@ jobs:
           name: 工具箱 ${{ github.ref_name }}
           body_path: docs/ReleaseNotes_${{ github.ref_name }}.md
           files: |
-            .build/Toolbox_v*_net48.exe
+            .build/Toolbox_v*.exe
             .build/Toolbox_v*_src.zip
           generate_release_notes: false

@@ -8,7 +8,7 @@
 
 | 产物 | 体积 | 运行要求 |
 |---|---|---|
-| `Toolbox_v1.6.8_net48.exe` | **约 900KB** | Windows 自带 .NET Framework 4.8（Win10 1903+ / Win11 内置；Win7 SP1 可装 4.8） |
+| `Toolbox_v1.6.8.exe` | **约 900KB** | Windows 自带 .NET Framework 4.8（Win10 1903+ / Win11 内置；Win7 SP1 可装 4.8） |
 | `Toolbox_v1.6.8_src.zip` | 约 3.7MB | 源码（含 net8 与 net48 两个工程） |
 
 功能、界面、数值表与 v1.6.3 完全一致——同一份 `CAPToolbox` 源码，只是换了运行时编译。
