@@ -29,6 +29,15 @@ namespace Toolbox
         public MainForm(int shotWidth = 0, int shotHeight = 0, bool shotTip = false, string shotProfiles = null, bool shotShowAll = false, string shotCalc = null, bool shotFit = false)
         {
             _shotFit = shotFit;
+#if NET48
+            // v1.6.8（用户对比 1.6.3 与 1.6.8 同页截图：1.6.8 的「配合公差」左半边被公称尺寸输入框盖住）：
+            // 根因不是摆位——1.6.3 是 .NET 8 版，走 PerMonitorV2 会连界面一起等比缩放；
+            // 1.6.8 是 .NET Framework 4.8 版，默认 AutoScaleMode.Font 且没有设计器基准，DPI 125% 下
+            // 只把字体放大、不缩放布局，于是「公称尺寸 □ mm」这段实际占宽变大，压到右边的切换器。
+            // 这里让 WinForms 4.8 按 DPI 等比缩放，与 1.6.3 观感一致；96dpi 下缩放因子 1.0，布局零变化。
+            AutoScaleMode = AutoScaleMode.Dpi;
+            AutoScaleDimensions = new SizeF(96F, 96F);
+#endif
             _shotCalc = shotCalc;
             _shotTip = shotTip;
             _shotProfiles = shotProfiles;
