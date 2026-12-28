@@ -165,11 +165,27 @@ namespace Toolbox
         {
             // v1.5.15：右端不再贴死容器边缘。-2 时右对齐内容恰好压在控件边界上，
             // GDI 会把最后一个字的右笔画裁掉（用户截图“右边显示不全 被遮挡了”），改为留 10px 右缝。
-            if (_swLim != null)
-                _swLim.Location = new Point(topBar.ClientSize.Width - _swLim.Width - 10, 3);
+            // v1.6.8（用户截图：960 宽下「配合公差」被公称尺寸输入框压成「吃合公差」）：
+            // 第一行排到「公称尺寸 □ mm」已经用到约 700px，右侧切换器从 654 起就压在输入框上了。
+            // 窄窗口（可用宽 <1000）把切换器下沉到第二行、紧跟「显示全部代号」，图例仍靠右；
+            // 宽窗口保持原样（第一行右、第二行右），1366 下观感不变。
+            int barW = topBar.ClientSize.Width;
             var legend = topBar.Controls.OfType<LegendBox>().FirstOrDefault();
+            if (barW < 1000)
+            {
+                int swX = (_chkAll != null ? _chkAll.Right : 200) + 14;
+                if (_swLim != null) _swLim.Location = new Point(swX, 35);
+                if (legend != null)
+                {
+                    int lx = Math.Max(swX + (_swLim != null ? _swLim.Width : 0) + 12, barW - legend.Width - 10);
+                    legend.Location = new Point(Math.Min(lx, Math.Max(0, barW - legend.Width - 10)), 38);
+                }
+                return;
+            }
+            if (_swLim != null)
+                _swLim.Location = new Point(barW - _swLim.Width - 10, 3);
             if (legend != null)
-                legend.Location = new Point(topBar.ClientSize.Width - legend.Width - 10, 38);
+                legend.Location = new Point(barW - legend.Width - 10, 38);
         }
 
         private void BuildParams(Panel bar)
@@ -1244,7 +1260,7 @@ namespace Toolbox
 
             float sx = availW / usedW;
             float sy = availH / usedH;
-            if (sx > 2.4f) sx = 2.4f; else if (sx < 0.55f) sx = 0.55f;
+            if (sx > 2.4f) sx = 2.4f; else if (sx < 0.45f) sx = 0.45f;   // v1.6.8：全部代号 28 列时允许再缩一点，避免格挤格
             if (sy > 2.4f) sy = 2.4f; else if (sy < 0.55f) sy = 0.55f;
             lay.Sx = sx; lay.Sy = sy;
             lay.Scale = Math.Min(sx, sy);
@@ -1255,7 +1271,7 @@ namespace Toolbox
             int px15 = (int)Math.Round(15f * sy);
             int availPx = (int)Math.Round(CW * sx) - 6;
             int usePx = px15;
-            for (; usePx > 10; usePx--)
+            for (; usePx > 8; usePx--)   // v1.6.8：下限 10→8，窄窗全开代号时 ZA10/ZC12 不再压到邻格
             {
                 bool fit = true;
                 using (var tf = new Font("Segoe UI", usePx, FontStyle.Bold, GraphicsUnit.Pixel))
@@ -1274,7 +1290,7 @@ namespace Toolbox
                 }
                 if (fit) break;
             }
-            if (usePx < 10) usePx = 10;
+            if (usePx < 8) usePx = 8;
             lay.UsePx = usePx;
             lay.CellPx = usePx / sy;
 

@@ -2203,6 +2203,7 @@ jobs:
           # 主页 8 张 + 子模式 2 张（计算器程序员型、单位换算货币类），子模式用 TOOLBOX_SHOT_SUB
           $shots = @(
             @{ t = "0"; sub = "";  f = "n48_01_tolerance" },
+            @{ t = "0"; sub = "";  f = "n48_01b_tolerance_showall"; all = "1" },
             @{ t = "1"; sub = "";  f = "n48_02_thread" },
             @{ t = "2"; sub = "";  f = "n48_03_insert" },
             @{ t = "3"; sub = "";  f = "n48_04_bolt" },
@@ -2219,7 +2220,9 @@ jobs:
             for ($i = 0; $i -lt $shots.Count; $i++) {
               $env:TOOLBOX_SHOT_TAB = $shots[$i].t
               $env:TOOLBOX_SHOT_SUB = $shots[$i].sub
-              $pp = Start-Process -FilePath $exe48 -PassThru -ArgumentList "--shot-w=$($sz.w)","--shot-h=$($sz.h)","--shot-tip"
+              $shotArgs = @("--shot-w=$($sz.w)","--shot-h=$($sz.h)","--shot-tip")
+              if ($shots[$i].ContainsKey("all")) { $shotArgs += "--shot-showall" }   # v1.6.8：全开代号页也要双尺寸核
+              $pp = Start-Process -FilePath $exe48 -PassThru -ArgumentList $shotArgs
               Start-Sleep -Seconds 10
               if ($pp.HasExited) { Write-Host ("  [FAIL] " + $shots[$i].f + " died on launch, exit " + $pp.ExitCode); exit 1 }
               $pp.Refresh()
