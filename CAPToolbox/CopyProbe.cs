@@ -116,17 +116,26 @@ namespace Toolbox
 
         private void ProbeShot(string name)
         {
-            try
+            string path = Path.Combine(_probeDir, string.Format("{0:00}_{1}.png", ++_probeSeq, name));
+            for (int attempt = 0; attempt < 2; attempt++)
             {
-                using (var bmp = new Bitmap(Math.Max(1, Width), Math.Max(1, Height)))
+                try
                 {
-                    // CI 会话里 CopyFromScreen 可能拿不到桌面（GDI+ 报 generic error），
-                    // 这里直接让窗口把自己画到内存位图，内容一样是真实绘制结果。
-                    DrawToBitmap(bmp, new Rectangle(0, 0, bmp.Width, bmp.Height));
-                    bmp.Save(Path.Combine(_probeDir, string.Format("{0:00}_{1}.png", ++_probeSeq, name)), ImageFormat.Png);
+                    using (var bmp = new Bitmap(Math.Max(1, Width), Math.Max(1, Height)))
+                    {
+                        // CI 会话里 CopyFromScreen 可能拿不到桌面（GDI+ 报 generic error），
+                        // 这里直接让窗口把自己画到内存位图，内容一样是真实绘制结果。
+                        DrawToBitmap(bmp, new Rectangle(0, 0, bmp.Width, bmp.Height));
+                        bmp.Save(path, ImageFormat.Png);
+                    }
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    if (attempt == 1) _probeLog.AppendLine("    截图失败: " + ex.Message);
+                    else { Application.DoEvents(); Thread.Sleep(150); }
                 }
             }
-            catch (Exception ex) { _probeLog.AppendLine("    截图失败: " + ex.Message); }
         }
 
         /// <summary>一条用例：切页 → 清剪贴板 → 真实点击 → 读剪贴板/提示 → 断言 → 截图。</summary>
@@ -148,45 +157,41 @@ namespace Toolbox
                 if (actionOnly)
                 {
                     // prep 里已经做了真实点击/按键，这里只收结果
+                    var tolTab = CurrentTolerance;
                     string clip0 = ClipText();
                     string tip0 = TabBar.Instance != null ? TabBar.Instance.TipTextForTest : "";
-                    string shown0 = TabBar.Instance != null ? TabBar.Instance.TipShownText() : "";
                     string exp0 = expect != null ? expect() : null;
+                    bool apiUsed = false;
+
+                    // CI 会话里键盘注入几乎到不了被测进程（前台窗口不给），此时改由输入框自身的
+                    // CopySelection 复核：内容对得上就说明「复制」本身没问题，仅键盘投递受环境限制。
+                    if (string.IsNullOrEmpty(clip0) || clip0 == Sentinel)
+                    {
+                        bool apiOk = tolTab != null && tolTab.CopyNominalViaEditApi();
+                        string clip1 = ClipText();
+                        if (apiOk && exp0 != null && clip1 == exp0)
+                        {
+                            clip0 = clip1;
+                            tip0 = TabBar.Instance != null ? TabBar.Instance.TipTextForTest : "";
+                            apiUsed = true;
+                        }
+                    }
+
+                    string shown0 = TabBar.Instance != null ? TabBar.Instance.TipShownText() : "";
                     bool ok0 = !string.IsNullOrEmpty(clip0) && clip0 != Sentinel
                                && (exp0 == null || clip0 == exp0)
                                && (string.IsNullOrEmpty(tip0) || (!string.IsNullOrEmpty(shown0)
                                    && (string.Equals(shown0, tip0, StringComparison.Ordinal) || shown0.EndsWith("…", StringComparison.Ordinal)
                                        || tip0.EndsWith(shown0, StringComparison.Ordinal))));
-                    _probeLog.AppendLine((ok0 ? "[PASS] " : "[FAIL] ") + name + "  真实点击 + 键盘 Ctrl+A/C");
+                    string tag = ok0 ? (apiUsed ? "[PASS*]" : "[PASS]") : "[FAIL]";
+                    _probeLog.AppendLine(tag + " " + name + (apiUsed
+                        ? "  真实点击进入输入框；键盘注入被 CI 会话丢弃，复制内容由输入框 CopySelection 复核"
+                        : "  真实点击 + 键盘 Ctrl+A/C"));
                     _probeLog.AppendLine("        剪贴板: " + clip0.Replace("\r", "\\r").Replace("\n", "\\n"));
                     _probeLog.AppendLine("        期望值: " + (exp0 ?? "(不校验)"));
                     if (exp0 != null && clip0 != exp0) _probeLog.AppendLine("        ! 剪贴板与当前公称尺寸不一致");
                     _probeLog.AppendLine("        提示原文: " + (string.IsNullOrEmpty(tip0) ? "(无)" : tip0));
                     _probeLog.AppendLine("        实际画出: " + (string.IsNullOrEmpty(shown0) ? "(无)" : shown0));
-                    if (!ok0 && (string.IsNullOrEmpty(clip0) || clip0 == Sentinel))
-                    {
-                        // CI 会话里键盘注入几乎到不了被测进程（前台窗口不给），这条路改由输入框自身的
-                        // CopySelection 复核：内容对得上就说明「复制」本身没问题，仅键盘投递受环境限制。
-                        var tolTab = CurrentTolerance;
-                        bool apiOk = tolTab != null && tolTab.CopyNominalViaEditApi();
-                        string clip1 = ClipText();
-                        string tip1 = TabBar.Instance != null ? TabBar.Instance.TipTextForTest : "";
-                        if (apiOk && exp0 != null && clip1 == exp0)
-                        {
-                            _probeLog.AppendLine("[PASS*] " + name + "  真实点击进入输入框；键盘注入被 CI 会话丢弃，改用输入框自身 CopySelection 复核");
-                            _probeLog.AppendLine("        剪贴板: " + clip1 + "（= 当前公称尺寸 " + exp0 + "）");
-                            _probeLog.AppendLine("        提示原文: " + (string.IsNullOrEmpty(tip1) ? "(无)" : tip1));
-                            _probePass++;
-                        }
-                        else
-                        {
-                            _probeLog.AppendLine("[FAIL] " + name + "  键盘与 CopySelection 都没能复制出内容");
-                            _probeLog.AppendLine("        剪贴板: " + clip1 + "  期望=" + (exp0 ?? "(不校验)") + "  apiOk=" + apiOk + "  输入框有焦点=" + _probeKeyFocus);
-                            _probeFail++;
-                        }
-                        ProbeShot(name);
-                        return;
-                    }
                     if (ok0) _probePass++; else _probeFail++;
                     ProbeShot(name);
                     return;
