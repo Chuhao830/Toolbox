@@ -1284,9 +1284,10 @@ namespace Toolbox
                             var m = TextRenderer.MeasureText(cd, tf, Size.Empty,
                                 TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine);
                             // v1.6.8（用户截图：全部代号里 ZA10/ZC12 压到邻格）：
-                            // 这里量的是「usePx 字号下的宽度」，但实际绘制还会再乘 Sx，
-                            // 原来只跟屏幕宽 availPx 比，少乘了一个 Sx —— 判定通过、画出来溢出。
-                            if (m.Width * sx > availPx) fit = false;
+                            // TextLayer 落笔时字号的屏幕上屏系数是 min(Sx,Sy)（见下面 CellPx），
+                            // 所以判据要按同一个系数把字宽折算到屏幕，再跟格宽比；
+                            // 原来只拿字号原宽（未折算）比屏幕格宽，窄窗下判定通过、画出来溢出。
+                            if (m.Width * Math.Min(sx, sy) > availPx) fit = false;
                         }
                         if (!fit) break;
                     }
@@ -1295,7 +1296,8 @@ namespace Toolbox
             }
             if (usePx < 8) usePx = 8;
             lay.UsePx = usePx;
-            lay.CellPx = usePx / sy;
+            // v1.6.8：字号上屏系数取 min(Sx,Sy)，与拟合判据口径一致；窄窗 28 列时字随格等比缩小，不再压邻格
+            lay.CellPx = usePx * Math.Min(sx, sy) / sy;
 
             int x = 0;
             foreach (var c in cols)
